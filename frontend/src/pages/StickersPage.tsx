@@ -37,6 +37,7 @@ import type {MapStyle, Sticker} from '@/types.ts'
 import type {LatLng} from '@/components/stickers/StickerMap.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
 // Leaflet is ~150 KB; only fetch it when the map or the location picker is actually shown.
 const StickerMap = lazy(() => import('@/components/stickers/StickerMap.tsx'))
@@ -408,14 +409,11 @@ export function StickersPage() {
                 {stickers.length > 0 && (
                     <Button type="button" onClick={() => setSearchOpen(o => !o)} aria-label={t('stickers.search')}
                             aria-expanded={searchOpen || q !== ''}
-                            variant="secondary" className="w-9 h-9 flex-shrink-0 flex items-center justify-center p-0">
+                            variant="secondary" className="w-11 h-11 flex-shrink-0 flex items-center justify-center p-0">
                         <Search size={18} aria-hidden="true"/>
                     </Button>
                 )}
-                <Button type="button" variant="primary" className="w-9 h-9 flex-shrink-0 flex items-center justify-center p-0"
-                        onClick={() => setForm('new')} aria-label={t('stickers.add')}>
-                    <Plus size={20} aria-hidden="true"/>
-                </Button>
+                <AddButton iconOnly label={t('stickers.add')} onClick={() => setForm('new')}/>
             </div>
             {stickers.length > 0 && (searchOpen || q !== '') && (
                 <div className="flex-shrink-0 px-3 pt-2 flex flex-col gap-1.5">

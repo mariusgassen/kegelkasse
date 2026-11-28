@@ -31,6 +31,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {formatTripRange, isTripPast} from '@/lib/tripDates.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
 function fDateTime(isoStr: string) {
     return new Date(isoStr).toLocaleString('de-DE', {
@@ -941,11 +942,7 @@ export function CommitteePage() {
                         onChange={e => setSearch(e.target.value)}
                         placeholder={t('committee.search')}
                     />
-                    <Button type="button" variant="primary" aria-label={t('committee.new')}
-                            className="w-9 h-9 flex-shrink-0 flex items-center justify-center p-0"
-                            onClick={() => setMenuOpen(true)}>
-                        <Plus size={18} strokeWidth={2.5} aria-hidden="true"/>
-                    </Button>
+                    <AddButton iconOnly label={t('committee.new')} onClick={() => setMenuOpen(true)}/>
                 </div>
                 <div className="flex gap-1.5 mb-3 overflow-x-auto" role="group" aria-label={t('committee.title')}>
                     {FILTERS.map(f => (

@@ -514,14 +514,12 @@ export function TreasuryCharts() {
 
     return (
         <div data-testid="treasury-charts">
-            <p className="text-xs text-muted mb-3">{t('treasury.charts.intro')}</p>
             <div className="flex gap-1.5 mb-3" role="group" aria-label={t('treasury.charts.period')}>
                 {([[thisYear, String(thisYear)], [thisYear - 1, String(thisYear - 1)], [null, t('treasury.charts.periodAll')]] as [number | null, string][]).map(([v, label]) => (
                     <button key={label} type="button" className={`chip ${period === v ? 'active' : ''}`} aria-pressed={period === v}
                             onClick={() => handlePeriodChange(v)} data-testid={`period-${v ?? 'all'}`}>{label}</button>
                 ))}
             </div>
-            <p className="text-xs text-muted mb-3">{t('treasury.charts.periodHint')}</p>
 
             {/* 1 — Kassenverlauf (Zeitraum) */}
             {trend.length > 1 && (

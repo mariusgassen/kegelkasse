@@ -1411,8 +1411,8 @@ describe('MembersPage — error handlers', () => {
         vi.mocked(api.createRegularMember).mockRejectedValueOnce(new Error('create fail'))
         await renderMembersPage()
         // The "+ member.add" button opens the create sheet
-        await waitFor(() => screen.getByText(/\+ member\.add/))
-        fireEvent.click(screen.getByText(/\+ member\.add/))
+        await waitFor(() => screen.getByRole('button', { name: 'member.add' }))
+        fireEvent.click(screen.getByRole('button', { name: 'member.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
         // Use within to find the name input inside the sheet (not the search input)
         const sheet = screen.getByTestId('sheet')
@@ -1618,8 +1618,8 @@ describe('MembersPage — member add sheet nickname input', () => {
 
     it('updates nickname input when changed in add sheet', async () => {
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/\+ member\.add/))
-        fireEvent.click(screen.getByText(/\+ member\.add/))
+        await waitFor(() => screen.getByRole('button', { name: 'member.add' }))
+        fireEvent.click(screen.getByRole('button', { name: 'member.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
         // Find the nickname input by its placeholder
         const nicknameInput = screen.getByPlaceholderText('z.B. Kapitän, Aufschläger…') as HTMLInputElement

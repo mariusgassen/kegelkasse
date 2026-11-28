@@ -13,10 +13,10 @@ Ein **Abend** ist der zentrale Container für einen Kegel-Spieltag. Alle Spiele,
 Abende werden immer über die **Termine-Seite** gestartet – kein Ad-hoc-Start mehr.
 
 1. Erstelle zunächst einen Termin unter **Termine** → **+ Termin**
-2. Starte den Abend am Abendtag mit **▶ Abend starten**
+2. Starte den Abend am Abendtag mit **▶ Abend starten** — der Knopf erscheint erst an diesem Tag
 
 :::note
-Nur **Admins** können Abende starten.
+Starten kann **jedes Mitglied**, damit der Abend nicht an einem fehlenden Admin hängt.
 :::
 
 ## Live-Modus 🔴

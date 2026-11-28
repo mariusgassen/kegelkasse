@@ -1134,7 +1134,7 @@ describe('GamesPage — submitAdd error', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.addGame).mockRejectedValueOnce(new Error('add fail'))
         await renderGamesPage()
-        fireEvent.click(screen.getByText(/\+ game\.add/))
+        fireEvent.click(screen.getByRole('button', { name: 'game.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
         // Fill name input
         const nameInput = document.querySelector('input.kce-input') as HTMLInputElement
@@ -1145,7 +1145,7 @@ describe('GamesPage — submitAdd error', () => {
 
     it('updates loserPenalty input in add sheet', async () => {
         await renderGamesPage()
-        fireEvent.click(screen.getByText(/\+ game\.add/))
+        fireEvent.click(screen.getByRole('button', { name: 'game.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
         const inputs = document.querySelectorAll('input[type="text"]') as NodeListOf<HTMLInputElement>
         if (inputs[0]) {
@@ -1453,5 +1453,19 @@ describe('GamesPage — manual-penalties finish', () => {
         expect(body.winner_ref).toBe('p:1')
         expect(body.loser_penalty).toBeUndefined()
         expect(Object.values(body.player_penalties)).toEqual([2.5])
+    })
+})
+
+describe('GamesPage — loading', () => {
+    it('shows placeholders instead of "no evening" while the evening loads', async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: undefined, isLoading: true, invalidate: vi.fn() } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(false)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, gameTemplates: [], regularMembers: [] }))
+        await renderGamesPage()
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        expect(screen.queryByText('evening.noActive')).not.toBeInTheDocument()
     })
 })

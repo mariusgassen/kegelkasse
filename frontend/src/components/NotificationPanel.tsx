@@ -6,6 +6,7 @@ import {api} from '../api/client'
 import {toastError} from '../utils/error'
 import type {NotificationItem} from '../types'
 import {Button} from '@/components/ui/Button.tsx'
+import {Sheet} from '@/components/ui/Sheet.tsx'
 
 interface Props {
     open: boolean
@@ -184,53 +185,34 @@ export function NotificationPanel({open, onClose}: Props) {
     if (!open) return null
 
     return (
-        <div
-            className="bottom-sheet"
-            onClick={(e) => {
-                if (e.target === e.currentTarget) onClose()
-            }}
-        >
-            <div className="sheet-panel safe-bottom" style={{maxHeight: '80%'}}>
-                {/* Drag handle */}
-                <div className="sheet-handle"/>
-                {/* Header */}
-                <div className="flex items-center justify-between mb-4">
-                    <div className="sheet-title mb-0">{t('notifications.title')}</div>
-                    <div className="flex items-center gap-2">
-                        {notifications.length > 0 && (
-                            <button
-                                type="button"
-                                onClick={handleClearAll}
-                                className="text-xs font-bold text-muted bg-surface-2 active:opacity-60 px-2 py-1 rounded-lg"
-                            >
-                                {t('notifications.clearAll')}
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            aria-label={t('action.close')}
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-muted active:opacity-60 bg-surface-2"
-                        >
-                            <X size={16} strokeWidth={2.5} aria-hidden="true"/>
-                        </button>
-                    </div>
+        <Sheet open onClose={onClose} title={t('notifications.title')}
+               header={
+                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                       <div className="sheet-title mb-0">{t('notifications.title')}</div>
+                       {notifications.length > 0 && (
+                           <button
+                               type="button"
+                               onClick={handleClearAll}
+                               className="text-xs font-bold text-muted bg-surface-2 active:opacity-60 px-2 py-1 rounded-lg min-h-11"
+                           >
+                               {t('notifications.clearAll')}
+                           </button>
+                       )}
+                   </div>
+               }>
+            {/* Notification list */}
+            {notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted">
+                    <span style={{fontSize: 32}}>🔔</span>
+                    <p className="text-xs font-bold">{t('notifications.empty')}</p>
                 </div>
-
-                {/* Notification list */}
-                {notifications.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted">
-                        <span style={{fontSize: 32}}>🔔</span>
-                        <p className="text-xs font-bold">{t('notifications.empty')}</p>
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-2">
-                        {notifications.map((n) => (
-                            <NotificationRow key={n.id} n={n} onClose={onClose}/>
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
+            ) : (
+                <div className="flex flex-col gap-2">
+                    {notifications.map((n) => (
+                        <NotificationRow key={n.id} n={n} onClose={onClose}/>
+                    ))}
+                </div>
+            )}
+        </Sheet>
     )
 }

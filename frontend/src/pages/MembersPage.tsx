@@ -24,6 +24,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import type {RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
 type MemberAction = SheetAction
 
@@ -588,13 +589,9 @@ export function MembersPage() {
             <div className="flex items-center justify-between mt-4 mb-3">
                 <div className="sec-heading mb-0">{t('member.roster')}</div>
                 {admin && (
-                    <Button variant="secondary" size="xs" onClick={openNew}>+ {t('member.add')}</Button>
+                    <AddButton label={t('member.add')} onClick={openNew}/>
                 )}
             </div>
-            <p className="text-xs text-muted mb-3">
-                {t('member.rosterHint')}
-            </p>
-
             {unlinkedRoster.length === 0
                 ? <Empty icon="👥" text={t('member.none')}/>
                 : unlinkedRoster.map(m => {
@@ -653,9 +650,6 @@ export function MembersPage() {
             {/* ── Gäste ── */}
             {savedGuests.length > 0 && (<>
                 <div className="sec-heading mt-4">{t('player.knownGuests')}</div>
-                <p className="text-xs text-muted mb-3">
-                    {t('member.knownGuestsHint')}
-                </p>
                 {savedGuests.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name

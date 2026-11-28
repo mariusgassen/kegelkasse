@@ -144,6 +144,33 @@ html[data-design="new"] {
         }
     }
 
+    /* A heading that only repeats the tab or menu entry above it stays for screen readers */
+    .kce-tab-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+
+        + * {
+            margin-left: auto;
+        }
+    }
+
+    /* Strips scroll under the finger; a scrollbar below them only gets in the way */
+    .kce-tabs,
+    .flex.overflow-x-auto {
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
     /* A strip below another one reads as a choice within the page, not as more navigation */
     .kce-tabs.kce-subtabs {
         gap: 3px;

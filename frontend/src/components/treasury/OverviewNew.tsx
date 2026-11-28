@@ -94,6 +94,9 @@ export function OverviewNew({
         ] : []),
     ]
 
+    // Not yet a till of 0,00 € and nobody owing anything
+    if (loading) return <div>{requests}<SkeletonRows rows={5}/></div>
+
     return (
         <div>
             {requests}
@@ -149,7 +152,7 @@ export function OverviewNew({
                 </>
             )}
 
-            {loading ? <SkeletonRows rows={3}/> : debtors.length === 0 && credits.length === 0 && (
+            {debtors.length === 0 && credits.length === 0 && (
                 <p className="mt-5 text-center font-bold text-positive-fg">{t('treasury.noOutstanding')} 🎉</p>
             )}
 

@@ -25,12 +25,22 @@ Inhalts** statt einer Textzeile. Zwei Vorteile:
 - Du siehst sofort, *was* gerade lädt (eine Mitgliederliste sieht anders aus als ein Diagramm).
 
 Betroffen sind unter anderem die Konten-Liste in der Kasse, der Saldo-Verlauf-Graph, die
-Terminliste, die Historie, die Neuigkeiten und die Statistik-Auswertungen.
+Terminliste, die Historie, die Neuigkeiten, die Statistik-Auswertungen, der laufende Abend (Abend,
+Protokoll, Spiele) und die Verwaltung (Vereinseinstellungen, Strafenarten, Spielvorlagen, Teams,
+Nadeln, Integrationen). In der Verwaltung erscheint ein Formular erst, wenn die gespeicherten Werte
+da sind.
 
 :::note Für Screenreader
 Jeder Platzhalter meldet sich als Ladezustand an — der Hinweis „Lade…" bleibt also hörbar, auch
 wenn er nicht mehr sichtbar auf dem Bildschirm steht.
 :::
+
+## Neu anlegen und Fenster von unten
+
+- Etwas Neues legst du überall mit demselben Knopf an (**+** und Bezeichnung, an engen Stellen nur
+  das **+**). Das Formular öffnet sich als Fenster von unten, auch bei den **Strafenarten**.
+- Jedes dieser Fenster hat oben den **Griff** und das **✕** zum Schließen. Beides bleibt beim
+  Scrollen stehen.
 
 ## Mitzählende Beträge
 
@@ -106,8 +116,8 @@ einzige Hinweis war, was ein Knopf tut, war der Knopf unbeschriftet.
 Solche versteckten Erklärungen gibt es in der App nicht mehr:
 
 - Jeder Knopf, der nur aus einem Symbol besteht, hat eine hinterlegte Bezeichnung.
-- Erklärungen, die vorher an einem **ausgegrauten** Knopf hingen („Es läuft bereits ein anderer
-  Abend"), stehen jetzt als sichtbarer Satz darunter.
+- Erklärungen, die vorher an einem **ausgegrauten** Knopf hingen („Es ist bereits ein Abend
+  aktiv"), stehen jetzt als sichtbarer Satz da.
 - Der ✏️-Marker an einer nachträglich geänderten Buchung und die 👑 am Eröffnungsspiel sind für
   Screenreader benannt, statt nur ein Bildchen zu sein.
 

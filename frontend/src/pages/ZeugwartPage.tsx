@@ -16,6 +16,7 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
 function fDateTime(iso: string | null) {
     if (!iso) return ''
@@ -279,13 +280,10 @@ export function ZeugwartPage() {
         <div className="page-scroll p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h1 className="sec-heading">📦 {t('zeugwart.title')}</h1>
-                    <p className="text-xs text-muted">{t('zeugwart.hint')}</p>
+                    <h1 className="sec-heading kce-tab-title">📦 {t('zeugwart.title')}</h1>
                 </div>
                 {canEdit && (
-                    <Button variant="primary" className="flex-shrink-0" disabled={!isOnline} onClick={() => setAdding(true)}>
-                        + {t('zeugwart.add')}
-                    </Button>
+                    <AddButton label={t('zeugwart.add')} disabled={!isOnline} onClick={() => setAdding(true)}/>
                 )}
             </div>
 

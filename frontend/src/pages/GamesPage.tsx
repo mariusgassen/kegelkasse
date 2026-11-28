@@ -22,6 +22,8 @@ import type {Game, TurnMode, WinnerType} from '@/types.ts'
 import {CameraCapturePage} from '@/pages/CameraCapturePage.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
+import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -44,7 +46,7 @@ const STATUS_COLOR: Record<string, string> = {
 
 export function GamesPage() {
     const t = useT()
-    const {evening, invalidate, cancelPendingItem} = useActiveEvening()
+    const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
     const isNewDesign = useUiDesign() === 'new'
     const gameTemplates = useAppStore(s => s.gameTemplates)
     const user = useAppStore(s => s.user)
@@ -91,10 +93,11 @@ export function GamesPage() {
     const [cameraOpen, setCameraOpen] = useState(false)
     const throwTracking = useThrowTracking()
 
+    if (!evening && isLoading) return <div className="page-scroll px-3 py-3"><SkeletonRows rows={4}/></div>
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading">🏆 {t('nav.games')}</div>
+                <div className="sec-heading kce-tab-title">🏆 {t('nav.games')}</div>
                 <Empty icon="🏆" text={t('evening.noActive')}/>
             </div>
         )
@@ -340,7 +343,7 @@ export function GamesPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            <div className="sec-heading">🏆 {t('nav.games')}</div>
+            <div className="sec-heading kce-tab-title">🏆 {t('nav.games')}</div>
 
             {/* ── Unassigned-players warning (teams exist but not all players assigned) ── */}
             {unassignedPlayers.length > 0 && (
@@ -357,9 +360,7 @@ export function GamesPage() {
             )}
 
             <div className="flex gap-2 mb-4">
-                <Button variant="primary" className="flex-1" onClick={openAddSheet}>
-                    + {t('game.add')}
-                </Button>
+                <AddButton label={t('game.add')} className="flex-1" onClick={openAddSheet}/>
                 {throwTracking && (
                     <Button variant="secondary" aria-label={t('camera.title')} onClick={() => setCameraOpen(true)}>
                         <Camera size={16} strokeWidth={2} aria-hidden="true"/>
