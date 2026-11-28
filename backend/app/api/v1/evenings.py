@@ -38,6 +38,12 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     return e
 
 
+def _one_booking_at_a_time(evening: Evening, db: Session) -> None:
+    """Serialises the bookings of an evening until commit (SQLite ignores the lock). A device resends a
+    booking it got no answer for; the resend must find it even while the first one is being written."""
+    db.query(Evening.id).filter(Evening.id == evening.id).with_for_update().first()
+
+
 def _parse_date(s: str) -> datetime:
     """Accept YYYY-MM-DD or full ISO datetime and return timezone-aware datetime (20:00 UTC if date-only)."""
     if len(s) == 10:
@@ -417,8 +423,19 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
         target_players = [p.id for p in team_players]
     else:
         target_players = data.player_ids or []
+    _one_booking_at_a_time(e, db)
+    # A booking is identified by player, type and the device's timestamp. Sent again (the answer got
+    # lost), it must not charge twice — and one that has been deleted since must not come back
+    known = {l.player_id: l for l in db.query(PenaltyLog).filter(
+        PenaltyLog.evening_id == e.id, PenaltyLog.player_id.in_(target_players),
+        PenaltyLog.client_timestamp == data.client_timestamp,
+        PenaltyLog.penalty_type_name == data.penalty_type_name)}
+    booked = []
     created = []
     for pid in target_players:
+        if pid in known:
+            booked.append(known[pid])
+            continue
         player = db.query(EveningPlayer).filter(EveningPlayer.id == pid).first()
         log = PenaltyLog(
             evening_id=e.id, player_id=pid, team_id=data.team_id,
@@ -429,6 +446,7 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
             client_timestamp=data.client_timestamp, created_by=user.id
         )
         db.add(log)
+        booked.append(log)
         created.append(log)
     db.commit()
     for log in created:
@@ -445,7 +463,7 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
                     f"/#evening:penalties?penalty={log.id}&player={log.player_id}&playerName={log.player_name}",
                     category="penalties",
                 )
-    return [{"id": l.id, "player_name": l.player_name, "amount": l.amount} for l in created]
+    return [{"id": l.id, "player_name": l.player_name, "amount": l.amount} for l in booked]
 
 
 class PenaltyUpdate(TrimmedModel):
@@ -723,6 +741,12 @@ def add_game(eid: int, data: GameCreate, db: Session = Depends(get_db),
     # Opener (König-Spiel) is always individual — the crown belongs to a single member.
     if data.is_opener and wt == "team":
         raise HTTPException(status_code=400, detail="Opener game must have winner_type=individual")
+    _one_booking_at_a_time(e, db)
+    resent = db.query(Game).filter(
+        Game.evening_id == e.id, Game.name == data.name,
+        Game.client_timestamp == data.client_timestamp).first()
+    if resent:
+        return {"id": resent.id, "name": resent.name}
     g = Game(
         evening_id=e.id,
         name=data.name,
@@ -1125,6 +1149,12 @@ class DrinkCreate(TrimmedModel):
 def add_drink_round(eid: int, data: DrinkCreate, db: Session = Depends(get_db),
                     user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
+    _one_booking_at_a_time(e, db)
+    resent = db.query(DrinkRound).filter(
+        DrinkRound.evening_id == e.id, DrinkRound.drink_type == DrinkType(data.drink_type),
+        DrinkRound.client_timestamp == data.client_timestamp).first()
+    if resent:
+        return {"id": resent.id, "drink_type": resent.drink_type}
     r = DrinkRound(evening_id=e.id, drink_type=DrinkType(data.drink_type),
                    variety=data.variety, participant_ids=data.participant_ids,
                    client_timestamp=data.client_timestamp)

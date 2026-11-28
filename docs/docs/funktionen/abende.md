@@ -65,6 +65,17 @@ Am oberen Bildschirmrand sitzt durchgehend eine **Live-Insel** (auch über der S
 - **Zweistufige Kopfzeile der Schnellerfassung**: Zeile 1 hält die Mitte für die Live-Insel frei (links **✕** Schließen + Modus-Badge, rechts die primäre Spiel-Aktion **🏁 Spiel beenden** bzw. **▶ Spiel starten**); Zeile 2 bündelt das **Spiel- & Wurf-Cockpit** (aktuelles Spiel, Zug-Reihenfolge mit Team-Farben, Wurf-Steuerung, Live-Würfe mit Kegelbild-Heatmap sowie das Aufklapp-Panel zum Spiel-Starten/Beenden).
 - **Smartphone-Layout der Schnellerfassung**: auf dem Smartphone (`< lg`) zeigt die Schnellerfassung einen Umschalter **⚡ Buchen** / **📊 Stand**; unter **Buchen** sitzt oben das zweispaltige Spieler-Raster (direkt erreichbar, bevor eine Strafe getippt wird) und darunter die zweispaltigen Getränke- und Strafen-Buttons.
 
+### Wenn der Empfang schlecht ist
+
+Was nicht sofort ankommt, merkt sich die App und überträgt es später.
+
+- Eine Strafe, Getränkerunde oder ein Spiel wird auch dann **nur einmal** gezählt, wenn die App sie ein
+  zweites Mal schicken muss, weil die Antwort verloren ging
+- Antwortet der Server beim Übertragen 30 Sekunden lang nicht auf eine solche Buchung, bricht die App ab
+  und behält alles für den nächsten Versuch. Dasselbe gilt, wenn der Server gerade neu startet oder du
+  erst wieder angemeldet sein musst
+- Neue Buchungen während einer Übertragung gehen nicht verloren
+
 ## Highlights erfassen
 
 Unter dem Spieler-/Team-Bereich gibt es einen **✨ Highlights**-Abschnitt:
