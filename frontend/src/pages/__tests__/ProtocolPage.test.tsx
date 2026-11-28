@@ -1699,6 +1699,67 @@ describe('ProtocolPage — new design', () => {
         expect(screen.getAllByLabelText(/^action\.more/)).toHaveLength(2)
     })
 
+    const running = {...GAME, status: 'running', winner_name: null, started_at: new Date(Date.now() - 14 * 60_000).toISOString()}
+    const during = (n: number) => Array.from({length: n}, (_, i) => ({
+        ...PENALTY_LOG[0], id: 300 + i, game_id: null, player_name: `Kegler ${i}`, client_timestamp: Date.now() - (i + 1) * 60_000,
+    }))
+
+    it('heads the entries with their game and says how long it has been running', async () => {
+        await open({ games: [running], penalty_log: during(2) })
+        const heading = screen.getByRole('heading', { level: 2 })
+        expect(heading.textContent).toContain('Hausnummer')
+        expect(heading.textContent).toContain('protocol.running')
+    })
+
+    it('names the winner of a finished game and puts the stake on the folded loser line', async () => {
+        await open({
+            games: [{ ...GAME, started_at: '2026-01-10T19:00:00Z', finished_at: '2026-01-10T20:00:00Z' }],
+            penalty_log: [loser(201, 10, 'Admin'), loser(202, 11, 'Hansi')],
+        })
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('protocol.wins')
+        expect(screen.getByRole('button', { name: /protocol\.loserPenalties/ }).textContent).toContain('protocol.each')
+    })
+
+    it('still heads a game nobody was charged in, but not while filtering', async () => {
+        await open({ games: [running], penalty_log: [] })
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Hausnummer')
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.filter' }))
+        fireEvent.click(within(screen.getByTestId('sheet')).getByRole('button', { name: 'Hansi' }))
+        expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+        expect(screen.getByText('penalty.none')).toBeInTheDocument()
+    })
+
+    it('names the count once for an entry without a price', async () => {
+        await open({ penalty_log: [{ ...PENALTY_LOG[0], mode: 'count', amount: 3, unit_amount: null, penalty_type_name: 'Unbekannt' }] })
+        expect(screen.getAllByText(/×3/)).toHaveLength(1)
+    })
+
+    it('folds older entries and unfolds them again on request', async () => {
+        await open({ games: [running], penalty_log: during(8) })
+        expect(screen.getByText('Kegler 3')).toBeInTheDocument()
+        expect(screen.queryByText('Kegler 4')).not.toBeInTheDocument()
+        const more = screen.getByRole('button', { name: /protocol\.older/ })
+        fireEvent.click(more)
+        expect(screen.getByText('Kegler 7')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /protocol\.less/ }))
+        expect(screen.queryByText('Kegler 7')).not.toBeInTheDocument()
+    })
+
+    it('does not fold away a single entry', async () => {
+        await open({ games: [running], penalty_log: during(5) })
+        expect(screen.getByText('Kegler 4')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /protocol\.older/ })).not.toBeInTheDocument()
+    })
+
+    it('shows every match while filtering', async () => {
+        await open({ games: [running], penalty_log: during(8) })
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.filter' }))
+        fireEvent.click(within(screen.getByTestId('sheet')).getByRole('button', { name: 'Admin' }))
+        fireEvent.click(screen.getByText('action.done'))
+        expect(screen.getByText('Kegler 7')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /protocol\.older/ })).not.toBeInTheDocument()
+    })
+
     it('records penalties in the capture sheet, person first', async () => {
         const { api } = await import('@/api/client.ts')
         await open()

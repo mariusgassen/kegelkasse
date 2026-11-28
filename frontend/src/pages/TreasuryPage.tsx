@@ -34,6 +34,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
 import type {ClubTrip} from '@/types.ts'
 import {useUiDesign} from '@/lib/design'
+import {OverviewNew} from '@/components/treasury/OverviewNew.tsx'
 import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -210,6 +211,7 @@ export function TreasuryPage() {
     const [bookingSearch, setBookingSearch] = useState('')
     const [expandedMember, setExpandedMember] = useState<number | null>(null)
     const [showMyHistory, setShowMyHistory] = useState(false)
+    const [showMyAccount, setShowMyAccount] = useState(false)
     const [deepLinkRid, setDeepLinkRid] = useState<number | null>(null)
 
     // Deep-link: ?memberName=X pre-fills search; ?rid=N opens payment-request confirm sheet;
@@ -683,6 +685,7 @@ export function TreasuryPage() {
     const hasPendingMyRequest = myPaymentRequests.some((r: any) => r.status === 'pending')
 
     const pendingRequestCount = admin ? paymentRequests.length : 0
+    const isMoreTab = (id: string) => id === 'analysis' || id === 'charts' || id === 'audit'
     const TABS = [
         {id: 'overview', label: t('treasury.tab.overview'), icon: '📊'},
         {id: 'analysis', label: t('treasury.tab.analysis'), icon: '🔬'},
@@ -769,8 +772,136 @@ export function TreasuryPage() {
         </>
     )
 
+    // My account below the figure: share paid, trend and history. Both designs show it
+    const myDetails = myBalanceEntry && (
+        <>
+            {paidShare(myBalanceEntry) !== null && (
+                <>
+                    <PaidShareBar b={myBalanceEntry}/>
+                    <div className="text-xs text-muted mt-1">
+                        {Math.round((paidShare(myBalanceEntry) ?? 0) * 100)}% {t('treasury.my.paidShare')}
+                    </div>
+                </>
+            )}
+            {myRegularMemberId != null && <MyBalanceSparkline memberId={myRegularMemberId}/>}
+            <div className="mt-2 pt-2 border-t border-line" data-testid="my-history">
+                <ExpandableCard bare
+                                headerClassName="text-xs font-bold text-muted py-1"
+                                title={t('treasury.my.history')}
+                                // The statement is the expanded member's: another account opened since closes mine
+                                open={showMyHistory && expandedMember === myRegularMemberId}
+                                onToggle={open => {
+                                    setShowMyHistory(open)
+                                    setExpandedMember(open ? myRegularMemberId ?? null : null)
+                                }}>
+                    <div className="pt-2">
+                        {renderStatement(myRegularMemberId as number, myBalanceEntry.nickname || myBalanceEntry.name)}
+                    </div>
+                </ExpandableCard>
+            </div>
+        </>
+    )
+    const myPayment = myBalanceEntry && myDebtAmount > 0 && paypalHandle && (
+        <div className="mt-2 pt-2 border-t border-line">
+            {!hasPendingMyRequest ? (
+                !reportingMyPayment ? (
+                    <div className="flex gap-2">
+                        <a
+                            href={`https://paypal.me/${paypalHandle}/${myDebtAmount.toFixed(2)}EUR`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-primary flex-1 text-center text-sm py-2 no-underline"
+                        >
+                            {t('profile.payNow')}
+                        </a>
+                        <Button variant="secondary" size="sm" className="flex-1"
+                                onClick={() => { setReportingMyPayment(true); setMyPaymentAmount('') }}>
+                            <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                            <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">€</span>
+                            <input
+                                className="kce-input flex-1"
+                                type="text" inputMode="decimal"
+                                value={myPaymentAmount}
+                                placeholder={myDebtAmount.toFixed(2)}
+                                onChange={e => setMyPaymentAmount(e.target.value)}
+                            />
+                        </div>
+                        <div className="flex gap-2">
+                            <Button variant="secondary" size="sm" className="flex-1"
+                                    onClick={() => { setReportingMyPayment(false); setMyPaymentAmount('') }}>
+                                {t('action.cancel')}
+                            </Button>
+                            <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
+                                const amt = myPaymentAmount.trim()
+                                    ? parseFloat(myPaymentAmount.replace(',', '.'))
+                                    : myDebtAmount
+                                if (!amt || amt <= 0) return
+                                try {
+                                    await api.createPaymentRequest({amount: amt})
+                                    await refetchMyPaymentRequests()
+                                    if (admin) refetchPaymentRequests()
+                                    setReportingMyPayment(false)
+                                    setMyPaymentAmount('')
+                                    showToast(`${t('profile.reportPayment')} ✓`)
+                                } catch (e) { toastError(e) }
+                            }}>
+                                <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
+                            </Button>
+                        </div>
+                    </div>
+                )
+            ) : (
+                <div className="text-xs text-accent-fg text-center py-1">
+                    ⏳ {t('paymentRequest.pending')}
+                </div>
+            )}
+        </div>
+    )
+
+    async function remindDebtors() {
+        setRemindingDebtors(true)
+        try {
+            await api.remindDebtors()
+            showToast(t('treasury.remindDebtorsDone'))
+        } catch (e: unknown) {
+            toastError(e)
+        } finally {
+            setRemindingDebtors(false)
+        }
+    }
+
+    const requestDate = (iso: string | null) => iso
+        ? new Date(iso).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''
+
     /** Payments members reported that wait for the treasurer. */
-    const pendingRequests = admin && paymentRequests.length > 0 && (
+    const pendingRequests = admin && paymentRequests.length > 0 && (isNewDesign ? (
+            <div className="mb-3">
+                {paymentRequests.map(r => (
+                    <div key={r.id} className={`mb-2 rounded-xl bg-surface p-3.5 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
+                        <p className="text-base font-bold">
+                            {fill(t('paymentRequest.reports'), {name: r.member_name, amount: fe(r.amount)})}
+                        </p>
+                        <p className="text-sm text-muted">
+                            {[r.note, requestDate(r.created_at), t('paymentRequest.waiting')].filter(Boolean).join(' · ')}
+                        </p>
+                        <div className="mt-3 flex gap-2">
+                            <Button variant="primary" className="flex-1 !min-h-12"
+                                    onClick={() => confirmRequest(r.id, r.regular_member_id)}>
+                                {t('paymentRequest.confirmPayment')}
+                            </Button>
+                            <Button variant="secondary" className="!min-h-12" onClick={() => rejectRequest(r.id)}>
+                                {t('paymentRequest.reject')}
+                            </Button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        ) : (
             <div className="mb-4">
                 <div className="sec-heading"><span aria-hidden="true">⏳</span> <span>{t('paymentRequest.pendingTitle')}</span></div>
                 {paymentRequests.map(r => (
@@ -778,7 +909,7 @@ export function TreasuryPage() {
                         <div className="flex-1 min-w-0">
                             <div className="text-sm font-bold truncate">{r.member_name}</div>
                             <div className="text-xs text-muted">
-                                {r.created_at ? new Date(r.created_at).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''}
+                                {requestDate(r.created_at)}
                                 {r.note ? ` · ${r.note}` : ''}
                             </div>
                         </div>
@@ -796,7 +927,7 @@ export function TreasuryPage() {
                     </div>
                 ))}
             </div>
-    )
+    ))
 
     const isClubBooking = bookingTarget === 'club'
     const showAsExpense = !isClubBooking && bookingDirection === 'in'
@@ -806,7 +937,8 @@ export function TreasuryPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            <div className="flex items-center justify-between mb-3">
+            {/* New design: the tabs say where you are, and the export sits beside the cash figure */}
+            {!isNewDesign && <div className="flex items-center justify-between mb-3">
                 <div className="sec-heading mb-0">💰 {t('nav.treasury')}</div>
                 {admin && (
                     <button
@@ -816,16 +948,53 @@ export function TreasuryPage() {
                         <span aria-hidden="true">📊</span> <span>{t('report.export')}</span>
                     </button>
                 )}
-            </div>
+            </div>}
 
             {/* Tab strip */}
-            <Tabs items={TABS} value={tab} onChange={setTab} className="mb-4"/>
+            {isNewDesign ? (
+                <>
+                    {/* Four tabs; the three evaluating ones share "more" */}
+                    <Tabs items={[
+                        ...TABS.filter(tb => !isMoreTab(tb.id)),
+                        {id: 'more', label: t('treasury.tab.more')},
+                    ]} value={isMoreTab(tab) ? 'more' : tab} className="mb-3"
+                          onChange={id => setTab(id === 'more' ? 'analysis' : id as typeof tab)}/>
+                    {isMoreTab(tab) && (
+                        <div className="kce-segment kce-segment-raised flex gap-1 mb-3" role="group" aria-label={t('treasury.tab.more')}>
+                            {TABS.filter(tb => isMoreTab(tb.id)).map(tb => (
+                                <button key={tb.id} type="button" aria-pressed={tab === tb.id}
+                                        className="flex-1 font-bold" onClick={() => setTab(tb.id)}>
+                                    {tb.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </>
+            ) : <Tabs items={TABS} value={tab} onChange={setTab} className="mb-4"/>}
 
             {/* ── Übersicht ── */}
-            {tab === 'overview' && (
-                <div className={isNewDesign ? 'flex flex-col' : undefined}>
-                    {/* New design: what waits for you first, then the till, then your own account */}
-                    {isNewDesign && pendingRequests && <div style={{order: -2}}>{pendingRequests}</div>}
+            {tab === 'overview' && isNewDesign && (
+                <OverviewNew
+                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    summary={summary} mine={myBalanceEntry} myDetails={myDetails} myPayment={myPayment}
+                    myDetailsOpen={showMyAccount}
+                    onToggleMyDetails={() => {
+                        if (showMyAccount) {
+                            setShowMyHistory(false)
+                            setExpandedMember(null)
+                        }
+                        setShowMyAccount(!showMyAccount)
+                    }}
+                    debtors={debtors} credits={credits} settled={exactlySettled} guests={guestDebtors}
+                    loading={balancesLoading && balances.length === 0}
+                    avatarOf={id => regularMembers.find(m => m.id === id)?.avatar}
+                    onExport={() => setShowExportSheet(true)} onAnalysis={() => setTab('analysis')}
+                    onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onRemind={remindDebtors} reminding={remindingDebtors}/>
+            )}
+            {tab === 'overview' && !isNewDesign && (
+                <div>
                     {/* Mein Konto — own status first: what did I pay, what is still open? */}
                     {myBalanceEntry && (
                         <div className="kce-card p-4 mb-3">
@@ -857,98 +1026,15 @@ export function TreasuryPage() {
                                     <div>{t('treasury.paidLabel')}: <span className="font-bold text-ink">{fe(myBalanceEntry.payments_total)}</span></div>
                                 </div>
                             </div>
-                            {paidShare(myBalanceEntry) !== null && (
-                                <>
-                                    <PaidShareBar b={myBalanceEntry}/>
-                                    <div className="text-xs text-muted mt-1">
-                                        {Math.round((paidShare(myBalanceEntry) ?? 0) * 100)}% {t('treasury.my.paidShare')}
-                                    </div>
-                                </>
-                            )}
-                            {myRegularMemberId != null && <MyBalanceSparkline memberId={myRegularMemberId}/>}
-                            <div className="mt-2 pt-2 border-t border-line" data-testid="my-history">
-                                <ExpandableCard bare
-                                                headerClassName="text-xs font-bold text-muted py-1"
-                                                title={t('treasury.my.history')}
-                                                open={showMyHistory}
-                                                onToggle={open => {
-                                                    setShowMyHistory(open)
-                                                    setExpandedMember(open ? myRegularMemberId ?? null : null)
-                                                }}>
-                                    <div className="pt-2">
-                                        {renderStatement(myRegularMemberId as number, myBalanceEntry.nickname || myBalanceEntry.name)}
-                                    </div>
-                                </ExpandableCard>
-                            </div>
-                            {myDebtAmount > 0 && paypalHandle && (
-                                <div className="mt-2 pt-2 border-t border-line">
-                                    {!hasPendingMyRequest ? (
-                                        !reportingMyPayment ? (
-                                            <div className="flex gap-2">
-                                                <a
-                                                    href={`https://paypal.me/${paypalHandle}/${myDebtAmount.toFixed(2)}EUR`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="btn-primary flex-1 text-center text-sm py-2 no-underline"
-                                                >
-                                                    {t('profile.payNow')}
-                                                </a>
-                                                <Button variant="secondary" size="sm" className="flex-1"
-                                                        onClick={() => { setReportingMyPayment(true); setMyPaymentAmount('') }}>
-                                                    <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
-                                                </Button>
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col gap-2">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">€</span>
-                                                    <input
-                                                        className="kce-input flex-1"
-                                                        type="text" inputMode="decimal"
-                                                        value={myPaymentAmount}
-                                                        placeholder={myDebtAmount.toFixed(2)}
-                                                        onChange={e => setMyPaymentAmount(e.target.value)}
-                                                    />
-                                                </div>
-                                                <div className="flex gap-2">
-                                                    <Button variant="secondary" size="sm" className="flex-1"
-                                                            onClick={() => { setReportingMyPayment(false); setMyPaymentAmount('') }}>
-                                                        {t('action.cancel')}
-                                                    </Button>
-                                                    <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
-                                                        const amt = myPaymentAmount.trim()
-                                                            ? parseFloat(myPaymentAmount.replace(',', '.'))
-                                                            : myDebtAmount
-                                                        if (!amt || amt <= 0) return
-                                                        try {
-                                                            await api.createPaymentRequest({amount: amt})
-                                                            await refetchMyPaymentRequests()
-                                                            if (admin) refetchPaymentRequests()
-                                                            setReportingMyPayment(false)
-                                                            setMyPaymentAmount('')
-                                                            showToast(`${t('profile.reportPayment')} ✓`)
-                                                        } catch (e) { toastError(e) }
-                                                    }}>
-                                                        <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        )
-                                    ) : (
-                                        <div className="text-xs text-accent-fg text-center py-1">
-                                            ⏳ {t('paymentRequest.pending')}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                            {myDetails}
+                            {myPayment}
                         </div>
                     )}
 
                     {/* Was ist in der Kasse? — the club's money at a glance. The rows state the
                         flow; the itemized bookings behind each row live in the Analyse tab. */}
                     <div className="kce-card p-4 mb-3"
-                         style={isNewDesign ? {order: -1}
-                             : {background: 'linear-gradient(135deg, var(--surface), var(--surface-2))'}}>
+                         style={{background: 'linear-gradient(135deg, var(--surface), var(--surface-2))'}}>
                         <div className="flex items-center justify-between">
                             <div>
                                 <Caption className="mb-0.5">💰
@@ -1060,17 +1146,7 @@ export function TreasuryPage() {
                                 {admin && (
                                     <button
                                         disabled={remindingDebtors}
-                                        onClick={async () => {
-                                            setRemindingDebtors(true)
-                                            try {
-                                                await api.remindDebtors()
-                                                showToast(t('treasury.remindDebtorsDone'))
-                                            } catch (e: unknown) {
-                                                toastError(e)
-                                            } finally {
-                                                setRemindingDebtors(false)
-                                            }
-                                        }}
+                                        onClick={remindDebtors}
                                         className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-surface-2 text-muted transition-all">
                                         {remindingDebtors ? '…' : t('treasury.remindDebtors')}
                                     </button>

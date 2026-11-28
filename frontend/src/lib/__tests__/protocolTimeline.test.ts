@@ -1,5 +1,7 @@
 import {describe, it, expect} from 'vitest'
-import {buildPenaltyTimeline, gameBandColor, gameBandIndex, gamesWithPenalties, hasManualPenalties} from '../protocolTimeline'
+import {
+    buildPenaltyTimeline, gameBandColor, gameBandIndex, gamesWithPenalties, hasManualPenalties, protocolSections,
+} from '../protocolTimeline'
 import type {Evening, Game, PenaltyLogEntry} from '../../types'
 
 function game(id: number, overrides: Partial<Game> = {}): Game {
@@ -143,5 +145,59 @@ describe('gameBandIndex', () => {
     it('cycles through the six team colours', () => {
         expect(gameBandColor(0)).toBe('var(--team-0)')
         expect(gameBandColor(7)).toBe('var(--team-1)')
+    })
+})
+
+describe('protocolSections', () => {
+    const at = (seconds: number) => new Date(seconds * 1000).toISOString()
+    const GAMES = [
+        game(1, {started_at: at(10), finished_at: at(20)}),
+        game(2, {started_at: at(30), status: 'running'}),
+    ]
+    const shape = (sections: ReturnType<typeof protocolSections>) =>
+        sections.map(s => [s.kind, s.game?.id ?? null, s.entries.map(e => e.id)])
+
+    it('heads the entries, newest first, with the game they happened in', () => {
+        const log = [
+            penalty(1, {client_timestamp: 15_000}),
+            penalty(2, {client_timestamp: 20_000, game_id: 1}),
+            penalty(3, {client_timestamp: 25_000}),
+            penalty(4, {client_timestamp: 40_000}),
+        ]
+        expect(shape(protocolSections(GAMES, log))).toEqual([
+            ['game', 2, [4]],
+            ['between', null, [3]],
+            ['game', 1, [2, 1]],
+        ])
+    })
+
+    it('keeps absence penalties apart, also when they fall into a running game', () => {
+        const log = [
+            penalty(1, {client_timestamp: 35_000}),
+            penalty(2, {client_timestamp: 36_000, player_id: null, penalty_type_name: 'Abwesenheit'}),
+        ]
+        expect(shape(protocolSections(GAMES, log))).toEqual([['absence', null, [2]], ['game', 2, [1]]])
+    })
+
+    it('keeps the key of a section while entries arrive and ids change on sync', () => {
+        const first = penalty(-1, {client_timestamp: 35_000})
+        const before = protocolSections(GAMES, [first])[0].key
+        const after = protocolSections(GAMES, [penalty(7, {client_timestamp: 35_000}), penalty(8, {client_timestamp: 37_000})])
+        expect(after[0].key).toBe(before)
+    })
+
+    it('tells runs of the same kind apart', () => {
+        const log = [penalty(1, {client_timestamp: 5_000}), penalty(2, {client_timestamp: 15_000}),
+            penalty(3, {client_timestamp: 25_000})]
+        const keys = protocolSections(GAMES, log).map(s => s.key)
+        expect(new Set(keys).size).toBe(keys.length)
+    })
+
+    it('heads started games without entries too, in their place, when asked to', () => {
+        const log = [penalty(1, {client_timestamp: 25_000}), penalty(2, {client_timestamp: 5_000})]
+        expect(shape(protocolSections(GAMES, log))).toEqual([['between', null, [1, 2]]])
+        const apart = [penalty(1, {client_timestamp: 25_000}), penalty(2, {client_timestamp: 5_000, game_id: 9})]
+        expect(shape(protocolSections([...GAMES, game(9, {started_at: at(1), finished_at: at(6)})], apart, {emptyGames: true})))
+            .toEqual([['game', 2, []], ['between', null, [1]], ['game', 1, []], ['game', 9, [2]]])
     })
 })

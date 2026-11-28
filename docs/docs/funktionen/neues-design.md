@@ -80,6 +80,11 @@ dann trinken **alle** mit — tippe nur an, wer nicht dabei ist, und buche die R
 ## Protokoll
 
 - Oben stehen Summe und Anzahl; die Filter nach Person und Spiel sitzen hinter **Filtern**
+- Die Einträge stehen unter der Überschrift ihres Spiels — bei einem laufenden mit der Laufzeit, bei
+  einem beendeten mit dem Gewinner. Auch ein Spiel ohne Strafen bekommt seine Überschrift. Strafen
+  ohne Spiel stehen unter **Ohne Spiel**
+- Je Abschnitt siehst du die vier neuesten Einträge; ältere klappst du mit **… weitere bis …** auf.
+  Beim Filtern ist immer alles zu sehen
 - Die **Verliererstrafen** eines Spiels sind eine Zeile, die sich aufklappen lässt
 - **+ Strafe**, **Getränk** und die Schnellerfassung liegen unten in Daumenreichweite
 - Die **Abwesenheitsstrafen** berechnest du im Abend unter ⚙️ **Verwalten**
@@ -91,9 +96,21 @@ Beim Beenden eines Spiels trägst du die Ergebnisse über ein eigenes **Zahlenfe
 springt zur nächsten Person. Die Systemtastatur klappt nicht mehr auf, eine angeschlossene Tastatur
 funktioniert trotzdem.
 
-## Start und Kasse
+## Start
 
-- Läuft ein Abend, beginnt die **Start**-Seite mit Summe, Anzahl, laufendem Spiel und dem Knopf
-  **Zum Abend**
-- In der **Kasse** stehen für Kassenwarte offene **Zahlungsanfragen** ganz oben, danach der
-  Kassenstand und dein Konto
+- Läuft ein Abend, beginnt die Seite mit Summe, Anzahl, laufendem Spiel und dem Knopf **Zum Abend**
+- Unter **Für dich** stehen dein Konto, deine Strafen von heute (ohne laufenden Abend die vom letzten
+  Abend) und dein Saisonschnitt als Zeilen; ein Tipp führt zu den Einzelheiten
+- Beim **nächsten Termin** wählst du **Dabei** oder **Absagen**. Ein zweiter Tipp auf deine Antwort
+  ändert nichts; zurückziehen kannst du sie unter **Termine**
+- Darunter folgen die **Neuigkeiten** mit denselben Filtern wie gewohnt
+
+## Kasse
+
+- Es gibt vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
+  **Analyse**, **Insights** und **Prüfung**
+- Die Übersicht zeigt zuerst offene **Zahlungsanfragen** (für Kassenwarte) mit **Zahlung bestätigen**,
+  dann den **Kassenstand** mit **Export** und den Posten darunter
+- **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
+- Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
+  **Begleichen** und **Übertragen** im ⋮-Menü
