@@ -114,3 +114,10 @@ funktioniert trotzdem.
 - **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
 - Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
   **Begleichen** und **Übertragen** im ⋮-Menü
+
+## Vereinsverwaltung
+
+- Oben steht der aktuelle Bereich, zum Beispiel **Einstellungen**. Ein Tipp darauf öffnet die Liste
+  aller Bereiche — eine zweite Reiterleiste unter der Vereinsnavigation gibt es nicht
+- Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
+  Integrationen**) ist ein Umschalter darunter

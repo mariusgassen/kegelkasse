@@ -117,6 +117,9 @@ html[data-design="new"] {
         gap: 0;
         padding-bottom: 0;
         border-bottom: 1px solid var(--hairline);
+        /* A strip moves sideways only: `overflow-x` alone would let it be dragged up and down too */
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
 
         > button:not([class*="btn-"]) {
             min-height: 44px;
@@ -138,6 +141,28 @@ html[data-design="new"] {
         /* Emoji decorate the classic pills; here the words carry the strip */
         > button > span[aria-hidden="true"] {
             display: none;
+        }
+    }
+
+    /* A strip below another one reads as a choice within the page, not as more navigation */
+    .kce-tabs.kce-subtabs {
+        gap: 3px;
+        padding: 3px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--surface);
+
+        > button:not([class*="btn-"]) {
+            flex: 1 1 auto;
+            border: 0;
+            border-radius: 9px;
+            font-size: 13px;
+            line-height: 1.2;
+            white-space: normal;
+        }
+
+        > button[aria-current] {
+            background: var(--surface-2);
         }
     }
 
@@ -236,10 +261,23 @@ html[data-design="new"] {
     }
 }
 
-/* A horizontal scroller clips that area, reaction pills sit in wrapping rows and full-width rows are
-   stacked: these grow instead */
+/* Reaction pills sit in wrapping rows and full-width rows are stacked: these grow instead */
 html[data-design="new"] .app-main button.w-full,
-html[data-design="new"] .app-main .overflow-x-auto > button,
 html[data-design="new"] .app-main .kce-pill {
     min-height: 40px;
+}
+
+/* Buttons in a horizontal scroller grow to the full target themselves. An area reaching beyond them
+   would make the scroller draggable up and down */
+html[data-design="new"] .app-main .overflow-x-auto > button {
+    min-height: 44px;
+}
+
+html[data-design="new"] .app-main .overflow-x-auto > button::after {
+    content: none;
+}
+
+/* Rows that scroll sideways never move up or down, whatever sticks out of them */
+html[data-design="new"] .app-main .flex.overflow-x-auto {
+    overflow-y: hidden;
 }

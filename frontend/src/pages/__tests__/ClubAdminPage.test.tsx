@@ -2216,3 +2216,58 @@ describe('ClubAdminPage — app icon', () => {
         expect(await screen.findByText('appIcon.svgLogo')).toBeInTheDocument()
     })
 })
+
+describe('ClubAdminPage — new design', () => {
+    const setTab = vi.fn()
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupDefaultApiMocks()
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['settings', setTab] as any)
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = {
+                user: { ...ADMIN_USER, ui_design: 'new' }, regularMembers: REGULAR_MEMBERS,
+                setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn(),
+            }
+            return sel ? sel(store) : store
+        })
+    })
+
+    it('picks the area from a sheet instead of a second tab strip', async () => {
+        await renderClubAdminPage()
+        expect(screen.queryByText('club.tab.penalties')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ }))
+        const current = screen.getByRole('button', { name: /^club\.tab\.settings$/ })
+        expect(current).toHaveAttribute('aria-current', 'page')
+        fireEvent.click(screen.getByRole('button', { name: /club\.tab\.penalties/ }))
+        expect(setTab).toHaveBeenCalledWith('penalties')
+        expect(screen.queryByText('club.tab.templates')).not.toBeInTheDocument()
+    })
+
+    it('gives the focus back to the picker after choosing', async () => {
+        await renderClubAdminPage()
+        const picker = screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ })
+        picker.focus()
+        fireEvent.click(picker)
+        expect(picker).toHaveAttribute('aria-expanded', 'true')
+        fireEvent.click(screen.getByRole('button', { name: /club\.tab\.penalties/ }))
+        expect(picker).toHaveAttribute('aria-expanded', 'false')
+        expect(document.activeElement).toBe(picker)
+    })
+
+    it('shows the settings when the link points to an area this user does not have', async () => {
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['backups', setTab] as any)
+        await renderClubAdminPage()
+        expect(screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'club.settingsSection.general' })).toBeInTheDocument()
+    })
+
+    it('sets the settings sections apart as a segment', async () => {
+        await renderClubAdminPage()
+        const general = screen.getByRole('button', { name: 'club.settingsSection.general' })
+        expect(general.parentElement).toHaveClass('kce-subtabs')
+    })
+})
