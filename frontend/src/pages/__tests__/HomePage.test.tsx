@@ -280,6 +280,66 @@ describe('HomePage — new design', () => {
         storeState.activeEveningId = null
     })
 
+    const newDesign = () => { storeState.user = {...storeState.user, ui_design: 'new'} }
+
+    it('lists my account and my latest penalties, each leading to the treasury', async () => {
+        newDesign()
+        api.getMyBalance.mockResolvedValue({regular_member_id: 7, penalty_total: 18, payments_total: 42, balance: 23.8})
+        api.getMemberPenalties.mockResolvedValue([
+            {id: 1, icon: '🎳', penalty_type_name: 'Pudel', amount: 0.2, evening_date: '2026-01-10', created_at: '2026-01-10T20:00:00'},
+            {id: 2, icon: '🎳', penalty_type_name: 'Gosse', amount: 0.1, evening_date: '2026-01-10', created_at: '2026-01-10T21:00:00'},
+        ])
+        await renderHome()
+        expect(await screen.findByText('+23,80 €')).toBeInTheDocument()
+        expect(screen.getByText('home.balance.credit')).toBeInTheDocument()
+        const latest = screen.getByRole('button', {name: /home\.recentPenalties/})
+        expect(latest.textContent).toMatch(/0,30\s€/)
+        fireEvent.click(latest)
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/treasury', search: {tab: 'accounts', member: 7}})
+    })
+
+    it('shows what I have collected tonight while an evening runs', async () => {
+        newDesign()
+        storeState.activeEveningId = 5
+        api.getEvening.mockResolvedValue({
+            id: 5, teams: [], games: [], drink_rounds: [],
+            players: [{id: 1, name: 'Rudi', nickname: null, regular_member_id: 7, team_id: null},
+                {id: 2, name: 'Bine', nickname: null, regular_member_id: 8, team_id: null}],
+            penalty_log: [{id: 1, player_id: 1, amount: 2, unit_amount: 0.5}, {id: 2, player_id: 2, amount: 9, unit_amount: null}],
+        })
+        await renderHome()
+        const row = await screen.findByRole('button', {name: /home\.myPenaltiesToday/})
+        expect(row.textContent).toMatch(/1,00\s€/)
+        expect(row.textContent).toContain('treasury.statement.penaltyCountOne')
+        expect(screen.queryByText('home.greeting')).not.toBeInTheDocument()
+        fireEvent.click(row)
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'penalties'}})
+    })
+
+    it('answers the next date with a two-way switch that cannot be cleared by accident', async () => {
+        newDesign()
+        api.listScheduledEvenings.mockResolvedValue([se({my_rsvp: 'absent'})])
+        api.setRsvp.mockResolvedValue({})
+        await renderHome()
+        const declined = await screen.findByRole('button', {name: 'home.rsvp.noState'})
+        expect(declined).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(declined)
+        expect(api.removeRsvp).not.toHaveBeenCalled()
+        expect(api.setRsvp).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole('button', {name: 'home.rsvp.yes'}))
+        await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'attending'))
+    })
+
+    it('opens a news item from its row and keeps the filters', async () => {
+        newDesign()
+        api.listAnnouncements.mockResolvedValue([{id: 4, title: 'Kegeltour', text: 'Mosel', created_at: '2026-01-10T10:00:00', updated_at: null}])
+        await renderHome()
+        fireEvent.click(await screen.findByRole('button', {name: /Kegeltour/}))
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/committee', search: {tab: 'announcements', item: 4}})
+        fireEvent.click(screen.getByRole('button', {name: 'nav.stickers'}))
+        expect(screen.getByText('home.newsEmpty')).toBeInTheDocument()
+    })
+
     it('opens on the running evening with its total and leads to the protocol', async () => {
         storeState.user = {...storeState.user, ui_design: 'new'}
         storeState.activeEveningId = 5

@@ -23,9 +23,10 @@ import {parseAmount} from '@/utils/parse.ts'
 import type {PenaltyLogEntry, PenaltyMode} from '@/types.ts'
 import {PinBadges} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
-import {gameBandColor, gameBandIndex} from '@/lib/protocolTimeline.ts'
+import {gameBandColor, gameBandIndex, protocolSections} from '@/lib/protocolTimeline.ts'
+import {ProtocolSections} from '@/components/evening/ProtocolSections.tsx'
 import {Field} from '@/components/ui/Field.tsx'
-import {Beer, ChevronDown, ListFilter, Plus, X, Zap} from 'lucide-react'
+import {Beer, ListFilter, Plus, X, Zap} from 'lucide-react'
 import {useUiDesign} from '@/lib/design'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
@@ -124,11 +125,10 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     })
     const [filterGame, setFilterGame] = useState<number | null>(null)
 
-    // New design: capture sheet, filters behind one button, folded loser penalties
+    // New design: capture sheet, filters behind one button, entries under their game
     const isNew = useUiDesign() === 'new'
     const [captureOpen, setCaptureOpen] = useState(false)
     const [filterOpen, setFilterOpen] = useState(false)
-    const [openLosers, setOpenLosers] = useState<number[]>([])
 
     // Edit sheet
     const [editEntry, setEditEntry] = useState<PenaltyLogEntry | null>(null)
@@ -428,9 +428,11 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             const isCapped = playerTotal != null && playerTotal > guestPenaltyCap!
             const isPendingEntry = entry.id < 0
             const band = isAbsence || isNew ? null : gameBandIndex(evening.games, entry.client_timestamp, entry.game_id)
+            const value = entryEuroValue(entry)
+            const times = entry.mode === 'count' && entry.amount > 1 ? ` ×${entry.amount}` : ''
             return (
                 <div key={`p-${entry.id}`} data-band={band ?? undefined}
-                     className={`kce-card p-3 mb-2 flex items-center gap-3 ${isAbsence ? 'opacity-70' : ''}`}
+                     className={`kce-card flex items-center gap-3 ${isNew ? 'py-2' : 'p-3 mb-2'} ${isAbsence ? 'opacity-70' : ''}`}
                      style={band != null ? {borderLeft: `4px solid ${gameBandColor(band)}`} : undefined}>
                     <span className="text-xl flex-shrink-0">{entry.icon}</span>
                     <div className="flex-1 min-w-0">
@@ -444,12 +446,18 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                             )}
                         </div>
                         <div className="text-xs text-muted truncate flex items-center gap-1">
-                            {entry.penalty_type_name}
-                            {entryGame && <span className="text-muted">· {entryGame.name}</span>}
+                            {entry.penalty_type_name}{isNew && times}
+                            {/* New design: the game is the heading above, the time moves down here */}
+                            {isNew ? <span>· {fTime(entry.client_timestamp)}</span>
+                                : entryGame && <span className="text-muted">· {entryGame.name}</span>}
                             {isCapped && <span className="text-accent-fg">· ≤ {fe(guestPenaltyCap!)}</span>}
                         </div>
                     </div>
-                    <div className="text-right flex-shrink-0">
+                    {isNew ? (
+                        <span className="flex-shrink-0 text-sm font-bold">
+                            {entry.mode === 'count' && value === 0 ? `×${entry.amount}` : fe(value)}
+                        </span>
+                    ) : <div className="text-right flex-shrink-0">
                         {entry.mode === 'euro'
                             ? <span className="text-sm font-bold text-danger-fg">{fe(entry.amount)}</span>
                             : <span className="text-sm font-bold text-danger-fg">
@@ -459,7 +467,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                           </span>
                         }
                         <div className="text-xs text-muted">{fTime(entry.client_timestamp)}</div>
-                    </div>
+                    </div>}
                     <CardActionMenu
                         title={`${entry.icon} ${entry.penalty_type_name} · ${entry.player_name}`}
                         label={`${t('action.more')}: ${entry.penalty_type_name} · ${entry.player_name}`}
@@ -523,13 +531,6 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             )}
         </>
     )
-
-    const loserGroups = new Map<number, PenaltyLogEntry[]>()
-    if (isNew) {
-        for (const l of log) {
-            if (l.game_id !== null) loserGroups.set(l.game_id, [...(loserGroups.get(l.game_id) ?? []), l])
-        }
-    }
 
     return (
         <div className={`page-scroll px-3 pt-3 ${isNew ? 'flex flex-col' : 'pb-24'}`}>
@@ -596,9 +597,14 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             </div>
 
             {/* Log */}
-            {timeline.length === 0
+            {(isNew ? log : timeline).length === 0
                 ? <Empty icon="⚠️" text={t('penalty.none')}/>
-                : timeline.map((event, _idx) => {
+                : isNew ? (
+                    <ProtocolSections sections={protocolSections(evening.games, log)}
+                                      headings={evening.games.some(g => g.started_at)}
+                                      foldOlder={!isFiltered}
+                                      renderEntry={renderEntry} euroValue={entryEuroValue}/>
+                ) : timeline.map((event, _idx) => {
                     if (event.kind === 'game_started') {
                         const band = gameBandIndex(evening.games, event.ts, event.game.id)
                         const bandColor = band != null ? gameBandColor(band) : 'var(--line)'
@@ -630,31 +636,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                             </div>
                         )
                     }
-                    const entry = event.entry
-                    const losers = entry.game_id !== null ? loserGroups.get(entry.game_id) : undefined
-                    if (!losers || losers.length < 2) return renderEntry(entry)
-                    // The group is shown once, where its newest entry would be
-                    if (losers[0].id !== entry.id) return null
-                    const gameId = entry.game_id!
-                    const open = openLosers.includes(gameId)
-                    return (
-                        <div key={`lg-${gameId}`} className="kce-card mb-2">
-                            <button type="button" aria-expanded={open}
-                                    className="flex min-h-14 w-full items-center gap-3 text-left"
-                                    onClick={() => setOpenLosers(ids => open ? ids.filter(i => i !== gameId) : [...ids, gameId])}>
-                                <span className="text-xl" aria-hidden="true">🏆</span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-sm font-bold">{losers.length} {t('protocol.loserPenalties')}</span>
-                                    <span className="block truncate text-xs text-muted">
-                                        {evening.games.find(g => g.id === gameId)?.name} · {fTime(entry.client_timestamp)}
-                                    </span>
-                                </span>
-                                <span className="text-sm font-bold text-danger-fg">{fe(losers.reduce((s, l) => s + entryEuroValue(l), 0))}</span>
-                                <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className={`text-muted ${open ? 'rotate-180' : ''}`}/>
-                            </button>
-                            {open && <div className="pl-8">{losers.map(renderEntry)}</div>}
-                        </div>
-                    )
+                    return renderEntry(event.entry)
                 })
             }
 

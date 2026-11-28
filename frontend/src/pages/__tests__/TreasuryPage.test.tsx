@@ -2399,38 +2399,118 @@ describe('TreasuryPage — bars next to the numbers', () => {
     })
 })
 
-describe('TreasuryPage — new design overview', () => {
+describe('TreasuryPage — new design', () => {
     const REQUEST = {id: 3, regular_member_id: 5, member_name: 'Hans', amount: 10, note: 'PayPal', status: 'pending', created_at: '2026-01-12T09:00:00', resolved_at: null}
+    const GUEST = {regular_member_id: 9, name: 'Gunda', nickname: null, balance: -2, payments_total: 0, penalty_total: 2}
+    const setTab = vi.fn()
 
-    async function open(design: 'new' | 'classic') {
+    async function open({design = 'new', tab = 'overview', admin = true} = {}) {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue([tab, setTab] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ...ADMIN_USER, ui_design: design }, regularMembers: REGULAR_MEMBERS,
+            user: { ...(admin ? ADMIN_USER : MEMBER_USER), ui_design: design }, regularMembers: REGULAR_MEMBERS,
         }))
         await setupWithData()
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getPaymentRequests).mockResolvedValue([REQUEST] as any)
+        vi.mocked(api.getGuestBalances).mockResolvedValue([GUEST] as any)
+        vi.mocked(api.getPaymentRequests).mockResolvedValue((admin ? [REQUEST] : []) as any)
         vi.mocked(api.confirmPaymentRequest).mockResolvedValue({} as any)
-        await renderTreasuryPage()
-        await waitFor(() => expect(screen.getByTestId('cash-flow-bar')).toBeInTheDocument())
+        vi.mocked(api.remindDebtors).mockResolvedValue({} as any)
+        const view = await renderTreasuryPage()
+        if (tab === 'overview') await waitFor(() => expect(screen.getByText('Gunda')).toBeInTheDocument())
+        return view
     }
 
-    it('puts waiting payments first and lets the treasurer confirm them there', async () => {
-        await open('new')
-        const confirm = await screen.findByRole('button', { name: 'paymentRequest.confirm' })
+    const debtorRow = () => screen.getByText('Hansi').closest('button')
+
+    it('puts waiting payments above the till and lets the treasurer confirm them there', async () => {
+        await open()
+        const confirm = await screen.findByRole('button', { name: 'paymentRequest.confirmPayment' })
+        expect(confirm.compareDocumentPosition(screen.getByTestId('cash-flow-bar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         const { api } = await import('@/api/client.ts')
         fireEvent.click(confirm)
         await waitFor(() => expect(api.confirmPaymentRequest).toHaveBeenCalledWith(3))
     })
 
-    it('keeps them on the accounts tab in the classic design', async () => {
-        await open('classic')
+    it('shows the flow as ledger lines below the cash figure', async () => {
+        await open()
+        expect(screen.getByTestId('glance-amount-expenses').textContent).toContain('−')
+        expect(screen.getByTestId('glance-amount-outstanding')).toBeInTheDocument()
+        expect(screen.getByTestId('glance-amount-projected')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'treasury.bar.flowAria' }))
+        expect(setTab).toHaveBeenCalledWith('analysis')
+        fireEvent.click(screen.getByRole('button', { name: 'report.export' }))
+        expect(screen.getByTestId('sheet')).toBeInTheDocument()
+    })
+
+    it('lets the treasurer settle by tapping a debtor, and remind all of them', async () => {
+        await open()
+        fireEvent.click(debtorRow()!)
+        expect(screen.getByTestId('sheet')).toBeInTheDocument()
         const { api } = await import('@/api/client.ts')
+        fireEvent.click(screen.getByRole('button', { name: 'treasury.remindDebtors' }))
+        await waitFor(() => expect(api.remindDebtors).toHaveBeenCalled())
+    })
+
+    it('offers settling and transferring a guest in the row menu', async () => {
+        await open()
+        fireEvent.click(screen.getByLabelText('action.more: Gunda'))
+        expect(await screen.findByText('treasury.payment.settle', {selector: ':not(.sr-only)'})).toBeInTheDocument()
+        fireEvent.click(screen.getByText('treasury.transfer.button'))
+        await waitFor(() => expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.transfer'))
+    })
+
+    it('only lets members read', async () => {
+        await open({admin: false})
+        expect(debtorRow()).toBeNull()
+        expect(screen.queryByRole('button', { name: 'report.export' })).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('action.more: Gunda')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'treasury.remindDebtors' })).not.toBeInTheDocument()
+    })
+
+    it('unfolds share, trend and history below my account', async () => {
+        await open()
+        expect(screen.queryByTestId('my-history')).not.toBeInTheDocument()
+        const mine = screen.getByRole('button', { name: /treasury\.my\.title/ })
+        fireEvent.click(mine)
+        expect(mine).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByTestId('my-history')).toBeInTheDocument()
+        fireEvent.click(mine)
+        expect(screen.queryByTestId('my-history')).not.toBeInTheDocument()
+    })
+
+    it('has four tabs, with the evaluations behind "more"', async () => {
+        await open()
+        expect(screen.queryByText('treasury.tab.analysis')).not.toBeInTheDocument()
+        expect(screen.queryByText('treasury.tab.audit')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'treasury.tab.more' }))
+        expect(setTab).toHaveBeenCalledWith('analysis')
+    })
+
+    it('switches between the evaluations inside "more"', async () => {
+        await open({tab: 'charts'})
+        expect(screen.getByRole('button', { name: 'treasury.tab.more' })).toHaveAttribute('aria-current', 'page')
+        const group = within(screen.getByRole('group', { name: 'treasury.tab.more' }))
+        expect(group.getByRole('button', { name: 'treasury.tab.charts' })).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(group.getByRole('button', { name: 'treasury.tab.audit' }))
+        expect(setTab).toHaveBeenCalledWith('audit')
+    })
+
+    it('keeps tabs, header and request placement in the classic design', async () => {
+        vi.clearAllMocks()
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['overview', setTab] as any)
+        await setupAsAdmin()
+        await setupWithData()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getPaymentRequests).mockResolvedValue([REQUEST] as any)
+        await renderTreasuryPage()
         await waitFor(() => expect(api.getPaymentRequests).toHaveBeenCalled())
+        expect(screen.getByText('treasury.tab.audit')).toBeInTheDocument()
+        expect(screen.queryByText('treasury.tab.more')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'paymentRequest.confirm' })).not.toBeInTheDocument()
     })
 })

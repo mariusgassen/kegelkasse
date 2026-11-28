@@ -62,6 +62,12 @@ export function hasManualPenalties(evening: Evening): boolean {
     return evening.penalty_log.some(l => l.game_id === null)
 }
 
+function startedGames(games: Game[]): Game[] {
+    return games
+        .filter(g => g.started_at)
+        .sort((a, b) => new Date(a.started_at!).getTime() - new Date(b.started_at!).getTime())
+}
+
 // Spelled out (not built from a template) so the token test can see every var() this file uses.
 const GAME_BANDS = ['var(--team-0)', 'var(--team-1)', 'var(--team-2)', 'var(--team-3)', 'var(--team-4)', 'var(--team-5)']
 
@@ -81,9 +87,7 @@ export function gameBandColor(index: number): string {
  * penalty booked between games.
  */
 export function gameBandIndex(games: Game[], ts: number, gameId: number | null): number | null {
-    const started = games
-        .filter(g => g.started_at)
-        .sort((a, b) => new Date(a.started_at!).getTime() - new Date(b.started_at!).getTime())
+    const started = startedGames(games)
     if (gameId != null) {
         const i = started.findIndex(g => g.id === gameId)
         return i >= 0 ? i : null
@@ -96,4 +100,36 @@ export function gameBandIndex(games: Game[], ts: number, gameId: number | null):
         if (ts >= from && ts <= to) return i
     }
     return null
+}
+
+export interface ProtocolSection {
+    /** Derived from the oldest entry, so it stays the same while newer ones are booked. */
+    key: string
+    kind: 'game' | 'between' | 'absence'
+    game: Game | null
+    /** Newest first. */
+    entries: PenaltyLogEntry[]
+}
+
+/**
+ * The new design's protocol: the entries, newest first, in runs that share a heading — the game they
+ * happened in (see `gameBandIndex`), "between games", or the absence penalties.
+ */
+export function protocolSections(games: Game[], log: PenaltyLogEntry[]): ProtocolSection[] {
+    const started = startedGames(games)
+    const gameOf = (entry: PenaltyLogEntry): Game | null => {
+        if (entry.game_id != null) return games.find(g => g.id === entry.game_id) ?? null
+        const index = gameBandIndex(games, entry.client_timestamp, null)
+        return index == null ? null : started[index]
+    }
+    const sections: Array<Omit<ProtocolSection, 'key'>> = []
+    for (const entry of [...log].sort((a, b) => b.client_timestamp - a.client_timestamp)) {
+        const absence = entry.player_id === null && entry.penalty_type_name === 'Abwesenheit'
+        const game = absence ? null : gameOf(entry)
+        const kind = absence ? 'absence' : game ? 'game' : 'between'
+        const open = sections[sections.length - 1]
+        if (open && open.kind === kind && open.game?.id === game?.id) open.entries.push(entry)
+        else sections.push({kind, game, entries: [entry]})
+    }
+    return sections.map(s => ({...s, key: `${s.kind}-${s.game?.id ?? ''}-${s.entries[s.entries.length - 1].id}`}))
 }

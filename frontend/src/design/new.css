@@ -163,6 +163,11 @@ html[data-design="new"] {
         }
     }
 
+    /* A segment that sits on the page itself needs a track of its own */
+    .kce-segment.kce-segment-raised {
+        background: var(--surface);
+    }
+
     /* ── Quick entry: the game cockpit in one flat band ────────────────────── */
     .kce-cockpit {
         margin-top: 0;

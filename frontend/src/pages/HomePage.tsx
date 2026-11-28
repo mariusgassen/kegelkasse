@@ -14,13 +14,14 @@ import {api} from '@/api/client.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {useUiDesign} from '@/lib/design'
-import {LiveEveningHero} from '@/components/home/LiveEveningHero.tsx'
 import {router} from '@/router'
-import {toastError} from '@/utils/error.ts'
 import {SkeletonCard} from '@/components/ui/Skeleton'
 import {CountUp} from '@/components/ui/CountUp'
 import {InlineMarkdown} from '@/components/ui/Markdown'
-import type {RsvpStatus, ScheduledEvening} from '@/types.ts'
+import {useRsvp} from '@/hooks/useRsvp.ts'
+import {HomeNew} from '@/components/home/HomeNew.tsx'
+import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from '@/components/home/community.ts'
+import type {ScheduledEvening} from '@/types.ts'
 import {
     nextAppointment,
     recentCommunity,
@@ -103,20 +104,7 @@ function NextAppointment({se, locale, onChanged}: {
     onChanged: () => void
 }) {
     const t = useT()
-    const [busy, setBusy] = useState(false)
-
-    async function setStatus(status: RsvpStatus) {
-        setBusy(true)
-        try {
-            if (se.my_rsvp === status) await api.removeRsvp(se.id)
-            else await api.setRsvp(se.id, status)
-            onChanged()
-        } catch (e) {
-            toastError(e)
-        } finally {
-            setBusy(false)
-        }
-    }
+    const {busy, setStatus} = useRsvp(se, onChanged)
 
     const attending = se.my_rsvp === 'attending'
     const absent = se.my_rsvp === 'absent'
@@ -163,34 +151,13 @@ function NextAppointment({se, locale, onChanged}: {
     )
 }
 
-type TKey = Parameters<ReturnType<typeof useT>>[0]
-const NEWS_FILTERS: {id: CommunityKind | undefined; label: TKey}[] = [
-    {id: undefined, label: 'home.filter.all'},
-    {id: 'announcement', label: 'committee.tab.announcements'},
-    {id: 'trip', label: 'committee.tab.trips'},
-    {id: 'sticker', label: 'nav.stickers'},
-    {id: 'document', label: 'nav.documents'},
-]
-
 // ── Community news row ─────────────────────────────────────────────────────────
-const COMMUNITY_ICON: Record<CommunityKind, string> = {announcement: '📣', trip: '🚌', sticker: '📍', document: '📄'}
 function CommunityRow({item, locale}: {item: CommunityItem; locale: string}) {
     const icon = COMMUNITY_ICON[item.kind]
     const dateLabel = formatNewsDate(item.date, locale)
     const hasActivity = item.reactionCount > 0 || item.commentCount > 0
-    function open() {
-        const nav = item.kind === 'sticker'
-            ? router.navigate({to: '/stickers', search: {tab: 'feed', item: item.id}})
-            : item.kind === 'document'
-                ? router.navigate({to: '/documents', search: {item: item.id}})
-                : router.navigate({
-                    to: '/committee',
-                    search: {tab: item.kind === 'trip' ? 'trips' : 'announcements', item: item.id},
-                })
-        nav.catch(() => {})
-    }
     return (
-        <button onClick={open}
+        <button onClick={() => openCommunityItem(item)}
                 className="w-full flex items-center gap-2 py-1.5 text-left active:opacity-70">
             <span className="text-base flex-shrink-0">{icon}</span>
             <div className="flex-1 min-w-0">
@@ -322,19 +289,31 @@ export function HomePage() {
         qc.invalidateQueries({queryKey: ['schedule']})
     }
 
+    const greeting = displayName ? t('home.greeting').replace('{name}', displayName) : t('home.greetingNoName')
+
+    if (isNewDesign) {
+        return (
+            <HomeNew greeting={greeting} locale={locale} activeEveningId={activeEveningId} memberId={rmid}
+                     balance={myBalance?.balance} lastPenalties={penaltyEvenings[0]}
+                     seasonAverage={throwTracking && throwStats && throwStats.throw_count > 0 ? throwStats.avg_pins : null}
+                     appointment={upcoming} appointmentLoading={schedLoading} onRsvpChanged={refreshSchedule}
+                     hasNews={hasNews} news={news} newsFilter={newsFilter} onNewsFilter={setNewsFilter}
+                     formatDate={fDateTime}/>
+        )
+    }
+
     return (
         <div className="page-scroll px-3 py-3 pb-24 space-y-3">
             {/* Greeting */}
             <div className="pt-1">
                 <h1 className="font-display font-bold text-xl text-ink">
-                    <span>{displayName ? t('home.greeting').replace('{name}', displayName) : t('home.greetingNoName')}</span> <span aria-hidden="true">👋</span>
+                    <span>{greeting}</span> <span aria-hidden="true">👋</span>
                 </h1>
                 <p className="text-xs text-muted mt-0.5">{t('home.subtitle')}</p>
             </div>
 
             {/* Active evening callout */}
-            {activeEveningId && isNewDesign && <LiveEveningHero eveningId={activeEveningId}/>}
-            {activeEveningId && !isNewDesign && (
+            {activeEveningId && (
                 <button
                     onClick={() => router.navigate({to: '/evening', search: {tab: 'manage'}}).catch(() => {})}
                     className="w-full kce-card p-3 flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
@@ -390,12 +369,7 @@ export function HomePage() {
             {/* Community news */}
             {hasNews && (
                 <Section icon="📣" title={t('home.community')} action={t('home.allNews')}
-                         onAction={() => (newsFilter === 'sticker'
-                             ? router.navigate({to: '/stickers', search: {tab: 'feed'}})
-                             : newsFilter === 'document'
-                                 ? router.navigate({to: '/documents'})
-                                 : router.navigate({to: '/committee', search: {tab: newsFilter === 'trip' ? 'trips' : 'announcements'}})
-                         ).catch(() => {})}>
+                         onAction={() => openAllNews(newsFilter)}>
                     <div className="flex flex-wrap gap-1.5 mb-1" role="group" aria-label={t('home.community')}>
                         {NEWS_FILTERS.map(f => (
                             <button key={f.id ?? 'all'} type="button" aria-pressed={newsFilter === f.id}
