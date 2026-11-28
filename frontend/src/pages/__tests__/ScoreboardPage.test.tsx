@@ -183,7 +183,8 @@ describe('ScoreboardPage', () => {
 
     it('subscribes to the public SSE stream and refetches on a nudge', async () => {
         await renderPage(payload(evening()))
-        expect(instances).toHaveLength(1)
+        // The stream is opened by an effect, which may still be pending when the board appears
+        await waitFor(() => expect(instances).toHaveLength(1))
         expect(instances[0].url).toBe('/api/v1/scoreboard/tok/events')
 
         vi.mocked(api.getScoreboard).mockClear()
