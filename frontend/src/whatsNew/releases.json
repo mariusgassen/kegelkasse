@@ -1,6 +1,35 @@
 {
   "releases": [
     {
+      "version": "1.83.1",
+      "date": "2026-11-28",
+      "sections": [
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "ee42381",
+              "pr": 694,
+              "sha": "ee42381",
+              "text": {
+                "en": "Offline erfasste Strafen lassen sich wieder richtig löschen",
+                "de": "Offline erfasste Strafen lassen sich wieder richtig löschen"
+              }
+            },
+            {
+              "key": "5bc4bab",
+              "pr": 693,
+              "sha": "5bc4bab",
+              "text": {
+                "en": "Spiel lässt sich in der Tablet-Schnellerfassung wieder beenden",
+                "de": "Ein Spiel lässt sich in der Tablet-Schnellerfassung wieder beenden"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.83.0",
       "date": "2026-11-27",
       "sections": [
