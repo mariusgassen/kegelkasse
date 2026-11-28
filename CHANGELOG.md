@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.83.1](https://github.com/mariusgassen/kegelkasse/compare/v1.83.0...v1.83.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* Offline erfasste Strafen lassen sich wieder richtig löschen ([#694](https://github.com/mariusgassen/kegelkasse/issues/694)) ([ee42381](https://github.com/mariusgassen/kegelkasse/commit/ee42381f58c95cf1ce54a734c0f77a71ec4cef23))
+* Spiel lässt sich in der Tablet-Schnellerfassung wieder beenden ([#693](https://github.com/mariusgassen/kegelkasse/issues/693)) ([5bc4bab](https://github.com/mariusgassen/kegelkasse/commit/5bc4babdad5eed67d0d866e12a6bf39bb914145d))
+
 ## [1.83.0](https://github.com/mariusgassen/kegelkasse/compare/v1.82.1...v1.83.0) (2026-11-27)
 
 
