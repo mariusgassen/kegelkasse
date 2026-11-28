@@ -412,6 +412,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
         timeline.sort((a, b) => b.ts - a.ts)
     }
 
+    const sections = isNew ? protocolSections(evening.games, log, {emptyGames: !isFiltered}) : []
     const drinkRounds = [...evening.drink_rounds].reverse()
     const editPenaltyType = penaltyTypes.find(pt => pt.id === editType)
 
@@ -446,7 +447,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                             )}
                         </div>
                         <div className="text-xs text-muted truncate flex items-center gap-1">
-                            {entry.penalty_type_name}{isNew && times}
+                            {entry.penalty_type_name}{isNew && value > 0 && times}
                             {/* New design: the game is the heading above, the time moves down here */}
                             {isNew ? <span>· {fTime(entry.client_timestamp)}</span>
                                 : entryGame && <span className="text-muted">· {entryGame.name}</span>}
@@ -597,10 +598,10 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             </div>
 
             {/* Log */}
-            {(isNew ? log : timeline).length === 0
+            {(isNew ? sections : timeline).length === 0
                 ? <Empty icon="⚠️" text={t('penalty.none')}/>
                 : isNew ? (
-                    <ProtocolSections sections={protocolSections(evening.games, log)}
+                    <ProtocolSections sections={sections}
                                       headings={evening.games.some(g => g.started_at)}
                                       foldOlder={!isFiltered}
                                       renderEntry={renderEntry} euroValue={entryEuroValue}/>

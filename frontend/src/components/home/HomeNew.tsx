@@ -1,13 +1,13 @@
-import {useQuery} from '@tanstack/react-query'
 import {Check} from 'lucide-react'
 import {useT} from '@/i18n'
-import {api} from '@/api/client.ts'
 import {router} from '@/router'
 import {useRsvp} from '@/hooks/useRsvp.ts'
+import {useEveningSnapshot} from '@/hooks/useEvening.ts'
+import {useAppStore} from '@/store/app.ts'
+import {entryValue} from '@/components/capture/captureView.ts'
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {InlineMarkdown} from '@/components/ui/Markdown'
 import {SkeletonCard} from '@/components/ui/Skeleton'
-import {penaltyEuro} from '@/lib/liveEvening.ts'
 import {
     balanceState, formatNewsDate, type CommunityItem, type CommunityKind, type PenaltyEveningSummary,
 } from '@/lib/dashboard.ts'
@@ -74,15 +74,13 @@ export function HomeNew({
     appointment, appointmentLoading, onRsvpChanged, hasNews, news, newsFilter, onNewsFilter, formatDate,
 }: HomeNewProps) {
     const t = useT()
-    // Same cache entry as the hero and the evening pages
-    const {data: evening} = useQuery({
-        queryKey: ['evening', activeEveningId],
-        queryFn: () => api.getEvening(activeEveningId as number),
-        enabled: !!activeEveningId && activeEveningId > 0 && memberId != null,
-        staleTime: 15000,
-    })
+    const evening = useEveningSnapshot(activeEveningId)
+    const guestPenaltyCap = useAppStore(s => s.guestPenaltyCap)
+    const isGuest = useAppStore(s => !!s.regularMembers.find(m => m.id === memberId)?.is_guest)
     const myPlayers = new Set((evening?.players ?? []).filter(p => p.regular_member_id === memberId).map(p => p.id))
     const today = (evening?.penalty_log ?? []).filter(l => l.player_id != null && myPlayers.has(l.player_id))
+    const todaySum = today.reduce((sum, l) => sum + entryValue(l), 0)
+    const todayDue = isGuest && guestPenaltyCap != null ? Math.min(todaySum, guestPenaltyCap) : todaySum
     const countText = (n: number) => n === 1
         ? t('treasury.statement.penaltyCountOne') : t('treasury.statement.penaltyCount').replace('{n}', String(n))
     const toAccount = () => {
@@ -109,7 +107,7 @@ export function HomeNew({
             )}
             {myPlayers.size > 0 ? (
                 <LedgerRow title={t('home.myPenaltiesToday')} subtitle={countText(today.length)}
-                           value={money(today.reduce((s, l) => s + penaltyEuro(l.unit_amount, l.amount), 0))}
+                           value={money(todayDue)}
                            onClick={() => { router.navigate({to: '/evening', search: {tab: 'penalties'}}).catch(() => {}) }}/>
             ) : memberId != null && lastPenalties && (
                 <LedgerRow title={t('home.recentPenalties')} onClick={toAccount}

@@ -179,9 +179,25 @@ describe('protocolSections', () => {
         expect(shape(protocolSections(GAMES, log))).toEqual([['absence', null, [2]], ['game', 2, [1]]])
     })
 
-    it('keeps the key of a section while newer entries arrive', () => {
-        const first = penalty(1, {client_timestamp: 35_000})
+    it('keeps the key of a section while entries arrive and ids change on sync', () => {
+        const first = penalty(-1, {client_timestamp: 35_000})
         const before = protocolSections(GAMES, [first])[0].key
-        expect(protocolSections(GAMES, [first, penalty(2, {client_timestamp: 37_000})])[0].key).toBe(before)
+        const after = protocolSections(GAMES, [penalty(7, {client_timestamp: 35_000}), penalty(8, {client_timestamp: 37_000})])
+        expect(after[0].key).toBe(before)
+    })
+
+    it('tells runs of the same kind apart', () => {
+        const log = [penalty(1, {client_timestamp: 5_000}), penalty(2, {client_timestamp: 15_000}),
+            penalty(3, {client_timestamp: 25_000})]
+        const keys = protocolSections(GAMES, log).map(s => s.key)
+        expect(new Set(keys).size).toBe(keys.length)
+    })
+
+    it('heads started games without entries too, in their place, when asked to', () => {
+        const log = [penalty(1, {client_timestamp: 25_000}), penalty(2, {client_timestamp: 5_000})]
+        expect(shape(protocolSections(GAMES, log))).toEqual([['between', null, [1, 2]]])
+        const apart = [penalty(1, {client_timestamp: 25_000}), penalty(2, {client_timestamp: 5_000, game_id: 9})]
+        expect(shape(protocolSections([...GAMES, game(9, {started_at: at(1), finished_at: at(6)})], apart, {emptyGames: true})))
+            .toEqual([['game', 2, []], ['between', null, [1]], ['game', 1, []], ['game', 9, [2]]])
     })
 })

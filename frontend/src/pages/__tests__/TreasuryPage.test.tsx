@@ -2482,6 +2482,24 @@ describe('TreasuryPage — new design', () => {
         expect(screen.queryByTestId('my-history')).not.toBeInTheDocument()
     })
 
+    it('never shows another account inside my history', async () => {
+        const view = await open()
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        const { TreasuryPage } = await import('../TreasuryPage')
+        const show = (tab: string) => {
+            vi.mocked(useHashTab).mockReturnValue([tab, setTab] as any)
+            view.rerender(<TreasuryPage />)
+        }
+        fireEvent.click(screen.getByRole('button', { name: /treasury\.my\.title/ }))
+        const history = () => within(screen.getByTestId('my-history')).getByRole('button', { name: /treasury\.my\.history/ })
+        fireEvent.click(history())
+        expect(history()).toHaveAttribute('aria-expanded', 'true')
+        show('accounts')
+        fireEvent.click(screen.getByText('Hansi'))
+        show('overview')
+        expect(history()).toHaveAttribute('aria-expanded', 'false')
+    })
+
     it('has four tabs, with the evaluations behind "more"', async () => {
         await open()
         expect(screen.queryByText('treasury.tab.analysis')).not.toBeInTheDocument()

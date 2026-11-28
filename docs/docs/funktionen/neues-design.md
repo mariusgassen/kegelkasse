@@ -81,7 +81,8 @@ dann trinken **alle** mit — tippe nur an, wer nicht dabei ist, und buche die R
 
 - Oben stehen Summe und Anzahl; die Filter nach Person und Spiel sitzen hinter **Filtern**
 - Die Einträge stehen unter der Überschrift ihres Spiels — bei einem laufenden mit der Laufzeit, bei
-  einem beendeten mit dem Gewinner. Strafen ohne Spiel stehen unter **Ohne Spiel**
+  einem beendeten mit dem Gewinner. Auch ein Spiel ohne Strafen bekommt seine Überschrift. Strafen
+  ohne Spiel stehen unter **Ohne Spiel**
 - Je Abschnitt siehst du die vier neuesten Einträge; ältere klappst du mit **… weitere bis …** auf.
   Beim Filtern ist immer alles zu sehen
 - Die **Verliererstrafen** eines Spiels sind eine Zeile, die sich aufklappen lässt

@@ -103,7 +103,7 @@ export function gameBandIndex(games: Game[], ts: number, gameId: number | null):
 }
 
 export interface ProtocolSection {
-    /** Derived from the oldest entry, so it stays the same while newer ones are booked. */
+    /** Counted from the oldest run, so it survives new bookings and ids changing on sync. */
     key: string
     kind: 'game' | 'between' | 'absence'
     game: Game | null
@@ -115,7 +115,12 @@ export interface ProtocolSection {
  * The new design's protocol: the entries, newest first, in runs that share a heading — the game they
  * happened in (see `gameBandIndex`), "between games", or the absence penalties.
  */
-export function protocolSections(games: Game[], log: PenaltyLogEntry[]): ProtocolSection[] {
+export function protocolSections(
+    games: Game[], log: PenaltyLogEntry[], {emptyGames = false}: {
+        /** Also head the started games nobody was charged in (off while filtering). */
+        emptyGames?: boolean
+    } = {},
+): ProtocolSection[] {
     const started = startedGames(games)
     const gameOf = (entry: PenaltyLogEntry): Game | null => {
         if (entry.game_id != null) return games.find(g => g.id === entry.game_id) ?? null
@@ -131,5 +136,20 @@ export function protocolSections(games: Game[], log: PenaltyLogEntry[]): Protoco
         if (open && open.kind === kind && open.game?.id === game?.id) open.entries.push(entry)
         else sections.push({kind, game, entries: [entry]})
     }
-    return sections.map(s => ({...s, key: `${s.kind}-${s.game?.id ?? ''}-${s.entries[s.entries.length - 1].id}`}))
+    if (emptyGames) {
+        const endOf = (g: Game) => g.finished_at ? new Date(g.finished_at).getTime() : Infinity
+        const timeOf = (s: Omit<ProtocolSection, 'key'>) => s.entries[0]?.client_timestamp ?? endOf(s.game!)
+        for (const game of started.filter(g => !sections.some(s => s.game?.id === g.id))) {
+            const older = sections.findIndex(s => timeOf(s) < endOf(game))
+            sections.splice(older < 0 ? sections.length : older, 0, {kind: 'game', game, entries: []})
+        }
+    }
+    const runs = new Map<string, number>()
+    const keyed = [...sections].reverse().map(section => {
+        const base = `${section.kind}-${section.game?.id ?? ''}`
+        const run = runs.get(base) ?? 0
+        runs.set(base, run + 1)
+        return {...section, key: `${base}-${run}`}
+    })
+    return keyed.reverse()
 }

@@ -14,6 +14,11 @@ vi.mock('@/router', () => ({
 
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 
+const queued = vi.fn((): Promise<unknown[]> => Promise.resolve([]))
+vi.mock('@/offlineQueue.ts', () => ({
+    offlineQueue: {getAll: () => queued()}, SYNC_FLUSHED_EVENT: 'kegelkasse:sync-flushed',
+}))
+
 const storeState = {
     user: {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} as any,
     activeEveningId: null as number | null,
@@ -68,6 +73,7 @@ async function renderHome() {
 beforeEach(() => {
     vi.clearAllMocks()
     throwTrackingMock.mockReturnValue(true)
+    queued.mockResolvedValue([])
     storeState.activeEveningId = null
     storeState.user = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} as any
     api.listScheduledEvenings.mockResolvedValue([])
@@ -314,6 +320,24 @@ describe('HomePage — new design', () => {
         expect(screen.queryByText('home.greeting')).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'penalties'}})
+    })
+
+    // Booked at the lane without a connection: the page must agree with the protocol
+    it('counts penalties that still wait to be synced', async () => {
+        newDesign()
+        storeState.activeEveningId = 5
+        api.getEvening.mockResolvedValue({
+            id: 5, teams: [], games: [], drink_rounds: [], penalty_log: [],
+            players: [{id: 1, name: 'Rudi', nickname: null, regular_member_id: 7, team_id: null}],
+        })
+        queued.mockResolvedValue([{
+            id: 4, method: 'POST', path: '/evening/5/penalties', timestamp: 0,
+            body: {player_ids: [1], penalty_type_name: 'Pudel', icon: '🐩', amount: 2, mode: 'count', unit_amount: 0.5, client_timestamp: 1},
+        }])
+        await renderHome()
+        await waitFor(() => expect(screen.getByRole('button', {name: /home\.myPenaltiesToday/}).textContent).toMatch(/1,00\s€/))
+        expect(screen.getByTestId('live-hero').textContent).toMatch(/1,00\s€/)
+        expect(screen.getByRole('heading', {level: 1}).textContent).toContain('home.eveningLive.title')
     })
 
     it('answers the next date with a two-way switch that cannot be cleared by accident', async () => {

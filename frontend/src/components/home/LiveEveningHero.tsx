@@ -1,10 +1,9 @@
-import {useQuery} from '@tanstack/react-query'
-import {api} from '@/api/client.ts'
 import {useT} from '@/i18n'
 import {router} from '@/router'
 import {Button} from '@/components/ui/Button.tsx'
 import {currentGameState, eveningTotals} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
+import {useEveningSnapshot} from '@/hooks/useEvening.ts'
 
 const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
 
@@ -12,13 +11,7 @@ const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', 
 export function LiveEveningHero({eveningId}: { eveningId: number }) {
     const t = useT()
     const throwTracking = useThrowTracking()
-    // Same cache entry as the evening pages, which keep it live; an offline-created evening has none
-    const {data: evening} = useQuery({
-        queryKey: ['evening', eveningId],
-        queryFn: () => api.getEvening(eveningId),
-        enabled: eveningId > 0,
-        staleTime: 15000,
-    })
+    const evening = useEveningSnapshot(eveningId)
     const {game, activePlayer} = currentGameState(evening ?? null)
     const facts = evening ? [
         `${evening.players.length} ${t('capture.people')}`,
@@ -29,10 +22,10 @@ export function LiveEveningHero({eveningId}: { eveningId: number }) {
 
     return (
         <section className="border-b border-line pb-4" data-testid="live-hero">
-            <p className="flex items-center gap-2 text-sm font-bold text-positive-fg">
+            <h1 className="flex items-center gap-2 text-sm font-bold text-positive-fg">
                 <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true"/>
                 {t('home.eveningLive.title')}
-            </p>
+            </h1>
             {evening && <p className="mt-1 font-display text-4xl font-bold">{money(eveningTotals(evening).penaltyEuro)}</p>}
             <p className="mt-1 mb-3 text-sm text-muted">{facts}</p>
             <Button variant="primary" block className="!min-h-12"

@@ -9,8 +9,9 @@ export function LedgerHeading({title, action, onAction, aside}: {
     /** Plain text on the right, e.g. a count or a sum. */
     aside?: ReactNode
 }) {
+    // With a link, leave room for the area that answers a tap around it
     return (
-        <div className="mt-5 mb-1 flex items-center justify-between gap-3">
+        <div className={`mt-5 flex items-center justify-between gap-3 ${action ? 'mb-3' : 'mb-1'}`}>
             <h2 className="text-sm font-bold text-muted">{title}</h2>
             {aside && <span className="text-sm text-muted">{aside}</span>}
             {action && (

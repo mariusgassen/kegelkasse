@@ -1720,6 +1720,20 @@ describe('ProtocolPage — new design', () => {
         expect(screen.getByRole('button', { name: /protocol\.loserPenalties/ }).textContent).toContain('protocol.each')
     })
 
+    it('still heads a game nobody was charged in, but not while filtering', async () => {
+        await open({ games: [running], penalty_log: [] })
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Hausnummer')
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.filter' }))
+        fireEvent.click(within(screen.getByTestId('sheet')).getByRole('button', { name: 'Hansi' }))
+        expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+        expect(screen.getByText('penalty.none')).toBeInTheDocument()
+    })
+
+    it('names the count once for an entry without a price', async () => {
+        await open({ penalty_log: [{ ...PENALTY_LOG[0], mode: 'count', amount: 3, unit_amount: null, penalty_type_name: 'Unbekannt' }] })
+        expect(screen.getAllByText(/×3/)).toHaveLength(1)
+    })
+
     it('folds older entries and unfolds them again on request', async () => {
         await open({ games: [running], penalty_log: during(8) })
         expect(screen.getByText('Kegler 3')).toBeInTheDocument()

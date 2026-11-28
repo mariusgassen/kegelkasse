@@ -788,7 +788,8 @@ export function TreasuryPage() {
                 <ExpandableCard bare
                                 headerClassName="text-xs font-bold text-muted py-1"
                                 title={t('treasury.my.history')}
-                                open={showMyHistory}
+                                // The statement is the expanded member's: another account opened since closes mine
+                                open={showMyHistory && expandedMember === myRegularMemberId}
                                 onToggle={open => {
                                     setShowMyHistory(open)
                                     setExpandedMember(open ? myRegularMemberId ?? null : null)
