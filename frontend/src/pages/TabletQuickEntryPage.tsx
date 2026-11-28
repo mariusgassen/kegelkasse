@@ -81,9 +81,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
     const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
     const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
-    // What is being saved right now, for the spinner on its button. Nothing waits for it
-    const [savingPenaltyIds, setSavingPenaltyIds] = useState<number[]>([])
-    const [savingDrinks, setSavingDrinks] = useState<Array<'beer' | 'shots'>>([])
     const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
     const [deletingKey, setDeletingKey] = useState<string | null>(null)
 
@@ -587,9 +584,14 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
-    /** A booking that failed hands its players back, unless others have been chosen meanwhile. */
-    function restoreSelection(bookedIds: number[]) {
-        setSelectedPlayerIds(current => current.length ? current : bookedIds)
+    /**
+     * A booking that failed is named, with its players. It is not selected again: it can fail long
+     * after it was tapped, and would then ride along with whoever is being booked by that time.
+     */
+    function reportNotBooked(what: string, bookedIds: number[], e: unknown) {
+        // Signing in again and queued requests have messages of their own
+        const own = !(e instanceof Error) || ['UnauthorizedError', 'OfflineQueuedError'].includes(e.name)
+        toastError(own ? e : new Error(`${t('capture.lost')}: ${what} – ${playerNamesLabel(bookedIds)} (${(e as Error).message})`))
     }
 
     async function logPenalty(pt: PenaltyType) {
@@ -598,7 +600,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         // Released as the booking leaves, not when it arrives: whoever is tapped next starts a new
         // selection, however slow the network is
         setSelectedPlayerIds([])
-        setSavingPenaltyIds(ids => [...ids, pt.id])
         try {
             await api.addPenalty(eveningId, {
                 player_ids: bookedIds,
@@ -625,10 +626,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             if (flashingPenaltyTimer.current) clearTimeout(flashingPenaltyTimer.current)
             flashingPenaltyTimer.current = setTimeout(() => setFlashingPenaltyId(null), 800)
         } catch (e: unknown) {
-            toastError(e)
-            restoreSelection(bookedIds)
-        } finally {
-            setSavingPenaltyIds(ids => ids.filter(id => id !== pt.id))
+            reportNotBooked(pt.name, bookedIds, e)
         }
     }
 
@@ -637,7 +635,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         if (selectedPlayerIds.length === 0) return
         const bookedIds = [...selectedPlayerIds]
         setSelectedPlayerIds([])
-        setSavingDrinks(list => [...list, type])
         try {
             await api.addDrinkRound(eveningId, {
                 drink_type: type,
@@ -659,10 +656,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             if (flashingDrinkTimer.current) clearTimeout(flashingDrinkTimer.current)
             flashingDrinkTimer.current = setTimeout(() => setFlashingDrink(null), 800)
         } catch (e: unknown) {
-            toastError(e)
-            restoreSelection(bookedIds)
-        } finally {
-            setSavingDrinks(list => list.filter(d => d !== type))
+            reportNotBooked(type === 'beer' ? t('drinks.beer') : t('drinks.shots'), bookedIds, e)
         }
     }
 
@@ -1467,7 +1461,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                             {(['beer', 'shots'] as const).map(dt => {
                                 const isFlashing = flashingDrink === dt
-                                const isLoading = savingDrinks.includes(dt)
                                 return (
                                     <button
                                         key={dt}
@@ -1526,7 +1519,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                                 {types.map(pt => {
                                     const isFlashing = flashingPenaltyId === pt.id
-                                    const isLoading = savingPenaltyIds.includes(pt.id)
                                     return (
                                         <PenaltyPickButton
                                             key={pt.id}

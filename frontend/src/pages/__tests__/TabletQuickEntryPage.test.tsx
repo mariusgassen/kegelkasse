@@ -408,25 +408,25 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
     })
 
-    it('hands the players back when saving failed', async () => {
+    // It can fail long after the tap: selecting the players again would charge them with the next one
+    it('names a failed booking instead of selecting its players again', async () => {
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.addPenalty).mockRejectedValue(new Error('refused'))
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await act(async () => { fireEvent.click(screen.getByText(/🍺 Bier/)) })
-        expect(screen.getByText(/1 quickEntry\.selected/)).toBeInTheDocument()
-    })
-
-    it('keeps players chosen meanwhile when an earlier booking fails', async () => {
-        const { api } = await import('@/api/client.ts')
+        const { toastError } = await import('@/utils/error.ts')
         let fail!: (reason: unknown) => void
-        vi.mocked(api.addPenalty).mockImplementation(() => new Promise((_, reject) => { fail = reject }) as any)
+        vi.mocked(api.addPenalty)
+            .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }) as any)
+            .mockResolvedValue([] as any)
         await renderTabletQuickEntry()
         fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getByText(/🍺 Bier/))
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))
         fireEvent.click(screen.getAllByText('Hansi')[0])
-        await act(async () => { fail(new Error('refused')) })
-        expect(screen.getByText(/1 quickEntry\.selected/)).toBeInTheDocument()
+        await act(async () => { fireEvent.click(screen.getByText(/🍺 Bier/)) })
+        await act(async () => { fail(new Error('HTTP 504')) })
+        expect(vi.mocked(toastError).mock.calls[0][0]).toEqual(new Error('capture.lost: Strafe – Admin (HTTP 504)'))
+        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
+        fireEvent.click(screen.getAllByText('Hansi')[0])
+        await act(async () => { fireEvent.click(screen.getByText(/⚠️ Strafe/)) })
+        expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11], [11]])
     })
 
     it('calls api.addPenalty with multiple player ids when multiple selected', async () => {

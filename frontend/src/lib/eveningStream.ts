@@ -9,6 +9,7 @@ interface Stream {
 }
 
 const streams = new Map<number, Stream>()
+const TOKEN_WAIT_MS = 2000
 
 /**
  * Opens the live connection of an evening: the evening is refetched as soon as the server reports a
@@ -32,9 +33,12 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
     function connect() {
         if (closed) return
         // Read on every attempt: the token may have been renewed since the last one. Without one
-        // (signed out for a moment) the stream keeps trying: its watchers stay interested
+        // (signed out for a moment) the stream keeps looking, so it is back right after signing in
         const token = authState.getToken()
-        if (!token) return retry()
+        if (!token) {
+            reconnectTimer = setTimeout(connect, TOKEN_WAIT_MS)
+            return
+        }
         const es = new EventSource(`/api/v1/evening/${eveningId}/events?token=${encodeURIComponent(token)}`)
         source = es
         es.onopen = () => {
