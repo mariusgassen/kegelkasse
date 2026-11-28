@@ -2013,7 +2013,7 @@ export const en = {
     "document.upload.removeFile": "Remove file",
     "document.ai.fill": "Fill in with AI",
     "document.ai.filling": "AI is reading the document …",
-    "document.ai.hint": "Sends the PDF to the AI (Claude API), which suggests the details.",
+    "document.ai.hint": "Sends the PDF to the AI (Claude API). You can adjust its suggestions before uploading.",
     "document.summary": "Summary",
     "document.changeSummary": "Changes since previous version",
     "document.ai.hintLabel": "Hint for the AI (optional)",

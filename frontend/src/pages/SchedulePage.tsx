@@ -38,7 +38,6 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {memberLabels, scheduledGuestLabels} from '@/lib/guestNames'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 
-const TODAY = todayDateInput()
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -744,7 +743,7 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
     onSaved: () => void
 }) {
     const t = useT()
-    const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${TODAY}T${defaultTime}`
+    const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${todayDateInput()}T${defaultTime}`
     const [datetime, setDatetime] = useState(initialDatetime)
     const [venue, setVenue] = useState(initial?.venue ?? defaultVenue)
     const [note, setNote] = useState(initial?.note ?? '')
@@ -1029,7 +1028,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
     }, [hashVersion, evenings]) // eslint-disable-line react-hooks/exhaustive-deps
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
     const [backlogSheet, setBacklogSheet] = useState(false)
-    const [backlogDate, setBacklogDate] = useState(TODAY)
+    const [backlogDate, setBacklogDate] = useState(todayDateInput)
     const [backlogVenue, setBacklogVenue] = useState('')
     const [saving, setSaving] = useState(false)
     const [attendanceEveningId, setAttendanceEveningId] = useState<number | null>(null)
@@ -1136,7 +1135,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                        placeholder={t('history.search')}/>
                 <Button variant="secondary" size="sm" className="whitespace-nowrap flex-shrink-0"
                         onClick={() => {
-                            setBacklogDate(TODAY)
+                            setBacklogDate(todayDateInput())
                             setBacklogVenue(defaultVenue)
                             setBacklogSheet(true)
                         }}>

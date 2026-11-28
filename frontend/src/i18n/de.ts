@@ -2013,7 +2013,7 @@ export const de = {
     "document.upload.removeFile": "Datei entfernen",
     "document.ai.fill": "Mit KI ausfüllen",
     "document.ai.filling": "KI liest das Dokument …",
-    "document.ai.hint": "Schickt das PDF an die KI (Claude API); sie schlägt die Angaben vor.",
+    "document.ai.hint": "Schickt das PDF an die KI (Claude API). Ihre Vorschläge kannst du vor dem Hochladen anpassen.",
     "document.summary": "Zusammenfassung",
     "document.changeSummary": "Änderungen zur Vorversion",
     "document.ai.hintLabel": "Hinweis an die KI (optional)",
