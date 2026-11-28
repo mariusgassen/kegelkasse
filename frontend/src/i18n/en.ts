@@ -497,6 +497,7 @@ export const en = {
     "sync.queued": "Saved offline – will sync when you're back online.",
     "sync.flushed": "Offline changes synced.",
     "sync.flushErrors": "Some offline changes could not be synced.",
+    "sync.unanswered": "Sent, but not answered yet. Please delete it after the next sync.",
     "sync.pendingEvening": "Evening created offline – will sync when you're back online.",
     "sync.forceSync": "Sync now",
     "sync.pendingItem": "Not yet synced – please wait a moment.",

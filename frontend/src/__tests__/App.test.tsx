@@ -176,6 +176,7 @@ const mockAuthState = {
 
 vi.mock('@/api/client.ts', () => ({
     authState: mockAuthState,
+    SYNC_FINISHED_EVENT: 'kegelkasse:sync-finished',
     NetworkError: class NetworkError extends Error {
         constructor() { super('network'); this.name = 'NetworkError' }
     },

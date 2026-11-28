@@ -10,6 +10,14 @@ export class QueueBusyError extends Error {
     }
 }
 
+/** The entry was sent without an answer: taking it out of the queue would not take it back. */
+export class SentUnansweredError extends Error {
+    constructor() {
+        super(t('sync.unanswered'))
+        this.name = 'SentUnansweredError'
+    }
+}
+
 let tail: Promise<void> = Promise.resolve()
 
 /**

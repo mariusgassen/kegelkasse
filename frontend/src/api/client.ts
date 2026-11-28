@@ -122,7 +122,9 @@ export class HttpError extends Error {
 }
 
 /** Answers that say "not now", e.g. while the server restarts: the request has not been applied. */
-const TRY_LATER = [408, 429, 502, 503, 504]
+const TRY_LATER = [408, 429, 503]
+/** A proxy answering for the server: the request may have been applied all the same. */
+const MAYBE_APPLIED = [502, 504]
 
 export class OfflineQueuedError extends Error {
     constructor() {
@@ -1241,11 +1243,30 @@ export const SYNC_STARTED_EVENT = 'kegelkasse:sync-started'
 export async function flushOfflineQueue(): Promise<{ applied: number; errors: number }> {
     if (_flushInProgress) return {applied: 0, errors: 0}
     _flushInProgress = true
+    clearTimeout(_retryTimer)
     try {
         return await withQueueLock(replayQueue)
     } finally {
         _flushInProgress = false
+        // Also after a run that applied nothing: whoever shows "syncing" has to stop
+        window.dispatchEvent(new CustomEvent(SYNC_FINISHED_EVENT))
     }
+}
+
+export const SYNC_FINISHED_EVENT = 'kegelkasse:sync-finished'
+
+/**
+ * A sync that had to stop tries again by itself: the browser stays "online" through a server restart or
+ * a weak signal, so nothing else would start one, and a queued change would wait until it is stale.
+ */
+export const SYNC_RETRY_MS = 30_000
+let _retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleRetry() {
+    clearTimeout(_retryTimer)
+    _retryTimer = setTimeout(() => {
+        if (navigator.onLine) flushOfflineQueue().catch(() => {})
+    }, SYNC_RETRY_MS)
 }
 
 /**
@@ -1284,6 +1305,7 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
     let errors = 0
     /** Set when the rest has to wait for a later sync. */
     let postponed = false
+    let retryLater = false
     const handled = new Set<number | undefined>()
 
     // tempId (string) → realId (string) mapping built up as items are processed
@@ -1324,7 +1346,9 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
                 ) {
                     const realId = (result as {id: number}).id
                     tempIdMap[String(item.tempId)] = String(realId)
-                    localStorage.setItem(TEMP_IDS_KEY, JSON.stringify(tempIdMap))
+                    try {
+                        localStorage.setItem(TEMP_IDS_KEY, JSON.stringify(tempIdMap))
+                    } catch { /* storage full or blocked: the id still serves this run */ }
                     window.dispatchEvent(new CustomEvent('kegelkasse:temp-id-resolved', {
                         detail: {tempId: item.tempId, realId},
                     }))
@@ -1337,10 +1361,15 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
                 if (item.id !== undefined) await offlineQueue.remove(item.id)
                 applied++
             } catch (e) {
-                if (e instanceof NetworkError || e instanceof UnauthorizedError || limit.signal.aborted
-                    || (e instanceof HttpError && TRY_LATER.includes(e.status))) {
+                const busy = e instanceof HttpError && (TRY_LATER.includes(e.status)
+                    || (MAYBE_APPLIED.includes(e.status) && safeToResend(item.method, item.path)))
+                if (e instanceof NetworkError || e instanceof UnauthorizedError || limit.signal.aborted || busy) {
                     // Offline, no answer in time, signed out or the server is busy: keep the rest
                     postponed = true
+                    // Signing in again comes first; everything else is worth another try soon
+                    retryLater = !(e instanceof UnauthorizedError)
+                    // The server may have it: it must not look cancellable as long as nobody knows
+                    if (limit.signal.aborted && item.id !== undefined) await offlineQueue.markUnanswered(item.id)
                     break
                 }
                 // Server rejected (404, conflict, etc.) — discard and continue
@@ -1355,6 +1384,8 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
             queued = (await offlineQueue.getAll()).filter(item => !handled.has(item.id))
         }
     }
+
+    if (retryLater) scheduleRetry()
 
     // Nothing left that could refer to a temporary id
     if ((await offlineQueue.getAll()).length === 0) localStorage.removeItem(TEMP_IDS_KEY)

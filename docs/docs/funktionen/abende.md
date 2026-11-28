@@ -75,6 +75,9 @@ Was nicht sofort ankommt, merkt sich die App und überträgt es später.
   und behält alles für den nächsten Versuch. Dasselbe gilt, wenn der Server gerade neu startet oder du
   erst wieder angemeldet sein musst
 - Neue Buchungen während einer Übertragung gehen nicht verloren
+- Eine unterbrochene Übertragung versucht es nach 30 Sekunden von selbst noch einmal
+- Wurde eine Buchung gesendet, aber noch nicht beantwortet, lässt sie sich erst nach der nächsten
+  Synchronisierung löschen — die App sagt das, statt sie nur scheinbar zu entfernen
 
 ## Highlights erfassen
 

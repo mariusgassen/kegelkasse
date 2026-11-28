@@ -9,6 +9,9 @@ vi.mock('@/offlineQueue', () => ({
     offlineQueue: {
         getAll: vi.fn(async () => queue.map(item => ({...item}))),
         remove: vi.fn(async (id: number) => { queue = queue.filter(item => item.id !== id) }),
+        markUnanswered: vi.fn(async (id: number) => {
+            queue = queue.map(item => item.id === id ? {...item, unanswered: true} : item)
+        }),
         enqueue: vi.fn(async (method: string, path: string, body: unknown, tempId?: number) => {
             queue.push({id: ++nextId, method, path, body, timestamp: nextId, tempId})
         }),
@@ -80,6 +83,24 @@ describe('sync — a server that does not answer', () => {
         await expect(sync).resolves.toEqual({applied: 0, errors: 0})
         expect(queue).toHaveLength(2)
         expect(fetchMock).toHaveBeenCalledTimes(1)
+        // the server may have the first one; the second was never sent
+        expect(queue.map(item => !!item.unanswered)).toEqual([true, false])
+    })
+
+    // The browser stays "online" through this, so nothing else would start the next sync
+    it('tries again by itself a little later', async () => {
+        vi.useFakeTimers()
+        const {flushOfflineQueue, SYNC_RETRY_MS, SYNC_FINISHED_EVENT} = await import('../client')
+        const finished = vi.fn()
+        window.addEventListener(SYNC_FINISHED_EVENT, finished)
+        fetchMock.mockResolvedValueOnce(answer({}, 503)).mockResolvedValue(answer([{id: 1}]))
+        queued('/evening/5/penalties')
+        await flushOfflineQueue()
+        expect(finished).toHaveBeenCalledTimes(1)
+        expect(queue).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(SYNC_RETRY_MS)
+        expect(queue).toEqual([])
+        window.removeEventListener(SYNC_FINISHED_EVENT, finished)
     })
 
     it('keeps waiting for a request the server could apply twice', async () => {
@@ -99,6 +120,15 @@ describe('sync — a server that does not answer', () => {
 })
 
 describe('sync — answers that say "not now"', () => {
+    // a proxy may answer after the server has applied the request: only a recognisable one waits
+    it.each([502, 504])('drops a request the server could apply twice after HTTP %i', async status => {
+        const {flushOfflineQueue} = await import('../client')
+        fetchMock.mockResolvedValue(answer({}, status))
+        queued('/evening/5/highlights')
+        await expect(flushOfflineQueue()).resolves.toEqual({applied: 0, errors: 1})
+        expect(queue).toEqual([])
+    })
+
     it.each([408, 429, 502, 503, 504])('keeps the booking after HTTP %i', async status => {
         const {flushOfflineQueue} = await import('../client')
         fetchMock.mockResolvedValue(answer({}, status))

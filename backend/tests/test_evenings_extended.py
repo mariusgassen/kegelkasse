@@ -1121,3 +1121,28 @@ class TestResentBookings:
         again = client.post(url, headers=auth_headers, json=body)
         assert again.json()["id"] == first.json()["id"]
         assert db.query(Game).filter(Game.evening_id == evening.id).count() == 1
+
+    def test_resent_start_and_finish_change_nothing(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        andi = self._player(client, auth_headers, evening, "Andi")
+        self._player(client, auth_headers, evening, "Bine")
+        gid = client.post(f"/api/v1/evening/{evening.id}/games", headers=auth_headers,
+                          json={"name": "Fass", "loser_penalty": 0.5, "client_timestamp": 1}).json()["id"]
+        base = f"/api/v1/evening/{evening.id}/games/{gid}"
+        start = {"client_timestamp": 1_700_000_000_000}
+        assert client.post(f"{base}/start", headers=auth_headers, json=start).status_code == 200
+        assert client.post(f"{base}/start", headers=auth_headers, json=start).status_code == 200
+        other = client.post(f"{base}/start", headers=auth_headers, json={"client_timestamp": 1_700_000_099_000})
+        assert other.status_code == 400
+
+        finish = {"winner_ref": f"p:{andi}", "winner_name": "Andi", "scores": {},
+                  "client_timestamp": 1_700_000_100_000}
+        assert client.post(f"{base}/finish", headers=auth_headers, json=finish).status_code == 200
+        losers = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False)
+        entry = losers.one()
+        client.delete(f"/api/v1/evening/{evening.id}/penalties/{entry.id}", headers=auth_headers)
+        assert client.post(f"{base}/finish", headers=auth_headers, json=finish).status_code == 200
+        assert losers.count() == 0  # the later correction stands
+        corrected = {**finish, "winner_ref": entry and f"p:{entry.player_id}", "client_timestamp": 1_700_000_200_000}
+        assert client.post(f"{base}/finish", headers=auth_headers, json=corrected).status_code == 200
+        assert losers.count() == 1

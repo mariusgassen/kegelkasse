@@ -38,10 +38,19 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     return e
 
 
+def _same_moment(stored: Optional[datetime], client_ms: Optional[int]) -> bool:
+    """Whether a stored time is the one a device sent: the sign that a request arrives a second time."""
+    if stored is None or client_ms is None:
+        return False
+    aware = stored if stored.tzinfo else stored.replace(tzinfo=UTC)  # SQLite hands back naive times
+    return abs(aware.timestamp() * 1000 - client_ms) < 1
+
+
 def _one_booking_at_a_time(evening: Evening, db: Session) -> None:
     """Serialises the bookings of an evening until commit (SQLite ignores the lock). A device resends a
     booking it got no answer for; the resend must find it even while the first one is being written."""
-    db.query(Evening.id).filter(Evening.id == evening.id).with_for_update().first()
+    # FOR NO KEY UPDATE: bookings wait for each other, rows that merely refer to the evening do not
+    db.query(Evening.id).filter(Evening.id == evening.id).with_for_update(key_share=True).first()
 
 
 def _parse_date(s: str) -> datetime:
@@ -778,10 +787,12 @@ def start_game(eid: int, gid: int, data: Optional[GameStart] = None, db: Session
     e = get_club_evening(eid, user, db)
     g = db.query(Game).filter(Game.id == gid, Game.evening_id == e.id, Game.is_deleted == False).first()
     if not g: raise HTTPException(404)
+    client_ts = data.client_timestamp if data else None
     if g.status != "open":
+        if _same_moment(g.started_at, client_ts):
+            return {"ok": True}  # sent again: it has been started by this very request
         raise HTTPException(400, "Game is not in open state")
     g.status = "running"
-    client_ts = data.client_timestamp if data else None
     g.started_at = (
         datetime.fromtimestamp(client_ts / 1000, tz=UTC)
         if client_ts else datetime.now(UTC)
@@ -1011,6 +1022,11 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
     if not g: raise HTTPException(404)
     if not data.winner_ref:
         raise HTTPException(status_code=400, detail="winner_ref required")
+    # The same finish sent again: redoing it would drop later corrections and notify everyone twice
+    if (g.status == "finished" and data.player_penalties is None and _same_moment(g.finished_at, data.client_timestamp)
+            and (g.winner_ref, g.scores or {}) == (data.winner_ref, data.scores)
+            and data.loser_penalty in (None, g.loser_penalty)):
+        return {"ok": True}
     g.winner_ref = data.winner_ref
     g.winner_name = data.winner_name
     g.scores = data.scores

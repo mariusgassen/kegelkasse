@@ -5,7 +5,7 @@ import {watchEvening} from '@/lib/eveningStream.ts'
 import {useAppStore} from '@/store/app.ts'
 import {pendingStore} from '@/pendingStore.ts'
 import {offlineQueue, SYNC_FLUSHED_EVENT, type QueuedRequest} from '@/offlineQueue.ts'
-import {QUEUE_WAIT_MS, QueueBusyError, withQueueLock} from '@/lib/queueLock.ts'
+import {QUEUE_WAIT_MS, QueueBusyError, SentUnansweredError, withQueueLock} from '@/lib/queueLock.ts'
 import {t as tl} from '@/i18n'
 import type {
     DrinkRound,
@@ -409,6 +409,10 @@ export function useActiveEvening() {
         let cancelled = false
         try {
             await withQueueLock(async () => {
+                const queueId = type === 'penalty' ? Math.floor(Math.abs(fakeId) / PENDING_PENALTY_FACTOR) : Math.abs(fakeId)
+                if (type !== 'game' && (await offlineQueue.getAll()).some(item => item.id === queueId && item.unanswered)) {
+                    throw new SentUnansweredError()
+                }
                 if (type === 'penalty') {
                     const queueItemId = Math.floor(Math.abs(fakeId) / PENDING_PENALTY_FACTOR)
                     const playerId = Math.abs(fakeId) % PENDING_PENALTY_FACTOR
@@ -436,7 +440,7 @@ export function useActiveEvening() {
                 }
             }, QUEUE_WAIT_MS)
         } catch (e) {
-            if (e instanceof QueueBusyError) throw e
+            if (e instanceof QueueBusyError || e instanceof SentUnansweredError) throw e
             /* otherwise IndexedDB is unavailable */
         }
         window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
