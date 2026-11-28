@@ -81,8 +81,9 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
     const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
     const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
-    const [loadingPenaltyId, setLoadingPenaltyId] = useState<number | null>(null)
-    const [loadingDrink, setLoadingDrink] = useState<'beer' | 'shots' | null>(null)
+    // What is being saved right now. Only that button waits; every other one keeps booking
+    const [savingPenaltyIds, setSavingPenaltyIds] = useState<number[]>([])
+    const [savingDrinks, setSavingDrinks] = useState<Array<'beer' | 'shots'>>([])
     const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
     const [deletingKey, setDeletingKey] = useState<string | null>(null)
 
@@ -586,10 +587,16 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
+    /** Clears the selection after a booking, unless other players have been chosen meanwhile. */
+    function releaseSelection(bookedIds: number[]) {
+        setSelectedPlayerIds(current =>
+            current.length === bookedIds.length && bookedIds.every(id => current.includes(id)) ? [] : current)
+    }
+
     async function logPenalty(pt: PenaltyType) {
-        if (selectedPlayerIds.length === 0 || loadingPenaltyId !== null) return
+        if (selectedPlayerIds.length === 0 || savingPenaltyIds.includes(pt.id)) return
         const bookedIds = [...selectedPlayerIds]
-        setLoadingPenaltyId(pt.id)
+        setSavingPenaltyIds(ids => [...ids, pt.id])
         try {
             await api.addPenalty(eveningId, {
                 player_ids: bookedIds,
@@ -612,22 +619,22 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 subtitle: playerNamesLabel(bookedIds),
                 badge: `+${fe(pt.default_amount * bookedIds.length)}`,
             })
-            setSelectedPlayerIds([])
+            releaseSelection(bookedIds)
             setFlashingPenaltyId(pt.id)
             if (flashingPenaltyTimer.current) clearTimeout(flashingPenaltyTimer.current)
             flashingPenaltyTimer.current = setTimeout(() => setFlashingPenaltyId(null), 800)
         } catch (e: unknown) {
             toastError(e)
         } finally {
-            setLoadingPenaltyId(null)
+            setSavingPenaltyIds(ids => ids.filter(id => id !== pt.id))
         }
     }
 
     // Log a drink round for the currently selected players — same selection flow as penalties.
     async function logDrink(type: 'beer' | 'shots') {
-        if (selectedPlayerIds.length === 0 || loadingDrink !== null) return
+        if (selectedPlayerIds.length === 0 || savingDrinks.includes(type)) return
         const bookedIds = [...selectedPlayerIds]
-        setLoadingDrink(type)
+        setSavingDrinks(list => [...list, type])
         try {
             await api.addDrinkRound(eveningId, {
                 drink_type: type,
@@ -645,14 +652,14 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 subtitle: playerNamesLabel(bookedIds),
                 badge: `${bookedIds.length}×`,
             })
-            setSelectedPlayerIds([])
+            releaseSelection(bookedIds)
             setFlashingDrink(type)
             if (flashingDrinkTimer.current) clearTimeout(flashingDrinkTimer.current)
             flashingDrinkTimer.current = setTimeout(() => setFlashingDrink(null), 800)
         } catch (e: unknown) {
             toastError(e)
         } finally {
-            setLoadingDrink(null)
+            setSavingDrinks(list => list.filter(d => d !== type))
         }
     }
 
@@ -1368,7 +1375,11 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             {confirmClose && (
                 <ConfirmSheet open withCancel title={t('capture.discardTitle')} message={t('capture.discardMessage')}
                               confirmLabel={t('capture.discard')}
-                              onClose={() => setConfirmClose(false)} onConfirm={onClose}/>
+                              onClose={() => setConfirmClose(false)}
+                              onConfirm={() => {
+                                  capture.discard()
+                                  onClose()
+                              }}/>
             )}
 
             {/* ── Three-column body on wide landscape tablets (`lg`), dedicated mobile phone layout below `lg` — respects side safe areas ── */}
@@ -1453,7 +1464,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                             {(['beer', 'shots'] as const).map(dt => {
                                 const isFlashing = flashingDrink === dt
-                                const isLoading = loadingDrink === dt
+                                const isLoading = savingDrinks.includes(dt)
                                 return (
                                     <button
                                         key={dt}
@@ -1512,7 +1523,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                                 {types.map(pt => {
                                     const isFlashing = flashingPenaltyId === pt.id
-                                    const isLoading = loadingPenaltyId === pt.id
+                                    const isLoading = savingPenaltyIds.includes(pt.id)
                                     return (
                                         <PenaltyPickButton
                                             key={pt.id}

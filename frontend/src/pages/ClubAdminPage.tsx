@@ -14,7 +14,7 @@ import {shareOrCopy} from '@/utils/share.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import {applyClubTheme, hexToHsl, hslToHex} from '@/App.tsx'
 import {DEFAULT_DARK_BG, DEFAULT_PRIMARY, DEFAULT_SECONDARY} from '@/lib/tokens'
-import {isAdmin, isItAdmin, isSuperadmin, useAppStore} from '@/store/app.ts'
+import {isAdmin, isItAdmin, isSuperadmin, isTreasurer, useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {AdminGuard} from '@/components/ui/AdminGuard.tsx'
 import {OfflineNotice} from '@/components/ui/OfflineNotice.tsx'
@@ -77,7 +77,7 @@ export function ClubAdminPage() {
         }
     })
 
-    const TABS = [
+    const ALL_TABS = [
         {id: 'settings', label: t('club.tab.settings'), icon: '⚙️'},
         {id: 'members', label: t('club.tab.members'), icon: '👥'},
         {id: 'penalties', label: t('club.tab.penalties'), icon: '⚠️'},
@@ -92,9 +92,15 @@ export function ClubAdminPage() {
         ] : []),
     ]
 
-    // New design: the picker names the shown area, so a link to one this user does not have must not
-    // leave it naming "settings" above an empty page
-    const shownTab = isNewDesign && !TABS.some(tb => tb.id === tab) ? 'settings' : tab
+    // Treasurers and IT admins see the areas they can use, not a row of locked ones
+    const limited = !isAdmin(user) && (isTreasurer(user) || isItAdmin(user))
+    const TABS = limited
+        ? ALL_TABS.filter(tb => tb.id === 'members'
+            || (tb.id === 'settings' && isItAdmin(user)) || (tb.id === 'season' && isTreasurer(user)))
+        : ALL_TABS
+    // A link to an area this user does not have (the default one included) leads to their own
+    const own = TABS.find(tb => tb.id === 'settings') ?? TABS.find(tb => tb.id === 'season') ?? TABS[0]
+    const shownTab = (limited || isNewDesign) && !TABS.some(tb => tb.id === tab) ? own.id : tab
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
@@ -107,7 +113,7 @@ export function ClubAdminPage() {
                 ) : (
                     <>
                         <div className="sec-heading">{t('club.title')}</div>
-                        <Tabs items={TABS} value={tab} onChange={setTab as any} className="mb-3"/>
+                        <Tabs items={TABS} value={shownTab} onChange={setTab as any} className="mb-3"/>
                     </>
                 )}
             </div>

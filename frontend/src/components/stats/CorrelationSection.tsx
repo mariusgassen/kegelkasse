@@ -172,9 +172,9 @@ function DualAxisLineChart({bins, leftLabel, rightLabel, xFormat}: {
             {hoverIdx !== null && bins[hoverIdx] && (
                 <div className="text-xs text-muted text-center -mt-1">
                     {fmtX(bins[hoverIdx].t)}
-                    {bins[hoverIdx].delta_penalty != null && ` · Δ€ ${bins[hoverIdx].delta_penalty!.toFixed(2)}`}
+                    {bins[hoverIdx].delta_penalty != null && ` · Δ ${fe(bins[hoverIdx].delta_penalty!)}`}
                     {bins[hoverIdx].delta_drinks != null && ` · Δ🍻 ${bins[hoverIdx].delta_drinks}`}
-                    {bins[hoverIdx].delta_penalty == null && ` · € ${bins[hoverIdx].cum_penalty.toFixed(2)} · 🍻 ${bins[hoverIdx].cum_drinks}`}
+                    {bins[hoverIdx].delta_penalty == null && ` · ${fe(bins[hoverIdx].cum_penalty)} · 🍻 ${bins[hoverIdx].cum_drinks}`}
                 </div>
             )}
         </div>
@@ -250,7 +250,7 @@ function DrinkRateBadge({
                 <div className="flex flex-col min-w-0">
                     <div className="text-xs text-muted uppercase font-bold"><span aria-hidden="true">💸</span> {label}</div>
                     <div className="text-xs text-ink truncate">
-                        🍻 {drinks} · €{penalty.toFixed(2)}
+                        🍻 {drinks} · {fe(penalty)}
                     </div>
                 </div>
                 <div className="text-right">
@@ -688,7 +688,7 @@ export function CorrelationSection({year, myMemberId, t}: {
                                                  style={{width: `${pct}%`, background: 'var(--accent)'}}/>
                                         </div>
                                         <div className="text-xs text-muted mt-1">
-                                            🍻 {m.total_drink_count} · €{m.total_penalty_euro.toFixed(2)} · {m.evening_points.length} {m.evening_points.length === 1 ? t('stats.eveningSingular') : t('stats.eveningsPlural')}
+                                            🍻 {m.total_drink_count} · {fe(m.total_penalty_euro)} · {m.evening_points.length} {m.evening_points.length === 1 ? t('stats.eveningSingular') : t('stats.eveningsPlural')}
                                         </div>
                                     </div>
                                 )
@@ -867,7 +867,7 @@ function MemberHeatLane({
                     <>
                         <text x={320 - 4} y={LANE_H / 2 - 3} fontSize={12} textAnchor="end"
                               fill="var(--accent-fg)" fontWeight={700}>
-                            €{totalPenalty.toFixed(1)}
+                            {fe(totalPenalty)}
                         </text>
                         <text x={320 - 4} y={LANE_H / 2 + 8} fontSize={12} textAnchor="end"
                               fill="var(--ink)" fontWeight={700}>

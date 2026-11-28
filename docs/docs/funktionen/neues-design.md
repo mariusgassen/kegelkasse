@@ -39,6 +39,9 @@ Ist niemand ausgewählt, werden die angetippten Strafen **gesammelt** (zweimal t
 sind erst gespeichert, wenn du die Person antippst. Über **Verwerfen** wirfst du die Sammlung weg;
 beim Schließen fragt die App vorher nach.
 
+Verschwindet die Erfassung, ohne dass du sie selbst schließt — etwa weil der Abend auf einem anderen
+Gerät beendet wurde —, nennt eine Meldung die gesammelten Strafen, die **nicht gebucht** sind.
+
 ### Mehrere Personen
 
 Mit **Mehrere** wählst du mehrere Personen auf einmal: Jede angetippte Strafe geht an alle. Hast du

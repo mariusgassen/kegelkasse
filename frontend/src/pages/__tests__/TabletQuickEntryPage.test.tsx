@@ -391,6 +391,35 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
     })
 
+    // One person often collects several penalties per throw: a tap must not vanish while one saves
+    it('books further penalties while an earlier one is still saving', async () => {
+        const { api } = await import('@/api/client.ts')
+        const arrivals: Array<(value: unknown) => void> = []
+        vi.mocked(api.addPenalty).mockImplementation(() => new Promise(resolve => { arrivals.push(resolve) }) as any)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(screen.getByText(/🍺 Bier/))
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))
+        await waitFor(() => expect(api.addPenalty).toHaveBeenCalledTimes(2))
+        // only the button that is saving waits
+        fireEvent.click(screen.getByText(/🍺 Bier/))
+        expect(api.addPenalty).toHaveBeenCalledTimes(2)
+        await act(async () => { arrivals.forEach(resolve => resolve([])) })
+        await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
+    })
+
+    it('keeps players chosen meanwhile when an earlier booking arrives', async () => {
+        const { api } = await import('@/api/client.ts')
+        let arrive!: (value: unknown) => void
+        vi.mocked(api.addPenalty).mockImplementation(() => new Promise(resolve => { arrive = resolve }) as any)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(screen.getByText(/🍺 Bier/))
+        fireEvent.click(screen.getAllByText('Hansi')[0])
+        await act(async () => { arrive([]) })
+        expect(screen.getByText(/2 quickEntry\.selected/)).toBeInTheDocument()
+    })
+
     it('calls api.addPenalty with multiple player ids when multiple selected', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()

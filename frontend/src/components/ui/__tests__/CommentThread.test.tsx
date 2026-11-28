@@ -21,7 +21,8 @@ vi.mock('@/api/client', () => ({
 
 const defaultStoreState = { user: { id: 1, name: 'Tester', avatar: null, role: 'member' } }
 
-vi.mock('@/store/app', () => ({
+vi.mock('@/store/app', async (importOriginal) => ({
+    isAdmin: (await importOriginal<typeof import('@/store/app')>()).isAdmin,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useAppStore: vi.fn((sel?: (s: any) => any) => {
         return sel ? sel(defaultStoreState) : defaultStoreState

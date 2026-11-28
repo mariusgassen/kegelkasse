@@ -32,10 +32,6 @@ function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 }
 
-function feShort(v: number) {
-    return '€' + v.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})
-}
-
 
 // ── Cumulative chart ────────────────────────────────────────────────────────
 
@@ -218,7 +214,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
                                 <span className="text-ink truncate flex-1">
                                     {selectedDetail.entry.icon ? `${selectedDetail.entry.icon} ` : ''}{selectedDetail.entry.penalty_type_name}
                                 </span>
-                                <span className="text-danger-fg font-bold flex-shrink-0">{feShort(selectedDetail.amount)}</span>
+                                <span className="text-danger-fg font-bold flex-shrink-0">{fe(selectedDetail.amount)}</span>
                             </div>
                         ) : (
                             <div className="text-xs text-muted/60 italic mb-2 px-1.5">
@@ -429,7 +425,7 @@ function EveningDonutChart({evening, totalEuro, penaltyCount, beerRounds, shotRo
                             <>
                                 <text x={CX} y={CY - 8} textAnchor="middle" fontSize="17"
                                       fill={selected.color} fontWeight="bold">
-                                    {feShort(selected.total)}
+                                    {fe(selected.total)}
                                 </text>
                                 <text x={CX} y={CY + 8} textAnchor="middle" fontSize="16"
                                       fill="var(--ink)">
@@ -440,7 +436,7 @@ function EveningDonutChart({evening, totalEuro, penaltyCount, beerRounds, shotRo
                             <>
                                 <text x={CX} y={CY - 8} textAnchor="middle" fontSize="18"
                                       fill="var(--ink)" fontWeight="bold">
-                                    {feShort(visibleTotal)}
+                                    {fe(visibleTotal)}
                                 </text>
                                 <text x={CX} y={CY + 8} textAnchor="middle" fontSize="16"
                                       fill="var(--muted)">
@@ -509,7 +505,7 @@ function EveningDonutChart({evening, totalEuro, penaltyCount, beerRounds, shotRo
                                 </div>
                                 <span className="text-sm font-bold flex-shrink-0"
                                       style={{color: isSelected ? seg.color : 'var(--accent-fg)'}}>
-                                    {feShort(seg.total)}
+                                    {fe(seg.total)}
                                 </span>
                             </div>
                         )
@@ -709,7 +705,7 @@ function PenaltyTimelineSheet({evening, t, onSelectPlayer, onClose}: {
                                         🏠 {displayName}
                                     </span>
                                 )}
-                                <span className="text-danger-fg font-bold flex-shrink-0 tabular-nums">{feShort(amount)}</span>
+                                <span className="text-danger-fg font-bold flex-shrink-0 tabular-nums">{fe(amount)}</span>
                             </div>
                         )
                     })}
@@ -755,7 +751,7 @@ function YearEveningsBarChart({evenings, t}: {
                 {selected ? (
                     <div className="flex items-center gap-1.5 min-w-0">
                         <span className="text-xs font-bold text-accent-fg flex-shrink-0">
-                            {feShort(selected.penalty_total ?? 0)}
+                            {fe(selected.penalty_total ?? 0)}
                         </span>
                         <span className="text-xs text-muted truncate">
                             {fLongDate(selected.date)}{selected.venue ? ` · ${selected.venue}` : ''}
@@ -836,7 +832,7 @@ function YearPodium({players, myMemberId, t, onSelect}: {
                                 {isMe && <MeBadge/>}
                             </div>
                             <div style={{fontSize: 12, color: 'var(--danger-fg)', fontWeight: 'bold'}}>
-                                {feShort(p.penalty_total)}
+                                {fe(p.penalty_total)}
                             </div>
                             <div style={{
                                 width: 72, height: cfg.height,
@@ -1093,7 +1089,7 @@ function EveningPlayerDetailSheet({player, evening, pins, t, onClose}: {
                                 <div key={l.id} className="flex items-center gap-2 text-xs">
                                     <span className="text-muted flex-shrink-0">{fTime(l.client_timestamp)}</span>
                                     <span className="text-ink truncate flex-1">{l.icon ? `${l.icon} ` : ''}{l.penalty_type_name}</span>
-                                    <span className="text-danger-fg font-bold flex-shrink-0">{feShort(amount)}</span>
+                                    <span className="text-danger-fg font-bold flex-shrink-0">{fe(amount)}</span>
                                 </div>
                             )
                         })}

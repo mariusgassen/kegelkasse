@@ -6,7 +6,7 @@ import {useEffect} from 'react'
 import {Pencil, SendHorizontal, SmilePlus, Trash2, X} from 'lucide-react'
 import {flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {api} from '@/api/client'
-import {useAppStore} from '@/store/app'
+import {isAdmin, useAppStore} from '@/store/app'
 import {useT} from '@/i18n'
 import {toastError} from '@/utils/error'
 import {MediaUploadButton} from '@/components/ui/MediaUploadButton'
@@ -172,8 +172,7 @@ function CommentItem({
     const t = useT()
     const {user} = useAppStore()
     const isOwn = comment.created_by_id === user?.id
-    const isAdminUser = user?.role === 'admin' || user?.role === 'superadmin'
-    const canDelete = isOwn || isAdminUser
+    const canDelete = isOwn || isAdmin(user)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [editing, setEditing] = useState(false)
     const [editText, setEditText] = useState(comment.text ?? '')

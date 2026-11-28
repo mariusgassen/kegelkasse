@@ -10,6 +10,7 @@ import {playSound} from '@/lib/soundboard'
 import {haptic} from '@/lib/haptics.ts'
 import {useAudioCallouts} from '@/hooks/useClub.ts'
 import {toastError} from '@/utils/error.ts'
+import {showToast} from '@/components/ui/Toast.tsx'
 import type {Evening, EveningPlayer, PenaltyType} from '@/types.ts'
 
 export type DrinkKind = 'beer' | 'shots'
@@ -230,6 +231,21 @@ export function useCaptureController(options: CaptureControllerOptions) {
             if (result.state.selected.length && sameSelection) setSession(list => [...list, ...stamps])
         }
     }, [commit])
+
+    // Collected penalties that nobody received are gone when the screen closes under the user's hands
+    // (the evening was ended elsewhere, "back" in the browser): say which, so they can be re-entered.
+    // Closing on purpose discards them first
+    const tRef = useRef(t)
+    tRef.current = t
+    useEffect(() => () => {
+        const {tray, applied} = stateRef.current
+        if (!tray.length || applied.length) return
+        const names = countTray(tray).flatMap(({penaltyTypeId, count}) => {
+            const type = optionsRef.current.penaltyTypes.find(pt => pt.id === penaltyTypeId)
+            return type ? [`${type.name}${count > 1 ? ` ×${count}` : ''}`] : []
+        })
+        showToast(`${tRef.current('capture.lost')}: ${names.join(', ')}`, 'error')
+    }, [])
 
     const holding = state.selected.length > 0
     useEffect(() => {
