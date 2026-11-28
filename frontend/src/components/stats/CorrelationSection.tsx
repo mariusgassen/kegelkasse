@@ -867,7 +867,9 @@ function MemberHeatLane({
                     <>
                         <text x={320 - 4} y={LANE_H / 2 - 3} fontSize={12} textAnchor="end"
                               fill="var(--accent-fg)" fontWeight={700}>
-                            {fe(totalPenalty)}
+                            {/* from 1.000 € the cents would run into the heat cells */}
+                            {totalPenalty < 1000 ? fe(totalPenalty)
+                                : totalPenalty.toLocaleString('de-DE', {style: 'currency', currency: 'EUR', maximumFractionDigits: 0})}
                         </text>
                         <text x={320 - 4} y={LANE_H / 2 + 8} fontSize={12} textAnchor="end"
                               fill="var(--ink)" fontWeight={700}>

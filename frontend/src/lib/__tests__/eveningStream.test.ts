@@ -68,9 +68,27 @@ describe('watchEvening', () => {
         expect(FakeSource.all).toHaveLength(2)
     })
 
-    it('opens nothing without a token', () => {
+    it('waits for a token and connects as soon as there is one', () => {
         token.mockReturnValue(null)
-        watchEvening(4, client)()
+        const stop = watchEvening(4, client)
         expect(FakeSource.all).toHaveLength(0)
+        token.mockReturnValue('tok')
+        vi.advanceTimersByTime(1000)
+        expect(FakeSource.all).toHaveLength(1)
+        stop()
+    })
+
+    // Signed out while the connection was down: whoever stays or joins gets updates again
+    it('recovers when the token was gone during a reconnect', () => {
+        const first = watchEvening(6, client)
+        token.mockReturnValue(null)
+        last().onerror!()
+        vi.advanceTimersByTime(5_000)
+        token.mockReturnValue('again')
+        const second = watchEvening(6, client)
+        vi.advanceTimersByTime(60_000)
+        expect(last().url).toContain('token=again')
+        first()
+        second()
     })
 })

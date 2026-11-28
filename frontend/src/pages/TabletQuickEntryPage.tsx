@@ -81,7 +81,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
     const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
     const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
-    // What is being saved right now. Only that button waits; every other one keeps booking
+    // What is being saved right now, for the spinner on its button. Nothing waits for it
     const [savingPenaltyIds, setSavingPenaltyIds] = useState<number[]>([])
     const [savingDrinks, setSavingDrinks] = useState<Array<'beer' | 'shots'>>([])
     const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
@@ -587,15 +587,17 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
-    /** Clears the selection after a booking, unless other players have been chosen meanwhile. */
-    function releaseSelection(bookedIds: number[]) {
-        setSelectedPlayerIds(current =>
-            current.length === bookedIds.length && bookedIds.every(id => current.includes(id)) ? [] : current)
+    /** A booking that failed hands its players back, unless others have been chosen meanwhile. */
+    function restoreSelection(bookedIds: number[]) {
+        setSelectedPlayerIds(current => current.length ? current : bookedIds)
     }
 
     async function logPenalty(pt: PenaltyType) {
-        if (selectedPlayerIds.length === 0 || savingPenaltyIds.includes(pt.id)) return
+        if (selectedPlayerIds.length === 0) return
         const bookedIds = [...selectedPlayerIds]
+        // Released as the booking leaves, not when it arrives: whoever is tapped next starts a new
+        // selection, however slow the network is
+        setSelectedPlayerIds([])
         setSavingPenaltyIds(ids => [...ids, pt.id])
         try {
             await api.addPenalty(eveningId, {
@@ -619,12 +621,12 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 subtitle: playerNamesLabel(bookedIds),
                 badge: `+${fe(pt.default_amount * bookedIds.length)}`,
             })
-            releaseSelection(bookedIds)
             setFlashingPenaltyId(pt.id)
             if (flashingPenaltyTimer.current) clearTimeout(flashingPenaltyTimer.current)
             flashingPenaltyTimer.current = setTimeout(() => setFlashingPenaltyId(null), 800)
         } catch (e: unknown) {
             toastError(e)
+            restoreSelection(bookedIds)
         } finally {
             setSavingPenaltyIds(ids => ids.filter(id => id !== pt.id))
         }
@@ -632,8 +634,9 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
 
     // Log a drink round for the currently selected players — same selection flow as penalties.
     async function logDrink(type: 'beer' | 'shots') {
-        if (selectedPlayerIds.length === 0 || savingDrinks.includes(type)) return
+        if (selectedPlayerIds.length === 0) return
         const bookedIds = [...selectedPlayerIds]
+        setSelectedPlayerIds([])
         setSavingDrinks(list => [...list, type])
         try {
             await api.addDrinkRound(eveningId, {
@@ -652,12 +655,12 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 subtitle: playerNamesLabel(bookedIds),
                 badge: `${bookedIds.length}×`,
             })
-            releaseSelection(bookedIds)
             setFlashingDrink(type)
             if (flashingDrinkTimer.current) clearTimeout(flashingDrinkTimer.current)
             flashingDrinkTimer.current = setTimeout(() => setFlashingDrink(null), 800)
         } catch (e: unknown) {
             toastError(e)
+            restoreSelection(bookedIds)
         } finally {
             setSavingDrinks(list => list.filter(d => d !== type))
         }
@@ -1469,7 +1472,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                     <button
                                         key={dt}
                                         type="button"
-                                        disabled={noSelection || isLoading}
+                                        disabled={noSelection}
                                         className={`px-4 py-3 rounded-xl border font-bold text-sm
                                             transition-all active:scale-95
                                             disabled:opacity-40 disabled:cursor-not-allowed
@@ -1528,7 +1531,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                         <PenaltyPickButton
                                             key={pt.id}
                                             type={pt}
-                                            disabled={noSelection || isLoading}
+                                            disabled={noSelection}
                                             className={`px-4 py-3 rounded-xl border font-bold text-sm
                                                 transition-all active:scale-95
                                                 disabled:opacity-40 disabled:cursor-not-allowed

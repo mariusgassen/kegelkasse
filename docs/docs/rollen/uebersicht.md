@@ -57,6 +57,7 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 - Einzahlungen, Auszahlungen und Vereinsausgaben buchen
 - Gemeldete Zahlungsanfragen bestätigen oder ablehnen und Schuldner erinnern
 - Jahresabschluss durchführen, Berichte exportieren und Kassenprüfungen vorbereiten
+- Den Saisonabschluss findest du unter **Verein → Verwaltung**
 
 ### 🔍 Kassenprüfer (`auditor`)
 
@@ -75,7 +76,8 @@ Verwaltet die fachlichen Vereinseinstellungen und Mitglieder:
 
 ### 🛠️ IT-Admin (`it_admin`)
 
-Verantwortlich für alle technischen Integrationen des Vereins:
+Verantwortlich für alle technischen Integrationen des Vereins (unter **Verein → Verwaltung →
+Einstellungen**):
 
 - E-Mail-Versand (SMTP) und Telegram-Bot konfigurieren und testen
 - KI-Modelle, Limits und Prompts verwalten

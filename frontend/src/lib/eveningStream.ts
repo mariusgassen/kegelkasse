@@ -21,11 +21,20 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
     let source: EventSource | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
+    function retry() {
+        if (closed) return
+        reconnectTimer = setTimeout(() => {
+            backoff = Math.min(backoff * 2, 30_000)
+            connect()
+        }, backoff)
+    }
+
     function connect() {
         if (closed) return
-        // Read on every attempt: the token may have been renewed since the last one
+        // Read on every attempt: the token may have been renewed since the last one. Without one
+        // (signed out for a moment) the stream keeps trying: its watchers stay interested
         const token = authState.getToken()
-        if (!token) return
+        if (!token) return retry()
         const es = new EventSource(`/api/v1/evening/${eveningId}/events?token=${encodeURIComponent(token)}`)
         source = es
         es.onopen = () => {
@@ -36,12 +45,7 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
         }
         es.onerror = () => {
             es.close()
-            if (!closed) {
-                reconnectTimer = setTimeout(() => {
-                    backoff = Math.min(backoff * 2, 30_000)
-                    connect()
-                }, backoff)
-            }
+            retry()
         }
     }
 
@@ -65,7 +69,6 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
 export function watchEvening(eveningId: number, queryClient: Invalidates): () => void {
     let stream = streams.get(eveningId)
     if (!stream) {
-        if (!authState.getToken()) return () => {}
         stream = open(eveningId, queryClient)
         streams.set(eveningId, stream)
     }

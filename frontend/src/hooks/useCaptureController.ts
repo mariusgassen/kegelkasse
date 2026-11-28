@@ -244,7 +244,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
             const type = optionsRef.current.penaltyTypes.find(pt => pt.id === penaltyTypeId)
             return type ? [`${type.name}${count > 1 ? ` ×${count}` : ''}`] : []
         })
-        showToast(`${tRef.current('capture.lost')}: ${names.join(', ')}`, 'error')
+        if (names.length) showToast(`${tRef.current('capture.lost')}: ${names.join(', ')}`, 'error')
     }, [])
 
     const holding = state.selected.length > 0
