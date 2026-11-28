@@ -33,6 +33,8 @@ import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
 import {Switch} from '@/components/ui/Switch'
 import {Tabs} from '@/components/ui/Tabs'
+import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
+import {useUiDesign} from '@/lib/design'
 import {SkeletonCard} from '@/components/ui/Skeleton'
 import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import {Button} from '@/components/ui/Button.tsx'
@@ -47,6 +49,7 @@ function fe(v: number) {
 export function ClubAdminPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
+    const isNewDesign = useUiDesign() === 'new'
     const {setPenaltyTypes, setRegularMembers, setGameTemplates} = useAppStore()
     const [tab, setTab] = useHashTab<'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'roles' | 'members' | 'pins' | 'season' | 'backups'>('settings', ['settings', 'penalties', 'templates', 'teams', 'clubs', 'roles', 'members', 'pins', 'season', 'backups'])
 
@@ -81,20 +84,28 @@ export function ClubAdminPage() {
         {id: 'templates', label: t('club.tab.templates'), icon: '🏆'},
         {id: 'teams', label: t('club.tab.teams'), icon: '🤝'},
         {id: 'pins', label: t('club.tab.pins'), icon: '📌'},
-        {id: 'season', label: `📆 ${t('season.tab')}`},
+        {id: 'season', label: t('season.tab'), icon: '📆'},
         ...(isSuperadmin(user) ? [
             {id: 'clubs', label: t('club.tab.clubs'), icon: '🏛️'},
-            {id: 'roles', label: `👥 ${t('superadmin.roles.title')}`},
+            {id: 'roles', label: t('superadmin.roles.title'), icon: '👥'},
             {id: 'backups', label: t('club.tab.backups'), icon: '💾'},
         ] : []),
     ]
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
-            {/* Header: title + tab strip */}
+            {/* Header: title + tab strip. New design: no second strip under the section navigation */}
             <div className="flex-shrink-0 px-3 pt-3 pb-0">
-                <div className="sec-heading">{t('club.title')}</div>
-                <Tabs items={TABS} value={tab} onChange={setTab as any} className="mb-3"/>
+                {isNewDesign ? (
+                    <div className="mb-2 border-b border-line/70 pb-1">
+                        <AreaPicker label={t('club.title')} items={TABS} value={tab} onChange={setTab as (id: string) => void}/>
+                    </div>
+                ) : (
+                    <>
+                        <div className="sec-heading">{t('club.title')}</div>
+                        <Tabs items={TABS} value={tab} onChange={setTab as any} className="mb-3"/>
+                    </>
+                )}
             </div>
 
             {/* Members tab: full-height mounted sub-page */}
@@ -311,7 +322,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
 
     return (
         <div className="flex flex-col gap-4">
-            <Tabs value={section} onChange={setSection} className="-mb-1" items={[
+            <Tabs value={section} onChange={setSection} className="-mb-1" nested items={[
                 ...(canAdmin ? [
                     {id: 'general' as const, label: t('club.settingsSection.general')},
                     {id: 'operations' as const, label: t('club.settingsSection.operations')},

@@ -576,7 +576,7 @@ export function CorrelationSection({year, myMemberId, t}: {
             </div>
             <div className="text-xs text-muted mb-2">{t('stats.correlation.subtitle')}</div>
 
-            <div className="kce-tabs flex gap-1 overflow-x-auto pb-1 mb-3" style={{scrollbarWidth: 'none'}}>
+            <div className="kce-tabs kce-subtabs flex gap-1 overflow-x-auto pb-1 mb-3" style={{scrollbarWidth: 'none'}}>
                 {tabs.map(({key, labelKey}) => (
                     <button
                         key={key} type="button" aria-current={tab === key ? 'page' : undefined}
