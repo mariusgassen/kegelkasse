@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -942,5 +942,30 @@ describe('StatsPage — cumulative chart axis labels', () => {
         const ticks = yTicks()
         expect(ticks.length).toBeGreaterThan(0)
         expect(ticks.some(t => /k$/.test(t))).toBe(false)
+    })
+})
+
+describe('StatsPage — new design pickers', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        storeState.user = { ui_design: 'new' }
+        await setupDefaultMocks()
+    })
+    afterEach(() => { storeState.user = null })
+
+    it.each(['year', 'lab'] as const)('opens the %s tab of a club without any evening', async tab => {
+        await renderStatsPage(tab)
+        const picker = screen.getByRole('button', { name: /stats\.pickYear/ })
+        expect(picker).toHaveTextContent(String(new Date().getFullYear()))
+    })
+
+    it('names the year it shows, also before that year has an evening', async () => {
+        const { useEveningList } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useEveningList).mockReturnValue({
+            data: [{ id: 1, date: '2020-05-05T20:00:00', venue: 'Alt', is_closed: true }], isLoading: false,
+        } as any)
+        await renderStatsPage('year')
+        expect(screen.getByRole('button', { name: /stats\.pickYear/ }))
+            .toHaveTextContent(String(new Date().getFullYear()))
     })
 })

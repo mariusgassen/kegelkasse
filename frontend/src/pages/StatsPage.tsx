@@ -1354,7 +1354,8 @@ export function StatsPage() {
                         <div className="mb-3 border-b border-line/70">
                             <AreaPicker label={t('stats.pickEvening')} value={String(effectiveId)}
                                         onChange={id => setPickedId(Number(id))}
-                                        items={sortedEvenings.map(e => ({
+                                        items={(evening && !sortedEvenings.some(e => e.id === evening.id)
+                                            ? [evening, ...sortedEvenings] : sortedEvenings).map(e => ({
                                             id: String(e.id),
                                             icon: e.id === activeEveningId ? '🎳' : undefined,
                                             label: `${fDate(e.date)}${e.venue ? ` · ${e.venue}` : ''}`,
@@ -1572,7 +1573,8 @@ export function StatsPage() {
             {tab !== 'evening' && (isNewDesign ? (
             <div className="mb-3 border-b border-line/70">
                 <AreaPicker label={t('stats.pickYear')} value={String(year)} onChange={y => setYear(Number(y))}
-                            items={yearsWithEvenings.map(y => ({id: String(y), label: String(y)}))}/>
+                            items={[...new Set([year, ...yearsWithEvenings])].sort((a, b) => b - a)
+                                .map(y => ({id: String(y), label: String(y)}))}/>
             </div>
             ) : (
             <div className="flex items-center justify-end mb-2">

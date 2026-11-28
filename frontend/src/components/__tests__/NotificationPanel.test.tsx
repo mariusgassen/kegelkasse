@@ -235,3 +235,24 @@ describe('NotificationPanel — RSVP notification', () => {
         })
     })
 })
+
+describe('NotificationPanel — focus', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('gives the focus back to where it was opened from', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.markNotificationsRead).mockResolvedValue(undefined as any)
+        const { useNotificationStore } = await import('@/store/notifications')
+        const store = makeStore([])
+        vi.mocked(useNotificationStore).mockImplementation((sel?: any) => sel ? sel(store) : store)
+        const { NotificationPanel } = await import('../NotificationPanel')
+        const bell = document.body.appendChild(document.createElement('button'))
+        const view = render(<NotificationPanel open={false} onClose={vi.fn()} />)
+        bell.focus()
+        view.rerender(<NotificationPanel open onClose={vi.fn()} />)
+        expect(document.activeElement).not.toBe(bell)
+        view.rerender(<NotificationPanel open={false} onClose={vi.fn()} />)
+        expect(document.activeElement).toBe(bell)
+        bell.remove()
+    })
+})

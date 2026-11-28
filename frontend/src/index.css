@@ -625,6 +625,9 @@
 
     .sheet-panel {
         @apply w-full max-w-2xl bg-surface border border-line rounded-t-3xl px-4 pb-8 pt-0 overflow-y-auto animate-slide-up;
+        /* Height of .sheet-head (handle, its gap, close button, padding), for whatever sticks below it */
+        --sheet-head-h: calc(28px + 3.75rem);
+        scroll-padding-top: var(--sheet-head-h);
         max-height: 100%;
         overflow-x: hidden;
         overscroll-behavior: contain;

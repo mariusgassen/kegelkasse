@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -2666,3 +2666,27 @@ describe('SchedulePage — upcoming card', () => {
     })
 })
 
+describe('SchedulePage — left open past midnight', () => {
+    beforeEach(() => vi.clearAllMocks())
+    afterEach(() => { vi.useRealTimers() })
+
+    it('offers starting once the day has come', async () => {
+        const { SchedulePage } = await import('../SchedulePage')
+        // The page was loaded "yesterday"; the evening is on the day that has begun since
+        const day = new Date(Date.now() + 24 * 60 * 60 * 1000)
+        day.setHours(12, 0, 0, 0)
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(day)
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: null, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
+        }))
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue(
+            [{ ...UPCOMING_SCHEDULE[0], scheduled_at: day.toISOString().slice(0, 10) + 'T20:00:00' }] as any)
+        vi.mocked(api.listEvenings).mockResolvedValue([] as any)
+        render(<SchedulePage />, { wrapper: makeWrapper() })
+        expect(await screen.findByRole('button', { name: /schedule\.start/ })).toBeEnabled()
+    })
+})

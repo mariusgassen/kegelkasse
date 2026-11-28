@@ -602,7 +602,8 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
     const [startSheet, setStartSheet] = useState(false)
 
     const isAlreadyStarted = se.evening_id !== null
-    const isDue = se.scheduled_at.slice(0, 10) <= TODAY
+    // Read now, not when the app was opened: it may have stayed open past midnight
+    const isDue = se.scheduled_at.slice(0, 10) <= todayDateInput()
 
     async function removeGuest(gid: number) {
         try {
@@ -1505,7 +1506,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     }
 
     const upcoming = (schedules ?? []).filter(s =>
-        s.scheduled_at.slice(0, 10) >= TODAY &&
+        s.scheduled_at.slice(0, 10) >= todayDateInput() &&
         (s.evening_id === null || s.evening_id === activeEveningId)
     )
     const VISIBLE = 2

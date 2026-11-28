@@ -182,10 +182,9 @@ export function NotificationPanel({open, onClose}: Props) {
         clearAll()
     }
 
-    if (!open) return null
-
+    // Stays mounted: closing the sheet is what gives the focus back to the bell
     return (
-        <Sheet open onClose={onClose} title={t('notifications.title')}
+        <Sheet open={open} onClose={onClose} title={t('notifications.title')}
                header={
                    <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
                        <div className="sheet-title mb-0">{t('notifications.title')}</div>

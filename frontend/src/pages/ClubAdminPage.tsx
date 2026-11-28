@@ -1536,12 +1536,12 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                    }}>
                 <div className="flex flex-col gap-3">
                     <div className="flex gap-2">
-                        <Field label="Icon">
+                        <Field label={t('club.penalty.icon')}>
                             <EmojiPickerButton value={icon} onChange={setIcon}/>
                         </Field>
-                        <Field label="Name" className="flex-1">
+                        <Field label={t('club.penalty.name')} className="flex-1">
                             <input className="kce-input" value={name} onChange={e => setName(e.target.value)}
-                                   placeholder="Name"/>
+                                   placeholder={t('club.penalty.name')}/>
                         </Field>
                         <Field label={t('sound.pick')}>
                             <SoundPickerButton value={soundKey} onChange={setSoundKey}/>
@@ -1582,10 +1582,10 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">{t('club.penalty.editHint')}</p>
                     <div className="flex gap-2">
-                        <Field label="Icon">
+                        <Field label={t('club.penalty.icon')}>
                             <EmojiPickerButton value={editIcon} onChange={setEditIcon}/>
                         </Field>
-                        <Field label="Name" className="flex-1">
+                        <Field label={t('club.penalty.name')} className="flex-1">
                             <input className="kce-input" value={editName}
                                    onChange={e => setEditName(e.target.value)}/>
                         </Field>

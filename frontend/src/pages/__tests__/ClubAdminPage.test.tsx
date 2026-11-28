@@ -613,9 +613,9 @@ describe('ClubAdminPage — penalties tab', () => {
     it('adds through a sheet behind one button, not a form below the list', async () => {
         await renderClubAdminPage()
         await waitFor(() => screen.getByRole('button', { name: 'club.penalty.newLabel' }))
-        expect(screen.queryByPlaceholderText('Name')).not.toBeInTheDocument()
+        expect(screen.queryByPlaceholderText('club.penalty.name')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
-        expect(screen.getByPlaceholderText('Name')).toBeInTheDocument()
+        expect(screen.getByPlaceholderText('club.penalty.name')).toBeInTheDocument()
     })
 })
 
@@ -707,7 +707,7 @@ describe('ClubAdminPage — penalties CRUD', () => {
         await waitFor(() => screen.getByText('Bier'))
         fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
         // Fill in name input and submit
-        const nameInput = screen.getByPlaceholderText('Name')
+        const nameInput = screen.getByPlaceholderText('club.penalty.name')
         fireEvent.change(nameInput, { target: { value: 'Neue Strafe' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
@@ -723,7 +723,7 @@ describe('ClubAdminPage — penalties CRUD', () => {
         await renderClubAdminPage()
         await waitFor(() => screen.getByText('Bier'))
         fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
-        fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Null-Strafe' } })
+        fireEvent.change(screen.getByPlaceholderText('club.penalty.name'), { target: { value: 'Null-Strafe' } })
         // Sound picker is the second "sound.pick"-labelled trigger button (first is inside the edit sheet, not yet open).
         fireEvent.click(screen.getByLabelText('sound.pick'))
         fireEvent.click(screen.getByText('sound.preset.buzzer'))

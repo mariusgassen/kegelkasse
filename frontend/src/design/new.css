@@ -163,7 +163,7 @@ html[data-design="new"] {
 
     /* Strips scroll under the finger; a scrollbar below them only gets in the way */
     .kce-tabs,
-    .flex.overflow-x-auto {
+    .flex.overflow-x-auto:not(.kce-photos) {
         scrollbar-width: none;
 
         &::-webkit-scrollbar {
