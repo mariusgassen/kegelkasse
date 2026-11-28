@@ -121,4 +121,3 @@ funktioniert trotzdem.
   aller Bereiche — eine zweite Reiterleiste unter der Vereinsnavigation gibt es nicht
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
-

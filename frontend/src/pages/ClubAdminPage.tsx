@@ -92,13 +92,17 @@ export function ClubAdminPage() {
         ] : []),
     ]
 
+    // New design: the picker names the shown area, so a link to one this user does not have must not
+    // leave it naming "settings" above an empty page
+    const shownTab = isNewDesign && !TABS.some(tb => tb.id === tab) ? 'settings' : tab
+
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             {/* Header: title + tab strip. New design: no second strip under the section navigation */}
             <div className="flex-shrink-0 px-3 pt-3 pb-0">
                 {isNewDesign ? (
                     <div className="mb-2 border-b border-line/70 pb-1">
-                        <AreaPicker label={t('club.title')} items={TABS} value={tab} onChange={setTab as (id: string) => void}/>
+                        <AreaPicker label={t('club.title')} items={TABS} value={shownTab} onChange={setTab as (id: string) => void}/>
                     </div>
                 ) : (
                     <>
@@ -109,17 +113,17 @@ export function ClubAdminPage() {
             </div>
 
             {/* Members tab: full-height mounted sub-page */}
-            {tab === 'members' && (
+            {shownTab === 'members' && (
                 <div style={{flex: 1, overflow: 'hidden', position: 'relative'}}>
                     <MembersPage/>
                 </div>
             )}
 
             {/* All other tabs: scrollable inline content */}
-            {tab !== 'members' && (
+            {shownTab !== 'members' && (
                 <div className="page-scroll px-3 pb-24">
                     <OfflineNotice message={t('offline.noticeAdmin')}/>
-                    {tab === 'settings' && (
+                    {shownTab === 'settings' && (
                         <AdminGuard roles={['admin', 'it_admin']}>
                             <ClubSettingsTab club={club} onSaved={async () => {
                                 await qc.invalidateQueries({queryKey: ['club']})
@@ -127,40 +131,40 @@ export function ClubAdminPage() {
                             }}/>
                         </AdminGuard>
                     )}
-                    {tab === 'penalties' && (
+                    {shownTab === 'penalties' && (
                         <AdminGuard>
                             <PenaltyTypesTab penaltyTypes={penaltyTypes} onChanged={refetchPT}/>
                         </AdminGuard>
                     )}
-                    {tab === 'templates' && (
+                    {shownTab === 'templates' && (
                         <AdminGuard>
                             <GameTemplatesTab templates={gameTemplates} onChanged={refetchGT}/>
                         </AdminGuard>
                     )}
-                    {tab === 'teams' && (
+                    {shownTab === 'teams' && (
                         <AdminGuard>
                             <ClubTeamsTab/>
                         </AdminGuard>
                     )}
-                    {tab === 'pins' && (
+                    {shownTab === 'pins' && (
                         <AdminGuard>
                             <PinsTab regularMembers={regularMembers}/>
                         </AdminGuard>
                     )}
-                    {tab === 'season' && (
+                    {shownTab === 'season' && (
                         <AdminGuard roles={['admin', 'treasurer']}>
                             <SeasonTab/>
                         </AdminGuard>
                     )}
-                    {tab === 'clubs' && isSuperadmin(user) && (
+                    {shownTab === 'clubs' && isSuperadmin(user) && (
                         <SuperadminClubsTab qc={qc}/>
                     )}
-                    {tab === 'roles' && isSuperadmin(user) && (
+                    {shownTab === 'roles' && isSuperadmin(user) && (
                         <div className="p-1">
                             <SuperadminRolesManager/>
                         </div>
                     )}
-                    {tab === 'backups' && isSuperadmin(user) && (
+                    {shownTab === 'backups' && isSuperadmin(user) && (
                         <BackupsTab/>
                     )}
                 </div>

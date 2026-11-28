@@ -276,3 +276,8 @@ html[data-design="new"] .app-main .overflow-x-auto > button {
 html[data-design="new"] .app-main .overflow-x-auto > button::after {
     content: none;
 }
+
+/* Rows that scroll sideways never move up or down, whatever sticks out of them */
+html[data-design="new"] .app-main .flex.overflow-x-auto {
+    overflow-y: hidden;
+}
