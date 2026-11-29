@@ -746,7 +746,7 @@ export function MembersPage() {
 
             {/* Row action sheet — actions for the tapped member/user */}
             <Sheet open={!!actionSheet} onClose={() => setActionSheet(null)} title={actionSheet?.title ?? ''} morph>
-                <div className="flex flex-col gap-2">
+                <div className={isNewDesign ? 'flex flex-col' : 'flex flex-col gap-2'}>
                     {actionSheet?.actions.map((a, i) => <ActionItem key={i} {...a}/>)}
                 </div>
             </Sheet>

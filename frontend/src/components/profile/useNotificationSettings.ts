@@ -30,6 +30,7 @@ export function useNotificationSettings(active: boolean) {
     const [pushPrefs, setPushPrefs] = useState<PushPreferences | null>(null)
     const prefsRef = useRef<PushPreferences | null>(null)
     prefsRef.current = pushPrefs
+    const confirmedPrefsRef = useRef<PushPreferences | null>(null)
     const prefSeqRef = useRef<Partial<Record<keyof PushPreferences, number>>>({})
     const [prefsError, setPrefsError] = useState(false)
 
@@ -126,6 +127,11 @@ export function useNotificationSettings(active: boolean) {
         setPrefsError(false)
         api.getPushPreferences().then(p => {
             if (!mountedRef.current) return
+            confirmedPrefsRef.current = p
+            prefsRef.current = p
+            for (const key of Object.keys(p) as (keyof PushPreferences)[]) {
+                prefSeqRef.current[key] = (prefSeqRef.current[key] ?? 0) + 1
+            }
             setPushPrefs(p)
             setPrefsError(false)
         }).catch(() => {
@@ -144,14 +150,14 @@ export function useNotificationSettings(active: boolean) {
         fetchPrefs()
     }, [active, fetchPrefs])
 
-    /** Shows the change at once and takes it back when the server refuses it (unless superseded by a newer edit). */
+    /** Shows the change at once and takes it back to the last server-confirmed value when refused (unless superseded). */
     async function updatePrefs(patch: Partial<PushPreferences>) {
         const prev = prefsRef.current
         if (!prev) return
         const rollback: Partial<PushPreferences> = {}
         const sentSeq: Partial<Record<keyof PushPreferences, number>> = {}
         for (const key of Object.keys(patch) as (keyof PushPreferences)[]) {
-            (rollback as Record<string, unknown>)[key] = prev[key]
+            (rollback as Record<string, unknown>)[key] = confirmedPrefsRef.current ? confirmedPrefsRef.current[key] : prev[key]
             const nextSeq = (prefSeqRef.current[key] ?? 0) + 1
             prefSeqRef.current[key] = nextSeq
             sentSeq[key] = nextSeq
@@ -160,6 +166,9 @@ export function useNotificationSettings(active: boolean) {
         setPushPrefs(cur => cur ? {...cur, ...patch} : cur)
         try {
             await api.updatePushPreferences(patch)
+            if (confirmedPrefsRef.current) {
+                confirmedPrefsRef.current = {...confirmedPrefsRef.current, ...patch}
+            }
         } catch (e) {
             const activeRollback: Partial<PushPreferences> = {}
             for (const key of Object.keys(rollback) as (keyof PushPreferences)[]) {
@@ -170,8 +179,8 @@ export function useNotificationSettings(active: boolean) {
             if (Object.keys(activeRollback).length > 0) {
                 prefsRef.current = prefsRef.current ? {...prefsRef.current, ...activeRollback} : prefsRef.current
                 setPushPrefs(cur => cur ? {...cur, ...activeRollback} : cur)
+                toastError(e)
             }
-            toastError(e)
         }
     }
 

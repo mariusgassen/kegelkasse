@@ -1,4 +1,4 @@
-import {useEffect, useId, useRef, useState} from 'react'
+import {useId, useState} from 'react'
 import {useT} from '@/i18n'
 import {useAppStore} from '@/store/app'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
@@ -31,16 +31,26 @@ export function ProfileSheet({open, onClose, initialTab}: Props) {
     const userId = useAppStore().user?.id
     const wanted = initialTab && (initialTab === 'season' ? 'season' : 'settings')
     const [tab, setTab] = useState<'season' | 'settings'>(wanted ?? 'season')
-    const prevUserId = useRef(userId)
-    useEffect(() => {
-        if (prevUserId.current !== userId) {
-            prevUserId.current = userId
-            setTab(wanted ?? 'season')
+    const [prevUserId, setPrevUserId] = useState(userId)
+    const [prevOpen, setPrevOpen] = useState(open)
+    const [prevWanted, setPrevWanted] = useState(wanted)
+    if (userId !== prevUserId) {
+        setPrevUserId(userId)
+        setPrevOpen(open)
+        setPrevWanted(wanted)
+        setTab(wanted ?? 'season')
+    } else if (open !== prevOpen) {
+        setPrevOpen(open)
+        if (open && wanted) {
+            setPrevWanted(wanted)
+            setTab(wanted)
+        } else if (!open) {
+            setPrevWanted(undefined)
         }
-    }, [userId, wanted])
-    useEffect(() => {
-        if (open && wanted) setTab(wanted)
-    }, [open, wanted])
+    } else if (open && wanted && wanted !== prevWanted) {
+        setPrevWanted(wanted)
+        setTab(wanted)
+    }
 
     if (!open) return null
     return <ProfileSheetBody onClose={onClose} tab={tab} setTab={setTab}/>

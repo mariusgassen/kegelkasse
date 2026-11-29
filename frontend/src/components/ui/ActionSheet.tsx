@@ -17,6 +17,8 @@ import {
     MoreVertical,
     Pause,
     Pencil,
+    Pin,
+    PinOff,
     Plus,
     Shield,
     Trash2,
@@ -63,6 +65,8 @@ const LUCIDE_BY_EMOJI: Record<string, LucideIcon> = {
     '🕐': Clock,
     '👥': Users,
     '⇄': ArrowRightLeft,
+    '📌': Pin,
+    '📍': PinOff,
     '✓': Check,
     '+': Plus,
     '✕': X,
@@ -82,8 +86,9 @@ export function ActionItem({icon, label, onClick, danger, disabled}: SheetAction
                     ? `flex !min-h-14 w-full items-center gap-3 border-b border-line/70 py-2 text-left active:opacity-70 disabled:opacity-40 ${danger ? 'text-danger-fg' : 'text-ink'}`
                     : `kce-card p-3 flex items-center gap-3 text-left active:opacity-70 disabled:opacity-40 ${danger ? 'text-danger-fg' : ''}`}
                 onClick={onClick}>
-            <span className="flex-shrink-0 w-6 flex items-center justify-center text-lg" aria-hidden="true">
-                {Lucide ? <Lucide size={18} strokeWidth={2} className={danger ? 'text-danger-fg' : 'text-muted'}/> : icon}
+            <span className={`flex-shrink-0 w-6 flex items-center justify-center text-lg ${isNew ? (danger ? 'text-danger-fg' : 'text-muted') : ''}`}
+                  aria-hidden="true">
+                {Lucide ? <Lucide size={18} strokeWidth={2}/> : icon}
             </span>
             <span className={isNew ? 'text-base font-bold flex-1' : 'text-sm font-bold flex-1'}>{label}</span>
         </button>

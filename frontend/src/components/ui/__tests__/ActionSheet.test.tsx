@@ -17,13 +17,27 @@ describe('ActionItem', () => {
 
     it('renders Lucide icon and flat hairline row in the new design', () => {
         useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
-        const {unmount} = render(<ActionItem icon="🗑️" label="Löschen" onClick={vi.fn()} danger/>)
+        const {unmount} = render(<ActionItem icon="📌" label="Anpinnen" onClick={vi.fn()}/>)
         try {
-            const btn = screen.getByRole('button', {name: /Löschen/})
+            const btn = screen.getByRole('button', {name: /Anpinnen/})
             expect(btn.className).not.toContain('kce-card')
             expect(btn.className).toContain('border-b')
-            expect(btn).not.toHaveTextContent('🗑️')
+            expect(btn).not.toHaveTextContent('📌')
             expect(btn.querySelector('svg')).not.toBeNull()
+            expect(btn.querySelector('span')?.className).toContain('text-muted')
+        } finally {
+            unmount()
+            useAppStore.setState({user: null})
+        }
+    })
+
+    it('supports custom ReactNode icons with danger colour in new design', () => {
+        useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
+        const {unmount} = render(<ActionItem icon={<span data-testid="custom-icon"/>} label="Entfernen" onClick={vi.fn()} danger/>)
+        try {
+            const btn = screen.getByRole('button', {name: /Entfernen/})
+            expect(screen.getByTestId('custom-icon')).toBeInTheDocument()
+            expect(btn.querySelector('span')?.className).toContain('text-danger-fg')
         } finally {
             unmount()
             useAppStore.setState({user: null})
