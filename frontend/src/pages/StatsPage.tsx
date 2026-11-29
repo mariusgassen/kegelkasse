@@ -182,7 +182,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
             <div className="sec-heading text-sm mt-4">📈 Verlauf</div>
 
             {/* Player filter */}
-            <div className="flex flex-wrap gap-1.5 mb-3">
+            <div className="kce-filters flex flex-wrap gap-1.5 mb-3">
                 {evening.players.map(p => {
                     const on = selected.includes(p.id)
                     const col = colorOf(p.id)

@@ -11,7 +11,7 @@ import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {isAdmin, useAppStore} from '@/store/app.ts'
-import {Markdown} from '@/components/ui/Markdown.tsx'
+import {Markdown, InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -1006,7 +1006,7 @@ export function CommitteePage() {
                                         )}
                                     </div>
                                     {summary && (
-                                        <p className="kce-feed-text text-xs text-muted mt-1 line-clamp-2">{summary}</p>
+                                        <p className="kce-feed-text text-xs text-muted mt-1 line-clamp-2"><InlineMarkdown text={summary}/></p>
                                     )}
                                 </div>
                                 <ChevronRight size={16} className="text-muted flex-shrink-0" aria-hidden="true"/>

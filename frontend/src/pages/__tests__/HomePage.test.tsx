@@ -38,6 +38,7 @@ const api = {
     listAnnouncements: vi.fn(),
     listTrips: vi.fn(),
     listStickers: vi.fn(),
+    listClubDocuments: vi.fn(),
     getMyThrowStats: vi.fn(),
     getMemberPenalties: vi.fn(),
     setRsvp: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('@/api/client.ts', () => ({api: {
     listAnnouncements: (...a: unknown[]) => api.listAnnouncements(...a),
     listTrips: (...a: unknown[]) => api.listTrips(...a),
     listStickers: (...a: unknown[]) => api.listStickers(...a),
+    listClubDocuments: (...a: unknown[]) => api.listClubDocuments(...a),
     getMyThrowStats: (...a: unknown[]) => api.getMyThrowStats(...a),
     getMemberPenalties: (...a: unknown[]) => api.getMemberPenalties(...a),
     setRsvp: (...a: unknown[]) => api.setRsvp(...a),
@@ -81,6 +83,7 @@ beforeEach(() => {
     api.listAnnouncements.mockResolvedValue([])
     api.listTrips.mockResolvedValue([])
     api.listStickers.mockResolvedValue([])
+    api.listClubDocuments.mockResolvedValue({documents: []})
     api.getMyThrowStats.mockResolvedValue({
         regular_member_id: 7, year: 2026, total_pins: 0, throw_count: 0,
         avg_pins: null, best_avg: null, worst_avg: null, evenings: [],
@@ -390,3 +393,33 @@ describe('HomePage — new design', () => {
         expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'penalties'}})
     })
 })
+
+describe('HomePage — documents in the news', () => {
+    const doc = (id: number, title: string, is_current: boolean) => ({
+        id, title, is_current, summary: 'Neue **Beiträge**', change_summary: null,
+        uploaded_at: '2026-01-1' + id + 'T10:00:00', decision_date: null, effective_date: null,
+    })
+
+    afterEach(() => { storeState.user = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} })
+
+    it.each(['classic', 'new'])('lists the current documents with their text formatted (%s)', async design => {
+        storeState.user = {...storeState.user, ui_design: design}
+        api.listClubDocuments.mockResolvedValue({documents: [doc(1, 'Satzung alt', false), doc(2, 'Satzung neu', true)]})
+        await renderHome()
+        // Documents alone are news too
+        expect(await screen.findByText('Satzung neu')).toBeInTheDocument()
+        expect(screen.queryByText('Satzung alt')).not.toBeInTheDocument()
+        expect(screen.getByText('Beiträge').tagName).toBe('STRONG')
+        fireEvent.click(screen.getByText('Satzung neu'))
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/documents', search: {item: 2}})
+    })
+
+    it('leads from all news to the whole feed', async () => {
+        api.listClubDocuments.mockResolvedValue({documents: [doc(2, 'Satzung neu', true)]})
+        await renderHome()
+        await screen.findByText('Satzung neu')
+        fireEvent.click(screen.getByRole('button', {name: /home\.allNews/}))
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/committee', search: {tab: undefined}})
+    })
+})
+

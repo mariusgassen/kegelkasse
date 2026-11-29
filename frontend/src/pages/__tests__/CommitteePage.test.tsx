@@ -1509,3 +1509,19 @@ describe('CommitteePage — new design', () => {
         expect(screen.getByRole('button', {name: 'committee.poll.vote'})).toBeDisabled()
     })
 })
+
+describe('CommitteePage — document previews', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('formats the Markdown of a document preview', async () => {
+        await setupDefaultMocks()
+        const {useHashTab} = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['documents', vi.fn()] as any)
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.listClubDocuments).mockResolvedValue({documents: [{id: 3, title: 'Ordnung', summary: '## Neu\n- **Beiträge** steigen', change_summary: null, uploaded_at: '2026-01-02T10:00:00', is_current: true}]} as any)
+        await renderCommitteePage()
+        expect((await screen.findByText('Beiträge')).tagName).toBe('STRONG')
+        expect(screen.queryByText(/\*\*|##/)).not.toBeInTheDocument()
+    })
+})
+

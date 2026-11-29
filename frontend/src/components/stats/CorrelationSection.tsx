@@ -331,7 +331,7 @@ function MemberEveningScatter({members, myMemberId, t}: {
         <>
             <div className="text-xs text-muted mb-2">{t('stats.correlation.memberEveningHint')}</div>
             {/* Member legend pills */}
-            <div className="flex gap-1.5 flex-wrap mb-2">
+            <div className="kce-filters flex gap-1.5 flex-wrap mb-2">
                 <button type="button"
                         className={`chip ${focusedMember == null ? 'active' : ''}`}
                         onClick={() => { setFocusedMember(null); setSelectedIdx(null) }}>
@@ -1043,7 +1043,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
 
             {/* Member pill picker — "Alle" + per-member */}
             {sortedMembers.length > 0 && (
-                <div className="flex gap-1.5 flex-wrap mb-2">
+                <div className="kce-filters flex gap-1.5 flex-wrap mb-2">
                     <button type="button"
                             className={`chip ${pickedMemberId == null ? 'active' : ''}`}
                             onClick={() => setPickedMemberId(null)}>
@@ -1069,7 +1069,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
             )}
 
             {/* Bin-size pill picker */}
-            <div className="flex gap-1.5 flex-wrap items-center mb-3">
+            <div className="kce-filters flex gap-1.5 flex-wrap items-center mb-3">
                 <span className="text-xs text-muted mr-1">{t('stats.correlation.binMinutes')}:</span>
                 {[5, 15, 30].map(m => (
                     <button key={m} type="button"
