@@ -1497,6 +1497,12 @@ describe('CommitteePage — new design', () => {
         expect(screen.getByRole('button', {name: 'committee.poll.vote'})).toBeEnabled()
     })
 
+    it('says plainly that a search found nothing', async () => {
+        await open()
+        fireEvent.change(screen.getByRole('textbox', {name: 'committee.search'}), {target: {value: 'zzz'}})
+        expect(screen.getByText('search.noResults').tagName).toBe('P')
+    })
+
     it('keeps the filter chips and the waiting vote button in the classic design', async () => {
         await open('classic')
         expect(screen.getByRole('group', {name: 'committee.title'})).toBeInTheDocument()

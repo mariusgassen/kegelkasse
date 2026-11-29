@@ -1686,27 +1686,82 @@ describe('MembersPage — club role assignment menu', () => {
 describe('MembersPage — new design', () => {
     beforeEach(() => vi.clearAllMocks())
 
-    async function open({design = 'new', admin = true} = {}) {
+    async function open({design = 'new', admin = true, accounts = Promise.resolve(APP_USERS_WITH_INACTIVE) as Promise<unknown>} = {}) {
         const {isAdmin, useAppStore} = await import('@/store/app.ts')
         const {api} = await import('@/api/client.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.getMembers).mockResolvedValue(APP_USERS_WITH_INACTIVE as any)
+        vi.mocked(api.getMembers).mockReturnValue(accounts as any)
         const store = {
             user: {id: 10, role: admin ? 'admin' : 'member', name: 'Admin User', regular_member_id: 1, ui_design: design},
             regularMembers: MEMBERS_WITH_UNLINKED, setRegularMembers: vi.fn(), setUser: vi.fn(),
         }
         vi.mocked(useAppStore).mockImplementation(((sel?: any) => sel ? sel(store) : store) as any)
         await renderMembersPage()
-        await screen.findByLabelText('member.actionsFor Hansi')
+        await screen.findByLabelText('member.actionsFor Gast Franz')
         return api
     }
+    const loaded = () => screen.findByLabelText('member.actionsFor Hansi')
+    const menu = () => screen.getByRole('button', {name: 'member.manage'})
+
+    it('lists nobody as without app access while the accounts load', async () => {
+        await open({accounts: new Promise(() => {})})
+        expect(screen.queryByLabelText('member.actionsFor Hansi')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('member.actionsFor Klauschen')).not.toBeInTheDocument()
+        const heading = screen.getByRole('heading', {name: 'member.withoutApp'})
+        expect(heading.parentElement?.textContent).toBe('member.withoutApp')
+        expect(screen.getAllByRole('status').length).toBe(2)
+    })
+
+    it('calls the list by its neutral name when the accounts cannot be loaded', async () => {
+        await open({accounts: Promise.reject(new Error('offline'))})
+        expect(await screen.findByRole('heading', {name: 'member.roster'})).toBeInTheDocument()
+        expect(screen.queryByText('member.withoutApp')).not.toBeInTheDocument()
+        expect(screen.getByLabelText('member.actionsFor Klauschen')).toBeInTheDocument()
+    })
+
+    it('counts each list', async () => {
+        await open()
+        await loaded()
+        const count = (name: string) => screen.getByRole('heading', {name}).parentElement?.textContent
+        expect(count('member.appUsers')).toBe('member.appUsers2')
+        expect(count('member.withoutApp')).toBe('member.withoutApp1')
+        expect(count('player.knownGuests')).toBe('player.knownGuests1')
+    })
+
+    it('opens the roles and the invitation from the menu', async () => {
+        const api = await open()
+        await loaded()
+        fireEvent.click(menu())
+        fireEvent.click(screen.getByText('member.roles.menu'))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('member.roles')
+        fireEvent.click(screen.getByText('close-sheet'))
+        vi.mocked(api.createInvite).mockResolvedValue({invite_url: '/join?token=abc'} as any)
+        fireEvent.click(menu())
+        fireEvent.click(screen.getByText('club.tab.invites'))
+        await waitFor(() => expect(api.createInvite).toHaveBeenCalled())
+        expect(await screen.findByText(/join\?token=abc/)).toBeInTheDocument()
+    })
+
+    it('does not offer inviting while offline', async () => {
+        const {useOnline} = await import('@/hooks/useOnline.ts')
+        vi.mocked(useOnline).mockReturnValue(false)
+        try {
+            await open()
+            await loaded()
+            fireEvent.click(menu())
+            expect(screen.getByText('club.tab.invites').closest('button')).toBeDisabled()
+        } finally {
+            vi.mocked(useOnline).mockReturnValue(true)
+        }
+    })
 
     it('keeps what concerns the whole club behind one menu', async () => {
         const api = await open()
+        await loaded()
         expect(screen.queryByTestId('members-roles-menu-btn')).not.toBeInTheDocument()
         expect(screen.queryByText('Inactive Pete')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', {name: 'action.more'}))
+        fireEvent.click(menu())
         expect(screen.getByText('member.roles.menu')).toBeInTheDocument()
         expect(screen.getByText('club.tab.invites')).toBeInTheDocument()
         fireEvent.click(screen.getByText('+ 1 member.showInactive'))
@@ -1725,11 +1780,12 @@ describe('MembersPage — new design', () => {
     it('gives members the lists only', async () => {
         await open({admin: false})
         expect(screen.queryByRole('button', {name: 'member.add'})).not.toBeInTheDocument()
-        expect(screen.queryByRole('button', {name: 'action.more'})).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: 'member.manage'})).not.toBeInTheDocument()
     })
 
     it('heads the three lists and does not call every guest a guest again', async () => {
         await open()
+        await loaded()
         for (const name of ['member.appUsers', 'member.withoutApp', 'player.knownGuests']) {
             expect(screen.getByRole('heading', {name})).toBeInTheDocument()
         }
@@ -1739,14 +1795,17 @@ describe('MembersPage — new design', () => {
 
     it.each(['new', 'classic'])('says a search found nobody (%s)', async design => {
         await open({design})
+        await loaded()
         fireEvent.change(screen.getByPlaceholderText('member.search'), {target: {value: 'zzz'}})
-        expect(screen.getAllByText('search.noResults').length).toBeGreaterThan(0)
+        // Both lists of members; the guests' section disappears
+        expect(screen.getAllByText('search.noResults')).toHaveLength(2)
         expect(screen.queryByText('member.none')).not.toBeInTheDocument()
         expect(screen.queryByText('member.allWithApp')).not.toBeInTheDocument()
     })
 
     it('keeps the classic headings and buttons', async () => {
         await open({design: 'classic'})
+        await loaded()
         expect(screen.getByText('member.roster')).toBeInTheDocument()
         expect(screen.getByTestId('members-roles-menu-btn')).toBeInTheDocument()
         expect(screen.queryByText('member.withoutApp')).not.toBeInTheDocument()

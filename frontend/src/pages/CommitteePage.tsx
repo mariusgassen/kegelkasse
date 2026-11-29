@@ -16,7 +16,7 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
-import {SkeletonCard} from '@/components/ui/Skeleton'
+import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
@@ -749,7 +749,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                         </Button>
                                     ) : (
                                         <button
-                                            className="text-xs text-muted hover:text-danger-fg underline"
+                                            className="kce-retract text-xs text-muted hover:text-danger-fg underline"
                                             disabled={voting === poll.id}
                                             onClick={() => handleRetract(poll.id)}>
                                             {t('committee.poll.retract')}
@@ -951,6 +951,7 @@ export function CommitteePage() {
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder={t('committee.search')}
+                        aria-label={t('committee.search')}
                     />
                     <AddButton iconOnly label={t('committee.new')} onClick={() => setMenuOpen(true)}/>
                 </div>
@@ -968,8 +969,10 @@ export function CommitteePage() {
             </div>
 
             <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} pb-24`}>
-                {loading && <SkeletonCard className="mb-2"/>}
-                {!loading && empty && <Empty icon="📣" text={t(sq ? 'search.noResults' : 'committee.none')}/>}
+                {loading && (isNewDesign ? <SkeletonRows rows={4}/> : <SkeletonCard className="mb-2"/>)}
+                {!loading && empty && (isNewDesign
+                    ? <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>
+                    : <Empty icon="📣" text={t(sq ? 'search.noResults' : 'committee.none')}/>)}
                 <div className="kce-feed flex flex-col gap-3">
                     <AnnouncementsTab {...common} visible={shown('announcements')}
                         addOpen={adding === 'announcement'} setAddOpen={v => setAdding(v ? 'announcement' : null)}

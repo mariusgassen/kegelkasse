@@ -856,6 +856,7 @@ export const de = {
     "member.writeOffNote": "Vereinsaustritt – Strafen abgeschrieben",
     "member.roster": "Spieler-Roster",
     "member.withoutApp": "Ohne App-Zugang",
+    "member.manage": "Mitglieder verwalten",
     "member.allWithApp": "Alle haben einen App-Zugang.",
     "member.addToEvening": "Zum Abend hinzufügen",
     "member.guestLabel": "Gast",

@@ -269,7 +269,8 @@ html[data-design="new"] {
             padding-top: 0;
         }
 
-        .kce-option {
+        .kce-option,
+        .kce-retract {
             min-height: 44px;
         }
     }

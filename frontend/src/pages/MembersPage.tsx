@@ -69,7 +69,7 @@ export function MembersPage() {
     })
 
     // App-Nutzer — admins always fetch all so we know if inactive exist
-    const {data: appUsers = [], refetch: refetchUsers, isLoading: usersLoading} = useQuery({
+    const {data: appUsers = [], refetch: refetchUsers, isLoading: usersLoading, isError: usersFailed} = useQuery({
         queryKey: ['club-members', admin],
         queryFn: () => api.getMembers(admin),
         staleTime: 60000,
@@ -478,6 +478,8 @@ export function MembersPage() {
             onClick: () => setShowInactive(v => !v),
         }] : []),
     ]
+    // Who has no app access is only known once the accounts are there
+    const accountsMissing = usersFailed && appUsers.length === 0
     // A search without hits must not claim the club has nobody
     const nothing = (key: Parameters<typeof t>[0], icon: string) => {
         const text = t(q ? 'search.noResults' : key)
@@ -493,7 +495,7 @@ export function MembersPage() {
                     <SearchInput className="min-w-0 flex-1" value={search} onChange={setSearch}
                                  placeholder={t('member.search')}/>
                     {admin && <AddButton iconOnly label={t('member.add')} onClick={openNew}/>}
-                    <CardActionMenu title={t('nav.members')} actions={clubActions}/>
+                    <CardActionMenu title={t('member.manage')} label={t('member.manage')} actions={clubActions}/>
                 </div>
             ) : (
                 <SearchInput
@@ -632,7 +634,11 @@ export function MembersPage() {
             )}
 
             {/* ── Spieler-Roster ── */}
-            {isNewDesign ? <LedgerHeading title={t('member.withoutApp')} aside={unlinkedRoster.length || undefined}/> : (
+            {isNewDesign ? (
+                // Without the accounts the list holds the whole roster, and must not be called otherwise
+                <LedgerHeading title={t(accountsMissing ? 'member.roster' : 'member.withoutApp')}
+                               aside={usersLoading ? undefined : unlinkedRoster.length || undefined}/>
+            ) : (
                 <div className="flex items-center justify-between mt-4 mb-3">
                     <div className="sec-heading mb-0">{t('member.roster')}</div>
                     {admin && (
@@ -640,8 +646,10 @@ export function MembersPage() {
                     )}
                 </div>
             )}
-            {unlinkedRoster.length === 0
-                ? nothing(isNewDesign ? 'member.allWithApp' : 'member.none', '👥')
+            {isNewDesign && usersLoading
+                ? <SkeletonRows rows={5}/>
+                : unlinkedRoster.length === 0
+                ? nothing(isNewDesign && !accountsMissing ? 'member.allWithApp' : 'member.none', '👥')
                 : unlinkedRoster.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name

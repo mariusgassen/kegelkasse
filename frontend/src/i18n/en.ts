@@ -856,6 +856,7 @@ export const en = {
     "member.writeOffNote": "Club exit – penalties written off",
     "member.roster": "Player roster",
     "member.withoutApp": "Without app access",
+    "member.manage": "Manage members",
     "member.allWithApp": "Everyone has app access.",
     "member.addToEvening": "Add to evening",
     "member.guestLabel": "Guest",

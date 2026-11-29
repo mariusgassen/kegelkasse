@@ -19,7 +19,7 @@ Der Vergnügungsausschuss kümmert sich um Ausflüge und Ankündigungen im Club.
 
 ## Ein gemeinsamer Feed
 
-Ankündigungen, Abstimmungen und Kegelfahrten erscheinen zusammen in **einem Feed** (neueste oben) statt in getrennten Tabs. Über die Filter **Alle / Ankündigungen / Abstimmungen / Kegelfahrten** und die Suche grenzt du ihn ein. Alle Mitglieder legen neue Beiträge über **+ Neu** an und wählen dort die Art; **Kegelfahrt** steht nur VGA-Mitgliedern und Admins zur Verfügung. Der Feed ist nach dem **letzten Änderungsdatum** sortiert (ohne Änderung nach dem Erstellungsdatum).
+Ankündigungen, Abstimmungen und Kegelfahrten erscheinen zusammen in **einem Feed** (neueste oben) statt in getrennten Tabs. Über die Filter **Alle / Ankündigungen / Abstimmungen / Kegelfahrten / Dokumente** und die Suche grenzt du ihn ein. Alle Mitglieder legen neue Beiträge über **+ Neu** an und wählen dort die Art; **Kegelfahrt** steht nur VGA-Mitgliedern und Admins zur Verfügung. Der Feed ist nach dem **letzten Änderungsdatum** sortiert (ohne Änderung nach dem Erstellungsdatum).
 
 ## VGA-Mitglieder ernennen
 
