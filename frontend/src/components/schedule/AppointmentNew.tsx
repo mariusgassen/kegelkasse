@@ -40,15 +40,18 @@ function GuestSheet({se, title, labels, onClose}: {
 
     return (
         <Sheet open onClose={onClose} title={`${t('schedule.guests')} · ${title}`}>
-            {se.guests.map(g => (
-                <div key={g.id} className="flex items-center gap-2 border-b border-line/70">
-                    <span className="min-w-0 flex-1 truncate py-3 text-base text-ink">{labels.get(g.id) ?? g.name}</span>
-                    <button type="button" className="kce-icon-button p-2 text-muted"
-                            aria-label={`${t('action.delete')}: ${g.name}`} onClick={() => remove(g.id)}>
-                        <X size={18} strokeWidth={2} aria-hidden="true"/>
-                    </button>
-                </div>
-            ))}
+            {se.guests.map(g => {
+                const name = labels.get(g.id) ?? g.name
+                return (
+                    <div key={g.id} className="flex items-center gap-2 border-b border-line/70">
+                        <span className="min-w-0 flex-1 truncate py-3 text-base text-ink">{name}</span>
+                        <button type="button" className="kce-icon-button p-2 text-muted"
+                                aria-label={`${t('action.delete')}: ${name}`} onClick={() => remove(g.id)}>
+                            <X size={18} strokeWidth={2} aria-hidden="true"/>
+                        </button>
+                    </div>
+                )
+            })}
             {adding ? (
                 <AddGuestForm se={se}
                               onAdded={() => {

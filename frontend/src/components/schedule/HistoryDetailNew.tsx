@@ -55,7 +55,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
 
             {games.length > 0 && (
                 <>
-                    <LedgerHeading title={t('nav.games')} aside={games.length}/>
+                    <LedgerHeading as="h3" title={t('nav.games')} aside={games.length}/>
                     {games.map(g => (
                         <Line key={g.id} name={`${g.is_opener ? '👑 ' : ''}${g.name}`}
                               value={<span className="text-muted">{g.winner_name ?? '–'}</span>}/>
@@ -65,7 +65,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
 
             {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at)) && (
                 <>
-                    <LedgerHeading title={t('nav.penalties')} aside={money(totals.sum)}/>
+                    <LedgerHeading as="h3" title={t('nav.penalties')} aside={money(totals.sum)}/>
                     {totals.byPlayer.map(p => (
                         <Line key={p.name} name={p.name}
                               value={<span className="font-bold text-danger-fg">{money(p.amount)}</span>}/>
@@ -79,7 +79,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
 
             {detail.drink_rounds.length > 0 && (
                 <>
-                    <LedgerHeading title={t('drinks.title')}
+                    <LedgerHeading as="h3" title={t('drinks.title')}
                                    aside={[beers > 0 && `${beers}× ${t('drinks.beer')}`,
                                        shots > 0 && `${shots}× ${t('drinks.shots')}`].filter(Boolean).join(' · ')}/>
                     <ExpandableCard bare headerClassName="!min-h-11"
@@ -91,7 +91,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
 
             {detail.players.length > 0 && (
                 <>
-                    <LedgerHeading title={t('history.players')} aside={detail.players.length}/>
+                    <LedgerHeading as="h3" title={t('history.players')} aside={detail.players.length}/>
                     <p className="text-sm text-ink">
                         {detail.players.map(p => `${p.is_king ? '👑 ' : ''}${p.name}`).join(', ')}
                     </p>
@@ -100,7 +100,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
 
             {detail.highlights.length > 0 && (
                 <>
-                    <LedgerHeading title={t('highlight.title')}/>
+                    <LedgerHeading as="h3" title={t('highlight.title')}/>
                     <div className="flex flex-col gap-3">
                         {detail.highlights.map(h => (
                             <div key={h.id}>

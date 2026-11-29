@@ -30,7 +30,7 @@ export function AddGuestForm({se, onAdded, onCancel}: {
     }
 
     async function submit() {
-        if (!name.trim()) return
+        if (saving || !name.trim()) return
         setSaving(true)
         try {
             const guest = await api.addScheduledGuest(se.id, {
@@ -87,6 +87,12 @@ export function AddGuestForm({se, onAdded, onCancel}: {
                     className="kce-input"
                     placeholder={t('schedule.guestName')}
                     value={name}
+                    enterKeyHint="done"
+                    onKeyDown={e => {
+                        if (e.key !== 'Enter') return
+                        e.preventDefault()
+                        submit()
+                    }}
                     onChange={e => {
                         setName(e.target.value)
                         // Typing a known guest's full name (not the Kegelname) links to it —

@@ -36,9 +36,9 @@ Jedes Mitglied kann seine Teilnahme direkt am Termin angeben:
 Tippe auf den Termin und wähle deinen Status über die Schaltflächen. Im
 [neuen Design](neues-design.md#termine) gibt es dafür den Umschalter **Dabei** / **Absagen**.
 
-Auf jedem kommenden Termin steht, wie viele Mitglieder **dabei** sind und wie viele **abgesagt**
-haben. Auf der Startseite und im neuen Design stehen zusätzlich die Zahl der **Gäste** und die
-**Gesamtzahl** aus Mitgliedern und Gästen. Wer mitkommt, steht unter **Gäste**.
+Auf jedem kommenden Termin (und auf der Startseite beim nächsten) steht, wie viele **insgesamt**
+kommen, wie viele Mitglieder **dabei** sind, wie viele **Gäste** mitkommen und wie viele
+**abgesagt** haben. Wer die Gäste sind, steht unter **Gäste**.
 
 ### RSVP für andere Mitglieder setzen *(Admin)*
 

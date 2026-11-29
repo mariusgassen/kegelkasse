@@ -37,6 +37,7 @@ import {scheduledGuestLabels} from '@/lib/guestNames'
 import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
+import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
 import {HistoryDetailNew} from '@/components/schedule/HistoryDetailNew.tsx'
 import {HistoryTimeline} from '@/components/schedule/HistoryTimeline.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
@@ -534,15 +535,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                     <div className="text-sm font-bold text-ink">{fDateTimeLong(se.scheduled_at)}</div>
                     {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
                     {se.note && <InlineMarkdown text={se.note} className="block text-xs text-muted mt-0.5 italic truncate"/>}
-                    {/* Members only, like the RSVP list: who has not declined counts as coming */}
-                    <div className="flex flex-wrap gap-x-3 mt-1 text-xs font-bold">
-                        <span className="text-positive-fg">
-                            <span aria-hidden="true">✅ </span>{t('schedule.attendingCount').replace('{n}', String(se.attending_count))}
-                        </span>
-                        <span className={se.absent_count > 0 ? 'text-danger-fg' : 'text-muted'}>
-                            <span aria-hidden="true">❌ </span>{t('schedule.absentCount').replace('{n}', String(se.absent_count))}
-                        </span>
-                    </div>
+                    <AttendanceCounts se={se} className="mt-1"/>
                 </div>
                 <div className="flex-shrink-0 mt-0.5">
                     <CardActionMenu
