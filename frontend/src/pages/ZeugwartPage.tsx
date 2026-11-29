@@ -209,7 +209,7 @@ function ItemSheet({item, canEdit, onClose}: { item: InventoryItem | null; canEd
                                 </div>
                             )}
                             {!recount && (
-                                <div className="flex flex-col gap-2 pt-1">
+                                <div className={isNew ? 'flex flex-col pt-1' : 'flex flex-col gap-2 pt-1'}>
                                     <ActionItem icon="🧮" label={t('zeugwart.recount')} onClick={() => setRecount(true)}/>
                                     <ActionItem icon="✏️" label={t('zeugwart.edit')} onClick={() => setMode('edit')}/>
                                     <ActionItem icon="🗑️" label={t('zeugwart.delete')} danger onClick={() => setMode('delete')}/>

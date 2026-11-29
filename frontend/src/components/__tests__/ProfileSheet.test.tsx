@@ -1702,3 +1702,67 @@ describe('ProfileSheet — bowling leaderboard (Easter egg)', () => {
         expect(screen.getByText('common.me')).toBeInTheDocument()
     })
 })
+
+describe('ProfileSheet — tab persistence and initialTab', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupApiMocks()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+    })
+
+    it('keeps the selected tab across close and reopen for the same user, and resets on user change', async () => {
+        const { ProfileSheet } = await import('../ProfileSheet')
+        const { useAppStore } = await import('@/store/app.ts')
+        const prevImpl = vi.mocked(useAppStore).getMockImplementation()
+        let curUser: any = { ...MEMBER_USER }
+        vi.mocked(useAppStore).mockImplementation((() => ({
+            user: curUser, setUser: vi.fn(), regularMembers: [],
+        })) as any)
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        try {
+            const { rerender } = render(
+                <QueryClientProvider client={qc}>
+                    <ProfileSheet open onClose={vi.fn()} />
+                </QueryClientProvider>,
+            )
+            fireEvent.click(screen.getByText('profile.tab.settings'))
+            expect(screen.getByText('profile.displayName')).toBeInTheDocument()
+
+            rerender(
+                <QueryClientProvider client={qc}>
+                    <ProfileSheet open={false} onClose={vi.fn()} />
+                </QueryClientProvider>,
+            )
+            rerender(
+                <QueryClientProvider client={qc}>
+                    <ProfileSheet open onClose={vi.fn()} />
+                </QueryClientProvider>,
+            )
+            expect(screen.getByText('profile.displayName')).toBeInTheDocument()
+
+            curUser = { ...MEMBER_USER, id: 99, name: 'Other User' }
+            rerender(
+                <QueryClientProvider client={qc}>
+                    <ProfileSheet open onClose={vi.fn()} />
+                </QueryClientProvider>,
+            )
+            expect(screen.queryByText('profile.displayName')).not.toBeInTheDocument()
+        } finally {
+            if (prevImpl) vi.mocked(useAppStore).mockImplementation(prevImpl)
+        }
+    })
+
+    it('does not flash season queries when opened directly with initialTab="settings"', async () => {
+        const { ProfileSheet } = await import('../ProfileSheet')
+        const { api } = await import('@/api/client.ts')
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        render(
+            <QueryClientProvider client={qc}>
+                <ProfileSheet open initialTab="settings" onClose={vi.fn()} />
+            </QueryClientProvider>,
+        )
+        expect(screen.getByText('profile.displayName')).toBeInTheDocument()
+        expect(api.getMyStats).not.toHaveBeenCalled()
+    })
+})

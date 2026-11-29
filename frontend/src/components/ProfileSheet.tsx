@@ -1,5 +1,6 @@
-import {useEffect, useId, useState} from 'react'
+import {useId, useState} from 'react'
 import {useT} from '@/i18n'
+import {useAppStore} from '@/store/app'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
 import {WrappedDeck} from '@/components/WrappedDeck'
@@ -21,27 +22,50 @@ import type {WrappedStats} from '@/types'
 interface Props {
     open: boolean
     onClose: () => void
-    /** Tab to show when opened from a link (AI search); otherwise starts on the season tab. */
+    /** Tab to show when opened from a link (AI search); otherwise the last tab stays. */
     initialTab?: OpenProfileDetail['tab']
 }
 
 /** The classic look's profile; the new look shows the same sections on a page of their own. */
 export function ProfileSheet({open, onClose, initialTab}: Props) {
+    const userId = useAppStore().user?.id
+    const wanted = initialTab && (initialTab === 'season' ? 'season' : 'settings')
+    const [tab, setTab] = useState<'season' | 'settings'>(wanted ?? 'season')
+    const [prevUserId, setPrevUserId] = useState(userId)
+    const [prevOpen, setPrevOpen] = useState(open)
+    const [prevWanted, setPrevWanted] = useState(wanted)
+    if (userId !== prevUserId) {
+        setPrevUserId(userId)
+        setPrevOpen(open)
+        setPrevWanted(wanted)
+        setTab(wanted ?? 'season')
+    } else if (open !== prevOpen) {
+        setPrevOpen(open)
+        if (open && wanted) {
+            setPrevWanted(wanted)
+            setTab(wanted)
+        } else if (!open) {
+            setPrevWanted(undefined)
+        }
+    } else if (open && wanted && wanted !== prevWanted) {
+        setPrevWanted(wanted)
+        setTab(wanted)
+    }
+
     if (!open) return null
-    return <ProfileSheetBody onClose={onClose} initialTab={initialTab}/>
+    return <ProfileSheetBody onClose={onClose} tab={tab} setTab={setTab}/>
 }
 
-function ProfileSheetBody({onClose, initialTab}: Omit<Props, 'open'>) {
+function ProfileSheetBody({onClose, tab, setTab}: {
+    onClose: () => void
+    tab: 'season' | 'settings'
+    setTab: (t: 'season' | 'settings') => void
+}) {
     const t = useT()
     const formId = useId()
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
-    const wanted = initialTab && (initialTab === 'season' ? 'season' : 'settings')
-    const [tab, setTab] = useState<'season' | 'settings'>(wanted ?? 'season')
-    useEffect(() => {
-        if (wanted) setTab(wanted)
-    }, [wanted])
     // Held here, so that switching tabs inside the sheet keeps what was typed
     const form = useAccountForm(onClose)
     const notifications = useNotificationSettings(true)

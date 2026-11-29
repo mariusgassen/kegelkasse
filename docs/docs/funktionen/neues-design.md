@@ -198,6 +198,7 @@ funktioniert trotzdem.
   angezeigt (für Screenreader bleibt sie erhalten)
 - Reiterleisten, die sich seitlich schieben lassen, zeigen keinen Scrollbalken
 - Filter stehen immer in einer Zeile; was nicht passt, schiebst du seitlich herein
+- Die ⋮-Aktionsmenüs zeigen einheitliche Symbole und flache Zeilen mit Trennlinien
 
 ## Vereinsverwaltung
 
