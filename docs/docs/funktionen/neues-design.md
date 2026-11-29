@@ -133,6 +133,15 @@ funktioniert trotzdem.
 - **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
 - Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
   **Begleichen** und **Übertragen** im ⋮-Menü
+- **Konten** zeigt oben, was insgesamt offen und bezahlt ist, darunter jedes Konto als Zeile. Ein Tipp
+  klappt es auf: Über der Buchungshistorie stehen für Kassenwarte **Begleichen** und **Zahlung
+  buchen**. Auf dem eigenen Konto erscheinen **Jetzt per PayPal überweisen** und **Zahlung gemeldet**,
+  wenn etwas offen ist und der Verein PayPal eingerichtet hat
+- Bei Gästen mit offenem Betrag stehen auch hier **Begleichen** und **Übertragen** im ⋮-Menü
+- Die Historie ist nach Monaten gegliedert; nur der neueste ist aufgeklappt. Zahlungen ändern oder
+  löschen Kassenwarte im ⋮-Menü der Zeile
+- **Kassenbuch** zeigt den Kassenstand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
+  als Zeilen nach Monaten. Bei einer Suche sind alle Monate mit Treffern offen
 
 ## Statistiken und Roadmap
 

@@ -132,6 +132,26 @@ class TestMemberBalances:
 
 
 # ---------------------------------------------------------------------------
+# GET /api/v1/club/member-payments — the cash book's payments
+# ---------------------------------------------------------------------------
+
+class TestCashBookPayments:
+    @pytest.mark.parametrize("nickname", ["Kugelblitz", None])
+    def test_names_the_member_as_the_app_shows_them(
+        self, client: TestClient, db, club, admin_user, regular_member, auth_headers, nickname,
+    ):
+        regular_member.nickname = nickname
+        db.add(MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=4.0,
+                             created_by=admin_user.id))
+        db.commit()
+
+        resp = client.get("/api/v1/club/member-payments", headers=auth_headers)
+
+        assert resp.status_code == 200
+        assert [row["member_name"] for row in resp.json()] == [nickname or regular_member.name]
+
+
+# ---------------------------------------------------------------------------
 # POST /api/v1/club/member-payments — record payment (admin only)
 # ---------------------------------------------------------------------------
 

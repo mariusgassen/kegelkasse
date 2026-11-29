@@ -2922,6 +2922,13 @@ describe('SchedulePage — new design', () => {
         await waitFor(() => expect(api.addScheduledGuest).toHaveBeenCalledTimes(1))
     })
 
+    it('says a history search found nothing instead of "no evenings yet"', async () => {
+        await open({ upcoming: [], history: [CLOSED_EVENING] })
+        fireEvent.change(await screen.findByPlaceholderText('history.search'), { target: { value: 'zzz' } })
+        expect(screen.getByText('search.noResults')).toBeInTheDocument()
+        expect(screen.queryByText('history.none')).not.toBeInTheDocument()
+    })
+
     it('adds a past evening with the add button beside the search', async () => {
         await open({ upcoming: [] })
         fireEvent.click(await screen.findByRole('button', { name: 'history.backlog' }))
