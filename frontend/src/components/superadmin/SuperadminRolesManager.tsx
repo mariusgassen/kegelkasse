@@ -1,12 +1,12 @@
 import {useState, useMemo} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {Check, Plus, Search, Shield} from 'lucide-react'
+import {Check, Plus} from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
-import {Empty} from '@/components/ui/Empty'
+import {SearchInput} from '@/components/ui/SearchInput'
 import type {UserRole} from '@/types'
 
 const ROLE_CONFIG: {
@@ -107,7 +107,7 @@ export function SuperadminRolesManager() {
 
         try {
             const res = await api.superadminSetUserRoles(userId, nextRoles)
-            showToast(`✓ ${t('superadmin.roles.updated')}`)
+            showToast(t('superadmin.roles.updated'))
             qc.setQueryData<typeof users>(['superadmin-users'], old =>
                 old ? old.map(u => u.id === userId ? {...u, role: res.role, roles: res.roles} : u) : old
             )
@@ -120,31 +120,12 @@ export function SuperadminRolesManager() {
 
     return (
         <div className="space-y-4">
-            <div>
-                <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-accent" />
-                    <span>{t('superadmin.roles.title')}</span>
-                </h2>
-                <p className="text-xs text-muted mt-0.5">
-                    {t('superadmin.roles.subtitle')}
-                </p>
-            </div>
-
-            <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder={t('superadmin.roles.search')}
-                    className="w-full bg-surface-2 border border-line rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder:text-muted focus:outline-none focus:border-accent"
-                />
-            </div>
+            <SearchInput value={search} onChange={setSearch} placeholder={t('superadmin.roles.search')}/>
 
             {isLoading ? (
                 <SkeletonRows rows={4} />
             ) : filteredUsers.length === 0 ? (
-                <Empty icon="👥" text={t('superadmin.roles.empty')} />
+                <p className="text-sm text-muted">{t('superadmin.roles.empty')}</p>
             ) : (
                 <div className="space-y-2">
                     {filteredUsers.map(u => {
@@ -189,7 +170,7 @@ export function SuperadminRolesManager() {
                                                 type="button"
                                                 disabled={isDisabled}
                                                 onClick={() => handleToggleRole(u.id, uRoles, role)}
-                                                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg border transition-all ${
+                                                className={`inline-flex min-h-11 items-center gap-1 px-3 text-xs font-bold rounded-lg border transition-all ${
                                                     isActive
                                                         ? `${activeClass} shadow-xs`
                                                         : `bg-surface-2 ${inactiveClass}`

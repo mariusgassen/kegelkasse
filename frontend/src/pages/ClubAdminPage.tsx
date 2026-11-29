@@ -8,7 +8,8 @@ import {useEffect, useRef, useState} from 'react'
 import type {ChangeEvent} from 'react'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {api, authState} from '@/api/client.ts'
+import {api} from '@/api/client.ts'
+import {router} from '@/router'
 import type {AiSettings, AppIconVariant, MapStyle, ReminderSettings, ReminderTypeSettings, EmailSettings, TelegramSettings} from '@/types.ts'
 import {shareOrCopy} from '@/utils/share.ts'
 import {parseAmount} from '@/utils/parse.ts'
@@ -28,7 +29,7 @@ import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {todayDateInput, toDateInput} from '@/lib/datetime.ts'
-import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType, PgBackrestStanza} from '@/types.ts'
+import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
 import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
 import {Switch} from '@/components/ui/Switch'
@@ -36,7 +37,6 @@ import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
 import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
-import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import {Button} from '@/components/ui/Button.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Field} from '@/components/ui/Field.tsx'
@@ -46,6 +46,9 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 }
+
+/** Areas that moved to the operator's page. */
+const OPERATOR_TABS: string[] = ['clubs', 'roles', 'backups']
 
 export function ClubAdminPage() {
     const t = useT()
@@ -86,11 +89,6 @@ export function ClubAdminPage() {
         {id: 'teams', label: t('club.tab.teams'), icon: '🤝'},
         {id: 'pins', label: t('club.tab.pins'), icon: '📌'},
         {id: 'season', label: t('season.tab'), icon: '📆'},
-        ...(isSuperadmin(user) ? [
-            {id: 'clubs', label: t('club.tab.clubs'), icon: '🏛️'},
-            {id: 'roles', label: t('superadmin.roles.title'), icon: '👥'},
-            {id: 'backups', label: t('club.tab.backups'), icon: '💾'},
-        ] : []),
     ]
 
     // Treasurers and IT admins see the areas they can use, not a row of locked ones
@@ -101,7 +99,13 @@ export function ClubAdminPage() {
         : ALL_TABS
     // A link to an area this user does not have (the default one included) leads to their own
     const own = TABS.find(tb => tb.id === 'settings') ?? TABS.find(tb => tb.id === 'season') ?? TABS[0]
-    const shownTab = (limited || isNewDesign) && !TABS.some(tb => tb.id === tab) ? own.id : tab
+    const movedToOperator = OPERATOR_TABS.includes(tab)
+    const shownTab = (limited || isNewDesign || movedToOperator) && !TABS.some(tb => tb.id === tab) ? own.id : tab
+    // Old links and bookmarks to the operator's areas lead to their own page now
+    const toOperator = movedToOperator && isSuperadmin(user)
+    useEffect(() => {
+        if (toOperator) router.navigate({to: '/operator', search: {tab}, replace: true}).catch(() => {})
+    }, [toOperator, tab])
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
@@ -166,17 +170,6 @@ export function ClubAdminPage() {
                         <AdminGuard roles={['admin', 'treasurer']}>
                             <SeasonTab/>
                         </AdminGuard>
-                    )}
-                    {shownTab === 'clubs' && isSuperadmin(user) && (
-                        <SuperadminClubsTab qc={qc}/>
-                    )}
-                    {shownTab === 'roles' && isSuperadmin(user) && (
-                        <div className="p-1">
-                            <SuperadminRolesManager/>
-                        </div>
-                    )}
-                    {shownTab === 'backups' && isSuperadmin(user) && (
-                        <BackupsTab/>
                     )}
                 </div>
             )}
@@ -1765,144 +1758,6 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
     )
 }
 
-// ── Superadmin: All Clubs ──
-function SuperadminClubsTab({qc}: { qc: ReturnType<typeof useQueryClient> }) {
-    const t = useT()
-    const {setUser} = useAppStore()
-    const [newName, setNewName] = useState('')
-    const [editClub, setEditClub] = useState<{id: number; name: string; slug: string} | null>(null)
-    const [editName, setEditName] = useState('')
-    const [editSlug, setEditSlug] = useState('')
-    const [deleteClubId, setDeleteClubId] = useState<number | null>(null)
-    const {data: clubs = [], refetch, isLoading} = useQuery({
-        queryKey: ['superadmin-clubs'],
-        queryFn: api.listAllClubs,
-    })
-
-    const handleSwitch = async (clubId: number) => {
-        const res = await api.switchClub(clubId)
-        authState.setToken(res.access_token)
-        setUser(res.user)
-        await qc.invalidateQueries()
-        window.location.reload()
-    }
-
-    const handleCreate = async () => {
-        if (!newName.trim()) return
-        await api.createClub(newName.trim())
-        setNewName('')
-        refetch()
-        showToast(t('superadmin.clubs.created'))
-    }
-
-    const openEdit = (c: {id: number; name: string; slug: string}) => {
-        setEditClub(c)
-        setEditName(c.name)
-        setEditSlug(c.slug)
-    }
-
-    const handleUpdate = async () => {
-        if (!editClub) return
-        try {
-            await api.updateClub(editClub.id, {name: editName.trim(), slug: editSlug.trim()})
-            setEditClub(null)
-            refetch()
-            showToast(t('superadmin.clubs.updated'))
-        } catch (e) { toastError(e) }
-    }
-
-    const handleDelete = async (clubId: number) => {
-        try {
-            await api.deleteClub(clubId)
-            setDeleteClubId(null)
-            refetch()
-            showToast(t('superadmin.clubs.deleted'))
-        } catch (e) { toastError(e) }
-    }
-
-    return (
-        <div className="flex flex-col gap-3">
-            {isLoading && <SkeletonRows rows={2}/>}
-            {clubs.map(c => (
-                <div key={c.id} className="kce-card p-3 flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                        <div className="text-sm font-bold truncate">{c.name}</div>
-                        <div className="text-xs text-muted font-mono">{c.slug} · {c.member_count} Mitglieder</div>
-                    </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                        {c.is_active ? (
-                            <span className="text-xs font-extrabold px-2 py-0.5 rounded"
-                                  style={{background: 'var(--accent-tint)', color: 'var(--accent-tint-fg)'}}>
-                                {t('superadmin.clubs.active')}
-                            </span>
-                        ) : (
-                            <Button variant="secondary" size="xs" onClick={() => handleSwitch(c.id)}>
-                                {t('superadmin.clubs.switch')}
-                            </Button>
-                        )}
-                        <CardActionMenu
-                            title={c.name}
-                            actions={[
-                                {icon: '✏️', label: t('superadmin.clubs.edit'), onClick: () => openEdit(c)},
-                                ...(c.is_active ? [] : [{
-                                    icon: '🗑️',
-                                    label: t('superadmin.clubs.delete'),
-                                    onClick: () => setDeleteClubId(c.id),
-                                    danger: true,
-                                }]),
-                            ]}/>
-                    </div>
-                </div>
-            ))}
-
-            <div className="kce-card p-3 mt-1">
-                <div className="field-label">{t('superadmin.clubs.create')}</div>
-                <div className="flex gap-2">
-                    <input className="kce-input flex-1" value={newName} onChange={e => setNewName(e.target.value)}
-                           placeholder={t('superadmin.clubs.namePlaceholder')}
-                           onKeyDown={e => e.key === 'Enter' && handleCreate()}/>
-                    <Button variant="primary" size="sm" className="flex-shrink-0" onClick={handleCreate}>
-                        + {t('action.add')}
-                    </Button>
-                </div>
-            </div>
-
-            {/* Edit sheet */}
-            {editClub && (
-                <Sheet open onClose={() => setEditClub(null)} title={t('superadmin.clubs.edit')} onSubmit={handleUpdate}>
-                    <div className="flex flex-col gap-3">
-                        <Field label={t('club.name')}>
-                            <input className="kce-input" value={editName} onChange={e => setEditName(e.target.value)} autoFocus/>
-                        </Field>
-                        <Field label={t('superadmin.clubs.slug')}>
-                            <input className="kce-input font-mono" value={editSlug}
-                                   onChange={e => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                                   placeholder={t('superadmin.clubs.slugPlaceholder')}/>
-                        </Field>
-                        <Button type="submit" variant="primary" block
-                                disabled={!editName.trim() || !editSlug.trim()}>
-                            {t('action.save')}
-                        </Button>
-                    </div>
-                </Sheet>
-            )}
-
-            {/* Delete confirm sheet */}
-            {deleteClubId !== null && (
-                <Sheet open onClose={() => setDeleteClubId(null)} title={t('superadmin.clubs.delete')}>
-                    <div className="flex flex-col gap-3">
-                        <p className="text-muted text-sm">{t('superadmin.clubs.deleteConfirm')}</p>
-                        <Button variant="primary" block style={{background: 'var(--danger)', color: 'var(--on-danger)'}}
-                                onClick={() => handleDelete(deleteClubId)}>
-                            {t('action.confirmDelete')}
-                        </Button>
-                    </div>
-                </Sheet>
-            )}
-        </div>
-    )
-}
-
 // ── Club Teams ──
 function ClubTeamsTab() {
     const t = useT()
@@ -2097,190 +1952,6 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                     <Button type="submit" variant="primary" block>{t('action.save')}</Button>
                 </div>
             </Sheet>
-        </div>
-    )
-}
-
-// ── Invites ──
-
-// ── Superadmin: Database Backups (pgbackrest) ──
-function fmtBytes(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-    return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
-
-function fmtTs(unix: number): string {
-    return new Date(unix * 1000).toLocaleString()
-}
-
-const BACKUP_TYPE_LABEL: Record<string, string> = {full: 'Full', diff: 'Diff', incr: 'Incr'}
-
-function BackupStanzaCard({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label: string) => void }) {
-    const t = useT()
-    const [downloading, setDownloading] = useState<string | null>(null)
-    const [confirmLabel, setConfirmLabel] = useState<string | null>(null)
-    const backups = [...stanza.backup].reverse() // newest first
-    const archive = stanza.archive[0]
-
-    const handleDownload = async (label: string) => {
-        setDownloading(label)
-        try {
-            await api.downloadBackup(label)
-        } catch (e) {
-            toastError(e as Error)
-        } finally {
-            setDownloading(null)
-        }
-    }
-
-    return (
-        <div className="space-y-2">
-            {/* WAL / PITR window */}
-            {archive && (
-                <div className="rounded-xl p-3 text-xs space-y-1" style={{background: 'var(--surface-2)'}}>
-                    <div className="font-bold text-muted mb-1">PITR-Fenster (WAL-Archiv)</div>
-                    <div className="flex justify-between">
-                        <span className="text-muted">Von</span>
-                        <span className="font-mono">{archive.min.slice(0, 8)}…</span>
-                    </div>
-                    <div className="flex justify-between">
-                        <span className="text-muted">Bis</span>
-                        <span className="font-mono">{archive.max.slice(0, 8)}…</span>
-                    </div>
-                </div>
-            )}
-            {/* Backup list */}
-            {backups.length === 0 && <Empty icon="💾" text={t('backup.empty')}/>}
-            {backups.map(b => (
-                <div key={b.label} className="rounded-xl p-3 space-y-1.5"
-                     style={{background: 'var(--surface-2)'}}>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold px-1.5 py-0.5 rounded"
-                              style={{background: b.type === 'full' ? 'var(--accent)' : 'var(--surface-2)', color: b.type === 'full' ? 'var(--canvas)' : 'var(--muted)', border: b.type !== 'full' ? '1px solid var(--line)' : undefined}}>
-                            {BACKUP_TYPE_LABEL[b.type] ?? b.type}
-                        </span>
-                        <span className="text-xs font-mono truncate flex-1">{b.label}</span>
-                        {b.error && <span className="text-xs text-danger-fg font-bold">{t('backup.error')}</span>}
-                        <button
-                            onClick={() => handleDownload(b.label)}
-                            disabled={!!downloading}
-                            className="text-sm text-accent-fg disabled:opacity-40 flex-shrink-0">
-                            {downloading === b.label ? '⏳' : `⬇ ${t('backup.download')}`}
-                        </button>
-                        <button
-                            onClick={() => setConfirmLabel(b.label)}
-                            className="text-sm text-danger-fg flex-shrink-0">
-                            🗑 {t('backup.delete')}
-                        </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4 text-sm text-muted">
-                        <span>Start: <span className="text-accent-fg">{fmtTs(b.timestamp.start)}</span></span>
-                        <span>Ende: <span className="text-accent-fg">{fmtTs(b.timestamp.stop)}</span></span>
-                        <span>Größe: <span className="text-accent-fg">{fmtBytes(b.info.size)}</span></span>
-                        <span>Repo: <span className="text-accent-fg">{fmtBytes(b.info.repository.size)}</span></span>
-                    </div>
-                </div>
-            ))}
-            {/* Delete confirm sheet */}
-            {confirmLabel && (
-                <Sheet open onClose={() => setConfirmLabel(null)} title={t('action.delete')}>
-                    <div className="flex flex-col gap-3">
-                        <p className="text-muted text-sm">{t('backup.delete.confirm')}</p>
-                        <p className="text-xs font-mono text-accent-fg">{confirmLabel}</p>
-                        <Button variant="primary" block style={{background: 'var(--danger)', color: 'var(--on-danger)'}}
-                                onClick={() => { onDelete(confirmLabel); setConfirmLabel(null) }}>
-                            {t('action.confirmDelete')}
-                        </Button>
-                    </div>
-                </Sheet>
-            )}
-        </div>
-    )
-}
-
-function BackupsTab() {
-    const t = useT()
-    const qc = useQueryClient()
-    const {data, isLoading, error} = useQuery({queryKey: ['backups'], queryFn: api.listBackups})
-    const stanzas: PgBackrestStanza[] = data?.info ?? []
-    const config = data?.config
-
-    const createMutation = useMutation({
-        mutationFn: api.createBackup,
-        onSuccess: () => {
-            qc.invalidateQueries({queryKey: ['backups']})
-            showToast(t('backup.success'))
-        },
-        onError: (e: Error) => toastError(e),
-    })
-
-    const deleteMutation = useMutation({
-        mutationFn: (label: string) => api.deleteBackup(label),
-        onSuccess: () => {
-            qc.invalidateQueries({queryKey: ['backups']})
-            showToast(t('backup.deleted'))
-        },
-        onError: (e: Error) => toastError(e),
-    })
-
-    const isS3 = config?.repo_type === 's3'
-
-    return (
-        <div className="space-y-4 p-1">
-            <div className="sec-heading kce-tab-title">{t('backup.title')}</div>
-
-            {/* Manual trigger */}
-            <button
-                onClick={() => createMutation.mutate()}
-                disabled={createMutation.isPending}
-                className="btn w-full disabled:opacity-50">
-                {createMutation.isPending ? `⏳ ${t('backup.triggering')}` : `💾 ${t('backup.trigger')}`}
-            </button>
-
-            {error && (
-                <div className="rounded-xl px-3 py-2 text-xs text-danger-fg border border-danger/30"
-                     style={{background: 'var(--surface-2)'}}>
-                    {(error as Error).message}
-                </div>
-            )}
-
-            {/* Config */}
-            {config && (
-                <div className="rounded-xl p-3 space-y-1.5" style={{background: 'var(--surface-2)'}}>
-                    <div className="text-xs font-bold text-muted mb-2">{t('backup.config.title')}</div>
-                    <div className="flex justify-between text-xs">
-                        <span className="text-muted">{t('backup.config.schedule')}</span>
-                        <span className="font-mono font-bold">{config.schedule || '—'}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                        <span className="text-muted">{t('backup.config.retainDays')}</span>
-                        <span className="font-bold">{config.retain_full} Full-Backups</span>
-                    </div>
-                    {config.repo_type && (
-                        <div className="flex justify-between text-xs">
-                            <span className="text-muted">{t('backup.config.s3')}</span>
-                            <span className="font-bold">
-                                {isS3 ? t('backup.config.s3Enabled') : t('backup.config.s3Disabled')}
-                            </span>
-                        </div>
-                    )}
-                    {isS3 && config.s3_bucket && (
-                        <div className="flex justify-between text-xs">
-                            <span className="text-muted">{t('backup.config.s3Bucket')}</span>
-                            <span className="font-mono font-bold">{config.s3_bucket}</span>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {isLoading && <SkeletonCard lines={3}/>}
-
-            {/* Stanza cards */}
-            {stanzas.map(s => (
-                <BackupStanzaCard key={s.name} stanza={s} onDelete={label => deleteMutation.mutate(label)}/>
-            ))}
         </div>
     )
 }

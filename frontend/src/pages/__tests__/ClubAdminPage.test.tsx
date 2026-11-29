@@ -93,6 +93,8 @@ vi.mock('@/api/client.ts', () => ({
 }))
 
 vi.mock('@/utils/error.ts', () => ({ toastError: vi.fn() }))
+const navigate = vi.fn(() => Promise.resolve())
+vi.mock('@/router', () => ({ router: { navigate: (...args: unknown[]) => navigate(...(args as [])) } }))
 vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 vi.mock('@/components/ui/Sheet.tsx', () => ({
     Sheet: ({ open, children, title, onClose, onSubmit }: any) =>
@@ -323,25 +325,6 @@ describe('ClubAdminPage — tab navigation', () => {
     })
 })
 
-describe('ClubAdminPage — superadmin tabs', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['settings', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-    })
-
-    it('shows clubs tab for superadmin', async () => {
-        await renderClubAdminPage()
-        expect(screen.getByText('club.tab.clubs')).toBeInTheDocument()
-    })
-
-    it('shows backups tab for superadmin', async () => {
-        await renderClubAdminPage()
-        expect(screen.getByText('club.tab.backups')).toBeInTheDocument()
-    })
-})
 
 describe('ClubAdminPage — settings tab', () => {
     beforeEach(async () => {
@@ -937,57 +920,7 @@ describe('ClubAdminPage — members tab', () => {
     })
 })
 
-describe('ClubAdminPage — backups tab (superadmin)', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['backups', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-    })
 
-    it('shows backup.title heading', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('backup.title')).toBeInTheDocument()
-        })
-    })
-
-    it('shows trigger backup button', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText(/backup\.trigger/)).toBeInTheDocument()
-        })
-    })
-})
-
-describe('ClubAdminPage — clubs tab (superadmin)', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['clubs', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-    })
-
-    it('shows clubs list heading', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listAllClubs).mockResolvedValue([
-            { id: 1, name: 'TestClub', slug: 'testclub' },
-        ] as any)
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('TestClub')).toBeInTheDocument()
-        })
-    })
-
-    it('shows create club form', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('superadmin.clubs.create')).toBeInTheDocument()
-        })
-    })
-})
 
 // ── Additional coverage tests ──────────────────────────────────────────────────
 
@@ -1362,207 +1295,7 @@ describe('ClubAdminPage — pins CRUD extended', () => {
     })
 })
 
-describe('ClubAdminPage — superadmin clubs CRUD extended', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['clubs', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listAllClubs).mockResolvedValue([
-            { id: 1, name: 'TestClub', slug: 'testclub' },
-        ] as any)
-    })
 
-    it('calls api.switchClub when switch button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.switchClub).mockResolvedValueOnce({ token: 'newtoken' } as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        const switchBtns = screen.getAllByText('superadmin.clubs.switch')
-        fireEvent.click(switchBtns[0])
-        await waitFor(() => {
-            expect(api.switchClub).toHaveBeenCalledWith(1)
-        })
-    })
-
-    it('calls api.createClub when create form submitted', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.createClub).mockResolvedValueOnce({ id: 99, name: 'NewClub', slug: 'newclub' } as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('superadmin.clubs.create'))
-        const nameInput = screen.getByPlaceholderText('superadmin.clubs.namePlaceholder')
-        fireEvent.change(nameInput, { target: { value: 'BrandNewClub' } })
-        // Trigger create via Enter key (onKeyDown handler)
-        fireEvent.keyDown(nameInput, { key: 'Enter' })
-        await waitFor(() => {
-            expect(api.createClub).toHaveBeenCalledWith('BrandNewClub')
-        })
-    })
-
-    it('opens edit club sheet when ✏️ clicked', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.edit', 0)
-        await waitFor(() => {
-            expect(screen.getByTestId('sheet')).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.updateClub when edit club form submitted', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateClub).mockResolvedValueOnce({} as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.edit', 0)
-        await waitFor(() => screen.getByTestId('sheet'))
-        fireEvent.click(screen.getByText('submit-sheet'))
-        await waitFor(() => {
-            expect(api.updateClub).toHaveBeenCalled()
-        })
-    })
-})
-
-describe('ClubAdminPage — backups tab config and stanza display', () => {
-    const STANZA = {
-        name: 'db',
-        status: { code: 0, message: 'ok' },
-        backup: [
-            {
-                label: '20260321-020000F',
-                type: 'full',
-                timestamp: { start: 1742515200, stop: 1742515800 },
-                info: { size: 1048576, delta: 512000, repository: { size: 204800, delta: 102400 } },
-                archive: { start: 'abc', stop: 'def' },
-                error: false,
-            },
-        ],
-        archive: [{ id: 'arch1', min: 'abc00000001', max: 'def99999999' }],
-    }
-
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['backups', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-    })
-
-    it('shows config details when listBackups returns config', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [],
-            config: { schedule: '0 2 * * *', retain_full: 7, repo_type: 'posix', s3_bucket: null },
-        } as any)
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('backup.config.title')).toBeInTheDocument()
-            expect(screen.getByText('0 2 * * *')).toBeInTheDocument()
-        })
-    })
-
-    it('shows s3Disabled label when repo_type is posix', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [],
-            config: { schedule: null, retain_full: 3, repo_type: 'posix', s3_bucket: null },
-        } as any)
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('backup.config.s3Disabled')).toBeInTheDocument()
-        })
-    })
-
-    it('shows s3Enabled label and bucket when repo_type is s3', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [],
-            config: { schedule: null, retain_full: 3, repo_type: 's3', s3_bucket: 'my-bucket' },
-        } as any)
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('backup.config.s3Enabled')).toBeInTheDocument()
-            expect(screen.getByText('my-bucket')).toBeInTheDocument()
-        })
-    })
-
-    it('shows stanza card when listBackups returns stanza info', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [STANZA],
-            config: null,
-        } as any)
-        await renderClubAdminPage()
-        await waitFor(() => {
-            // The backup label should be visible inside the stanza card
-            expect(screen.getByText('20260321-020000F')).toBeInTheDocument()
-        })
-    })
-
-    it('shows delete confirmation sheet when delete button clicked on backup', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [STANZA],
-            config: null,
-        } as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText(/backup\.delete$/))
-        fireEvent.click(screen.getByText(/backup\.delete$/))
-        await waitFor(() => {
-            expect(screen.getByText('backup.delete.confirm')).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.deleteBackup when confirmed in the sheet', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({
-            info: [STANZA],
-            config: null,
-        } as any)
-        vi.mocked(api.deleteBackup).mockResolvedValueOnce(undefined as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText(/backup\.delete$/))
-        fireEvent.click(screen.getByText(/backup\.delete$/))
-        await waitFor(() => screen.getByText('action.confirmDelete'))
-        fireEvent.click(screen.getByText('action.confirmDelete'))
-        await waitFor(() => {
-            expect(api.deleteBackup).toHaveBeenCalledWith('20260321-020000F')
-        })
-    })
-
-    it('calls api.createBackup when trigger button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.createBackup).mockResolvedValueOnce(undefined as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText(/backup\.trigger/))
-        fireEvent.click(screen.getByText(/backup\.trigger/))
-        await waitFor(() => {
-            expect(api.createBackup).toHaveBeenCalled()
-        })
-    })
-
-    it('shows error message when listBackups fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockRejectedValue(new Error('pgbackrest offline'))
-        await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText('pgbackrest offline')).toBeInTheDocument()
-        })
-    })
-
-    it('calls toastError when createBackup fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.createBackup).mockRejectedValueOnce(new Error('trigger failed'))
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText(/backup\.trigger/))
-        fireEvent.click(screen.getByText(/backup\.trigger/))
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled()
-        })
-    })
-})
 
 // ── Additional interaction tests ───────────────────────────────────────────────
 
@@ -1980,128 +1713,7 @@ describe('ClubAdminPage — pins holder select', () => {
     })
 })
 
-describe('ClubAdminPage — superadmin clubs delete flow', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['clubs', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listAllClubs).mockResolvedValue([
-            { id: 1, name: 'TestClub', slug: 'testclub', is_active: false, member_count: 5 },
-        ] as any)
-    })
 
-    it('shows delete confirm sheet when × button clicked', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.delete', 0)
-        await waitFor(() => {
-            expect(screen.getByText('superadmin.clubs.deleteConfirm')).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.deleteClub when confirmed', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.deleteClub).mockResolvedValueOnce(undefined as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.delete', 0)
-        await waitFor(() => screen.getByText('action.confirmDelete'))
-        fireEvent.click(screen.getByText('action.confirmDelete'))
-        await waitFor(() => {
-            expect(api.deleteClub).toHaveBeenCalledWith(1)
-        })
-    })
-
-    it('calls toastError when updateClub fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.updateClub).mockRejectedValueOnce(new Error('update failed'))
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.edit', 0)
-        await waitFor(() => screen.getByTestId('sheet'))
-        fireEvent.click(screen.getByText('submit-sheet'))
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled()
-        })
-    })
-
-    it('changes editName input in edit club sheet', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.edit', 0)
-        await waitFor(() => screen.getByTestId('sheet'))
-        const nameInput = screen.getByDisplayValue('TestClub') as HTMLInputElement
-        fireEvent.change(nameInput, { target: { value: 'NewClubName' } })
-        expect(nameInput.value).toBe('NewClubName')
-    })
-
-    it('changes editSlug input in edit club sheet', async () => {
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('TestClub'))
-        await clickCardAction('superadmin.clubs.edit', 0)
-        await waitFor(() => screen.getByTestId('sheet'))
-        const slugInput = screen.getByDisplayValue('testclub') as HTMLInputElement
-        fireEvent.change(slugInput, { target: { value: 'new-slug' } })
-        expect(slugInput.value).toBe('new-slug')
-    })
-})
-
-describe('ClubAdminPage — backup download button', () => {
-    const STANZA_WITH_BACKUP = {
-        name: 'db',
-        status: { code: 0, message: 'ok' },
-        backup: [
-            {
-                label: '20260321-020000F',
-                type: 'full',
-                timestamp: { start: 1742515200, stop: 1742515800 },
-                info: { size: 1048576, delta: 512000, repository: { size: 204800, delta: 102400 } },
-                archive: { start: 'abc', stop: 'def' },
-                error: false,
-            },
-        ],
-        archive: [{ id: 'arch1', min: 'abc00000001', max: 'def99999999' }],
-    }
-
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['backups', vi.fn()] as any)
-        await setupDefaultApiMocks()
-        await setupAsSuperadmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.listBackups).mockResolvedValue({ info: [STANZA_WITH_BACKUP], config: null } as any)
-    })
-
-    it('calls api.downloadBackup when download button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.downloadBackup).mockResolvedValueOnce(undefined as any)
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('20260321-020000F'))
-        const downloadBtn = screen.getByText(/backup\.download/)
-        fireEvent.click(downloadBtn)
-        await waitFor(() => {
-            expect(api.downloadBackup).toHaveBeenCalledWith('20260321-020000F')
-        })
-    })
-
-    it('calls toastError when downloadBackup fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.downloadBackup).mockRejectedValueOnce(new Error('download failed'))
-        await renderClubAdminPage()
-        await waitFor(() => screen.getByText('20260321-020000F'))
-        const downloadBtn = screen.getByText(/backup\.download/)
-        fireEvent.click(downloadBtn)
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled()
-        })
-    })
-})
 
 
 describe('ClubAdminPage — AI settings', () => {
@@ -2343,5 +1955,41 @@ describe('ClubAdminPage — loading', () => {
         await renderOn(tab)
         expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
         if (tab === 'teams' || tab === 'pins') expect(screen.queryByText(absent)).not.toBeInTheDocument()
+    })
+})
+
+describe('ClubAdminPage — the operator areas have moved', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupDefaultApiMocks()
+    })
+
+    async function openOn(tab: string) {
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue([tab, vi.fn()] as any)
+        await renderClubAdminPage()
+    }
+
+    it('offers a superadmin only the areas of one club', async () => {
+        await setupAsSuperadmin()
+        await openOn('settings')
+        expect(screen.getByText('club.tab.penalties')).toBeInTheDocument()
+        for (const gone of ['club.tab.clubs', 'club.tab.backups', 'superadmin.roles.title']) {
+            expect(screen.queryByText(gone)).not.toBeInTheDocument()
+        }
+        expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it.each(['clubs', 'roles', 'backups'])('sends an old link to %s on to the operator page', async tab => {
+        await setupAsSuperadmin()
+        await openOn(tab)
+        expect(navigate).toHaveBeenCalledWith({ to: '/operator', search: { tab }, replace: true })
+    })
+
+    it('shows anyone else their settings instead', async () => {
+        await setupAsAdmin()
+        await openOn('backups')
+        expect(navigate).not.toHaveBeenCalled()
+        expect(await screen.findByDisplayValue('TestClub')).toBeInTheDocument()
     })
 })

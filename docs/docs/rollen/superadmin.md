@@ -9,7 +9,7 @@ sidebar_label: Superadmin
 Der **Superadmin** hat systemweiten Vollzugriff. Diese Rolle ist für Betreiber der Kegelkasse-Instanz gedacht — typischerweise die Person, die den Server administriert und die globale Roadmap moderiert.
 
 :::info
-Der erste Superadmin wird beim Serversetup angelegt. Weitere Superadmins (sowie vereinsübergreifende Rollen wie `IT-Admin` oder `Vereins-Admin`) können von einem Superadmin jederzeit in der App unter **Verein → Superadmin → Globale Benutzerrollen** ernannt werden — Vereins-Admins können sich selbst nicht zum Superadmin hochstufen.
+Der erste Superadmin wird beim Serversetup angelegt. Weitere Superadmins (sowie vereinsübergreifende Rollen wie `IT-Admin` oder `Vereins-Admin`) können von einem Superadmin jederzeit in der App im [Betreiber-Bereich](#der-betreiber-bereich) unter **Rollen** ernannt werden — Vereins-Admins können sich selbst nicht zum Superadmin hochstufen.
 :::
 
 ---
@@ -31,25 +31,34 @@ FIRST_SUPERADMIN_PASSWORD=sicheres-passwort
 
 ---
 
+## Der Betreiber-Bereich
+
+Alles, was die ganze Installation betrifft, liegt getrennt von der Vereinsverwaltung: Tippe oben
+rechts auf dein **Profilbild**, öffne **Einstellungen** und wähle **Betreiber**. Dort gibt es die
+Reiter **Vereine**, **Rollen** und **Backups**. Den Eintrag sehen nur Superadmins.
+
+---
+
 ## Mehrere Vereine & alle Benutzer verwalten
 
 Ein Superadmin kann mehrere Kegelvereine auf einer Instanz betreiben und alle Benutzerkonten vereinsübergreifend verwalten.
 
 ### Vereine einsehen & anlegen
 
-1. Melde dich als Superadmin an
-2. Navigiere zu **Verein → Superadmin**
-3. Alle Vereine werden aufgelistet und können angelegt, umbenannt oder gelöscht werden
+1. Öffne **Profil → Einstellungen → Betreiber**
+2. Unter **Vereine** werden alle Vereine aufgelistet
+3. Mit **+ Neuer Verein** legst du einen an; Umbenennen und Löschen liegen im ⋮-Menü. Der Verein, in
+   dem du gerade arbeitest, lässt sich nicht löschen
 
 ### Zwischen Vereinen wechseln
 
-1. **Verein → Superadmin** → Klicke bei einem Verein auf **Wechseln**
+1. **Betreiber → Vereine** → Klicke bei einem Verein auf **Wechseln**
 2. Der Kontext wechselt zu diesem Verein
 3. Alle weiteren Aktionen (Abende, Einstellungen) beziehen sich nun auf diesen Verein
 
 ### Globale Benutzerrollen (Alle Benutzer aller Vereine)
 
-Unter **Verein → Superadmin → Globale Benutzerrollen** sieht der Superadmin sämtliche Benutzerkonten aller Vereine (inkl. Vereinszugehörigkeit und E-Mail-Adresse) und kann per Klick beliebige Rollen zuweisen oder entziehen:
+Unter **Betreiber → Rollen** sieht der Superadmin sämtliche Benutzerkonten aller Vereine (inkl. Vereinszugehörigkeit und E-Mail-Adresse) und kann per Klick beliebige Rollen zuweisen oder entziehen:
 
 - **Superadmin** (Voller Systemzugriff, Backups, globale Roadmap)
 - **IT-Admin** (Technische Einstellungen & Integrationen)
@@ -61,7 +70,8 @@ Unter **Verein → Superadmin → Globale Benutzerrollen** sieht der Superadmin 
 
 ## Alle Admin- & IT-Admin-Funktionen
 
-Der Superadmin hat automatisch auch Zugriff auf alle [Vereins-Admin-, IT-Admin- und Kassenwart-Funktionen](/rollen/admin) sowie auf die Datenbank-Backups (pgBackRest).
+Der Superadmin hat automatisch auch Zugriff auf alle [Vereins-Admin-, IT-Admin- und Kassenwart-Funktionen](/rollen/admin) sowie auf die Datenbank-Backups (pgBackRest) unter **Betreiber → Backups**: Dort startest du ein
+Backup; **Herunterladen** und **Löschen** liegen im ⋮-Menü der jeweiligen Zeile.
 
 ---
 

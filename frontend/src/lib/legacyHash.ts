@@ -29,6 +29,7 @@ export const ROUTE_PAGES = [
     'zeugwart',
     'book',
     'roadmap',
+    'operator',
 ] as const
 
 export type RoutePage = (typeof ROUTE_PAGES)[number]
