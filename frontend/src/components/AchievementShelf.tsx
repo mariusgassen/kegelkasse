@@ -1,6 +1,7 @@
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useState} from 'react'
 import {useT} from '@/i18n'
+import {useUiDesign} from '@/lib/design'
 import type {Achievement, AchievementTier} from '@/types'
 import {earnedCount, progressFraction, sortAchievements} from '@/lib/achievements'
 
@@ -128,6 +129,7 @@ function BadgeDetail({a}: { a: Achievement }) {
 
 export function AchievementShelf({achievements}: { achievements: Achievement[] }) {
     const t = useT()
+    const isNew = useUiDesign() === 'new'
     const sorted = sortAchievements(achievements)
     const earned = earnedCount(achievements)
     const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -136,13 +138,13 @@ export function AchievementShelf({achievements}: { achievements: Achievement[] }
         <div className="kce-card p-4">
             <div className="flex items-center justify-between mb-1">
                 <Caption>
-                    <span aria-hidden="true">🏅</span> {t('achievement.title')}
+                    {!isNew && <><span aria-hidden="true">🏅</span>{' '}</>}{t('achievement.title')}
                 </Caption>
                 <div className="text-sm font-bold text-accent-fg">
                     {earned}/{achievements.length}
                 </div>
             </div>
-            <div className="text-xs text-muted mb-3">{t('achievement.tapHint')}</div>
+            {!isNew && <div className="text-xs text-muted mb-3">{t('achievement.tapHint')}</div>}
             <div className="grid grid-cols-4 gap-y-3 gap-x-1">
                 {sorted.map(a => (
                     <BadgeCell

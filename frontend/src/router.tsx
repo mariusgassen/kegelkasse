@@ -69,6 +69,7 @@ export interface StickersSearch { tab?: 'feed' | 'map'; item?: number; comment?:
 export interface BookSearch { tab?: 'inventory' | 'guide' | 'components' }
 export interface RoadmapSearch { tab?: 'all' | 'planned' | 'in_progress' | 'idea' | 'completed'; item?: number }
 export interface StatsSearch { tab?: 'evening' | 'year' | 'lab' }
+export interface ProfileSearch { tab?: 'season' | 'account' | 'notifications' | 'app' }
 
 const passThrough = <T,>(s: Record<string, unknown>): T => s as T
 
@@ -103,6 +104,7 @@ const routeTree = rootRoute.addChildren([
     pageRoute('zeugwart', () => import('./pages/ZeugwartPage'), 'ZeugwartPage', passThrough<ZeugwartSearch>),
     pageRoute('roadmap', () => import('./pages/RoadmapPage'), 'RoadmapPage', passThrough<RoadmapSearch>),
     pageRoute('operator', () => import('./pages/OperatorPage'), 'OperatorPage', passThrough<OperatorSearch>),
+    pageRoute('profile', () => import('./pages/ProfilePage'), 'ProfilePage', passThrough<ProfileSearch>),
 ])
 
 export const router = createRouter({

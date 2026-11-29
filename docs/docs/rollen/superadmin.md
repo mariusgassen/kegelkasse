@@ -45,7 +45,7 @@ Ein Betreiber kann mehrere Kegelvereine auf einer Instanz betreiben und alle Ben
 
 ### Vereine einsehen & anlegen
 
-1. Öffne **Profil → Einstellungen → Betreiber**
+1. Öffne **Profil → Einstellungen → Betreiber** (neues Design: Profilsymbol, dann **Betreiber** unten auf der Seite)
 2. Unter **Vereine** werden alle Vereine aufgelistet
 3. Mit **+ Neuer Verein** legst du einen an; Umbenennen und Löschen liegen im ⋮-Menü. Der Verein, in
    dem du gerade arbeitest, lässt sich nicht löschen

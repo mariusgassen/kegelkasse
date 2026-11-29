@@ -60,7 +60,7 @@ describe('legacyHashToLocation', () => {
         expect(legacyHashToLocation('')).toBeNull()
         expect(legacyHashToLocation('#')).toBeNull()
         expect(legacyHashToLocation('#nonsense')).toBeNull()
-        expect(legacyHashToLocation('#profile:settings')).toBeNull()
+        expect(legacyHashToLocation('#settings:profile')).toBeNull()
     })
 
     it('covers every route page', () => {

@@ -6,15 +6,17 @@ interface SwitchProps {
     /** Muted explanation under the label. */
     hint?: string
     disabled?: boolean
+    /** For settings lists: label first, the switch at the end of the row. */
+    end?: boolean
 }
 
 /**
  * On/off setting row: track + knob on the left, label and hint on the right.
  * Colours come from tokens (accent track when on, surface-2 when off), never a literal.
  */
-export function Switch({checked, onChange, label, hint, disabled}: SwitchProps) {
+export function Switch({checked, onChange, label, hint, disabled, end}: SwitchProps) {
     return (
-        <label className="flex items-center gap-3 cursor-pointer">
+        <label className={`flex items-center gap-3 cursor-pointer ${end ? 'w-full flex-row-reverse' : ''}`}>
             <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
                     onClick={() => onChange(!checked)}
                     className={`relative w-11 h-6 rounded-full flex-shrink-0 transition-colors disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-surface-2 border border-line'}`}>

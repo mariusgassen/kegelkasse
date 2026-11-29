@@ -6,7 +6,7 @@
  * <Outlet/>. The 7 pages used to be mounted at once (display:none); the router now mounts only
  * the active one, code-split and with scroll restoration.
  */
-import {lazy, Suspense, useEffect, useRef, useState} from 'react'
+import {lazy, Suspense, useCallback, useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Outlet} from '@tanstack/react-router'
 import {
@@ -51,6 +51,7 @@ import {useNotificationStore, unreadCount} from './store/notifications'
 import {ROUTE_PAGES, type RoutePage, legacyHashToLocation} from './lib/legacyHash'
 import {OPEN_PROFILE_EVENT, type OpenProfileDetail} from './lib/aiLinks'
 import {useThemeStore} from './store/theme'
+import {useUiDesign} from './lib/design'
 import {DEFAULT_DARK_BG} from './lib/tokens'
 import {hexToHsl, hslToHex} from './lib/color'
 
@@ -88,12 +89,16 @@ const VEREIN_SECTIONS: { id: RoutePage; Icon: LucideIcon; labelKey: string; admi
     {id: 'club', Icon: Settings, labelKey: 'nav.manage', adminOnly: true},
 ]
 
+/** Where a link's profile tab leads on the profile page. */
+const PROFILE_AREA = {season: 'season', settings: 'account', notifications: 'notifications'} as const
+
 const EveningIsland = lazy(() => import('./components/evening/EveningIsland'))
 
 export function RootLayout() {
     const {user, activeEveningId} = useAppStore()
     const theme = useThemeStore(s => s.theme)
     const t = useT()
+    const design = useUiDesign()
     const queryClient = useQueryClient()
     const [page, setPage] = usePage<PageId>('evening', [...ROUTE_PAGES])
     // Treasurers and IT admins have areas of their own there; roles can come on top of "member"
@@ -154,15 +159,22 @@ export function RootLayout() {
         return () => document.removeEventListener('keydown', handler)
     }, [])
 
-    // AI search answers can link to the profile sheet (an overlay, not a route).
-    useEffect(() => {
-        const onOpen = (e: Event) => {
-            setProfileTab((e as CustomEvent<OpenProfileDetail>).detail?.tab)
-            setProfileOpen(true)
+    // The profile is a page of its own in the new look and a sheet in the classic one
+    const openProfile = useCallback((tab?: OpenProfileDetail['tab']) => {
+        if (design === 'new') {
+            router.navigate({to: '/profile', search: tab ? {tab: PROFILE_AREA[tab]} : {}}).catch(() => {})
+            return
         }
+        setProfileTab(tab)
+        setProfileOpen(true)
+    }, [design])
+
+    // AI search answers and the notification prompt link to the profile
+    useEffect(() => {
+        const onOpen = (e: Event) => openProfile((e as CustomEvent<OpenProfileDetail>).detail?.tab)
         window.addEventListener(OPEN_PROFILE_EVENT, onOpen)
         return () => window.removeEventListener(OPEN_PROFILE_EVENT, onOpen)
-    }, [])
+    }, [openProfile])
 
     // Legacy hash deep links (push notifications, global search, in-app links) still set
     // `window.location.hash`. Translate any recognised legacy hash into a router navigation
@@ -265,12 +277,13 @@ export function RootLayout() {
                             {/* Avatar button */}
                             <button
                                 aria-label="Profil"
+                                aria-current={page === 'profile' ? 'page' : undefined}
                                 className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-sm flex-shrink-0 active:opacity-70 transition-opacity"
                                 style={{
                                     background: user?.avatar ? 'transparent' : 'linear-gradient(135deg,var(--accent-shade),var(--accent))',
                                     color: 'var(--canvas)'
                                 }}
-                                onClick={() => setProfileOpen(true)}>
+                                onClick={() => openProfile()}>
                                 {user?.avatar
                                     ? <img src={user.avatar} alt="" className="w-full h-full object-cover"/>
                                     : (user?.name || '?')[0].toUpperCase()

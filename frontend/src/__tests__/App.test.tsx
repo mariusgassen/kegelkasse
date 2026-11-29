@@ -638,6 +638,32 @@ describe('App — authenticated interactions', () => {
         })
     })
 
+    it('goes to the profile page instead of the sheet in the new design', async () => {
+        const {router} = await import('@/router')
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+        storeState.user = { ...mockUser, ui_design: 'new' }
+        await renderApp()
+        await waitFor(() => screen.getByRole('button', { name: 'Profil' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Profil' }))
+        expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: {} })
+        expect(screen.queryByTestId('profile-sheet')).not.toBeInTheDocument()
+        navigate.mockRestore()
+    })
+
+    it.each([['season', 'season'], ['settings', 'account'], ['notifications', 'notifications']])(
+        'leads a profile link for %s to that area of the page', async (tab, area) => {
+            const {router} = await import('@/router')
+            const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+            storeState.user = { ...mockUser, ui_design: 'new' }
+            await renderApp()
+            await waitFor(() => screen.getByRole('button', { name: 'Profil' }))
+            act(() => {
+                window.dispatchEvent(new CustomEvent('kegelkasse:open-profile', { detail: { tab } }))
+            })
+            expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: { tab: area } })
+            navigate.mockRestore()
+        })
+
     it('opens NotificationPanel when bell button is clicked', async () => {
         await renderApp()
         await waitFor(() => screen.getByRole('button', { name: 'notifications.title' }))
