@@ -162,6 +162,7 @@ def test_ask_sends_docs_targets_and_snapshot_without_money(client, auth_headers,
     assert any(d["link"].startswith("docs:funktionen/push") for d in data["dokumentation"])
     targets = {t["ziel"] for t in data["app_ziele"]}
     assert "app:treasury.my_account" in targets and "app:profile.settings" in targets
+    assert "app:profile.notifications" in targets
     assert not any(t.startswith("app:club.") for t in targets), "admin pages not offered to members"
     facts = data["vereinsdaten"]
     assert facts["ich"]["name"] == "Pudelkönig"

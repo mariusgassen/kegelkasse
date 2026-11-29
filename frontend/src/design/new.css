@@ -48,6 +48,8 @@ html[data-design="new"] {
 
     .field-label {
         font-size: 13px;
+        text-transform: none;
+        letter-spacing: normal;
     }
 
     .sheet-title {
@@ -246,6 +248,13 @@ html[data-design="new"] {
         }
     }
 
+    /* Notification channels are on or off each, so "on" has to stand out */
+    .kce-channels > button[aria-pressed="true"] {
+        background: var(--accent-tint);
+        color: var(--accent-tint-fg);
+        box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
     /* A segment that sits on the page itself needs a track of its own */
     .kce-segment.kce-segment-raised {
         background: var(--surface);
@@ -316,6 +325,11 @@ html[data-design="new"] {
         content: '';
         position: absolute;
         inset: -6px;
+    }
+
+    /* The picture is the way to the profile page: ringed while that page shows */
+    .app-header > header > div.h-14 button[aria-current='page'] {
+        box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent);
     }
 
     .nav-btn.active {

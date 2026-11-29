@@ -36,13 +36,13 @@ describe('NotificationPrompt', () => {
         expect(localStorage.getItem(NOTIFICATION_PROMPT_KEY)).toBe('true')
         expect(subscribeThisDevice).not.toHaveBeenCalled()
     })
-    it('accepting subscribes and opens the profile settings', async () => {
+    it('accepting subscribes and opens the notification settings', async () => {
         const handler = vi.fn()
         window.addEventListener('kegelkasse:open-profile', handler)
         setup()
         fireEvent.click(await screen.findByText('Benachrichtigungen aktivieren'))
         await waitFor(() => expect(handler).toHaveBeenCalled())
-        expect((handler.mock.calls[0][0] as CustomEvent).detail).toEqual({tab: 'settings'})
+        expect((handler.mock.calls[0][0] as CustomEvent).detail).toEqual({tab: 'notifications'})
         expect(localStorage.getItem(NOTIFICATION_PROMPT_KEY)).toBe('true')
         window.removeEventListener('kegelkasse:open-profile', handler)
     })

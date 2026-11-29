@@ -24,7 +24,8 @@ Die App hat fünf Navigationsbereiche, die für Mitglieder alle zugänglich sind
 
 ## Profil verwalten
 
-Tippe oben rechts auf dein **Profilsymbol**. Das Profil ist in zwei Tabs aufgeteilt:
+Tippe oben rechts auf dein **Profilsymbol**. Im [neuen Design](../funktionen/neues-design#profil) ist
+das Profil eine eigene Seite mit vier Bereichen. Im klassischen Design ist es ein Fenster mit zwei Tabs:
 
 - **🎳 Meine Saison** (Standard): dein schreibgeschütztes persönliches Dashboard — Kontostand & Zahlung, Jahresstatistiken, Wurf-Performance, Auszeichnungen und der 🎁 Kegel-Wrapped-Jahresrückblick.
 - **⚙️ Einstellungen**: hier kannst du

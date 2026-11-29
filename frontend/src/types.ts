@@ -1013,7 +1013,7 @@ export type AiFeature = 'recaps' | 'suggestions' | 'booking_review' | 'search'
 export type AiLink =
     | { href: string; label: string; kind: 'app'; to: string; search: Record<string, string | number> }
     | { href: string; label: string; kind: 'docs'; url: string }
-    | { href: string; label: string; kind: 'profile'; tab?: 'season' | 'settings' }
+    | { href: string; label: string; kind: 'profile'; tab?: 'season' | 'settings' | 'notifications' }
 
 export interface AiAnswer {
     answer: string

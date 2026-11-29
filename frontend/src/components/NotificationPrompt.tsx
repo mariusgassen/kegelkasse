@@ -52,7 +52,7 @@ export function NotificationPrompt() {
             const result = await subscribeThisDevice()
             finish()
             if (result === 'granted') {
-                window.dispatchEvent(new CustomEvent(OPEN_PROFILE_EVENT, {detail: {tab: 'settings'}}))
+                window.dispatchEvent(new CustomEvent(OPEN_PROFILE_EVENT, {detail: {tab: 'notifications'}}))
             }
         } catch (e) {
             finish()

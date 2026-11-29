@@ -13,12 +13,30 @@ Kegelabend. Vereinsfarben, Logo, Hell/Dunkel und alle Daten sind in beiden Desig
 ## Umschalten
 
 1. Tippe auf dein Profilsymbol oben rechts
-2. Wechsle zum Tab **⚙️ Einstellungen**
+2. Im klassischen Design: Tab **⚙️ Einstellungen**. Im neuen Design: Bereich **Konto und Darstellung**
 3. Wähle unter **Design** zwischen **Klassisch** und **Neu**
 
 Die Wahl gilt **nur für dich, auf all deinen Geräten**. Andere Mitglieder entscheiden selbst, und
 du kannst jederzeit zurückwechseln. Das Tablet auf der Bahn folgt dem Konto, das dort angemeldet
 ist. Ohne eigene Wahl bleibt es bei **Klassisch**.
+
+## Profil
+
+Das Profilsymbol oben rechts öffnet im neuen Design **eine eigene Seite** statt eines Fensters. Oben
+stehen dein Bild (antippen, um es zu ändern) und dein Name. Darunter wählst du den Bereich:
+
+| Bereich | Inhalt |
+|---|---|
+| **Meine Saison** | Kontostand und Zahlung melden, Jahreszahlen, Wurf-Performance, Jahresrückblick, Auszeichnungen |
+| **Konto und Darstellung** | Name, Login und Passwort (mit **Speichern**), Sprache, Hell/Dunkel, Design, Feier-Effekte, Live-Insel, Abmelden, Konto löschen |
+| **Benachrichtigungen** | Push auf diesem Gerät, Telegram, je Ereignis ein Schalter (sind E-Mail oder Telegram eingerichtet, stattdessen je Kanal ein Symbol: Glocke, Brief, Papierflieger), Erinnerungen, E-Mail-Zusammenfassung |
+| **App und Hilfe** | App installieren, Was ist neu, Roadmap, Komponenten-Buch, Dokumentation |
+
+Sprache, Darstellung und Benachrichtigungen gelten sofort. **Betreiber** finden darunter zusätzlich
+den Weg zum [Betreiber-Bereich](../rollen/superadmin).
+
+Wo diese Doku **Profil → Einstellungen** nennt, ist im neuen Design der passende Bereich dieser Seite
+gemeint.
 
 ## Strafen erfassen (Schnellerfassung und Handy)
 
