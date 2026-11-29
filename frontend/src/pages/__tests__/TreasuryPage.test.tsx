@@ -2623,7 +2623,31 @@ describe('TreasuryPage — new design', () => {
         await open({tab: 'accounts'})
         await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
         fireEvent.change(screen.getByPlaceholderText('treasury.accounts.search'), {target: {value: 'zzz'}})
-        expect(screen.getByText('treasury.noData')).toBeInTheDocument()
+        expect(screen.getByText('search.noResults')).toBeInTheDocument()
+        expect(screen.queryByText('treasury.noData')).not.toBeInTheDocument()
+    })
+
+    it.each(['classic', 'new'])('says a cash book search found nothing instead of "no bookings" (%s)', async design => {
+        await open({tab: 'bookings', design})
+        await screen.findByText('Getränke')
+        fireEvent.change(screen.getByPlaceholderText('treasury.bookings.search'), {target: {value: 'zzz'}})
+        expect(screen.getByText('search.noResults')).toBeInTheDocument()
+        expect(screen.queryByText('treasury.payment.noHistory')).not.toBeInTheDocument()
+    })
+
+    it('still says there are no bookings when none exist', async () => {
+        await open({tab: 'bookings', data: api => {
+            api.getExpenses.mockResolvedValue([])
+            api.getAllPayments.mockResolvedValue([])
+        }})
+        expect(await screen.findByText('treasury.payment.noHistory')).toBeInTheDocument()
+    })
+
+    it('says an account search found nothing in the classic design too', async () => {
+        await open({tab: 'accounts', design: 'classic'})
+        await screen.findByText('Hansi')
+        fireEvent.change(screen.getByPlaceholderText('treasury.accounts.search'), {target: {value: 'zzz'}})
+        expect(screen.getByText('search.noResults')).toBeInTheDocument()
     })
 
     const twoMonths = (api: any) => api.getAllPayments.mockResolvedValue([

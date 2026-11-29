@@ -1073,7 +1073,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
             {isLoading
                 ? <SkeletonRows rows={3}/>
                 : closed.length === 0
-                    ? <p className="py-3 text-sm text-muted">{t('history.none')}</p>
+                    ? <p className="py-3 text-sm text-muted">{t(q ? 'search.noResults' : 'history.none')}</p>
                     : closed.map(ev => {
                         const isExpanded = expandedId === ev.id
                         return (
@@ -1137,7 +1137,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
             {isLoading
                 ? <SkeletonRows rows={3}/>
                 : closed.length === 0
-                    ? <Empty icon="📚" text={t('history.none')}/>
+                    ? <Empty icon="📚" text={t(q ? 'search.noResults' : 'history.none')}/>
                     : closed.map(ev => {
                         const isExpanded = expandedId === ev.id
                         const detail = isExpanded ? expandedEvening : null

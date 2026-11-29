@@ -1442,7 +1442,7 @@ export function TreasuryPage() {
                     {balancesLoading && balances.length === 0
                         ? <SkeletonRows rows={5}/>
                         : filteredBalances.length === 0
-                        ? <Empty icon="👤" text={t('treasury.noData')}/>
+                        ? <Empty icon="👤" text={t(aq ? 'search.noResults' : 'treasury.noData')}/>
                         : sortedAccounts.map(b => {
                             const hasDebt = b.balance < -0.01
                             const hasCredit = b.balance > 0.01
@@ -1460,7 +1460,7 @@ export function TreasuryPage() {
                                         <div
                                             className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-on-accent text-xs flex-shrink-0"
                                             style={{background: dotColor}}>
-                                            {b.name[0].toUpperCase()}
+                                            {(b.nickname || b.name)[0].toUpperCase()}
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="text-sm font-bold truncate flex items-center gap-1.5">
@@ -1589,7 +1589,7 @@ export function TreasuryPage() {
                                                     onClick={() => setExpandedMember(isExpanded ? null : b.regular_member_id)}>
                                                 <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-on-accent text-xs flex-shrink-0"
                                                      style={{background: hasDebt ? 'linear-gradient(135deg,var(--danger),color-mix(in srgb, var(--danger) 70%, black))' : 'linear-gradient(135deg,var(--muted),color-mix(in srgb, var(--muted) 70%, black))'}}>
-                                                    {b.name[0].toUpperCase()}
+                                                    {(b.nickname || b.name)[0].toUpperCase()}
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="text-sm font-bold truncate flex items-center gap-1">
@@ -1663,7 +1663,7 @@ export function TreasuryPage() {
                     {(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0
                         ? <SkeletonRows rows={6}/>
                         : filteredBookings.length === 0
-                        ? <Empty icon="📋" text={t('treasury.payment.noHistory')}/>
+                        ? <Empty icon="📋" text={t(bq ? 'search.noResults' : 'treasury.payment.noHistory')}/>
                         : filteredBookings.map((entry, idx) => <Fragment key={`${entry.kind}-${entry.data.id}`}>{monthSeparator(entry, idx)}{isMonthOpen('book', monthKeyOf(entryDate(entry)), monthKeyOf(entryDate(entry)) === monthKeyOf(entryDate(filteredBookings[0])), bq !== '') && ((): ReactNode => {
                             if (entry.kind === 'payment') {
                                 const p = entry.data

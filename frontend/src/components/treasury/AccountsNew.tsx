@@ -132,7 +132,9 @@ export function AccountsNew({
 
             <SearchInput className="mt-3" value={search} onChange={onSearch} placeholder={t('treasury.accounts.search')}/>
             {loading ? <SkeletonRows rows={5}/>
-                : accounts.length === 0 ? <p className="py-3 text-sm text-muted">{t('treasury.noData')}</p>
+                : accounts.length === 0 ? (
+                    <p className="py-3 text-sm text-muted">{t(search.trim() ? 'search.noResults' : 'treasury.noData')}</p>
+                )
                     : accounts.map(b => account(b, false))}
 
             {guests.length > 0 && (

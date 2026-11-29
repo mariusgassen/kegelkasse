@@ -94,7 +94,11 @@ export function BookingsNew({cash, admin, onAdd, search, onSearch, loading, line
             <SearchInput className="mt-3" value={search} onChange={onSearch} placeholder={t('treasury.bookings.search')}/>
 
             {loading ? <SkeletonRows rows={6}/>
-                : lines.length === 0 ? <p className="py-3 text-sm text-muted">{t('treasury.payment.noHistory')}</p>
+                : lines.length === 0 ? (
+                    <p className="py-3 text-sm text-muted">
+                        {t(search.trim() ? 'search.noResults' : 'treasury.payment.noHistory')}
+                    </p>
+                )
                     : groupByMonth(lines, l => l.date).map((group, index) => {
                         const month = months.get(group.key)
                         // A search must not hide its hits in a folded month
