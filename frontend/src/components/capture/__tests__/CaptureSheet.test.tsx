@@ -14,7 +14,7 @@ vi.mock('@/api/client.ts', () => ({
 }))
 vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn()}}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
-vi.mock('@/hooks/useClub.ts', () => ({useAudioCallouts: () => false}))
+vi.mock('@/hooks/useClub.ts', () => ({useAudioCallouts: () => false, useCaptureHoldMs: () => HOLD_MS}))
 
 const evening = {
     id: 42, date: '2026-01-10T00:00:00', is_closed: false, teams: [], games: [], highlights: [],
@@ -154,5 +154,28 @@ describe('CaptureSheet — undo last', () => {
         expect(removed()).toEqual([101])
         await tap(person('Hansi'))
         expect(api.addPenalty).toHaveBeenCalledTimes(2)
+    })
+
+    it('lets you remove a single penalty or cancel the running selection', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+        await tap(footer().getByRole('button', {name: 'capture.remove: Gosse'}))
+        expect(removed()).toEqual([101])
+        expect(footer().queryByRole('button', {name: 'capture.remove: Gosse'})).not.toBeInTheDocument()
+        await tap(footer().getByRole('button', {name: 'action.cancel'}))
+        expect(removed()).toEqual([101, 102])
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+    })
+
+    it('does not show the hold bar when nobody is selected', async () => {
+        open()
+        await tap(penalty('Gosse'))
+        await tap(person('Hansi'))
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
     })
 })

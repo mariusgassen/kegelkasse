@@ -11,7 +11,8 @@ import {sortPenaltyTypes} from '@/lib/penaltyTypes.ts'
 import type {Evening, EveningPlayer} from '@/types.ts'
 import {PenaltyPad} from './PenaltyPad.tsx'
 import {HoldBar} from './HoldBar.tsx'
-import {padCounts, sessionLines} from './captureView.ts'
+import {CaptureChips} from './CaptureChips.tsx'
+import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 
 const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
 
@@ -46,6 +47,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
     const {selected, tray, applied, multi} = capture.state
     const collecting = tray.length > 0
     const lines = sessionLines(capture, evening)
+    const rows = selected.length ? lines : buildTrayLines(tray, penaltyTypes, capture.untray)
     const counts = padCounts(capture, lines, new Map(penaltyTypes.map(pt => [pt.name, pt.id])))
     const sorted = sortPenaltyTypes(penaltyTypes)
     const trayValue = tray.reduce((sum, id) => sum + (penaltyTypes.find(pt => pt.id === id)?.default_amount ?? 0), 0)
@@ -99,8 +101,9 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                 {/* The pseudo-element covers the panel's bottom padding, where the pad would show through */}
                 <div className="sticky bottom-0 -mx-4 border-t border-line bg-surface after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-surface after:content-['']"
                      data-testid="capture-footer">
-                    <HoldBar holdKey={capture.holdKey} active={capture.waiting}/>
-                    <div className="flex items-center gap-2 px-4 py-3">
+                    <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
+                    <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="px-4 pt-2"/>
+                    <div className="flex flex-wrap items-center gap-2 px-4 py-3">
                     <p className="min-w-0 flex-1" aria-live="polite">
                         <span className="block truncate font-extrabold">{title}</span>
                         <span className="block text-xs text-muted">{detail}</span>
@@ -108,6 +111,11 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                     {canUndo && (
                         <Button type="button" disabled={capture.undoing} onClick={capture.undoLast}>
                             {t('capture.undoLast')}
+                        </Button>
+                    )}
+                    {selected.length > 0 && (
+                        <Button type="button" disabled={capture.undoing} onClick={capture.cancel}>
+                            {t('action.cancel')}
                         </Button>
                     )}
                     {collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}

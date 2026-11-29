@@ -40,6 +40,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/club", tags=["club"])
 
+DEFAULT_CAPTURE_HOLD_SECONDS = 4
+MIN_CAPTURE_HOLD_SECONDS = 2
+MAX_CAPTURE_HOLD_SECONDS = 15
+
 
 def _serialize_settings(s: ClubSettings) -> dict:
     extra = s.extra or {}
@@ -67,6 +71,8 @@ def _serialize_settings(s: ClubSettings) -> dict:
         # Club-level master switch since these play over shared/kiosk speakers, not just one
         # phone — defaults to enabled so existing clubs keep their current behaviour.
         "audio_callouts_enabled": extra.get("audio_callouts_enabled", True),
+        # Seconds a selected person stays active in quick capture before releasing (2–15 s).
+        "capture_hold_seconds": extra.get("capture_hold_seconds", DEFAULT_CAPTURE_HOLD_SECONDS),
         # Unauthenticated read-only schedule at /public/clubs/{slug}/schedule, e.g. for the club's
         # website. Opt-in: the endpoint has no secret, so it stays dark until an admin enables it.
         "public_schedule_enabled": extra.get("public_schedule_enabled", False),
@@ -121,6 +127,7 @@ class ClubSettingsUpdate(TrimmedModel):
     default_evening_time: Optional[str] = None  # default start time for scheduled evenings (HH:MM)
     throw_tracking_enabled: Optional[bool] = None  # camera-based pin/throw tracking on/off (#33)
     audio_callouts_enabled: Optional[bool] = None  # 0-pin buzzer + per-PenaltyType sounds on/off
+    capture_hold_seconds: Optional[int] = None  # quick-capture hold timer duration in seconds (2–15)
     public_schedule_enabled: Optional[bool] = None  # unauthenticated /public schedule endpoint on/off
     name: Optional[str] = None  # club name rename
 
@@ -128,7 +135,7 @@ class ClubSettingsUpdate(TrimmedModel):
 _SETTINGS_COLUMNS = {"home_venue", "primary_color", "secondary_color"}
 _SETTINGS_EXTRA = {"bg_color", "map_style", "guest_penalty_cap", "paypal_me", "no_cancel_fee", "pin_penalty",
                    "default_evening_time", "throw_tracking_enabled", "audio_callouts_enabled",
-                   "public_schedule_enabled"}
+                   "capture_hold_seconds", "public_schedule_enabled"}
 
 
 @router.patch("/settings")
@@ -138,6 +145,13 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
     payload = data.model_dump(exclude_none=True)
     if "map_style" in payload and payload["map_style"] not in CARTO_STYLES:
         raise HTTPException(400, "Invalid map style")
+    if "capture_hold_seconds" in payload and not (
+        MIN_CAPTURE_HOLD_SECONDS <= payload["capture_hold_seconds"] <= MAX_CAPTURE_HOLD_SECONDS
+    ):
+        raise HTTPException(
+            400,
+            f"capture_hold_seconds must be between {MIN_CAPTURE_HOLD_SECONDS} and {MAX_CAPTURE_HOLD_SECONDS}",
+        )
     if "name" in payload:
         club = db.query(Club).filter(Club.id == user.club_id).first()
         if club:
@@ -2528,6 +2542,7 @@ class ConfigSettings(TrimmedModel):
     default_evening_time: Optional[str] = None
     throw_tracking_enabled: Optional[bool] = None
     audio_callouts_enabled: Optional[bool] = None
+    capture_hold_seconds: Optional[int] = None
 
 
 class ClubConfigBundle(TrimmedModel):
@@ -2572,6 +2587,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
             default_evening_time=extra.get("default_evening_time"),
             throw_tracking_enabled=extra.get("throw_tracking_enabled", True),
             audio_callouts_enabled=extra.get("audio_callouts_enabled", True),
+            capture_hold_seconds=extra.get("capture_hold_seconds", DEFAULT_CAPTURE_HOLD_SECONDS),
         ),
         penalty_types=[
             ConfigPenaltyType(icon=pt.icon, name=pt.name, default_amount=pt.default_amount,

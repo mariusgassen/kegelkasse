@@ -1,5 +1,5 @@
 import type {CaptureController} from '@/hooks/useCaptureController.ts'
-import type {Evening, PenaltyLogEntry} from '@/types.ts'
+import type {Evening, PenaltyLogEntry, PenaltyType} from '@/types.ts'
 
 /** Euro value of one log entry; count entries carry their price per piece. */
 export function entryValue(entry: PenaltyLogEntry): number {
@@ -29,10 +29,40 @@ export function sessionLines(capture: CaptureController, evening: Evening | null
                 remove: () => { capture.removeEntry(l.id, 'penalty') },
             }))
         }
-        return capture.saving.filter(s => s.ts === ts).flatMap(s => s.playerIds.map(playerId => ({
-            key: `s${ts}-${playerId}`, icon: s.type.icon, name: s.type.name, count: s.count,
-            value: s.type.default_amount * s.count, playerId,
-        })))
+        const inFlight = capture.saving.filter(s => s.ts === ts)
+        if (inFlight.length) {
+            return inFlight.flatMap(s => s.playerIds.map(playerId => ({
+                key: `s${ts}-${playerId}`, icon: s.type.icon, name: s.type.name, count: s.count,
+                value: s.type.default_amount * s.count, playerId,
+            })))
+        }
+        // Fallback between addPenalty resolving and the evening query refetch completing
+        const booking = capture.history.find(b => b.sent.some(s => s.ts === ts))
+        const idx = booking ? booking.sent.findIndex(s => s.ts === ts) : -1
+        if (!booking || idx < 0) return []
+        const sent = booking.sent[idx]
+        const item = booking.items[idx]
+        if (!item || sent.failed || sent.undone) return []
+        return booking.playerIds.flatMap((playerId, position) => sent.removed?.has(position) ? [] : [{
+            key: `h${ts}-${playerId}`, icon: item.type.icon, name: item.type.name, count: item.count,
+            value: item.type.default_amount * item.count, playerId,
+            remove: () => { capture.removeBookingPlayer(ts, playerId) },
+        }])
+    })
+}
+
+/** Collected penalties waiting in the tray, each individually removable before booking. */
+export function trayLines(
+    tray: number[],
+    penaltyTypes: PenaltyType[],
+    untray: (index: number) => void,
+): CaptureLine[] {
+    return tray.flatMap((typeId, index) => {
+        const type = penaltyTypes.find(pt => pt.id === typeId)
+        return type ? [{
+            key: `t${index}`, icon: type.icon, name: type.name, count: 1, value: type.default_amount,
+            playerId: null, remove: () => untray(index),
+        }] : []
     })
 }
 

@@ -33,6 +33,7 @@ import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember
 import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
 import {Switch} from '@/components/ui/Switch'
+import {DEFAULT_HOLD_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
@@ -220,6 +221,9 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [defaultEveningTime, setDefaultEveningTime] = useState(club?.settings?.default_evening_time || '20:00')
     const [throwTracking, setThrowTracking] = useState(club?.settings?.throw_tracking_enabled !== false)
     const [audioCallouts, setAudioCallouts] = useState(club?.settings?.audio_callouts_enabled !== false)
+    const [captureHoldSeconds, setCaptureHoldSeconds] = useState(
+        String(club?.settings?.capture_hold_seconds ?? DEFAULT_HOLD_SECONDS),
+    )
     const [publicSchedule, setPublicSchedule] = useState(club?.settings?.public_schedule_enabled === true)
     const [mapStyle, setMapStyle] = useState<MapStyle>(club?.settings?.map_style || 'voyager')
     const [section, setSection] = useState<'general' | 'operations' | 'integrations'>(canAdmin ? 'general' : 'integrations')
@@ -239,6 +243,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         setDefaultEveningTime(club.settings?.default_evening_time || '20:00')
         setThrowTracking(club.settings?.throw_tracking_enabled !== false)
         setAudioCallouts(club.settings?.audio_callouts_enabled !== false)
+        setCaptureHoldSeconds(String(club.settings?.capture_hold_seconds ?? DEFAULT_HOLD_SECONDS))
         setPublicSchedule(club.settings?.public_schedule_enabled === true)
     }, [club])
 
@@ -301,6 +306,12 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         const cap = guestCap.trim() ? parseAmount(guestCap) : null
         const noRsvp = noRsvpExtra.trim() ? parseAmount(noRsvpExtra) : null
         const pinP = pinPenalty.trim() ? parseAmount(pinPenalty) : null
+        const trimmedHold = captureHoldSeconds.trim()
+        const holdSec = Number(trimmedHold)
+        if (!trimmedHold || !Number.isInteger(holdSec) || holdSec < MIN_HOLD_SECONDS || holdSec > MAX_HOLD_SECONDS) {
+            showToast(t('club.captureHold.invalid'), 'error')
+            return
+        }
         try {
             await api.updateClubSettings({
                 name: clubName || undefined,
@@ -316,6 +327,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                 default_evening_time: defaultEveningTime || undefined,
                 throw_tracking_enabled: throwTracking,
                 audio_callouts_enabled: audioCallouts,
+                capture_hold_seconds: holdSec,
                 public_schedule_enabled: publicSchedule,
             })
             applyClubTheme({settings: {primary_color: color1, secondary_color: color2, bg_color: bgColor}})
@@ -540,6 +552,21 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             <div className="kce-card p-4">
                 <div className="sec-heading mb-3">{t('club.settings.audioCallouts')}</div>
                 <Switch checked={audioCallouts} onChange={setAudioCallouts} label={t('club.audioCallouts.label')} hint={t('club.audioCallouts.hint')}/>
+            </div>
+
+            {/* ── Schnellerfassung-Timer ── */}
+            <div className="kce-card p-4">
+                <div className="sec-heading mb-3">{t('club.settings.captureHold')}</div>
+                <Field label={t('club.captureHold.label')} htmlFor="club-capture-hold-seconds">
+                    <div className="flex items-center gap-2">
+                        <input id="club-capture-hold-seconds" className="kce-input flex-1" type="number" inputMode="numeric"
+                               min={MIN_HOLD_SECONDS} max={MAX_HOLD_SECONDS} step={1}
+                               value={captureHoldSeconds}
+                               onChange={e => setCaptureHoldSeconds(e.target.value)}/>
+                        <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">s</span>
+                    </div>
+                    <p className="text-xs text-muted mt-1">{t('club.captureHold.hint')}</p>
+                </Field>
             </div>
 
             {/* ── Öffentliche Termine ── */}

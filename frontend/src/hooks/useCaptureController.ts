@@ -8,7 +8,7 @@ import {captureStep, countTray, EMPTY_CAPTURE, HOLD_MS, type Booking, type Captu
 import {announceQuickEntryEvent} from '@/lib/quickEntryEvents.ts'
 import {playSound} from '@/lib/soundboard'
 import {haptic} from '@/lib/haptics.ts'
-import {useAudioCallouts} from '@/hooks/useClub.ts'
+import {useAudioCallouts, useCaptureHoldMs} from '@/hooks/useClub.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast.tsx'
 import type {Evening, EveningPlayer, PenaltyType} from '@/types.ts'
@@ -85,6 +85,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
     const t = useT()
     const qc = useQueryClient()
     const audioCallouts = useAudioCallouts()
+    const holdMs = useCaptureHoldMs() ?? HOLD_MS
     const optionsRef = useRef(options)
     optionsRef.current = options
 
@@ -96,8 +97,10 @@ export function useCaptureController(options: CaptureControllerOptions) {
     const [saving, setSaving] = useState<SavingBooking[]>([])
     /** Client timestamps booked to the current selection, newest last. */
     const [session, setSession] = useState<number[]>([])
+    const sessionRef = useRef<number[]>([])
     /** Penalty bookings made here and not taken back, newest last. */
     const [history, setHistory] = useState<PenaltyBooking[]>([])
+    const historyRef = useRef<PenaltyBooking[]>([])
     const [undoing, setUndoing] = useState(false)
     /** Bookings made since the last pause, which the island has not summed up yet. */
     const pendingRef = useRef<PenaltyBooking[]>([])
@@ -173,13 +176,20 @@ export function useCaptureController(options: CaptureControllerOptions) {
         const failed = new Set(sent.filter((_, i) => results[i].status === 'rejected'))
         failed.forEach(s => { s.undone = false })
         // What could not be taken back stays the booking "undo last" means, so a retry hits it again
-        setHistory(list => list.flatMap(b => {
+        const nextHistory = historyRef.current.flatMap(b => {
             if (!targeted(b.sent)) return [b]
             const left = b.sent.filter(s => failed.has(s))
             return left.length
                 ? [{...b, sent: left, items: b.items.filter((_, i) => failed.has(b.sent[i]))}]
                 : []
-        }))
+        })
+        historyRef.current = nextHistory
+        setHistory(nextHistory)
+        const removedStamps = new Set(sent.filter(s => !failed.has(s)).map(s => s.ts))
+        if (removedStamps.size) {
+            sessionRef.current = sessionRef.current.filter(ts => !removedStamps.has(ts))
+            setSession(sessionRef.current)
+        }
         const failure = results.find(r => r.status === 'rejected')
         if (failure) {
             toastError(failure.reason)
@@ -275,7 +285,8 @@ export function useCaptureController(options: CaptureControllerOptions) {
             return entry
         })
         const booked: PenaltyBooking = {sent, items, playerIds: booking.playerIds, trayNo: booking.trayNo}
-        setHistory(list => [...list, booked])
+        historyRef.current = [...historyRef.current, booked]
+        setHistory(historyRef.current)
         setPending([...pendingRef.current, booked])
         if (audioCallouts) playSound(items[items.length - 1].type.sound_key)
         haptic('success')
@@ -307,11 +318,17 @@ export function useCaptureController(options: CaptureControllerOptions) {
         commit(result.state)
         if (action.type !== 'prune') setHoldKey(k => k + 1)
         const sameSelection = before.selected.join() === result.state.selected.join()
-        if (!sameSelection) setSession([])
+        if (!sameSelection) {
+            sessionRef.current = []
+            setSession([])
+        }
         if (result.booking) {
             const stamps = bookRef.current(result.booking)
             // Only what was booked to a standing selection belongs to its list
-            if (result.state.selected.length && sameSelection) setSession(list => [...list, ...stamps])
+            if (result.state.selected.length && sameSelection) {
+                sessionRef.current = [...sessionRef.current, ...stamps]
+                setSession(sessionRef.current)
+            }
         }
     }, [commit])
 
@@ -341,9 +358,9 @@ export function useCaptureController(options: CaptureControllerOptions) {
         const timer = setTimeout(() => {
             summariseRef.current(optionsRef.current.receiptUndo !== false)
             if (stateRef.current.selected.length) dispatch({type: 'release'})
-        }, HOLD_MS)
+        }, holdMs)
         return () => clearTimeout(timer)
-    }, [waiting, holdKey, dispatch])
+    }, [waiting, holdKey, holdMs, dispatch])
 
     const playerIds = options.players.map(p => p.id).join()
     const typeIds = options.penaltyTypes.map(pt => pt.id).join()
@@ -394,6 +411,28 @@ export function useCaptureController(options: CaptureControllerOptions) {
                         const position = sent.ids?.indexOf(id) ?? -1
                         if (position >= 0) sent.removed = new Set([...sent.removed ?? [], position])
                     }
+                    const clearedStamps = new Set<number>()
+                    const nextHistory = historyRef.current.flatMap(b => {
+                        const keptSent: Sent[] = []
+                        const keptItems: typeof b.items = []
+                        b.sent.forEach((s, idx) => {
+                            const position = s.ids?.indexOf(id) ?? -1
+                            if (position >= 0) s.removed = new Set([...s.removed ?? [], position])
+                            if (!s.undone && !s.failed && (s.removed?.size ?? 0) < b.playerIds.length) {
+                                keptSent.push(s)
+                                keptItems.push(b.items[idx])
+                            } else {
+                                clearedStamps.add(s.ts)
+                            }
+                        })
+                        return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
+                    })
+                    historyRef.current = nextHistory
+                    setHistory(nextHistory)
+                    if (clearedStamps.size) {
+                        sessionRef.current = sessionRef.current.filter(ts => !clearedStamps.has(ts))
+                        setSession(sessionRef.current)
+                    }
                 }
                 await refresh()
             }
@@ -412,12 +451,77 @@ export function useCaptureController(options: CaptureControllerOptions) {
         announceUndo([last])().finally(() => setUndoing(false))
     }
 
+    /** Cancels the standing selection: takes back its booked penalties (if any) and releases it. */
+    const cancel = useCallback(async () => {
+        if (!stateRef.current.selected.length || undoing) return
+        const stamps = new Set(sessionRef.current)
+        const targets = historyRef.current.filter(b => b.sent.some(s => stamps.has(s.ts)))
+        dispatch({type: 'release'})
+        if (!targets.length) return
+        setUndoing(true)
+        try {
+            await announceUndo(targets)()
+        } finally {
+            setUndoing(false)
+        }
+    }, [announceUndo, dispatch, undoing])
+
+    /** Removes a single player's booking for a session timestamp (handles both saved and offline entries). */
+    const removeBookingPlayer = useCallback(async (ts: number, playerId: number) => {
+        const booking = historyRef.current.find(b => b.sent.some(s => s.ts === ts))
+        const idx = booking ? booking.sent.findIndex(s => s.ts === ts) : -1
+        if (!booking || idx < 0) return
+        const sent = booking.sent[idx]
+        const position = booking.playerIds.indexOf(playerId)
+        if (position < 0) return
+        const serverId = sent.ids?.[position]
+        if (serverId != null) {
+            await removeEntry(serverId, 'penalty')
+            return
+        }
+        // Still offline-queued (or single-player takeBack): undo that single Sent item
+        const remaining = booking.playerIds.filter((_, pos) => pos !== position && !sent.removed?.has(pos))
+        if (remaining.length === 0) {
+            await announceUndo([{...booking, sent: [sent], items: [booking.items[idx]]}])()
+            return
+        }
+        // Multi-player offline booking: remove only this player from the queued request
+        try {
+            const dequeued = await withQueueLock(async () => {
+                const queued = (await offlineQueue.getAll()).filter(q =>
+                    q.path === `/evening/${sent.eveningId}/penalties`
+                    && (q.body as {client_timestamp?: number}).client_timestamp === ts)
+                if (queued.some(q => q.unanswered)) throw new SentUnansweredError()
+                let changed = false
+                for (const q of queued) {
+                    if (q.id != null && await offlineQueue.removePlayer(q.id, playerId)) changed = true
+                }
+                return changed
+            }, QUEUE_WAIT_MS)
+            if (dequeued) {
+                sent.removed = new Set([...sent.removed ?? [], position])
+                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+                await refresh()
+                announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
+            } else {
+                const evening = await api.getEvening(sent.eveningId)
+                const match = evening.penalty_log.find(e => e.client_timestamp === ts && e.player_id === playerId)
+                if (!match) throw new Error(t('capture.undoNotFound'))
+                await removeEntry(match.id, 'penalty')
+            }
+        } catch (e: unknown) {
+            toastError(e)
+        }
+    }, [announceUndo, refresh, removeEntry, t])
+
     return {
         last,
+        history,
         undoLast,
         undoing,
         state,
         holdKey,
+        holdMs,
         waiting,
         saving,
         session,
@@ -425,10 +529,12 @@ export function useCaptureController(options: CaptureControllerOptions) {
         tapPlayer: (playerId: number) => dispatch({type: 'player', playerId}),
         toggleMulti: () => dispatch({type: 'toggleMulti'}),
         release: () => dispatch({type: 'release'}),
+        cancel,
         discard: () => dispatch({type: 'discard'}),
         untray: (index: number) => dispatch({type: 'untray', index}),
         bookDrinks,
         removeEntry,
+        removeBookingPlayer,
     }
 }
 

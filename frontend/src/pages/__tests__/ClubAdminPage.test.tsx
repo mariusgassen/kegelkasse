@@ -384,6 +384,20 @@ describe('ClubAdminPage — settings tab', () => {
         })
     })
 
+    it('defaults the capture-hold timer to 4s and saves an updated value', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderClubAdminPage('operations')
+        const input = await screen.findByLabelText('club.captureHold.label')
+        expect(input).toHaveValue(4)
+        fireEvent.change(input, {target: {value: '3'}})
+        fireEvent.click(screen.getAllByText('action.save')[0])
+        await waitFor(() => {
+            expect(vi.mocked(api.updateClubSettings)).toHaveBeenCalledWith(
+                expect.objectContaining({capture_hold_seconds: 3}),
+            )
+        })
+    })
+
     it('defaults the public-schedule switch off and saves it on when toggled', async () => {
         const { api } = await import('@/api/client.ts')
         await renderClubAdminPage('operations')

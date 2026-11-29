@@ -22,6 +22,30 @@ export function penaltyEuro(unit_amount: number | null, amount: number): number 
     return unit_amount != null ? amount * unit_amount : amount
 }
 
+/** Whether the evening already has a non-deleted opener (König) game. */
+export function hasOpenerGame(evening: Pick<Evening, 'games'> | null | undefined): boolean {
+    return (evening?.games ?? []).some(g => g.is_opener && !g.is_deleted)
+}
+
+/** Whether finishing `game` with `winnerRef` crowns (or re-crowns) the evening's king. */
+export function shouldCelebrateKing(
+    evening: Pick<Evening, 'players' | 'games'> | null | undefined,
+    game: Pick<Game, 'id' | 'is_opener'>,
+    winnerRef: string,
+): boolean {
+    if (!evening || !game.is_opener || !winnerRef.startsWith('p:')) return false
+    const ts = (g: Game) => {
+        const ms = g.finished_at ? Date.parse(g.finished_at) : NaN
+        return Number.isFinite(ms) ? ms : Number.MAX_SAFE_INTEGER
+    }
+    const firstFinishedOpener = evening.games
+        .filter(g => g.is_opener && g.status === 'finished' && !g.is_deleted)
+        .sort((a, b) => ts(a) - ts(b) || a.id - b.id)[0]
+    const kingAlreadyCrowned = evening.players.some(p => p.is_king)
+        && !!firstFinishedOpener && firstFinishedOpener.id !== game.id
+    return !kingAlreadyCrowned
+}
+
 export interface LiveThrow {
     pins: number
     cumulative: number | null

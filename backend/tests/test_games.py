@@ -293,6 +293,39 @@ class TestFinishGame:
         assert player.is_king is True
         assert player2.is_king is False
 
+    def test_second_opener_game_does_not_overwrite_first_king(
+            self, client: TestClient, db, evening, player, player2, user, auth_headers):
+        gid1 = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid1}/finish", json={
+            "winner_ref": f"p:{player.id}",
+            "winner_name": player.name,
+            "scores": {},
+        }, headers=auth_headers)
+
+        # Playing a second opener game must keep the first king crowned
+        gid2 = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        resp = client.post(f"/api/v1/evening/{evening.id}/games/{gid2}/finish", json={
+            "winner_ref": f"p:{player2.id}",
+            "winner_name": player2.name,
+            "scores": {},
+        }, headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(player)
+        db.refresh(player2)
+        assert player.is_king is True
+        assert player2.is_king is False
+
+        # Correcting the first opener game itself still updates the king
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid1}/finish", json={
+            "winner_ref": f"p:{player2.id}",
+            "winner_name": player2.name,
+            "scores": {},
+        }, headers=auth_headers)
+        db.refresh(player)
+        db.refresh(player2)
+        assert player.is_king is False
+        assert player2.is_king is True
+
     def test_opener_team_winner_does_not_crown_anyone(
             self, client: TestClient, db, evening, player, player2, user, auth_headers):
         # Defensive guard: even if a team winner_ref slips into finish (shouldn't,

@@ -22,7 +22,11 @@ vi.mock('@/api/client.ts', () => ({
 vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn()}}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 vi.mock('@/components/ui/Toast.tsx', () => ({showToast: vi.fn()}))
-vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => false, useAudioCallouts: () => false}))
+vi.mock('@/hooks/useClub.ts', () => ({
+    useThrowTracking: () => false,
+    useAudioCallouts: () => false,
+    useCaptureHoldMs: () => HOLD_MS,
+}))
 
 const evening = {
     id: 42, date: '2026-01-10T00:00:00', venue: 'Stammtisch', is_closed: false, teams: [], highlights: [],
@@ -504,7 +508,7 @@ describe('quick entry — receipts', () => {
         expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse'})
     })
 
-    it('runs one countdown for the whole screen', async () => {
+    it('runs one countdown only while a person is selected, not at Ready', async () => {
         open()
         const bar = () => screen.getByTestId('hold-bar')
         expect(screen.getAllByTestId('hold-bar')).toHaveLength(1)
@@ -515,6 +519,30 @@ describe('quick entry — receipts', () => {
         expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
         await wait(HOLD_MS + 10)
         expect(bar()).toBeEmptyDOMElement()
+
+        // Penalties-first leaves nobody selected ("Bereit"): the bar must stay empty even while
+        // the island still waits before summarising
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
+        await tap(penalty('Gosse'))
+        await tap(person('Hansi'))
+        expect(bar()).toBeEmptyDOMElement()
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse', subtitle: 'Hansi'})
+    })
+
+    it('cancels the running selection and takes back its penalties', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+        await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'action.cancel'}))
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+        expect(vi.mocked(api.deletePenalty).mock.calls.map(c => c[1]).sort()).toEqual([101, 102])
+        const before = events.length
+        await wait(HOLD_MS + 10)
+        expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
     })
 })
 

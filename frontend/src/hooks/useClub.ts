@@ -6,7 +6,7 @@
  */
 import {useQuery} from '@tanstack/react-query'
 import {api} from '@/api/client'
-import {throwTrackingEnabled, audioCalloutsEnabled} from '@/lib/clubSettings'
+import {throwTrackingEnabled, audioCalloutsEnabled, captureHoldMs} from '@/lib/clubSettings'
 import type {Club} from '@/types'
 
 export function useClub() {
@@ -29,4 +29,13 @@ export function useThrowTracking(): boolean {
 export function useAudioCallouts(): boolean {
     const {data: club} = useClub()
     return audioCalloutsEnabled(club?.settings)
+}
+
+/**
+ * Club-configured quick-capture selection hold duration in milliseconds.
+ * Defaults to `HOLD_MS` while loading or when not set.
+ */
+export function useCaptureHoldMs(): number {
+    const {data: club} = useClub()
+    return captureHoldMs(club?.settings)
 }

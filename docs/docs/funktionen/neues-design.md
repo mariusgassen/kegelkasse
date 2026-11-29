@@ -32,7 +32,7 @@ jeweils zu dritt nebeneinander.
 Tippe die Person an und danach jede Strafe, die sie bei diesem Wurf bekommen hat. **Jeder Tipp
 wird sofort gespeichert.** Die Auswahl bleibt stehen und löst sich
 
-- nach **6 Sekunden** ohne weiteren Tipp (ein Balken beim Namen läuft für alle Ausgewählten
+- nach **4 Sekunden** (vereinsweit einstellbar von 2–15 s) ohne weiteren Tipp (ein Balken beim Namen läuft für alle Ausgewählten
   gemeinsam ab),
 - wenn du die Person noch einmal antippst oder eine andere wählst.
 
@@ -60,7 +60,7 @@ Auswahl auf; rückt die Kamera weiter, bleibt deine Auswahl stehen.
 ### Vertipper zurücknehmen
 
 - In der Schnellerfassung zeigt die **Live-Insel** bei jeder Buchung nur eine kleine Notiz mit dem
-  Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause von 6 Sekunden öffnet sie sich
+  Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause (Standard: 4 Sekunden) öffnet sie sich
   mit der **Summe** seit der letzten Pause: **Rückgängig** nimmt alles davon zurück, **OK** schließt.
   Schließt du die Erfassung vorher, kommt die Summe sofort. Fehlgeschlagene Buchungen zählt
   sie nicht mit. Im Eingabefenster am Handy bietet sie kein Rückgängig, solange das Fenster offen ist

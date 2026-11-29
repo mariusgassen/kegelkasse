@@ -19,6 +19,7 @@ import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {playSound} from '@/lib/soundboard'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes'
+import {hasOpenerGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
@@ -498,7 +499,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             const game = await api.addGame(eveningId, {
                 name: tmpl.name,
                 template_id: tmpl.id,
-                is_opener: tmpl.is_opener,
+                is_opener: tmpl.is_opener && !hasOpenerGame(evening),
                 winner_type: tmpl.winner_type,
                 turn_mode: tmpl.turn_mode,
                 loser_penalty: tmpl.default_loser_penalty,
@@ -728,7 +729,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 scores,
                 loser_penalty: runningGame.loser_penalty,
             })
-            if (runningGame.is_opener && finishWinnerRef.startsWith('p:')) {
+            if (shouldCelebrateKing(evening, runningGame, finishWinnerRef)) {
                 celebrate('king', `👑 ${t('celebration.king')}`)
             }
             invalidate()

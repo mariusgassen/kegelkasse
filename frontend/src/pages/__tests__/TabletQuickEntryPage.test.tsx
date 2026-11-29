@@ -54,6 +54,7 @@ const audioCalloutsMock = vi.fn(() => true)
 vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
     useAudioCallouts: () => audioCalloutsMock(),
+    useCaptureHoldMs: () => 4000,
 }))
 
 // ── fixtures ──────────────────────────────────────────────────────────────────

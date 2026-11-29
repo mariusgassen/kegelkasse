@@ -5,6 +5,7 @@
  * any non-hook call site.
  */
 import type {ClubSettings} from '@/types'
+import {HOLD_MS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
 
 /**
  * Whether the club uses camera-based pin/throw tracking (feature #33).
@@ -24,4 +25,14 @@ export function throwTrackingEnabled(settings?: Pick<ClubSettings, 'throw_tracki
  */
 export function audioCalloutsEnabled(settings?: Pick<ClubSettings, 'audio_callouts_enabled'> | null): boolean {
     return settings?.audio_callouts_enabled !== false
+}
+
+/**
+ * How long (in ms) quick capture waits without a tap before releasing the selected person(s)
+ * and summarising on the island. Defaults to `HOLD_MS` and clamps to `[MIN_HOLD_SECONDS, MAX_HOLD_SECONDS]`.
+ */
+export function captureHoldMs(settings?: Pick<ClubSettings, 'capture_hold_seconds'> | null): number {
+    const raw = settings?.capture_hold_seconds
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return HOLD_MS
+    return Math.min(MAX_HOLD_SECONDS, Math.max(MIN_HOLD_SECONDS, Math.round(raw))) * 1000
 }

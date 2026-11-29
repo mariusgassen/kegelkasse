@@ -72,8 +72,15 @@ function SwUpdateActivity() {
                                 size="compact"
                                 tone={{kind: 'accent', color: accent}}
                                 onPress={() => {
-                                    markUpdateNotificationsRead()
-                                    applyUpdate().catch(() => {})
+                                    // Finish marking update notifications read before reloading so the
+                                    // page reload does not abort the request into the offline queue.
+                                    void (async () => {
+                                        await Promise.race([
+                                            markUpdateNotificationsRead(),
+                                            new Promise<void>(resolve => setTimeout(resolve, 1500)),
+                                        ])
+                                        await applyUpdate().catch(() => {})
+                                    })()
                                 }}
                             >
                                 {actionLabel}

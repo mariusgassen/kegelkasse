@@ -16,6 +16,7 @@ import {toDateTimeInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
+import {shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
@@ -266,7 +267,7 @@ export function GamesPage() {
                     ? {player_penalties: manualPenalties()}
                     : {loser_penalty: parseAmount(finishPenalty) || finishTarget.loser_penalty}),
             })
-            if (finishTarget.is_opener && winnerRef.startsWith('p:')) {
+            if (shouldCelebrateKing(evening, finishTarget, winnerRef)) {
                 celebrate('king', `👑 ${t('celebration.king')}`)
             }
             invalidate()

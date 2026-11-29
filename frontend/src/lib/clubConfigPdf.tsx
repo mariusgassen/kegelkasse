@@ -12,6 +12,7 @@ import {PageNumber} from '@/components/pdf/page-number/page-number'
 import {Table, TableBody, TableCell, TableHeader, TableRow} from '@/components/pdf/table/table'
 import {PdfcnThemeProvider} from '@/components/pdf/theme-provider'
 import {pdfText, reportEuro, type ReportBranding} from '@/lib/reportPdf'
+import {captureHoldMs} from '@/lib/clubSettings'
 import {de} from '@/i18n/de'
 import type {ClubConfigBundle, ClubConfigGameTemplate} from '@/types'
 
@@ -160,6 +161,7 @@ export function ClubConfigDocument({data: raw, branding}: { data: ClubConfigBund
         ['Standard-Startzeit', s.default_evening_time || '–'],
         ['Wurf-Erfassung', yesNo(s.throw_tracking_enabled, true)],
         ['Audio-Ansagen', yesNo(s.audio_callouts_enabled, true)],
+        ['Auswahl-Timer (Erfassung)', `${Math.round(captureHoldMs({capture_hold_seconds: s.capture_hold_seconds ?? undefined}) / 1000)} s`],
     ]
     const templateRows = data.game_templates.map(gt => {
         const flags = templateFlags(gt)
