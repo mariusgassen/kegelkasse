@@ -263,6 +263,11 @@ export function HomePage() {
         queryFn: api.listStickers,
         staleTime: 60000,
     })
+    const {data: documentList} = useQuery({
+        queryKey: ['club-documents'],
+        queryFn: api.listClubDocuments,
+        staleTime: 60000,
+    })
     const {data: throwStats} = useQuery({
         queryKey: ['my-throws'],
         queryFn: () => api.getMyThrowStats(),
@@ -278,8 +283,10 @@ export function HomePage() {
 
     const locale = user?.preferred_locale ?? 'de'
     const upcoming = nextAppointment(schedules ?? [], todayKey())
-    const hasNews = announcements.length + trips.length + stickers.length > 0
-    const news = recentCommunity(announcements, trips, stickers, 3, newsFilter)
+    // A replaced version is no news any more
+    const documents = (documentList?.documents ?? []).filter(d => d.is_current)
+    const hasNews = announcements.length + trips.length + stickers.length + documents.length > 0
+    const news = recentCommunity(announcements, trips, stickers, 3, newsFilter, documents)
     const bState = balanceState(myBalance?.balance)
     const spark = recentThrowAvgs(throwStats, 8)
     const penaltyEvenings = recentPenaltyEvenings(myPenalties, 3, 3)

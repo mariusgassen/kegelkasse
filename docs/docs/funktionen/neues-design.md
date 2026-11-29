@@ -165,6 +165,7 @@ funktioniert trotzdem.
 - Eine Überschrift, die nur den Namen des Reiters oder Menüpunkts wiederholt, wird nicht mehr
   angezeigt (für Screenreader bleibt sie erhalten)
 - Reiterleisten, die sich seitlich schieben lassen, zeigen keinen Scrollbalken
+- Filter stehen immer in einer Zeile; was nicht passt, schiebst du seitlich herein
 
 ## Vereinsverwaltung
 

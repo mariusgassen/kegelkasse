@@ -18,7 +18,7 @@ export function HistoryTimeline({detail, playerId, onPlayer, gameId, onGame}: {
         <>
             {/* Player filter chips */}
             {detail.players.length > 1 && (
-                <div className="flex flex-wrap gap-1.5 mb-1.5">
+                <div className="kce-filters flex flex-wrap gap-1.5 mb-1.5">
                     <button className={`chip ${playerId === null ? 'active' : ''}`}
                             onClick={() => onPlayer(null)}>
                         {t('action.all')}
@@ -34,7 +34,7 @@ export function HistoryTimeline({detail, playerId, onPlayer, gameId, onGame}: {
             )}
             {/* Game filter chips */}
             {gamesWithPen.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-2">
+                <div className="kce-filters flex flex-wrap gap-1.5 mb-2">
                     <button className={`chip ${gameId === null ? 'active' : ''}`}
                             onClick={() => onGame(null)}>
                         {t('action.all')}

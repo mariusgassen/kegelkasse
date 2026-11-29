@@ -33,6 +33,7 @@ export function openAllNews(filter: CommunityKind | undefined) {
         ? router.navigate({to: '/stickers', search: {tab: 'feed'}})
         : filter === 'document'
             ? router.navigate({to: '/documents'})
-            : router.navigate({to: '/committee', search: {tab: filter === 'trip' ? 'trips' : 'announcements'}})
+            // Without a filter the whole feed, documents included
+            : router.navigate({to: '/committee', search: {tab: filter === 'trip' ? 'trips' : filter ? 'announcements' : undefined}})
     nav.catch(() => {})
 }

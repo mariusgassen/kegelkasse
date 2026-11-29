@@ -171,6 +171,24 @@ html[data-design="new"] {
         }
     }
 
+    /* Filters are one line that moves sideways, never two rows */
+    .kce-filters {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        > * {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+    }
+
     /* A strip below another one reads as a choice within the page, not as more navigation */
     .kce-tabs.kce-subtabs {
         gap: 3px;

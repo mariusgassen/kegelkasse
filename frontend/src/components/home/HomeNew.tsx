@@ -113,7 +113,7 @@ export function HomeNew({
                 <>
                     <LedgerHeading title={t('home.community')} action={t('home.allNews')}
                                    onAction={() => openAllNews(newsFilter)}/>
-                    <div className="mb-1 flex flex-wrap gap-1.5" role="group" aria-label={t('home.community')}>
+                    <div className="kce-filters mb-1 flex flex-wrap gap-1.5" role="group" aria-label={t('home.community')}>
                         {NEWS_FILTERS.map(f => (
                             <button key={f.id ?? 'all'} type="button" aria-pressed={newsFilter === f.id}
                                     className={`chip ${newsFilter === f.id ? 'active' : ''}`}
