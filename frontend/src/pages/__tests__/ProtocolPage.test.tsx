@@ -17,7 +17,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel?: any) => {
         const store = {
-            user: null,
+            user: { ui_design: 'classic' },
             penaltyTypes: [],
             setPenaltyTypes: vi.fn(),
             regularMembers: [],
@@ -106,7 +106,7 @@ vi.mock('@/components/ui/EmojiPickerButton.tsx', () => ({
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const PENALTY_TYPES = [
@@ -200,7 +200,7 @@ describe('ProtocolPage — no active evening', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -228,7 +228,7 @@ describe('ProtocolPage — with active evening, no penalties', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -269,7 +269,7 @@ describe('ProtocolPage — with penalty log entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -344,7 +344,7 @@ describe('ProtocolPage — quick entry button', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -383,7 +383,7 @@ describe('ProtocolPage — drink rounds', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -405,7 +405,7 @@ describe('ProtocolPage — penalty sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -466,7 +466,7 @@ describe('ProtocolPage — drink sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -566,7 +566,7 @@ describe('ProtocolPage — player filter', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -601,7 +601,7 @@ describe('ProtocolPage — closed evening', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -639,7 +639,7 @@ describe('ProtocolPage — absence penalties', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -661,7 +661,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -770,7 +770,7 @@ describe('ProtocolPage — drink round entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -885,7 +885,7 @@ describe('ProtocolPage — custom penalty tab', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1011,7 +1011,7 @@ describe('ProtocolPage — drink round delete', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1047,7 +1047,7 @@ describe('ProtocolPage — drink sheet with player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1088,7 +1088,7 @@ describe('ProtocolPage — player filter chip', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1175,7 +1175,7 @@ describe('ProtocolPage — game timeline events', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1560,7 +1560,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()

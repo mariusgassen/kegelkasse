@@ -2,12 +2,12 @@ import {describe, expect, it} from 'vitest'
 import {applyUiDesign, getUiDesign} from '../design'
 
 describe('getUiDesign', () => {
-    it.each([null, undefined, {}, {ui_design: 'classic' as const}])('is classic for %o', user => {
-        expect(getUiDesign(user)).toBe('classic')
+    it.each([null, undefined, {}, {ui_design: 'new' as const}])('is new by default for %o', user => {
+        expect(getUiDesign(user)).toBe('new')
     })
 
-    it('is new only when the member chose it', () => {
-        expect(getUiDesign({ui_design: 'new'})).toBe('new')
+    it('uses the classic legacy view only when explicitly chosen', () => {
+        expect(getUiDesign({ui_design: 'classic'})).toBe('classic')
     })
 })
 

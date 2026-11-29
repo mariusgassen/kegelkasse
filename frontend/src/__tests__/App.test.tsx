@@ -634,7 +634,8 @@ describe('App — authenticated interactions', () => {
         vi.unstubAllGlobals()
     })
 
-    it('opens ProfileSheet when avatar button is clicked', async () => {
+    it('opens ProfileSheet when avatar button is clicked in classic design', async () => {
+        storeState.user = { ...mockUser, ui_design: 'classic' }
         await renderApp()
         await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
         fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
@@ -643,10 +644,10 @@ describe('App — authenticated interactions', () => {
         })
     })
 
-    it('goes to the profile page instead of the sheet in the new design', async () => {
+    it('goes to the profile page by default (new design) instead of the sheet', async () => {
         const {router} = await import('@/router')
         const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
-        storeState.user = { ...mockUser, ui_design: 'new' }
+        storeState.user = { ...mockUser }
         await renderApp()
         await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
         fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
@@ -672,6 +673,7 @@ describe('App — authenticated interactions', () => {
     it('closes ProfileSheet and navigates to /profile?tab=account when switching from classic to new while open', async () => {
         const {router} = await import('@/router')
         const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+        storeState.user = { ...mockUser, ui_design: 'classic' }
         const {rerender} = await renderApp()
         await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
         fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
@@ -874,6 +876,7 @@ describe('App — authenticated interactions', () => {
     })
 
     it('closes ProfileSheet when onClose is called', async () => {
+        storeState.user = { ...mockUser, ui_design: 'classic' }
         await renderApp()
         await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
         fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))

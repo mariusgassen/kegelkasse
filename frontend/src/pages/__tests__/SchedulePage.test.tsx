@@ -16,7 +16,7 @@ const rosterState = { setRegularMembers: vi.fn() }
 vi.mock('@/store/app.ts', () => ({
     useAppStore: Object.assign(
         vi.fn((sel: any) => sel({
-            user: null,
+            user: { ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(),
             activeEveningId: null,
@@ -182,7 +182,7 @@ async function setupAsAdmin() {
     const { isAdmin, useAppStore } = await import('@/store/app.ts')
     vi.mocked(isAdmin).mockReturnValue(true)
     vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
+        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
         regularMembers: [],
         setActiveEveningId: vi.fn(),
         activeEveningId: null,
@@ -197,7 +197,7 @@ describe('SchedulePage — basic rendering', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -249,7 +249,7 @@ describe('SchedulePage — admin features', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -278,7 +278,7 @@ describe('SchedulePage — history section', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { useEveningList } = await import('@/hooks/useEvening.ts')
@@ -318,7 +318,7 @@ describe('SchedulePage — upcoming card details', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1 },
+            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -532,7 +532,7 @@ describe('SchedulePage — multiple upcoming', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -570,7 +570,7 @@ describe('SchedulePage — iCal subscribe', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1 },
+            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -687,7 +687,7 @@ describe('SchedulePage — RSVP attending', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1 },
+            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -795,7 +795,7 @@ describe('SchedulePage — set RSVP', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2 },
+            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -860,7 +860,7 @@ describe('SchedulePage — StartEveningSheet', () => {
         const onStarted = vi.fn()
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: REGULAR_MEMBERS,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -903,7 +903,7 @@ describe('SchedulePage — StartEveningSheet', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [...REGULAR_MEMBERS, {
                 id: 3, name: 'Klaus', nickname: 'Klauschen', is_guest: false, is_active: true,
                 is_committee: false, avatar: null, deactivated_at: '2026-01-01T00:00:00+00:00',
@@ -978,7 +978,7 @@ async function setupAdminWithUpcoming(upcoming: any[] = [UPCOMING_SCHEDULE[0]]) 
     const { isAdmin, useAppStore } = await import('@/store/app.ts')
     vi.mocked(isAdmin).mockReturnValue(true)
     vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
+        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
         regularMembers: [],
         setActiveEveningId: vi.fn(),
         activeEveningId: null,
@@ -1129,7 +1129,7 @@ describe('SchedulePage — history detail expansion', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin' }, regularMembers: [],
+            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { api } = await import('@/api/client.ts')
@@ -1382,7 +1382,7 @@ describe('SchedulePage — history admin actions', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin' }, regularMembers: [],
+            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { api } = await import('@/api/client.ts')
@@ -1502,7 +1502,7 @@ describe('SchedulePage — show less upcoming', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -1551,7 +1551,7 @@ describe('SchedulePage — RsvpQuickSheet deeplink', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2 },
+            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -1688,7 +1688,7 @@ describe('SchedulePage — StartEveningSheet doStart', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: REGULAR_MEMBERS,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -1850,7 +1850,7 @@ describe('SchedulePage — iCal sheet copy button', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [],
+            user: { ui_design: 'classic' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -1939,7 +1939,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [
                 { id: 10, name: 'Gaston', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -1964,7 +1964,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [
                 {
                     id: 11, name: 'Klaus', nickname: 'Klauschen', is_guest: false, is_active: true,
@@ -1992,7 +1992,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [
                 { id: 10, name: 'Gaston', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -2017,7 +2017,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [
                 // Kegelname differs from the full name — only the full name may match
                 { id: 10, name: 'Gaston Freundlich', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
@@ -2049,7 +2049,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [
                 { id: 10, name: 'Gaston Freundlich', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -2115,7 +2115,7 @@ describe('SchedulePage — UpcomingCard already started', () => {
         vi.mocked(isAdmin).mockReturnValue(true)
         // activeEveningId must match evening_id so the filter includes the item
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: [],
             setActiveEveningId: vi.fn(),
             activeEveningId: 42,
@@ -2256,7 +2256,7 @@ describe('SchedulePage — StartEveningSheet advanced', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
             regularMembers: members,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -2347,7 +2347,7 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2428,7 +2428,7 @@ describe('SchedulePage — HistorySection error handlers', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { id: 1, role: 'admin', regular_member_id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null }
+            const store = { user: { id: 1, role: 'admin', regular_member_id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null }
             return sel ? sel(store) : store
         })
         const { useEveningList } = await import('@/hooks/useEvening.ts')
@@ -2492,7 +2492,7 @@ describe('SchedulePage — RsvpSheet absent member interaction', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2562,7 +2562,7 @@ describe('SchedulePage — IcalSheet onClose', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({
@@ -2591,7 +2591,7 @@ describe('SchedulePage — IcalSheet copy (already have basic tests)', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2627,7 +2627,7 @@ describe('SchedulePage — upcoming card', () => {
     async function open(se: Record<string, unknown>, activeEveningId: number | null = null) {
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [], activeEveningId, setActiveEveningId: vi.fn(),
+            user: { ui_design: 'classic' }, regularMembers: [], activeEveningId, setActiveEveningId: vi.fn(),
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2679,7 +2679,7 @@ describe('SchedulePage — left open past midnight', () => {
         vi.setSystemTime(day)
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: null, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
+            user: { ui_design: 'classic' }, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)

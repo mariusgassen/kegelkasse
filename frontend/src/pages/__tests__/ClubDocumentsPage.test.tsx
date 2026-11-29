@@ -359,7 +359,7 @@ describe('ClubDocumentsPage', () => {
         renderPage()
         await screen.findByTestId('document-review-card')
         await waitFor(() => expect(flashMock).toHaveBeenCalledWith('document-7'))
-        expect(screen.getByTestId('document-review-card').className).toContain('border-accent')
+        expect(screen.getByTestId('document-review-card').className).toContain('border-l-accent')
     })
 
     it('lets an admin remind, close and delete a review request', async () => {

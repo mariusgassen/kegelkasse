@@ -6,7 +6,8 @@ import type {RoadmapItem} from '@/types'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 
-const storeState: any = {user: null}
+const CLASSIC_USER = {id: 10, role: 'member', club_id: 1, ui_design: 'classic' as const}
+const storeState: any = {user: {...CLASSIC_USER}}
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel: any) => sel(storeState)),
     isAdmin: vi.fn((u: any) => u?.role === 'admin' || u?.role === 'superadmin'),
@@ -122,7 +123,7 @@ function renderPage() {
 
 beforeEach(() => {
     vi.clearAllMocks()
-    storeState.user = {id: 10, role: 'member', club_id: 1}
+    storeState.user = {...CLASSIC_USER}
     vi.mocked(api.listRoadmap).mockResolvedValue(MOCK_ITEMS)
 })
 

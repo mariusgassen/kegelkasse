@@ -6,13 +6,19 @@ import {useAppStore} from '@/store/app'
 
 describe('ActionItem', () => {
     it('renders the icon and label and fires onClick', () => {
+        useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
         const onClick = vi.fn()
-        render(<ActionItem icon="🗑️" label="Löschen" onClick={onClick} danger/>)
-        const btn = screen.getByRole('button', {name: /Löschen/})
-        expect(btn).toHaveTextContent('🗑️')
-        expect(btn.className).toContain('text-danger-fg') // danger styling
-        fireEvent.click(btn)
-        expect(onClick).toHaveBeenCalledTimes(1)
+        const {unmount} = render(<ActionItem icon="🗑️" label="Löschen" onClick={onClick} danger/>)
+        try {
+            const btn = screen.getByRole('button', {name: /Löschen/})
+            expect(btn).toHaveTextContent('🗑️')
+            expect(btn.className).toContain('text-danger-fg') // danger styling
+            fireEvent.click(btn)
+            expect(onClick).toHaveBeenCalledTimes(1)
+        } finally {
+            unmount()
+            useAppStore.setState({user: null})
+        }
     })
 
     it('renders Lucide icon and flat hairline row in the new design', () => {

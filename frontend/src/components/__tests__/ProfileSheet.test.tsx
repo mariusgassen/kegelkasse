@@ -101,12 +101,12 @@ vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin User',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const MEMBER_USER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans Schmidt',
-    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5,
+    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5, ui_design: 'classic' as const,
 }
 
 const MY_STATS = {
@@ -268,7 +268,7 @@ describe('ProfileSheet — basic display', () => {
         const {useAppStore} = await import('@/store/app.ts')
         const before = vi.mocked(useAppStore).getMockImplementation()
         vi.mocked(useAppStore).mockImplementation((() => ({
-            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de'}, setUser: vi.fn(), regularMembers: [],
+            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de', ui_design: 'classic'}, setUser: vi.fn(), regularMembers: [],
         })) as any)
         try {
             await setupApiMocks()

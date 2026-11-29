@@ -1,9 +1,9 @@
 import {useAppStore} from '@/store/app'
 import type {UiDesign, User} from '@/types'
 
-/** Anything but an explicit "new" is the classic look, so nobody is switched without choosing. */
+/** The new design is the default; classic stays available when explicitly chosen on demand. */
 export function getUiDesign(user: Pick<User, 'ui_design'> | null | undefined): UiDesign {
-    return user?.ui_design === 'new' ? 'new' : 'classic'
+    return user?.ui_design === 'classic' ? 'classic' : 'new'
 }
 
 /** The signed-in member's look. */

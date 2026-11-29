@@ -17,7 +17,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel?: any) => {
         const store = {
-            user: null,
+            user: { ui_design: 'classic' },
             penaltyTypes: [],
             regularMembers: [],
             guestPenaltyCap: null,
@@ -61,7 +61,7 @@ vi.mock('@/hooks/useClub.ts', () => ({
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const PENALTY_TYPES = [
@@ -136,7 +136,7 @@ describe('TabletQuickEntryPage — basic rendering', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -191,7 +191,7 @@ describe('TabletQuickEntryPage — player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -324,7 +324,7 @@ describe('TabletQuickEntryPage — recent log entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -350,7 +350,7 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -484,7 +484,7 @@ describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -612,7 +612,7 @@ describe('TabletQuickEntryPage — overview column', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -679,7 +679,7 @@ describe('TabletQuickEntryPage — booking feedback', () => {
         } as any)
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -749,7 +749,7 @@ describe('TabletQuickEntryPage — overview totals (no guest cap, present player
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: REGULAR_MEMBERS, guestPenaltyCap: 5.00 }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: REGULAR_MEMBERS, guestPenaltyCap: 5.00 }
             return sel ? sel(store) : store
         })
     })
@@ -801,7 +801,7 @@ describe('TabletQuickEntryPage — overview column with running game', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -830,7 +830,7 @@ describe('TabletQuickEntryPage — select all / none', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -1101,7 +1101,7 @@ describe('TabletQuickEntryPage — alle neune celebration', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -1394,7 +1394,7 @@ describe('TabletQuickEntryPage — recent event deletion', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')

@@ -626,9 +626,9 @@ class TestRequestPasswordReset:
 # ---------------------------------------------------------------------------
 
 class TestUpdateDesign:
-    def test_everyone_starts_with_the_classic_design(self, client: TestClient, user, auth_headers):
+    def test_everyone_starts_with_the_new_design(self, client: TestClient, user, auth_headers):
         resp = client.get("/api/v1/auth/me", headers=auth_headers)
-        assert resp.json()["ui_design"] == "classic"
+        assert resp.json()["ui_design"] == "new"
 
     @pytest.mark.parametrize("design", ["new", "classic"])
     def test_member_chooses_a_design(self, client: TestClient, db, user, auth_headers, design):
@@ -639,7 +639,7 @@ class TestUpdateDesign:
         assert client.get("/api/v1/auth/me", headers=auth_headers).json()["ui_design"] == design
 
     def test_choice_is_personal(self, client: TestClient, db, user, second_user, auth_headers):
-        client.patch("/api/v1/auth/design", json={"design": "new"}, headers=auth_headers)
+        client.patch("/api/v1/auth/design", json={"design": "classic"}, headers=auth_headers)
         db.refresh(second_user)
         assert second_user.ui_design is None
 
