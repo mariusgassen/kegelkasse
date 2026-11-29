@@ -381,7 +381,7 @@ def create_roadmap_item(
 
     wants_official = bool(payload.is_official)
     if wants_official and not user.is_superadmin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only superadmins can create official roadmap items")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the operator can create official roadmap items")
 
     item_status = (payload.status or "idea").strip()
     if item_status not in ALLOWED_STATUSES:
@@ -397,7 +397,7 @@ def create_roadmap_item(
         or target_version is not None
     )
     if uses_manager_fields and not (user.is_superadmin or _is_admin(user)):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins and superadmins can set roadmap moderation fields")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins and the operator can set roadmap moderation fields")
 
     if not user.is_superadmin and _create_limiter.hit(f"user:{user.id}", CREATE_LIMIT_PER_HOUR):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many ideas, try again later")
@@ -522,7 +522,7 @@ def update_roadmap_item(
             raise HTTPException(status.HTTP_403_FORBIDDEN, "This idea is already being handled and can no longer be edited")
 
     if payload.is_official is not None and not user.is_superadmin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only superadmins can change official status")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the operator can change official status")
 
     old_status = item.status
     old_version = item.target_version
@@ -619,7 +619,7 @@ def delete_roadmap_item(
     is_author = item.created_by_user_id == user.id and item.status == "idea"
 
     if item.is_official and not is_lead:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Official items can only be deleted by superadmins")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Official items can only be deleted by the operator")
 
     if not (_can_manage(item, user) or is_author):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed to delete this item")

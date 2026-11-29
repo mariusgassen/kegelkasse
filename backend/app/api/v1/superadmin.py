@@ -262,7 +262,7 @@ def _apply_user_roles(
         active_users = db.query(User).filter(User.is_active == True).all()  # noqa: E712
         superadmin_count = sum(1 for u in active_users if u.is_superadmin)
         if superadmin_count <= 1:
-            raise HTTPException(400, "Cannot demote the only active superadmin")
+            raise HTTPException(400, "Cannot demote the only active operator")
 
     ensure_club_retains_admin(db, target_user, new_roles=normalized_roles)
     target_user.roles = normalized_roles

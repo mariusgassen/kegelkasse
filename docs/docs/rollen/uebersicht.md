@@ -10,7 +10,7 @@ Alle Berechtigungen in Kegelkasse werden über **Benutzerrollen** (`User.roles`)
 
 ## Rollenübersicht
 
-| Funktion | Mitglied | Vergnügungs-ausschuss | Zeugwart | Kassenwart | Kassenprüfer | Admin | IT-Admin | Superadmin |
+| Funktion | Mitglied | Vergnügungs-ausschuss | Zeugwart | Kassenwart | Kassenprüfer | Admin | IT-Admin | Betreiber |
 |----------|:--------:|:---------------------:|:--------:|:----------:|:------------:|:-----:|:--------:|:----------:|
 | Abend starten, Spiele, Würfe & Strafen erfassen | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Termine planen, Gäste & Zu-/Absagen pflegen | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -61,7 +61,7 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 
 ### 🔍 Kassenprüfer (`auditor`)
 
-- Eingefrorene Kassenprüfungen prüfen und nach dem Vier-Augen-Prinzip bestätigen oder beanstanden (nicht automatisch in `admin` oder `superadmin` enthalten)
+- Eingefrorene Kassenprüfungen prüfen und nach dem Vier-Augen-Prinzip bestätigen oder beanstanden (nicht automatisch in `admin` oder `superadmin` (Betreiber) enthalten)
 
 ### 🔑 Vereins-Admin (`admin`)
 
@@ -83,19 +83,19 @@ Einstellungen**):
 - KI-Modelle, Limits und Prompts verwalten
 - Vereinskonfiguration als JSON exportieren/importieren sowie iCal- und TV-Scoreboard-Tokens erneuern
 
-### ⚡ Superadmin (`superadmin`)
+### ⚡ Betreiber (`superadmin`)
 
 Systemweiter Plattform-Vollzugriff:
 
 - Alle Vereine verwalten und zwischen Vereinen wechseln
-- Vereinsübergreifende Benutzer- und Rollenverwaltung (inkl. Ernennung weiterer Superadmins und IT-Admins)
+- Vereinsübergreifende Benutzer- und Rollenverwaltung (inkl. Ernennung weiterer Betreiber und IT-Admins)
 - Datenbank-Backups (pgBackRest) und globale Roadmap-Moderation
 
 Diese Bereiche liegen unter **Profil → Einstellungen → Betreiber**, getrennt von der
 Vereinsverwaltung.
 
-→ [Vollständige Superadmin-Anleitung](/rollen/superadmin)
+→ [Vollständige Betreiber-Anleitung](/rollen/superadmin)
 
 ## Rollen vergeben
 
-Ein Vereins-Admin kann die Vereinsrollen (`Admin`, `IT-Admin`, `Kassenwart`, `Kassenprüfer`, `Vergnügungsausschuss`, `Zeugwart`) unter **Mitglieder → Aktionen → Rollen verwalten** frei kombinieren. Die `Superadmin`-Rolle kann ausschließlich von einem bestehenden Superadmin in der globalen Benutzerverwaltung vergeben werden.
+Ein Vereins-Admin kann die Vereinsrollen (`Admin`, `IT-Admin`, `Kassenwart`, `Kassenprüfer`, `Vergnügungsausschuss`, `Zeugwart`) unter **Mitglieder → Aktionen → Rollen verwalten** frei kombinieren. Die Betreiber-Rolle kann ausschließlich von einem bestehenden Betreiber in der globalen Benutzerverwaltung vergeben werden.

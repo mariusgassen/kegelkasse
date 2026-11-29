@@ -10,7 +10,7 @@ let user: unknown = null
 const setUser = vi.fn()
 vi.mock('@/store/app.ts', () => ({
     useAppStore: (sel: (s: unknown) => unknown) => sel({user, setUser}),
-    isSuperadmin: (u: {role?: string} | null) => u?.role === 'superadmin',
+    isSuperadmin: (u: {role?: string; roles?: string[]} | null) => u?.role === 'superadmin' || !!u?.roles?.includes('superadmin'),
 }))
 vi.mock('@/api/client.ts', () => ({
     authState: {setToken: vi.fn()},
@@ -78,6 +78,13 @@ describe('OperatorPage', () => {
         expect(screen.queryByText('club.tab.backups')).not.toBeInTheDocument()
     })
 
+    it('says why the clubs cannot be listed', async () => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.listAllClubs).mockRejectedValue(new Error('Server weg'))
+        await open()
+        expect(await screen.findByRole('alert')).toHaveTextContent('Server weg')
+    })
+
     it('has the three areas as tabs', async () => {
         await open()
         fireEvent.click(button('operator.tab.roles'))
@@ -133,6 +140,15 @@ describe('OperatorPage — clubs', () => {
         await waitFor(() => expect(api.updateClub).toHaveBeenCalledWith(1, {name: 'Umbenannt', slug: 'umbenannt'}))
     })
 
+    it('deletes only once however often the button is tapped', async () => {
+        const api = await open()
+        vi.mocked(api.deleteClub).mockReturnValue(new Promise(() => {}) as any)
+        await menu('second', 'superadmin.clubs.delete')
+        fireEvent.click(button('action.confirmDelete'))
+        fireEvent.click(button('action.confirmDelete'))
+        expect(api.deleteClub).toHaveBeenCalledTimes(1)
+    })
+
     it('never offers deleting the club one is in', async () => {
         await open()
         const triggers = await screen.findAllByRole('button', {name: /^action\.more/})
@@ -157,6 +173,8 @@ describe('OperatorPage — backups', () => {
         expect(await screen.findByText('20260321-020000F')).toBeInTheDocument()
         expect(screen.getByText('abc00000…')).toBeInTheDocument()
         expect(screen.getByText(/backup\.size 1\.0 MB · backup\.repo 200\.0 KB/)).toBeInTheDocument()
+        expect(screen.getByText(/backup\.start/)).toBeInTheDocument()
+        expect(screen.getByText(/backup\.end/)).toBeInTheDocument()
     })
 
     it.each([['posix', 'backup.config.s3Disabled'], ['s3', 'backup.config.s3Enabled']])('shows the configuration (%s)', async (repo, label) => {
