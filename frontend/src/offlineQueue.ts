@@ -22,6 +22,8 @@ export interface QueuedRequest {
      * bodies) with the real server-assigned ID once the request is replayed.
      */
     tempId?: number
+    /** Sent, but no answer came in time: the server may already have it. */
+    unanswered?: boolean
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -84,6 +86,21 @@ export const offlineQueue = {
                 else store.delete(id)
             }
             tx.oncomplete = () => { db.close(); resolve(found) }
+            tx.onerror = () => { db.close(); reject(tx.error) }
+        })
+    },
+
+    async markUnanswered(id: number): Promise<void> {
+        const db = await openDb()
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, 'readwrite')
+            const store = tx.objectStore(STORE)
+            const req = store.get(id)
+            req.onsuccess = () => {
+                const item = req.result as QueuedRequest | undefined
+                if (item) store.put({...item, unanswered: true})
+            }
+            tx.oncomplete = () => { db.close(); resolve() }
             tx.onerror = () => { db.close(); reject(tx.error) }
         })
     },

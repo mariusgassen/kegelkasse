@@ -383,6 +383,13 @@ describe('useActiveEvening — cancelling a pending penalty', () => {
         expect(mockInvalidateQueries).toHaveBeenCalledWith({queryKey: ['evening', 5]})
     })
 
+    it('does not cancel an entry that was sent and never answered', async () => {
+        const { result } = await renderPending([{...booking(2, [1]), unanswered: true} as any])
+        const entry = result.current.evening!.penalty_log[0]
+        await expect(result.current.cancelPendingItem(entry.id, 'penalty')).rejects.toMatchObject({name: 'SentUnansweredError'})
+        expect(mockOfflineQueueRemovePlayer).not.toHaveBeenCalled()
+    })
+
     it.each([3, 25, 1234])('cancels in the queued booking %i it belongs to', async (queueId) => {
         const { result } = await renderPending([booking(2, [1]), booking(queueId, [2])])
         const entry = result.current.evening!.penalty_log.find(l => l.client_timestamp === queueId)!

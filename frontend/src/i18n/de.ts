@@ -497,6 +497,7 @@ export const de = {
     "sync.queued": "Offline gespeichert – wird synchronisiert wenn du wieder online bist.",
     "sync.flushed": "Offline-Änderungen synchronisiert.",
     "sync.flushErrors": "Einige Offline-Änderungen konnten nicht synchronisiert werden.",
+    "sync.unanswered": "Wurde gesendet, die Antwort fehlt noch. Bitte nach der nächsten Synchronisierung löschen.",
     "sync.pendingEvening": "Abend offline gestartet – wird synchronisiert sobald du wieder online bist.",
     "sync.forceSync": "Jetzt synchronisieren",
     "sync.pendingItem": "Noch nicht synchronisiert – bitte kurz warten.",

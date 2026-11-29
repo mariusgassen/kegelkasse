@@ -35,6 +35,7 @@ import {
 import {
     api,
     flushOfflineQueue,
+    SYNC_FINISHED_EVENT,
     type UploadStatusDetail,
 } from '@/api/client.ts'
 
@@ -525,6 +526,7 @@ function OfflineSyncActivity() {
         window.addEventListener('kegelkasse:queue-changed', onQueue)
         window.addEventListener(SYNC_STARTED_EVENT, onSyncStart)
         window.addEventListener(SYNC_FLUSHED_EVENT, onSyncFlushed)
+        window.addEventListener(SYNC_FINISHED_EVENT, onSyncFlushed)
         return () => {
             cancelled = true
             window.removeEventListener('online', onOnline)
@@ -532,6 +534,7 @@ function OfflineSyncActivity() {
             window.removeEventListener('kegelkasse:queue-changed', onQueue)
             window.removeEventListener(SYNC_STARTED_EVENT, onSyncStart)
             window.removeEventListener(SYNC_FLUSHED_EVENT, onSyncFlushed)
+            window.removeEventListener(SYNC_FINISHED_EVENT, onSyncFlushed)
         }
     }, [])
 

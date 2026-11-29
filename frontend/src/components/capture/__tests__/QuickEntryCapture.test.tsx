@@ -249,6 +249,17 @@ describe('quick entry — new design', () => {
         expect(last()).toMatchObject({kind: 'undo'})
     })
 
+    it('leaves an entry in the queue that was sent and never answered', async () => {
+        const stamp = await bookOffline()
+        vi.mocked(offlineQueue.getAll).mockResolvedValue([
+            {id: 4, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: stamp}, timestamp: 0, unanswered: true},
+        ])
+        await act(async () => { last().undo!() })
+        expect(offlineQueue.remove).not.toHaveBeenCalled()
+        expect(toastError).toHaveBeenCalledWith(expect.objectContaining({name: 'SentUnansweredError'}))
+        expect(events.some(e => e.kind === 'undo')).toBe(false)
+    })
+
     it('does not claim to have taken back what it cannot find', async () => {
         await bookOffline()
         await act(async () => { last().undo!() })

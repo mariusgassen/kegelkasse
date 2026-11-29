@@ -1050,3 +1050,99 @@ class TestQuickCorrection:
             self, client: TestClient, db: Session, auth_headers: dict, evening: Evening, linked_player):
         push = self._delete(client, db, auth_headers, evening, linked_player, "euro", age_seconds=5)
         push.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Bookings sent twice (the device never got the answer to the first one)
+# ---------------------------------------------------------------------------
+
+class TestResentBookings:
+    def _penalty(self, player_ids, ts=1_700_000_000_000):
+        return {"player_ids": player_ids, "penalty_type_name": "Pudel", "icon": "🐩",
+                "amount": 1, "mode": "count", "unit_amount": 0.2, "client_timestamp": ts}
+
+    def _player(self, client, headers, evening, name):
+        return client.post(f"/api/v1/evening/{evening.id}/players", headers=headers, json={"name": name}).json()["id"]
+
+    def test_resent_penalty_is_booked_once_and_answers_with_the_same_id(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        pid = self._player(client, auth_headers, evening, "Andi")
+        url = f"/api/v1/evening/{evening.id}/penalties"
+        first = client.post(url, headers=auth_headers, json=self._penalty([pid]))
+        again = client.post(url, headers=auth_headers, json=self._penalty([pid]))
+        assert first.status_code == again.status_code == 200
+        assert [p["id"] for p in again.json()] == [p["id"] for p in first.json()]
+        assert db.query(PenaltyLog).filter(PenaltyLog.evening_id == evening.id).count() == 1
+
+    def test_only_the_missing_players_of_a_resent_booking_are_added(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        andi = self._player(client, auth_headers, evening, "Andi")
+        bine = self._player(client, auth_headers, evening, "Bine")
+        url = f"/api/v1/evening/{evening.id}/penalties"
+        client.post(url, headers=auth_headers, json=self._penalty([andi]))
+        both = client.post(url, headers=auth_headers, json=self._penalty([andi, bine]))
+        assert len(both.json()) == 2
+        assert db.query(PenaltyLog).filter(PenaltyLog.evening_id == evening.id).count() == 2
+
+    def test_another_moment_is_another_booking(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        pid = self._player(client, auth_headers, evening, "Andi")
+        url = f"/api/v1/evening/{evening.id}/penalties"
+        client.post(url, headers=auth_headers, json=self._penalty([pid]))
+        client.post(url, headers=auth_headers, json=self._penalty([pid], ts=1_700_000_000_001))
+        assert db.query(PenaltyLog).filter(PenaltyLog.evening_id == evening.id).count() == 2
+
+    def test_a_deleted_penalty_does_not_come_back(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        pid = self._player(client, auth_headers, evening, "Andi")
+        url = f"/api/v1/evening/{evening.id}/penalties"
+        created = client.post(url, headers=auth_headers, json=self._penalty([pid])).json()
+        client.delete(f"{url}/{created[0]['id']}", headers=auth_headers)
+        client.post(url, headers=auth_headers, json=self._penalty([pid]))
+        entries = db.query(PenaltyLog).filter(PenaltyLog.evening_id == evening.id).all()
+        assert [entry.is_deleted for entry in entries] == [True]
+
+    def test_resent_drink_round_is_booked_once(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        pid = self._player(client, auth_headers, evening, "Andi")
+        url = f"/api/v1/evening/{evening.id}/drinks"
+        body = {"drink_type": "beer", "participant_ids": [pid], "client_timestamp": 1_700_000_000_000}
+        first = client.post(url, headers=auth_headers, json=body)
+        again = client.post(url, headers=auth_headers, json=body)
+        assert again.status_code == 200 and again.json()["id"] == first.json()["id"]
+        shots = client.post(url, headers=auth_headers, json={**body, "drink_type": "shots"})
+        assert shots.json()["id"] != first.json()["id"]
+
+    def test_resent_game_is_created_once(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        url = f"/api/v1/evening/{evening.id}/games"
+        body = {"name": "Hausnummer", "client_timestamp": 1_700_000_000_000}
+        first = client.post(url, headers=auth_headers, json=body)
+        again = client.post(url, headers=auth_headers, json=body)
+        assert again.json()["id"] == first.json()["id"]
+        assert db.query(Game).filter(Game.evening_id == evening.id).count() == 1
+
+    def test_resent_start_and_finish_change_nothing(
+            self, client: TestClient, auth_headers: dict, db: Session, evening: Evening):
+        andi = self._player(client, auth_headers, evening, "Andi")
+        self._player(client, auth_headers, evening, "Bine")
+        gid = client.post(f"/api/v1/evening/{evening.id}/games", headers=auth_headers,
+                          json={"name": "Fass", "loser_penalty": 0.5, "client_timestamp": 1}).json()["id"]
+        base = f"/api/v1/evening/{evening.id}/games/{gid}"
+        start = {"client_timestamp": 1_700_000_000_000}
+        assert client.post(f"{base}/start", headers=auth_headers, json=start).status_code == 200
+        assert client.post(f"{base}/start", headers=auth_headers, json=start).status_code == 200
+        other = client.post(f"{base}/start", headers=auth_headers, json={"client_timestamp": 1_700_000_099_000})
+        assert other.status_code == 400
+
+        finish = {"winner_ref": f"p:{andi}", "winner_name": "Andi", "scores": {},
+                  "client_timestamp": 1_700_000_100_000}
+        assert client.post(f"{base}/finish", headers=auth_headers, json=finish).status_code == 200
+        losers = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False)
+        entry = losers.one()
+        client.delete(f"/api/v1/evening/{evening.id}/penalties/{entry.id}", headers=auth_headers)
+        assert client.post(f"{base}/finish", headers=auth_headers, json=finish).status_code == 200
+        assert losers.count() == 0  # the later correction stands
+        corrected = {**finish, "winner_ref": entry and f"p:{entry.player_id}", "client_timestamp": 1_700_000_200_000}
+        assert client.post(f"{base}/finish", headers=auth_headers, json=corrected).status_code == 200
+        assert losers.count() == 1

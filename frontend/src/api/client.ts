@@ -110,6 +110,22 @@ export class NetworkError extends Error {
     }
 }
 
+/** The server answered with an error. */
+export class HttpError extends Error {
+    status: number
+
+    constructor(message: string, status: number) {
+        super(message)
+        this.name = 'HttpError'
+        this.status = status
+    }
+}
+
+/** Answers that say "not now", e.g. while the server restarts: the request has not been applied. */
+const TRY_LATER = [408, 429, 503]
+/** A proxy answering for the server: the request may have been applied all the same. */
+const MAYBE_APPLIED = [502, 504]
+
 export class OfflineQueuedError extends Error {
     constructor() {
         super(tl('sync.queued'))
@@ -117,8 +133,11 @@ export class OfflineQueuedError extends Error {
     }
 }
 
-/** Set to true during flushOfflineQueue to prevent re-queueing replayed requests. */
-let _bypassQueue = false
+interface RequestOptions {
+    /** A queued request being sent now: it must not be queued again when it fails. */
+    replay?: boolean
+    signal?: AbortSignal
+}
 
 type UnauthorizedCallback = () => void
 let _unauthorizedCallbacks: UnauthorizedCallback[] = []
@@ -233,12 +252,13 @@ export async function logout(): Promise<void> {
     }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+    const {replay = false, signal} = options
     const headers: Record<string, string> = {'Content-Type': 'application/json'}
 
     // Fast-path: if the browser already knows we're offline, skip the fetch entirely
     // so the UI never hangs waiting for a connection that won't come.
-    if (!navigator.onLine && !_bypassQueue) {
+    if (!navigator.onLine && !replay) {
         if (isQueuableMutation(method, path)) {
             // Special case: creating an ad-hoc evening (POST /evening) works the same
             // as starting a scheduled one — negative temp ID, queued, pendingStore record.
@@ -306,7 +326,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     // If the path references a negative (pending/temp) game ID the game hasn't been
     // created on the server yet, so hitting the server would return 404.  Queue the
     // operation directly — flush will rewrite the temp ID to the real one.
-    if (!_bypassQueue && /\/games\/-\d+/.test(path) && isQueuableMutation(method, path)) {
+    if (!replay && /\/games\/-\d+/.test(path) && isQueuableMutation(method, path)) {
         await offlineQueue.enqueue(method, path, body)
         window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
         return null as T
@@ -315,10 +335,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     let res: Response
     try {
         res = await authedFetch(API_BASE + path, {
-            method, headers, body: body ? JSON.stringify(body) : undefined,
+            method, headers, body: body ? JSON.stringify(body) : undefined, signal,
         })
     } catch {
-        if (!_bypassQueue && isQueuableMutation(method, path)) {
+        if (!replay && isQueuableMutation(method, path)) {
             // Game creation on network failure: assign tempId so the game is visible offline.
             if (method === 'POST' && /^\/evening\/-?\d+\/games$/.test(path)) {
                 const tempId = -Date.now()
@@ -339,7 +359,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error((err as { detail?: string }).detail ?? `HTTP ${res.status}`)
+        throw new HttpError((err as { detail?: string }).detail ?? `HTTP ${res.status}`, res.status)
     }
     return res.status === 204 ? (null as T) : res.json()
 }
@@ -1223,27 +1243,73 @@ export const SYNC_STARTED_EVENT = 'kegelkasse:sync-started'
 export async function flushOfflineQueue(): Promise<{ applied: number; errors: number }> {
     if (_flushInProgress) return {applied: 0, errors: 0}
     _flushInProgress = true
+    clearTimeout(_retryTimer)
     try {
         return await withQueueLock(replayQueue)
     } finally {
         _flushInProgress = false
+        // Also after a run that applied nothing: whoever shows "syncing" has to stop
+        window.dispatchEvent(new CustomEvent(SYNC_FINISHED_EVENT))
+    }
+}
+
+export const SYNC_FINISHED_EVENT = 'kegelkasse:sync-finished'
+
+/**
+ * A sync that had to stop tries again by itself: the browser stays "online" through a server restart or
+ * a weak signal, so nothing else would start one, and a queued change would wait until it is stale.
+ */
+export const SYNC_RETRY_MS = 30_000
+let _retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleRetry() {
+    clearTimeout(_retryTimer)
+    _retryTimer = setTimeout(() => {
+        if (navigator.onLine) flushOfflineQueue().catch(() => {})
+    }, SYNC_RETRY_MS)
+}
+
+/**
+ * How long a resent request may take before the sync gives up on it. Only requests the server
+ * recognises when they arrive a second time get a limit: cutting off any other could apply it twice.
+ */
+export const REPLAY_TIMEOUT_MS = 30_000
+
+function safeToResend(method: string, path: string): boolean {
+    return method !== 'POST' || /^\/evening\/\d+\/(penalties|drinks|games(\/\d+\/(start|finish))?)$/.test(path)
+}
+
+/**
+ * Real ids of the temporary ones the sync has resolved. Kept beyond one run: a sync that breaks off,
+ * or a booking queued while one runs, may still refer to a temporary id afterwards.
+ */
+const TEMP_IDS_KEY = 'kegelkasse_temp_ids'
+
+function loadTempIds(): Record<string, string> {
+    try {
+        return JSON.parse(localStorage.getItem(TEMP_IDS_KEY) ?? '{}') as Record<string, string>
+    } catch {
+        return {}
     }
 }
 
 async function replayQueue(): Promise<{ applied: number; errors: number }> {
-    const queued = await offlineQueue.getAll()
+    let queued = await offlineQueue.getAll()
     if (queued.length === 0) return {applied: 0, errors: 0}
 
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(SYNC_STARTED_EVENT, {detail: {total: queued.length}}))
     }
 
-    const sorted = [...queued].sort((a, b) => a.timestamp - b.timestamp)
     let applied = 0
     let errors = 0
+    /** Set when the rest has to wait for a later sync. */
+    let postponed = false
+    let retryLater = false
+    const handled = new Set<number | undefined>()
 
     // tempId (string) → realId (string) mapping built up as items are processed
-    const tempIdMap: Record<string, string> = {}
+    const tempIdMap = loadTempIds()
 
     function rewrite(value: string): string {
         let result = value
@@ -1253,16 +1319,22 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
         return result
     }
 
-    _bypassQueue = true
-    try {
-        for (const item of sorted) {
+    // A further round for what was queued while the previous one ran
+    while (queued.length && !postponed) {
+        for (const item of [...queued].sort((a, b) => a.timestamp - b.timestamp)) {
+            const limit = new AbortController()
+            let timer: ReturnType<typeof setTimeout> | undefined
             try {
                 const resolvedPath = rewrite(item.path)
                 const resolvedBody = item.body != null
                     ? JSON.parse(rewrite(JSON.stringify(item.body)))
                     : item.body
 
-                const result = await request<unknown>(item.method, resolvedPath, resolvedBody)
+                if (safeToResend(item.method, resolvedPath)) {
+                    timer = setTimeout(() => limit.abort(), REPLAY_TIMEOUT_MS)
+                }
+                const result = await request<unknown>(item.method, resolvedPath, resolvedBody,
+                    {replay: true, signal: limit.signal})
 
                 // If this item created a resource with a temp ID, record the mapping
                 // and notify the rest of the app so the UI can update live.
@@ -1274,6 +1346,9 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
                 ) {
                     const realId = (result as {id: number}).id
                     tempIdMap[String(item.tempId)] = String(realId)
+                    try {
+                        localStorage.setItem(TEMP_IDS_KEY, JSON.stringify(tempIdMap))
+                    } catch { /* storage full or blocked: the id still serves this run */ }
                     window.dispatchEvent(new CustomEvent('kegelkasse:temp-id-resolved', {
                         detail: {tempId: item.tempId, realId},
                     }))
@@ -1286,18 +1361,34 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
                 if (item.id !== undefined) await offlineQueue.remove(item.id)
                 applied++
             } catch (e) {
-                if (e instanceof NetworkError) {
-                    // Still offline — stop flushing
+                const busy = e instanceof HttpError && (TRY_LATER.includes(e.status)
+                    || (MAYBE_APPLIED.includes(e.status) && safeToResend(item.method, item.path)))
+                if (e instanceof NetworkError || e instanceof UnauthorizedError || limit.signal.aborted || busy) {
+                    // Offline, no answer in time, signed out or the server is busy: keep the rest
+                    postponed = true
+                    // Signing in again comes first; everything else is worth another try soon
+                    retryLater = !(e instanceof UnauthorizedError)
+                    // The server may have it: it must not look cancellable as long as nobody knows
+                    if (limit.signal.aborted && item.id !== undefined) await offlineQueue.markUnanswered(item.id)
                     break
                 }
                 // Server rejected (404, conflict, etc.) — discard and continue
                 if (item.id !== undefined) await offlineQueue.remove(item.id)
                 errors++
+            } finally {
+                clearTimeout(timer)
             }
         }
-    } finally {
-        _bypassQueue = false
+        if (!postponed) {
+            queued.forEach(item => handled.add(item.id))
+            queued = (await offlineQueue.getAll()).filter(item => !handled.has(item.id))
+        }
     }
+
+    if (retryLater) scheduleRetry()
+
+    // Nothing left that could refer to a temporary id
+    if ((await offlineQueue.getAll()).length === 0) localStorage.removeItem(TEMP_IDS_KEY)
 
     window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
     if (applied > 0) {

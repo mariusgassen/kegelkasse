@@ -84,6 +84,16 @@ describe('offlineQueue.removePlayer', () => {
     })
 })
 
+describe('offlineQueue.markUnanswered', () => {
+    it('flags one item and ignores one that is gone', async () => {
+        await offlineQueue.enqueue('POST', '/evening/1/penalties', {})
+        const id = (await offlineQueue.getAll())[0].id!
+        await offlineQueue.markUnanswered(id)
+        await offlineQueue.markUnanswered(id + 100)
+        expect((await offlineQueue.getAll()).map(i => i.unanswered)).toEqual([true])
+    })
+})
+
 describe('offlineQueue.remove', () => {
     it('removes a specific item by id', async () => {
         await offlineQueue.enqueue('POST', '/evening/1/penalties', {})

@@ -3,7 +3,7 @@ import {useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client.ts'
 import {useT} from '@/i18n'
 import {offlineQueue} from '@/offlineQueue.ts'
-import {QUEUE_WAIT_MS, withQueueLock} from '@/lib/queueLock.ts'
+import {QUEUE_WAIT_MS, SentUnansweredError, withQueueLock} from '@/lib/queueLock.ts'
 import {captureStep, countTray, EMPTY_CAPTURE, HOLD_MS, type Booking, type CaptureAction, type CaptureState} from '@/lib/capture.ts'
 import {announceQuickEntryEvent} from '@/lib/quickEntryEvents.ts'
 import {playSound} from '@/lib/soundboard'
@@ -126,6 +126,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 const queued = (await offlineQueue.getAll()).filter(q =>
                     q.path === `/evening/${eveningId}/${kind}`
                     && (q.body as {client_timestamp?: number}).client_timestamp === ts)
+                if (queued.some(q => q.unanswered)) throw new SentUnansweredError()
                 for (const q of queued) await offlineQueue.remove(q.id!)
                 return queued.length
             }, QUEUE_WAIT_MS)
