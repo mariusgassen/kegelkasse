@@ -14,6 +14,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
 import type {ScheduledEvening} from '@/types.ts'
 import {AddGuestForm} from './AddGuestForm.tsx'
+import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
 
 /** Who comes along to a date: remove a guest or add one. */
@@ -89,20 +90,12 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
                     <h3 className="text-base font-bold text-ink">{title}</h3>
                     {se.venue && <p className="truncate text-sm text-muted">{se.venue}</p>}
                     {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
-                    {/* Members only, like the RSVP list: who has not declined counts as coming */}
-                    <p className="flex flex-wrap gap-x-3 text-sm font-bold">
-                        <span className="text-positive-fg">
-                            {t('schedule.attendingCount').replace('{n}', String(se.attending_count))}
-                        </span>
-                        <span className={se.absent_count > 0 ? 'text-danger-fg' : 'text-muted'}>
-                            {t('schedule.absentCount').replace('{n}', String(se.absent_count))}
-                        </span>
-                    </p>
+                    <AttendanceCounts se={se}/>
                 </div>
                 <CardActionMenu title={title} actions={actions}/>
             </div>
 
-            <RsvpSegment se={se} onChanged={onRsvpUpdate} clearable/>
+            <RsvpSegment se={se} onChanged={onRsvpUpdate}/>
 
             {/* Any club member may start: an evening must not wait for an admin. Before the day itself
                 there is nothing to press */}

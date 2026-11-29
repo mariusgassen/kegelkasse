@@ -779,9 +779,12 @@ function IcalSheet({clubName, onClose}: { clubName: string; onClose: () => void 
 // ── RSVP quick sheet (opened from push notification deep link) ────────────────
 function RsvpQuickSheet({se, onClose, onUpdate}: { se: ScheduledEvening; onClose: () => void; onUpdate: () => void }) {
     const t = useT()
+    const isNewDesign = useUiDesign() === 'new'
     const [busy, setBusy] = useState(false)
 
     async function toggle(status: RsvpStatus) {
+        // The new design never takes an answer back: choosing it again just closes the sheet
+        if (isNewDesign && se.my_rsvp === status) return onClose()
         setBusy(true)
         try {
             if (se.my_rsvp === status) await api.removeRsvp(se.id)

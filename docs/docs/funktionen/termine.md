@@ -37,7 +37,8 @@ Tippe auf den Termin und wähle deinen Status über die Schaltflächen. Im
 [neuen Design](neues-design.md#termine) gibt es dafür den Umschalter **Dabei** / **Absagen**.
 
 Auf jedem kommenden Termin steht, wie viele Mitglieder **dabei** sind und wie viele **abgesagt**
-haben. Gäste zählen dort nicht mit, sie stehen darunter unter **Gäste**.
+haben. Auf der Startseite und im neuen Design stehen zusätzlich die Zahl der **Gäste** und die
+**Gesamtzahl** aus Mitgliedern und Gästen. Wer mitkommt, steht unter **Gäste**.
 
 ### RSVP für andere Mitglieder setzen *(Admin)*
 

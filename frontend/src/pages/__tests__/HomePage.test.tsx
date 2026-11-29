@@ -340,6 +340,19 @@ describe('HomePage — new design', () => {
         expect(screen.getByRole('heading', {level: 1}).textContent).toContain('home.eveningLive.title')
     })
 
+    it.each([['classic'], ['new']])('says how many come to the next date, guests included (%s)', async design => {
+        if (design === 'new') newDesign()
+        api.listScheduledEvenings.mockResolvedValue([se({
+            attending_count: 7, absent_count: 2,
+            guests: [{id: 1, name: 'Uli', regular_member_id: null}, {id: 2, name: 'Mo', regular_member_id: null}],
+        })])
+        await renderHome()
+        expect(await screen.findByText('schedule.totalCount')).toBeInTheDocument()
+        expect(screen.getByText('schedule.attendingCount')).toBeInTheDocument()
+        expect(screen.getByText('schedule.guestCount')).toBeInTheDocument()
+        expect(screen.getByText('schedule.absentCount')).toBeInTheDocument()
+    })
+
     it('answers the next date with a two-way switch that cannot be cleared by accident', async () => {
         newDesign()
         api.listScheduledEvenings.mockResolvedValue([se({my_rsvp: 'absent'})])

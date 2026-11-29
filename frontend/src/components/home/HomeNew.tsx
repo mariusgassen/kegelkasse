@@ -1,5 +1,6 @@
 import {useT} from '@/i18n'
 import {router} from '@/router'
+import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
 import {RsvpSegment} from '@/components/schedule/RsvpSegment.tsx'
 import {useEveningSnapshot} from '@/hooks/useEvening.ts'
 import {useAppStore} from '@/store/app.ts'
@@ -36,14 +37,12 @@ interface HomeNewProps {
 }
 
 function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string; onChanged: () => void}) {
-    const t = useT()
-    const facts = [se.venue, se.attending_count > 0 && t('home.attendingCount').replace('{n}', String(se.attending_count))]
-        .filter(Boolean).join(' · ')
     return (
         <div className="border-b border-line/70 pb-3">
             <p className="text-base font-bold">{date}</p>
-            {facts && <p className="text-sm text-muted">{facts}</p>}
+            {se.venue && <p className="text-sm text-muted">{se.venue}</p>}
             {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
+            <AttendanceCounts se={se}/>
             <RsvpSegment se={se} onChanged={onChanged} withPrompt/>
         </div>
     )

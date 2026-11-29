@@ -2694,7 +2694,15 @@ describe('SchedulePage — left open past midnight', () => {
 describe('SchedulePage — new design', () => {
     const DATE = { ...UPCOMING_SCHEDULE[0], scheduled_at: FUTURE_DATE + 'T20:00:00', note: null, attending_count: 7, absent_count: 2 }
 
-    beforeEach(() => vi.clearAllMocks())
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+    })
+    afterEach(async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+    })
 
     async function open({ upcoming = [DATE], activeEveningId = null as number | null, admin = true, history = [] as any[] } = {}) {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
@@ -2726,14 +2734,23 @@ describe('SchedulePage — new design', () => {
         await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'absent'))
     })
 
-    it('takes the answer back on a second tap', async () => {
+    it('leaves the answer alone on a second tap', async () => {
         const api = await open({ upcoming: [{ ...DATE, my_rsvp: 'absent' as any }] })
         const declined = await screen.findByRole('button', { name: 'home.rsvp.noState' })
         expect(declined).toHaveAttribute('aria-pressed', 'true')
-        vi.mocked(api.removeRsvp).mockResolvedValue(undefined as any)
         fireEvent.click(declined)
-        await waitFor(() => expect(api.removeRsvp).toHaveBeenCalledWith(1))
+        expect(api.removeRsvp).not.toHaveBeenCalled()
         expect(api.setRsvp).not.toHaveBeenCalled()
+    })
+
+    it('only closes the notification sheet when the current answer is chosen again', async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams('rsvp=1'))
+        const api = await open({ upcoming: [{ ...DATE, my_rsvp: 'absent' as any }] })
+        await screen.findByText('schedule.rsvpQuickTitle')
+        fireEvent.click(screen.getByRole('button', { name: /rsvp\.absent\.short/ }))
+        expect(screen.queryByText('schedule.rsvpQuickTitle')).not.toBeInTheDocument()
+        expect(api.removeRsvp).not.toHaveBeenCalled()
     })
 
     it('offers starting on the day itself and opens the start sheet', async () => {
