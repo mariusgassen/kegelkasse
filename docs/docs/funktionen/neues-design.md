@@ -170,7 +170,7 @@ funktioniert trotzdem.
 - **Kassenbuch** zeigt den Kassenstand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
   als Zeilen nach Monaten. Bei einer Suche sind alle Monate mit Treffern offen
 
-## Verein: Neuigkeiten und Mitglieder
+## Verein: Neuigkeiten, Mitglieder, Zeugwart und Dokumente
 
 - In den **Neuigkeiten** wählst du oben unter **Beiträge**, was du sehen willst; eine zweite
   Reiterleiste gibt es nicht
@@ -179,11 +179,16 @@ funktioniert trotzdem.
 - Bei den **Mitgliedern** stehen neben der Suche für Admins **+** (neues Mitglied) und ein ⋮-Menü mit
   **Rollen**, **Einladungen** und den inaktiven Konten
 - Die Listen heißen **App-Nutzer**, **Ohne App-Zugang** (bisher Spieler-Roster) und **Bekannte Gäste**
+- **Zeugwart** und **Vereinsdokumente** zeigen Bestand, Historie, Prüfaufträge und Dokumente als
+  flache Zeilen mit Trennlinien statt gestapelter Karten; in den Dokumenten bleibt **Hochladen** der
+  einzige gefüllte Hauptknopf, Download-Knöpfe stehen zurückhaltend daneben
 
-## Statistiken und Roadmap
+## Statistiken, Sticker und Roadmap
 
 - In den **Statistiken** steht unter den Reitern eine Zeile mit dem gewählten Abend bzw. Jahr. Ein
   Tipp darauf öffnet die Liste zur Auswahl
+- In den **Stickern** stehen die Beiträge als ruhiger Feed untereinander, Filter lassen sich seitlich
+  durchschieben
 - In der **Roadmap** liegen die Auswahl nach Kategorie, Schlagwort und Version gemeinsam hinter
   **Filtern**; **Filter aufheben** setzt alles zurück
 
@@ -200,3 +205,5 @@ funktioniert trotzdem.
   aller Bereiche — eine zweite Reiterleiste unter der Vereinsnavigation gibt es nicht
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
+- Auch der **Saisonabschluss** zeigt die Jahreshistorie und die Schrittlisten als flache Zeilen
+  ohne verschachtelte Karten

@@ -374,4 +374,24 @@ describe('ClubDocumentsPage', () => {
         fireEvent.click(await screen.findByText('action.confirmDelete'))
         await waitFor(() => expect(api.cancelDocumentReviewRequest).toHaveBeenCalledWith(11))
     })
+
+    it('renders flat rows and secondary download buttons in the new design', async () => {
+        const {useAppStore} = await import('@/store/app.ts')
+        const prevImpl = vi.mocked(useAppStore).getMockImplementation()
+        vi.mocked(useAppStore).mockImplementation(((sel?: any) => {
+            const store = {user: {id: 1, role: 'member', ui_design: 'new'}}
+            return sel ? sel(store) : store
+        }) as any)
+        try {
+            apiMock.listMyDocumentReviewRequests.mockResolvedValue({requests: [REQUEST]})
+            renderPage()
+            const card = await screen.findByTestId('document-card')
+            expect(card.className).not.toContain('kce-card')
+            expect(card.className).toContain('border-b')
+            expect(screen.getByTestId('document-download').className).toContain('btn-secondary')
+            expect(screen.getByTestId('document-review-download').className).toContain('btn-secondary')
+        } finally {
+            if (prevImpl) vi.mocked(useAppStore).mockImplementation(prevImpl)
+        }
+    })
 })

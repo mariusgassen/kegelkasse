@@ -179,16 +179,18 @@ export function RootLayout() {
 
     // Switching designs while inside Profile (or landing on /profile in classic mode) keeps the right surface
     const prevDesignRef = useRef(design)
+    const profileOpenRef = useRef(profileOpen)
+    profileOpenRef.current = profileOpen
     useEffect(() => {
         const switched = prevDesignRef.current !== design
         prevDesignRef.current = design
-        if (switched && design === 'new' && profileOpen) {
+        if (switched && design === 'new' && profileOpenRef.current) {
             setProfileOpen(false)
             setProfileTab(undefined)
             router.navigate({to: '/profile', search: {tab: 'account'}}).catch(() => {})
             return
         }
-        if (design === 'classic' && page === 'profile') {
+        if (design === 'classic' && page === 'profile' && (switched || !profileOpenRef.current)) {
             const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
             const mapped = switched
                 ? 'settings'
@@ -197,9 +199,10 @@ export function RootLayout() {
                     : undefined)
             setProfileTab(mapped)
             setProfileOpen(true)
-            router.navigate({to: activeEveningId ? '/evening' : '/home', replace: true}).catch(() => {})
+            const fallback = useAppStore.getState().activeEveningId ? '/evening' : '/home'
+            router.navigate({to: fallback, replace: true}).catch(() => {})
         }
-    }, [design, page, profileOpen, activeEveningId])
+    }, [design, page])
 
     // AI search answers and the notification prompt link to the profile
     useEffect(() => {
