@@ -319,6 +319,8 @@ export function StickersPage() {
     const [target, setTarget] = useState<number | null>(null)
     const [q, setQ] = useState('')
     const hashVersion = useDeepLinkVersion()
+    const isNew = useUiDesign() === 'new'
+    const px = isNew ? 'px-4' : 'px-3'
     const [limit, setLimit] = useState(FEED_PAGE)
     const sentinelRef = useRef<HTMLDivElement>(null)
     const stopFlash = useRef<(() => void) | null>(null)
@@ -399,9 +401,6 @@ export function StickersPage() {
         }
     }
 
-    const isNew = useUiDesign() === 'new'
-    const px = isNew ? 'px-4' : 'px-3'
-
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             <div className={`flex-shrink-0 ${px} pt-2 flex items-start gap-2`}>
@@ -423,7 +422,7 @@ export function StickersPage() {
                 <div className={`flex-shrink-0 ${px} pt-2 flex flex-col gap-1.5`}>
                     <SearchInput value={q} onChange={setQ} placeholder={t('stickers.search')}/>
                     {posters.length > 0 && (
-                        <div className={`flex gap-1.5 overflow-x-auto pb-0.5 ${isNew ? 'kce-tabs' : ''}`}>
+                        <div className={`flex gap-1.5 overflow-x-auto pb-0.5 ${isNew ? 'kce-filters' : ''}`}>
                             {posters.map(name => {
                                 const active = q.trim().toLowerCase() === name.toLowerCase()
                                 return (

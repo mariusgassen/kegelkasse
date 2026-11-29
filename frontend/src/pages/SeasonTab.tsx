@@ -283,8 +283,8 @@ export function SeasonTab() {
             <div className="flex flex-col gap-4 pt-3">
                 <div className="flex items-center gap-2">
                     {isNew ? (
-                        <Button type="button" variant="secondary" size="sm" aria-label={t('action.back')}
-                                onClick={() => setStep('preview')}>
+                        <Button type="button" variant="secondary" size="sm" className="min-w-11"
+                                aria-label={t('action.back')} onClick={() => setStep('preview')}>
                             <ChevronLeft size={16} strokeWidth={2} aria-hidden="true"/>
                         </Button>
                     ) : (
@@ -461,7 +461,7 @@ function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () 
                             type="button"
                             variant="danger"
                             size="sm"
-                            className="flex-1"
+                            className="flex-1 justify-center"
                             disabled={reopening}
                             onClick={handleReopen}
                         >
@@ -471,7 +471,7 @@ function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () 
                             type="button"
                             variant="secondary"
                             size="sm"
-                            className="flex-1"
+                            className="flex-1 justify-center"
                             onClick={() => setConfirmReopen(false)}
                         >
                             {t('action.cancel')}

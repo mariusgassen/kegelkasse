@@ -313,7 +313,7 @@ export function ZeugwartPage() {
                             <li key={item.id}>
                                 <button type="button"
                                         className={isNew
-                                            ? 'min-h-16 py-3 w-full text-left border-b border-line/70 active:opacity-70'
+                                            ? '!min-h-16 py-3 w-full text-left border-b border-line/70 active:opacity-70'
                                             : 'kce-card p-3 w-full text-left active:opacity-70'}
                                         onClick={() => setSelectedId(item.id)}>
                                     <div className="flex items-center gap-2.5">

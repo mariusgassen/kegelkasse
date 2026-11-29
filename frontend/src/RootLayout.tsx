@@ -199,9 +199,10 @@ export function RootLayout() {
                     : undefined)
             setProfileTab(mapped)
             setProfileOpen(true)
-            router.navigate({to: activeEveningId ? '/evening' : '/home', replace: true}).catch(() => {})
+            const fallback = useAppStore.getState().activeEveningId ? '/evening' : '/home'
+            router.navigate({to: fallback, replace: true}).catch(() => {})
         }
-    }, [design, page, activeEveningId])
+    }, [design, page])
 
     // AI search answers and the notification prompt link to the profile
     useEffect(() => {

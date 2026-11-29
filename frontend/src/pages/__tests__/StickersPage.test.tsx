@@ -384,15 +384,20 @@ describe('StickersPage', () => {
         expect(screen.getByTestId('sticker-caption-preview')).toHaveTextContent('Direkt am Pier')
     })
 
-    it('uses flat feed styling in the new design', async () => {
+    it('uses flat feed styling and kce-filters poster strip in the new design', async () => {
         const {useAppStore} = await import('@/store/app.ts')
         useAppStore.setState({user: {id: 1, ui_design: 'new'} as any})
+        const {unmount} = renderPage()
         try {
-            renderPage()
             const card = (await screen.findByText('Lisbon')).closest('[id^="sticker-"]')!
             expect(card.className).not.toContain('kce-card')
             expect(card.className).toContain('border-b')
+            fireEvent.click(screen.getByRole('button', {name: 'stickers.search'}))
+            const posterChip = await screen.findByRole('button', {name: 'Pudel'})
+            expect(posterChip.parentElement!.className).toContain('kce-filters')
+            expect(posterChip.parentElement!.className).not.toContain('kce-tabs')
         } finally {
+            unmount()
             useAppStore.setState({user: null})
         }
     })

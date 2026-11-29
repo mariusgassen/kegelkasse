@@ -232,6 +232,8 @@ describe('ProfilePage', () => {
             .mockResolvedValueOnce({penalties: ['push'], reminder_debt: [], reminder_schedule: [], digest_frequency: 'off'} as any)
         await open('notifications')
         expect(await screen.findByText('error.serverDown')).toBeInTheDocument()
+        // Initial mount only fires getPushStatus once — not doubled
+        expect(api.getPushStatus).toHaveBeenCalledTimes(1)
         await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'error.retry'})) })
         expect(await screen.findByText('push.pref.penalties')).toBeInTheDocument()
         expect(api.getPushStatus).toHaveBeenCalledTimes(2)
@@ -254,6 +256,19 @@ describe('ProfilePage', () => {
         try {
             await open('season')
             expect(screen.getByRole('button', {name: /^profile\.title/})).toHaveTextContent('profile.area.account')
+            expect(navigate).not.toHaveBeenCalled()
+        } finally {
+            delete (routerMod.router as {state?: unknown}).state
+        }
+    })
+
+    it('replaces legacy /profile?tab=settings via router without pushing history', async () => {
+        const routerMod = await import('@/router')
+        ;(routerMod.router as {state?: unknown}).state = {location: {pathname: '/profile', search: {tab: 'settings'}}}
+        try {
+            await open('season')
+            expect(navigate).toHaveBeenCalledTimes(1)
+            expect(navigate).toHaveBeenCalledWith({to: '/profile', search: {tab: 'account'}, replace: true})
         } finally {
             delete (routerMod.router as {state?: unknown}).state
         }

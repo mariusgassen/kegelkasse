@@ -121,9 +121,8 @@ export function useNotificationSettings(active: boolean) {
         }
     }
 
-    const reloadPrefs = useCallback(() => {
+    const fetchPrefs = useCallback(() => {
         setPrefsError(false)
-        if (!statusLoadedRef.current) void loadStatus()
         api.getPushPreferences().then(p => {
             if (!mountedRef.current) return
             setPushPrefs(p)
@@ -131,13 +130,18 @@ export function useNotificationSettings(active: boolean) {
         }).catch(() => {
             if (mountedRef.current) setPrefsError(true)
         })
-    }, [loadStatus])
+    }, [])
+
+    const reloadPrefs = useCallback(() => {
+        if (!statusLoadedRef.current) void loadStatus()
+        fetchPrefs()
+    }, [fetchPrefs, loadStatus])
 
     // Load push preferences whenever the settings show (independent of subscription status)
     useEffect(() => {
         if (!active) return
-        reloadPrefs()
-    }, [active, reloadPrefs])
+        fetchPrefs()
+    }, [active, fetchPrefs])
 
     /** Shows the change at once and takes it back when the server refuses it. */
     async function updatePrefs(patch: Partial<PushPreferences>) {
