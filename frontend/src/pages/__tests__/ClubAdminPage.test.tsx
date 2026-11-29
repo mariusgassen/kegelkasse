@@ -398,6 +398,19 @@ describe('ClubAdminPage — settings tab', () => {
         })
     })
 
+    it('rejects out-of-range capture-hold seconds without calling updateClubSettings', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { showToast } = await import('@/components/ui/Toast.tsx')
+        await renderClubAdminPage('operations')
+        const input = await screen.findByLabelText('club.captureHold.label')
+        fireEvent.change(input, {target: {value: '1'}})
+        fireEvent.click(screen.getAllByText('action.save')[0])
+        await waitFor(() => {
+            expect(showToast).toHaveBeenCalledWith('club.captureHold.invalid', 'error')
+        })
+        expect(vi.mocked(api.updateClubSettings)).not.toHaveBeenCalled()
+    })
+
     it('defaults the public-schedule switch off and saves it on when toggled', async () => {
         const { api } = await import('@/api/client.ts')
         await renderClubAdminPage('operations')

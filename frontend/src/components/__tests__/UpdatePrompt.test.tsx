@@ -51,10 +51,31 @@ describe('UpdatePrompt', () => {
 
         fireEvent.click(screen.getByRole('button', {name: 'Aktualisieren'}))
         expect(useNotificationStore.getState().notifications[0].read).toBe(true)
-        expect(markSpy).toHaveBeenCalledWith({category: 'app_updates'})
+        expect(markSpy).toHaveBeenCalledWith({category: 'app_updates'}, {noQueue: true})
         await waitFor(() => expect(swState.applyUpdate).toHaveBeenCalledTimes(1))
 
         fireEvent.click(screen.getByLabelText('Später'))
         expect(swState.dismiss).toHaveBeenCalledTimes(1)
+    })
+
+    it('cancels pending reload if dismissed during wait and prevents double-tap', async () => {
+        vi.spyOn(authState, 'isLoggedIn').mockReturnValue(true)
+        let finishMark!: () => void
+        vi.spyOn(api, 'markNotificationsRead').mockImplementation(
+            () => new Promise<void>(resolve => { finishMark = resolve }),
+        )
+        swState.needRefresh = true
+        render(<UpdatePrompt/>)
+
+        const btn = screen.getByRole('button', {name: 'Aktualisieren'})
+        fireEvent.click(btn)
+        fireEvent.click(btn)
+        expect(swState.applyUpdate).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByLabelText('Später'))
+        expect(swState.dismiss).toHaveBeenCalledTimes(1)
+        finishMark()
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(swState.applyUpdate).not.toHaveBeenCalled()
     })
 })

@@ -1690,6 +1690,7 @@ class TestExportClubConfig:
                 "bg_color": "#333333", "guest_penalty_cap": 5.0, "no_cancel_fee": 1.5,
                 "pin_penalty": 2.0, "default_evening_time": "20:00",
                 "throw_tracking_enabled": False, "audio_callouts_enabled": False,
+                "capture_hold_seconds": 3,
                 "paypal_me": "https://paypal.me/test",
                 "ical_token": "secret-ical", "scoreboard_token": "secret-tv",
             },
@@ -1712,6 +1713,7 @@ class TestExportClubConfig:
         assert data["settings"]["bg_color"] == "#333333"
         assert data["settings"]["guest_penalty_cap"] == 5.0
         assert data["settings"]["throw_tracking_enabled"] is False
+        assert data["settings"]["capture_hold_seconds"] == 3
         assert "paypal_me" not in data["settings"]
         assert "ical_token" not in data["settings"]
         assert "scoreboard_token" not in data["settings"]
@@ -1762,6 +1764,13 @@ class TestImportClubConfig:
     def test_plain_admin_cannot_import(self, client: TestClient, admin_headers: dict):
         resp = client.post("/api/v1/club/config/import", headers=admin_headers, json=self._bundle())
         assert resp.status_code == 403
+
+    def test_import_rejects_out_of_range_capture_hold_seconds(
+            self, client: TestClient, it_admin_headers: dict):
+        for bad in (0, 1, 16, True):
+            bundle = self._bundle(settings={"home_venue": "Neue Halle", "capture_hold_seconds": bad})
+            resp = client.post("/api/v1/club/config/import", headers=it_admin_headers, json=bundle)
+            assert resp.status_code == 400
 
     def test_import_creates_setup_data(self, client: TestClient, it_admin_headers: dict,
                                         db: Session, club: Club):

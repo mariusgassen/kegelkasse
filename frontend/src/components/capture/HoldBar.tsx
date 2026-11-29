@@ -11,7 +11,7 @@ export function HoldBar({holdKey, active, durationMs = HOLD_MS}: {
 }) {
     return (
         <div className="kce-hold-track" data-testid="hold-bar" aria-hidden="true">
-            {active && <span key={holdKey} className="kce-hold" style={{animationDuration: `${durationMs}ms`}}/>}
+            {active && <span key={`${holdKey}-${durationMs}`} className="kce-hold" style={{animationDuration: `${durationMs}ms`}}/>}
         </div>
     )
 }

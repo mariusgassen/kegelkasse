@@ -544,5 +544,39 @@ describe('quick entry — receipts', () => {
         await wait(HOLD_MS + 10)
         expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
     })
+
+    it('clears history and pending summary when removing one chip then undoing from island', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'capture.remove: Gosse'}))
+        expect(vi.mocked(api.deletePenalty)).toHaveBeenCalledExactlyOnceWith(42, 101)
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Bande', subtitle: 'Hansi'})
+        await undoReceipt()
+        expect(vi.mocked(api.deletePenalty).mock.calls.map(c => c[1]).sort()).toEqual([101, 102])
+        const before = events.length
+        await wait(HOLD_MS * 2)
+        expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
+    })
+
+    it('clears history when removing an offline-queued overlay entry (id < 0)', async () => {
+        vi.mocked(api.addPenalty).mockResolvedValue(null as never)
+        const page = open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        const ts = vi.mocked(api.addPenalty).mock.calls[0][1].client_timestamp
+        evening.penalty_log = [{
+            id: -9001, player_id: 11, player_name: 'Hansi', penalty_type_name: 'Gosse', icon: '🚫',
+            amount: 1, unit_amount: 0.1, mode: 'count', game_id: null, client_timestamp: ts,
+        }]
+        await page.rerender()
+        await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'capture.remove: Gosse'}))
+        expect(cancelPendingItem).toHaveBeenCalledWith(-9001, 'penalty')
+        evening.penalty_log = []
+        await page.rerender()
+        expect(within(screen.getByTestId('capture-status')).queryByRole('button', {name: /capture\.remove/})).not.toBeInTheDocument()
+    })
 })
 

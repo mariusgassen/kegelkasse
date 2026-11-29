@@ -326,6 +326,30 @@ class TestFinishGame:
         assert player.is_king is False
         assert player2.is_king is True
 
+    def test_second_opener_with_earlier_client_timestamp_does_not_steal_crown(
+            self, client: TestClient, db, evening, player, player2, auth_headers):
+        gid1 = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        now_ms = int(_ts())
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid1}/finish", json={
+            "winner_ref": f"p:{player.id}",
+            "winner_name": player.name,
+            "scores": {},
+            "client_timestamp": now_ms,
+        }, headers=auth_headers)
+
+        # Device with skewed slower clock finishes second opener with earlier timestamp
+        gid2 = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid2}/finish", json={
+            "winner_ref": f"p:{player2.id}",
+            "winner_name": player2.name,
+            "scores": {},
+            "client_timestamp": now_ms - 60_000,
+        }, headers=auth_headers)
+        db.refresh(player)
+        db.refresh(player2)
+        assert player.is_king is True
+        assert player2.is_king is False
+
     def test_opener_team_winner_does_not_crown_anyone(
             self, client: TestClient, db, evening, player, player2, user, auth_headers):
         # Defensive guard: even if a team winner_ref slips into finish (shouldn't,

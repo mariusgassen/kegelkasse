@@ -137,6 +137,8 @@ interface RequestOptions {
     /** A queued request being sent now: it must not be queued again when it fails. */
     replay?: boolean
     signal?: AbortSignal
+    /** Skip offline queuing even if `isQueuableMutation` matches (e.g. right before a page reload). */
+    noQueue?: boolean
 }
 
 type UnauthorizedCallback = () => void
@@ -253,13 +255,13 @@ export async function logout(): Promise<void> {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-    const {replay = false, signal} = options
+    const {replay = false, signal, noQueue = false} = options
     const headers: Record<string, string> = {'Content-Type': 'application/json'}
 
     // Fast-path: if the browser already knows we're offline, skip the fetch entirely
     // so the UI never hangs waiting for a connection that won't come.
     if (!navigator.onLine && !replay) {
-        if (isQueuableMutation(method, path)) {
+        if (!noQueue && isQueuableMutation(method, path)) {
             // Special case: creating an ad-hoc evening (POST /evening) works the same
             // as starting a scheduled one — negative temp ID, queued, pendingStore record.
             if (method === 'POST' && /^\/evening$/.test(path)) {
@@ -338,7 +340,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
             method, headers, body: body ? JSON.stringify(body) : undefined, signal,
         })
     } catch {
-        if (!replay && isQueuableMutation(method, path)) {
+        if (!replay && !noQueue && isQueuableMutation(method, path)) {
             // Game creation on network failure: assign tempId so the game is visible offline.
             if (method === 'POST' && /^\/evening\/-?\d+\/games$/.test(path)) {
                 const tempId = -Date.now()
@@ -995,9 +997,9 @@ export const api = {
         request<PushPreferences>('PATCH', '/push/preferences', d),
     getRecentNotifications: () =>
         request<{id: number; title: string; body: string; url: string; category?: string | null; created_at: string}[]>('GET', '/push/recent'),
-    markNotificationsRead: (arg?: number[] | {ids?: number[]; category?: string}) => {
+    markNotificationsRead: (arg?: number[] | {ids?: number[]; category?: string}, options?: {noQueue?: boolean}) => {
         const body = Array.isArray(arg) ? {ids: arg} : (arg ?? {})
-        return request<void>('POST', '/push/notifications/read', body)
+        return request<void>('POST', '/push/notifications/read', body, options)
     },
     remindDebtors: () => request<{ reminded_count: number }>('POST', '/club/remind-debtors'),
     getIcalToken: () => request<{ ical_token: string }>('GET', '/schedule/ical-token'),

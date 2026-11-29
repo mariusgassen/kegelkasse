@@ -33,7 +33,8 @@ import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember
 import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
 import {Switch} from '@/components/ui/Switch'
-import {DEFAULT_HOLD_SECONDS, MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
+import {MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
+import {captureHoldMs} from '@/lib/clubSettings'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
@@ -222,7 +223,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [throwTracking, setThrowTracking] = useState(club?.settings?.throw_tracking_enabled !== false)
     const [audioCallouts, setAudioCallouts] = useState(club?.settings?.audio_callouts_enabled !== false)
     const [captureHoldSeconds, setCaptureHoldSeconds] = useState(
-        String(club?.settings?.capture_hold_seconds ?? DEFAULT_HOLD_SECONDS),
+        String(Math.round(captureHoldMs(club?.settings) / 1000)),
     )
     const [publicSchedule, setPublicSchedule] = useState(club?.settings?.public_schedule_enabled === true)
     const [mapStyle, setMapStyle] = useState<MapStyle>(club?.settings?.map_style || 'voyager')
@@ -243,7 +244,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         setDefaultEveningTime(club.settings?.default_evening_time || '20:00')
         setThrowTracking(club.settings?.throw_tracking_enabled !== false)
         setAudioCallouts(club.settings?.audio_callouts_enabled !== false)
-        setCaptureHoldSeconds(String(club.settings?.capture_hold_seconds ?? DEFAULT_HOLD_SECONDS))
+        setCaptureHoldSeconds(String(Math.round(captureHoldMs(club.settings) / 1000)))
         setPublicSchedule(club.settings?.public_schedule_enabled === true)
     }, [club])
 

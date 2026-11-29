@@ -16,7 +16,7 @@ import {toDateTimeInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
-import {shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {hasOpenerGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
@@ -106,8 +106,8 @@ export function GamesPage() {
 
     const players = evening.players
     const teams = evening.teams
-    const games = [...evening.games].filter(g => !(g as any).is_deleted).sort((a, b) => a.sort_order - b.sort_order)
-    const hasOpener = games.some(g => g.is_opener)
+    const games = [...evening.games].filter(g => !g.is_deleted).sort((a, b) => a.sort_order - b.sort_order)
+    const hasOpener = hasOpenerGame(evening)
     const runningGame = games.find(g => g.status === 'running') ?? null
     // Players without a team assignment (relevant for team games)
     const unassignedPlayers = teams.length > 0 ? players.filter(p => p.team_id === null) : []

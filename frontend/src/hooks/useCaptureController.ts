@@ -101,6 +101,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
     /** Penalty bookings made here and not taken back, newest last. */
     const [history, setHistory] = useState<PenaltyBooking[]>([])
     const historyRef = useRef<PenaltyBooking[]>([])
+    const removingRef = useRef(new Set<string>())
     const [undoing, setUndoing] = useState(false)
     /** Bookings made since the last pause, which the island has not summed up yet. */
     const pendingRef = useRef<PenaltyBooking[]>([])
@@ -137,7 +138,10 @@ export function useCaptureController(options: CaptureControllerOptions) {
             ? api.deletePenalty(eveningId, id)
             : api.deleteDrinkRound(eveningId, id)
         if (ids) {
-            await Promise.all(ids.map(remove))
+            const remainingIds = kind === 'penalties'
+                ? ids.filter((_, pos) => !sent.removed?.has(pos))
+                : ids
+            if (remainingIds.length) await Promise.all(remainingIds.map(remove))
         } else {
             // Queued offline. Waits for a running sync and keeps the next one off the queue meanwhile
             const dequeued = await withQueueLock(async () => {
@@ -168,20 +172,34 @@ export function useCaptureController(options: CaptureControllerOptions) {
     /** Takes back the given bookings as one; what fails stays booked. */
     const announceUndo = useCallback((targets: Array<Pick<PenaltyBooking, 'sent'> & Partial<PenaltyBooking>>) => async () => {
         const sent = targets.flatMap(b => b.sent)
-        const targeted = (list: Sent[]) => targets.some(b => b.sent === list)
+        const targetedSent = new Set(sent)
         // Not to be summed up while it is being taken back
-        setPending(pendingRef.current.filter(b => !targeted(b.sent)))
+        setPending(pendingRef.current.flatMap(b => {
+            const keptSent: Sent[] = []
+            const keptItems: typeof b.items = []
+            b.sent.forEach((s, i) => {
+                if (!targetedSent.has(s)) {
+                    keptSent.push(s)
+                    keptItems.push(b.items[i])
+                }
+            })
+            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
+        }))
         sent.forEach(s => { s.undone = true })
         const results = await Promise.allSettled(sent.map(takeBack))
         const failed = new Set(sent.filter((_, i) => results[i].status === 'rejected'))
         failed.forEach(s => { s.undone = false })
         // What could not be taken back stays the booking "undo last" means, so a retry hits it again
         const nextHistory = historyRef.current.flatMap(b => {
-            if (!targeted(b.sent)) return [b]
-            const left = b.sent.filter(s => failed.has(s))
-            return left.length
-                ? [{...b, sent: left, items: b.items.filter((_, i) => failed.has(b.sent[i]))}]
-                : []
+            const keptSent: Sent[] = []
+            const keptItems: typeof b.items = []
+            b.sent.forEach((s, i) => {
+                if (!targetedSent.has(s) || failed.has(s)) {
+                    keptSent.push(s)
+                    keptItems.push(b.items[i])
+                }
+            })
+            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
         })
         historyRef.current = nextHistory
         setHistory(nextHistory)
@@ -396,51 +414,87 @@ export function useCaptureController(options: CaptureControllerOptions) {
         })
     }, [announceUndo, nameOf, refresh, t])
 
+    /** Marks one removed penalty player across `pendingRef`, `historyRef`, and `sessionRef`. */
+    const syncRemovedPenalty = useCallback((
+        match: (b: PenaltyBooking, s: Sent) => number,
+        clearPendingIfUnmatched = false,
+    ) => {
+        let matchedPending = false
+        const nextPending = pendingRef.current.flatMap(b => {
+            const keptSent: Sent[] = []
+            const keptItems: typeof b.items = []
+            b.sent.forEach((s, idx) => {
+                const position = match(b, s)
+                if (position >= 0) {
+                    matchedPending = true
+                    s.removed = new Set([...s.removed ?? [], position])
+                }
+                if (!s.undone && !s.failed && (s.removed?.size ?? 0) < b.playerIds.length) {
+                    keptSent.push(s)
+                    keptItems.push(b.items[idx])
+                }
+            })
+            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
+        })
+        if (clearPendingIfUnmatched && !matchedPending) setPending([])
+        else setPending(nextPending)
+
+        const clearedStamps = new Set<number>()
+        const nextHistory = historyRef.current.flatMap(b => {
+            const keptSent: Sent[] = []
+            const keptItems: typeof b.items = []
+            b.sent.forEach((s, idx) => {
+                const position = match(b, s)
+                if (position >= 0) s.removed = new Set([...s.removed ?? [], position])
+                if (!s.undone && !s.failed && (s.removed?.size ?? 0) < b.playerIds.length) {
+                    keptSent.push(s)
+                    keptItems.push(b.items[idx])
+                } else {
+                    clearedStamps.add(s.ts)
+                }
+            })
+            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
+        })
+        historyRef.current = nextHistory
+        setHistory(nextHistory)
+        if (clearedStamps.size) {
+            sessionRef.current = sessionRef.current.filter(ts => !clearedStamps.has(ts))
+            setSession(sessionRef.current)
+        }
+        if (stateRef.current.selected.length) setHoldKey(k => k + 1)
+    }, [setPending])
+
     /** Removes one saved or queued entry (the list rows' ✕). */
-    const removeEntry = useCallback(async (id: number, kind: 'penalty' | 'drink') => {
-        const {eveningId, cancelPendingItem} = optionsRef.current
+    const removeEntry = useCallback(async (
+        id: number,
+        kind: 'penalty' | 'drink',
+        hint?: {ts?: number; playerId?: number | null},
+    ) => {
+        const {eveningId, evening, cancelPendingItem} = optionsRef.current
+        const logEntry = kind === 'penalty' ? evening?.penalty_log.find(l => l.id === id) : undefined
+        const ts = hint?.ts ?? logEntry?.client_timestamp
+        const playerId = hint?.playerId ?? logEntry?.player_id
+        const matchBooking = (b: PenaltyBooking, s: Sent) => {
+            const byId = id > 0 ? (s.ids?.indexOf(id) ?? -1) : -1
+            if (byId >= 0) return byId
+            if (ts != null && playerId != null && s.ts === ts) return b.playerIds.indexOf(playerId)
+            return -1
+        }
         try {
             if (id < 0) {
                 await cancelPendingItem(id, kind)
-                // Which booking a waiting entry belongs to is not known here: better no summary than a wrong one
-                if (kind === 'penalty') setPending([])
+                // Keep pendingRef/history/session accurate when we can match the queued entry
+                if (kind === 'penalty') syncRemovedPenalty(matchBooking, true)
             } else {
                 await (kind === 'penalty' ? api.deletePenalty(eveningId, id) : api.deleteDrinkRound(eveningId, id))
-                if (kind === 'penalty') {
-                    for (const sent of pendingRef.current.flatMap(b => b.sent)) {
-                        const position = sent.ids?.indexOf(id) ?? -1
-                        if (position >= 0) sent.removed = new Set([...sent.removed ?? [], position])
-                    }
-                    const clearedStamps = new Set<number>()
-                    const nextHistory = historyRef.current.flatMap(b => {
-                        const keptSent: Sent[] = []
-                        const keptItems: typeof b.items = []
-                        b.sent.forEach((s, idx) => {
-                            const position = s.ids?.indexOf(id) ?? -1
-                            if (position >= 0) s.removed = new Set([...s.removed ?? [], position])
-                            if (!s.undone && !s.failed && (s.removed?.size ?? 0) < b.playerIds.length) {
-                                keptSent.push(s)
-                                keptItems.push(b.items[idx])
-                            } else {
-                                clearedStamps.add(s.ts)
-                            }
-                        })
-                        return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
-                    })
-                    historyRef.current = nextHistory
-                    setHistory(nextHistory)
-                    if (clearedStamps.size) {
-                        sessionRef.current = sessionRef.current.filter(ts => !clearedStamps.has(ts))
-                        setSession(sessionRef.current)
-                    }
-                }
+                if (kind === 'penalty') syncRemovedPenalty(matchBooking)
                 await refresh()
             }
             announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
         } catch (e: unknown) {
             toastError(e)
         }
-    }, [refresh, setPending, t])
+    }, [refresh, syncRemovedPenalty, t])
 
     const last = history.length ? history[history.length - 1] : null
 
@@ -468,6 +522,8 @@ export function useCaptureController(options: CaptureControllerOptions) {
 
     /** Removes a single player's booking for a session timestamp (handles both saved and offline entries). */
     const removeBookingPlayer = useCallback(async (ts: number, playerId: number) => {
+        const key = `${ts}:${playerId}`
+        if (removingRef.current.has(key)) return
         const booking = historyRef.current.find(b => b.sent.some(s => s.ts === ts))
         const idx = booking ? booking.sent.findIndex(s => s.ts === ts) : -1
         if (!booking || idx < 0) return
@@ -475,18 +531,19 @@ export function useCaptureController(options: CaptureControllerOptions) {
         const position = booking.playerIds.indexOf(playerId)
         if (position < 0) return
         const serverId = sent.ids?.[position]
-        if (serverId != null) {
-            await removeEntry(serverId, 'penalty')
-            return
-        }
-        // Still offline-queued (or single-player takeBack): undo that single Sent item
-        const remaining = booking.playerIds.filter((_, pos) => pos !== position && !sent.removed?.has(pos))
-        if (remaining.length === 0) {
-            await announceUndo([{...booking, sent: [sent], items: [booking.items[idx]]}])()
-            return
-        }
-        // Multi-player offline booking: remove only this player from the queued request
+        removingRef.current.add(key)
         try {
+            if (serverId != null) {
+                await removeEntry(serverId, 'penalty', {ts, playerId})
+                return
+            }
+            // Still offline-queued (or single-player takeBack): undo that single Sent item
+            const remaining = booking.playerIds.filter((_, pos) => pos !== position && !sent.removed?.has(pos))
+            if (remaining.length === 0) {
+                await announceUndo([{...booking, sent: [sent], items: [booking.items[idx]]}])()
+                return
+            }
+            // Multi-player offline booking: remove only this player from the queued request
             const dequeued = await withQueueLock(async () => {
                 const queued = (await offlineQueue.getAll()).filter(q =>
                     q.path === `/evening/${sent.eveningId}/penalties`
@@ -499,7 +556,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 return changed
             }, QUEUE_WAIT_MS)
             if (dequeued) {
-                sent.removed = new Set([...sent.removed ?? [], position])
+                syncRemovedPenalty((b, s) => s.ts === ts ? b.playerIds.indexOf(playerId) : -1)
                 window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
                 await refresh()
                 announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
@@ -507,12 +564,14 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 const evening = await api.getEvening(sent.eveningId)
                 const match = evening.penalty_log.find(e => e.client_timestamp === ts && e.player_id === playerId)
                 if (!match) throw new Error(t('capture.undoNotFound'))
-                await removeEntry(match.id, 'penalty')
+                await removeEntry(match.id, 'penalty', {ts, playerId})
             }
         } catch (e: unknown) {
             toastError(e)
+        } finally {
+            removingRef.current.delete(key)
         }
-    }, [announceUndo, refresh, removeEntry, t])
+    }, [announceUndo, refresh, removeEntry, syncRemovedPenalty, t])
 
     return {
         last,

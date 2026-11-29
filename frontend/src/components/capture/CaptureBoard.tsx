@@ -118,8 +118,8 @@ export function CaptureBoard({
         </section>
     )
 
-    /* What is selected or collected. On narrow screens it stays above the scrolling penalties,
-       without the single lines — the recent entries below list those. */
+    /* What is selected or collected. On narrow screens it stays above the scrolling penalties
+       with removable chips; wide screens show the full itemized list in the sidebar. */
     const statusPanel = (
         <div className={`flex flex-col gap-1 ${wide ? '' : 'flex-shrink-0 border-b border-line px-3 pb-1 pt-1.5'}`} data-testid="capture-status">
             <p className="flex justify-between gap-3 text-xs text-muted">

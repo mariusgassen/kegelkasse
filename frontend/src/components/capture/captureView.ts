@@ -26,7 +26,7 @@ export function sessionLines(capture: CaptureController, evening: Evening | null
             return saved.map(l => ({
                 key: `e${l.id}`, icon: l.icon, name: l.penalty_type_name, count: l.amount,
                 value: entryValue(l), playerId: l.player_id,
-                remove: () => { capture.removeEntry(l.id, 'penalty') },
+                remove: () => { capture.removeEntry(l.id, 'penalty', {ts, playerId: l.player_id}) },
             }))
         }
         const inFlight = capture.saving.filter(s => s.ts === ts)

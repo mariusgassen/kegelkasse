@@ -1032,7 +1032,8 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
     g.scores = data.scores
     if data.loser_penalty is not None:
         g.loser_penalty = data.loser_penalty
-    if g.status != "finished":
+    was_finished = g.status == "finished"
+    if not was_finished:
         g.status = "finished"
         g.finished_at = (
             datetime.fromtimestamp(data.client_timestamp / 1000, tz=UTC)
@@ -1052,8 +1053,12 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
             Game.is_opener == True,
             Game.status == "finished",
             Game.is_deleted == False,
-        ).order_by(Game.finished_at.asc(), Game.id.asc()).first()
-        if not (earlier_king and first_finished_opener and first_finished_opener.id != g.id):
+        ).order_by(Game.finished_at.asc().nulls_first(), Game.id.asc()).first()
+        can_re_crown = (
+            not earlier_king
+            or (was_finished and first_finished_opener is not None and first_finished_opener.id == g.id)
+        )
+        if can_re_crown:
             db.query(EveningPlayer).filter(EveningPlayer.evening_id == e.id).update({"is_king": False})
             db.flush()
             try:
