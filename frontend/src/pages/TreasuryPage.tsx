@@ -35,6 +35,10 @@ import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
 import type {ClubTrip} from '@/types.ts'
 import {useUiDesign} from '@/lib/design'
 import {OverviewNew} from '@/components/treasury/OverviewNew.tsx'
+import {AccountsNew} from '@/components/treasury/AccountsNew.tsx'
+import {BookingsNew, type BookingLine} from '@/components/treasury/BookingsNew.tsx'
+import {StatementNew} from '@/components/treasury/StatementNew.tsx'
+import {monthKey as monthKeyOf} from '@/lib/monthGroups.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -633,7 +637,6 @@ export function TreasuryPage() {
 
     // Month separators in the Kassenbuch: the cash balance at the end of each month,
     // derived from the same event stream as the Verlauf graph (all bookings, unfiltered).
-    const monthKeyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`
     const monthStatements = new Map(
         monthlyStatements(clubEventsFromBookings(allPayments as any[], expenses as any[]), [])
             .map(m => [monthKeyOf(new Date(m.start)), m]))
@@ -722,7 +725,16 @@ export function TreasuryPage() {
         )
     }
 
-    const renderStatement = (memberId: number, memberName: string) => (
+    const renderStatement = (memberId: number, memberName: string) => isNewDesign
+        && !memberPaymentsLoading && !memberPenaltiesLoading && accountStatement.length > 0 ? (
+        <StatementNew entries={accountStatement} months={statementMonths(accountStatement)} eveningScale={eveningScale}
+                      isOpen={(key, newest) => isMonthOpen(`acct${expandedMember}`, key, newest)}
+                      onToggle={(key, open) => toggleMonth(`acct${expandedMember}`, key, open)}
+                      monthBars={m => monthBars(m.paid, m.penalties, statementMonthScale, 'statement-month-bars')}
+                      admin={admin}
+                      onEdit={p => openEditPayment(p, memberId, memberName)}
+                      onDelete={p => setConfirmDeletePayment({id: p.id, memberId})}/>
+    ) : (
         <>
         {memberPaymentsLoading || memberPenaltiesLoading
             ? <SkeletonRows rows={3}/>
@@ -928,6 +940,92 @@ export function TreasuryPage() {
                 ))}
             </div>
     ))
+
+    // Me first, then whoever owes the most
+    const sortedAccounts = [...filteredBalances].sort((a, b) => {
+        if (myRegularMemberId) {
+            if (a.regular_member_id === myRegularMemberId) return -1
+            if (b.regular_member_id === myRegularMemberId) return 1
+        }
+        return a.balance - b.balance
+    })
+    const sortedGuests = [...(guestBalances as Balance[])].sort((a, b) => a.balance - b.balance)
+
+    const bookingLines = (): BookingLine[] => filteredBookings.map(entry => {
+        if (entry.kind === 'payment') {
+            const p = entry.data
+            return {
+                key: `p-${p.id}`, date: p.date ?? p.created_at, title: p.member_name,
+                mine: p.regular_member_id === myRegularMemberId,
+                note: p.note ?? (p.is_writeoff ? null
+                    : p.amount >= 0 ? t('treasury.payment.deposit') : t('treasury.payment.withdrawal')),
+                amount: p.amount, writeoff: p.is_writeoff, edited: !!p.updated_at,
+                onEdit: () => openEditPayment(p, p.regular_member_id, p.member_name),
+                onDelete: () => setConfirmDeletePayment({id: p.id, memberId: p.regular_member_id}),
+            }
+        }
+        const e = entry.data
+        return {
+            // An expense counts up what left the till; the line shows what came in
+            key: `e-${e.id}`, date: e.date ?? e.created_at, title: e.description, club: true, note: null,
+            amount: -e.amount, edited: !!e.updated_at,
+            trip: e.trip_id != null ? tripName(e.trip_id) : undefined,
+            onEdit: () => openEditExpense(e),
+            onDelete: () => setConfirmDeleteExpense(e.id),
+        }
+    })
+
+    /** Who paid which part of their penalties, folded away on the accounts tab. */
+    const shareChart = balances.length > 0 && (
+        <ExpandableCard className="mb-3"
+                        headerClassName={isNewDesign ? '!min-h-11' : ''}
+                        title={isNewDesign
+                            ? <span className="text-sm font-bold text-accent-fg">{t('treasury.accounts.shareChart')}</span>
+                            : <span className="text-xs font-bold text-muted">📊 {t('treasury.accounts.shareChart')}</span>}>
+                <div>
+                    <div className="flex items-center justify-end gap-3 text-xs text-muted mb-2">
+                        <span className="flex items-center gap-1">
+                            <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{background: 'var(--positive-fg)'}}/>
+                            {t('treasury.paidLabel')}
+                        </span>
+                        <span className="flex items-center gap-1">
+                            <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{background: 'var(--danger-fg)'}}/>
+                            {t('treasury.accounts.shareChartOpen')}
+                        </span>
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                        {[...balances].sort((a, b) => b.penalty_total - a.penalty_total).map(b => {
+                            const isMe = b.regular_member_id === myRegularMemberId
+                            const paidPortion = Math.max(0, Math.min(b.payments_total, b.penalty_total))
+                            const openPortion = Math.max(0, b.penalty_total - b.payments_total)
+                            const paidPct = maxAccountPenalty > 0 ? (paidPortion / maxAccountPenalty) * 100 : 0
+                            const openPct = maxAccountPenalty > 0 ? (openPortion / maxAccountPenalty) * 100 : 0
+                            return (
+                                <div key={b.regular_member_id}>
+                                    <div className="flex items-center justify-between text-xs mb-1">
+                                        <span className="font-bold truncate flex items-center gap-1">
+                                            {b.nickname || b.name}
+                                            {isMe && <MeBadge/>}
+                                        </span>
+                                        <span className="text-muted flex-shrink-0">{fe(paidPortion)} / {fe(b.penalty_total)}</span>
+                                    </div>
+                                    <div className="h-1.5 rounded-full overflow-hidden flex"
+                                         style={{background: 'var(--surface-2)', gap: '2px'}}>
+                                        {paidPct > 0 && <div className="h-full rounded-full" style={{width: `${paidPct}%`, background: 'var(--positive-fg)'}}/>}
+                                        {openPct > 0 && <div className="h-full rounded-full" style={{width: `${openPct}%`, background: 'var(--danger-fg)'}}/>}
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+        </ExpandableCard>
+    )
+
+    /** Chips in the sheets that pick a person; the new design's are full-sized. */
+    const pickClass = (selected: boolean) => isNewDesign
+        ? `chip ${selected ? 'active' : ''}`
+        : `flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`
 
     const isClubBooking = bookingTarget === 'club'
     const showAsExpense = !isClubBooking && bookingDirection === 'in'
@@ -1282,7 +1380,23 @@ export function TreasuryPage() {
             {tab === 'audit' && <TreasuryAudit/>}
 
             {/* ── Konten ── */}
-            {tab === 'accounts' && (
+            {tab === 'accounts' && isNewDesign && (
+                <AccountsNew
+                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    totals={balances.length > 0
+                        ? {open: totalOutstanding, paid: totalPaidMembers, credit: totalSurplus, debtors: debtors.length}
+                        : null}
+                    shareChart={shareChart} search={accountSearch} onSearch={setAccountSearch}
+                    loading={balancesLoading && balances.length === 0}
+                    accounts={sortedAccounts} guests={sortedGuests}
+                    expanded={expandedMember} onExpand={setExpandedMember}
+                    statement={renderStatement} myPayment={myPayment}
+                    avatarOf={id => regularMembers.find(m => m.id === id)?.avatar}
+                    onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onRecord={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name)}
+                    onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}/>
+            )}
+            {tab === 'accounts' && !isNewDesign && (
                 <div>
                     {pendingRequests}
                     {admin && paymentRequests.length === 0 && (
@@ -1317,49 +1431,7 @@ export function TreasuryPage() {
                         </div>
                     )}
 
-                    {/* Anteil pro Spieler — bezahlter (grün) vs. offener (rot) Anteil der Strafen, skaliert auf das größte Konto */}
-                    {balances.length > 0 && (
-                        <ExpandableCard className="mb-3"
-                                        title={<span className="text-xs font-bold text-muted">📊 {t('treasury.accounts.shareChart')}</span>}>
-                                <div>
-                                    <div className="flex items-center justify-end gap-3 text-xs text-muted mb-2">
-                                        <span className="flex items-center gap-1">
-                                            <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{background: 'var(--positive-fg)'}}/>
-                                            {t('treasury.paidLabel')}
-                                        </span>
-                                        <span className="flex items-center gap-1">
-                                            <span className="w-2 h-2 rounded-full inline-block flex-shrink-0" style={{background: 'var(--danger-fg)'}}/>
-                                            {t('treasury.accounts.shareChartOpen')}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col gap-2.5">
-                                        {[...balances].sort((a, b) => b.penalty_total - a.penalty_total).map(b => {
-                                            const isMe = b.regular_member_id === myRegularMemberId
-                                            const paidPortion = Math.max(0, Math.min(b.payments_total, b.penalty_total))
-                                            const openPortion = Math.max(0, b.penalty_total - b.payments_total)
-                                            const paidPct = maxAccountPenalty > 0 ? (paidPortion / maxAccountPenalty) * 100 : 0
-                                            const openPct = maxAccountPenalty > 0 ? (openPortion / maxAccountPenalty) * 100 : 0
-                                            return (
-                                                <div key={b.regular_member_id}>
-                                                    <div className="flex items-center justify-between text-xs mb-1">
-                                                        <span className="font-bold truncate flex items-center gap-1">
-                                                            {b.nickname || b.name}
-                                                            {isMe && <MeBadge/>}
-                                                        </span>
-                                                        <span className="text-muted flex-shrink-0">{fe(paidPortion)} / {fe(b.penalty_total)}</span>
-                                                    </div>
-                                                    <div className="h-1.5 rounded-full overflow-hidden flex"
-                                                         style={{background: 'var(--surface-2)', gap: '2px'}}>
-                                                        {paidPct > 0 && <div className="h-full rounded-full" style={{width: `${paidPct}%`, background: 'var(--positive-fg)'}}/>}
-                                                        {openPct > 0 && <div className="h-full rounded-full" style={{width: `${openPct}%`, background: 'var(--danger-fg)'}}/>}
-                                                    </div>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                </div>
-                        </ExpandableCard>
-                    )}
+                    {shareChart}
 
                     <SearchInput
                         className="mb-3"
@@ -1371,13 +1443,7 @@ export function TreasuryPage() {
                         ? <SkeletonRows rows={5}/>
                         : filteredBalances.length === 0
                         ? <Empty icon="👤" text={t('treasury.noData')}/>
-                        : [...filteredBalances].sort((a, b) => {
-                            if (myRegularMemberId) {
-                                if (a.regular_member_id === myRegularMemberId) return -1
-                                if (b.regular_member_id === myRegularMemberId) return 1
-                            }
-                            return a.balance - b.balance
-                        }).map(b => {
+                        : sortedAccounts.map(b => {
                             const hasDebt = b.balance < -0.01
                             const hasCredit = b.balance > 0.01
                             const isExpanded = expandedMember === b.regular_member_id
@@ -1512,7 +1578,7 @@ export function TreasuryPage() {
                     {(guestBalances as Balance[]).length > 0 && (
                         <>
                             <div className="sec-heading mt-3">👤 {t('treasury.guestsLabel')}</div>
-                            {(guestBalances as Balance[]).sort((a, b) => a.balance - b.balance).map(b => {
+                            {sortedGuests.map(b => {
                                 const hasDebt = b.balance < -0.01
                                 const isExpanded = expandedMember === b.regular_member_id
                                 return (
@@ -1564,7 +1630,17 @@ export function TreasuryPage() {
             )}
 
             {/* ── Buchungen ── */}
-            {tab === 'bookings' && (
+            {tab === 'bookings' && isNewDesign && (
+                <BookingsNew
+                    cash={summary.cashOnHand} admin={admin} onAdd={openBookingSheet}
+                    search={bookingSearch} onSearch={setBookingSearch}
+                    loading={(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0}
+                    lines={bookingLines()} months={monthStatements}
+                    isOpen={(key, newest) => isMonthOpen('book', key, newest)}
+                    onToggle={(key, open) => toggleMonth('book', key, open)}
+                    monthBars={m => monthBars(m.inflow, m.outflow, bookingMonthScale, 'booking-month-bars')}/>
+            )}
+            {tab === 'bookings' && !isNewDesign && (
                 <div>
                     <SearchInput
                         className="mb-3"
@@ -1769,7 +1845,7 @@ export function TreasuryPage() {
                                 <div className="flex gap-2 flex-wrap">
                                     {memberPickerList.map(m => (
                                         <button key={m.regular_member_id} type="button"
-                                                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${transferTargetId === m.regular_member_id ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                                className={pickClass(transferTargetId === m.regular_member_id)}
                                                 onClick={() => setTransferTargetId(m.regular_member_id)}>
                                             {m.nickname || m.name}
                                         </button>
@@ -1837,13 +1913,13 @@ export function TreasuryPage() {
                     <Field label={t('treasury.booking.for')}>
                         <div className="flex gap-2 flex-wrap">
                             <button type="button"
-                                    className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${bookingTarget === 'club' ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                    className={pickClass(bookingTarget === 'club')}
                                     onClick={() => { setBookingTarget('club'); setBookingDirection('out') }}>
                                 🏛️ {t('treasury.booking.club')}
                             </button>
                             {memberPickerList.map(m => (
                                 <button key={m.regular_member_id} type="button"
-                                        className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${bookingTarget === m.regular_member_id ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                        className={pickClass(bookingTarget === m.regular_member_id)}
                                         onClick={() => { setBookingTarget(m.regular_member_id); setBookingDirection('in') }}>
                                     {m.nickname || m.name}
                                 </button>

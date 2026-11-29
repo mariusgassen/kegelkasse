@@ -2404,7 +2404,7 @@ describe('TreasuryPage — new design', () => {
     const GUEST = {regular_member_id: 9, name: 'Gunda', nickname: null, balance: -2, payments_total: 0, penalty_total: 2}
     const setTab = vi.fn()
 
-    async function open({design = 'new', tab = 'overview', admin = true} = {}) {
+    async function open({design = 'new', tab = 'overview', admin = true, data = (_api: any) => {}} = {}) {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue([tab, setTab] as any)
@@ -2419,6 +2419,7 @@ describe('TreasuryPage — new design', () => {
         vi.mocked(api.getPaymentRequests).mockResolvedValue((admin ? [REQUEST] : []) as any)
         vi.mocked(api.confirmPaymentRequest).mockResolvedValue({} as any)
         vi.mocked(api.remindDebtors).mockResolvedValue({} as any)
+        data(api)
         const view = await renderTreasuryPage()
         if (tab === 'overview') await waitFor(() => expect(screen.getByText('Gunda')).toBeInTheDocument())
         return view
@@ -2546,5 +2547,134 @@ describe('TreasuryPage — new design', () => {
         expect(screen.getByText('treasury.tab.audit')).toBeInTheDocument()
         expect(screen.queryByText('treasury.tab.more')).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'paymentRequest.confirm' })).not.toBeInTheDocument()
+    })
+
+    const HISTORY = {
+        payments: [{id: 10, amount: 3, note: 'Bar', created_at: '2026-02-05T10:00:00', updated_at: null, date: null}],
+        penalties: [{id: 1, amount: 4, icon: '🍺', penalty_type_name: 'Pudel', evening_id: 7, evening_date: '2026-01-05T20:00:00', is_absence: false, created_at: '2026-01-05T20:30:00'}],
+    }
+    const withHistory = (api: any) => {
+        api.getMemberPayments.mockResolvedValue(HISTORY.payments)
+        api.getMemberPenalties.mockResolvedValue(HISTORY.penalties)
+    }
+    const accountRow = (name: string) => screen.getByText(name, {selector: 'span.truncate'}).closest('button')!
+
+    it('sums up the accounts and says nothing when no payment waits', async () => {
+        await open({tab: 'accounts', admin: false})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        expect(screen.getByTestId('accounts-total-bar')).toBeInTheDocument()
+        expect(screen.getByText('treasury.accounts.totalOpen')).toBeInTheDocument()
+        expect(screen.queryByText('paymentRequest.none')).not.toBeInTheDocument()
+    })
+
+    it('unfolds an account with the treasurer actions above its history', async () => {
+        await open({tab: 'accounts', data: withHistory})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        expect(accountRow('Hansi')).toHaveAttribute('aria-expanded', 'true')
+        const settle = screen.getByRole('button', {name: 'treasury.payment.settle'})
+        // Newest month open, the older one folded
+        const months = await screen.findAllByTestId('statement-month-sep')
+        expect(months.map(m => m.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+        expect(settle.compareDocumentPosition(months[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.getByText('Bar')).toBeInTheDocument()
+        expect(screen.queryByTestId('statement-evening')).not.toBeInTheDocument()
+        fireEvent.click(months[1])
+        expect(screen.getByTestId('statement-evening')).toBeInTheDocument()
+        fireEvent.click(screen.getByLabelText('action.more: Bar'))
+        fireEvent.click(screen.getByText('action.edit'))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.booking.edit')
+    })
+
+    it('opens the payment sheet from an unfolded account', async () => {
+        await open({tab: 'accounts'})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        fireEvent.click(screen.getByRole('button', {name: 'treasury.payment.record'}))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('Hansi')
+    })
+
+    it('shows members the history only', async () => {
+        await open({tab: 'accounts', admin: false, data: withHistory})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        await screen.findByText('Bar')
+        expect(screen.queryByRole('button', {name: 'treasury.payment.record'})).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('action.more: Bar')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('action.more: Gunda')).not.toBeInTheDocument()
+    })
+
+    it('offers paying on my own account when I owe something', async () => {
+        await open({tab: 'accounts', admin: false,
+            data: api => api.getClub.mockResolvedValue({id: 1, name: 'TestClub', settings: {paypal_me: 'verein'}})})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        expect(await screen.findByRole('link', {name: 'profile.payNow'})).toHaveAttribute('href', 'https://paypal.me/verein/5.50EUR')
+    })
+
+    it('offers settling and transferring a guest on the accounts tab', async () => {
+        await open({tab: 'accounts'})
+        fireEvent.click(await screen.findByLabelText('action.more: Gunda'))
+        fireEvent.click(screen.getByText('treasury.transfer.button'))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.transfer')
+    })
+
+    it('narrows the accounts by name', async () => {
+        await open({tab: 'accounts'})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.change(screen.getByPlaceholderText('treasury.accounts.search'), {target: {value: 'zzz'}})
+        expect(screen.getByText('treasury.noData')).toBeInTheDocument()
+    })
+
+    const twoMonths = (api: any) => api.getAllPayments.mockResolvedValue([
+        ...PAYMENTS,
+        {id: 12, regular_member_id: 6, member_name: 'Franz', amount: 7, note: 'Altlast', created_at: '2025-11-05T08:00:00', updated_at: '2025-11-06T08:00:00'},
+    ])
+
+    it('lists the cash book by month with signed amounts', async () => {
+        await open({tab: 'bookings', data: twoMonths})
+        await screen.findByText('Getränke')
+        expect(screen.getByText('treasury.booking.club')).toBeInTheDocument()
+        // In the line, not only in the month's heading
+        const line = (title: string) => screen.getByText(title, {selector: 'span.truncate'}).closest('.border-b')!.textContent
+        expect(line('Getränke')).toMatch(/-20,00/)
+        expect(line('Admin')).toMatch(/\+15,00/)
+        const months = screen.getAllByTestId('booking-month-sep')
+        expect(months.map(m => m.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+        expect(screen.queryByText('Franz')).not.toBeInTheDocument()
+        fireEvent.click(months[1])
+        expect(screen.getByText('Franz')).toBeInTheDocument()
+        expect(screen.getByText(/Altlast.*treasury\.booking\.edited/)).toBeInTheDocument()
+    })
+
+    it('shows search hits from folded months', async () => {
+        await open({tab: 'bookings', data: twoMonths})
+        await screen.findByText('Getränke')
+        fireEvent.change(screen.getByPlaceholderText('treasury.bookings.search'), {target: {value: 'Altlast'}})
+        expect(screen.getByText('Franz')).toBeInTheDocument()
+        expect(screen.queryByText('Getränke')).not.toBeInTheDocument()
+    })
+
+    it('lets the treasurer add, edit and delete bookings', async () => {
+        await open({tab: 'bookings'})
+        await screen.findByText('Getränke')
+        fireEvent.click(screen.getByRole('button', {name: 'treasury.booking.add'}))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.booking.add')
+        expect(screen.getByRole('button', {name: /treasury\.booking\.club/})).toHaveClass('chip', 'active')
+        fireEvent.click(screen.getByText('close-sheet'))
+        fireEvent.click(screen.getByLabelText('action.more: Getränke'))
+        fireEvent.click(screen.getByText('action.edit'))
+        expect(screen.getByDisplayValue('20.00')).toBeInTheDocument()
+        fireEvent.click(screen.getByText('close-sheet'))
+        fireEvent.click(screen.getByLabelText('action.more: Getränke'))
+        fireEvent.click(screen.getByText('action.delete'))
+        expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.expense.deleteConfirm')
+    })
+
+    it('lets members only read the cash book', async () => {
+        await open({tab: 'bookings', admin: false})
+        await screen.findByText('Getränke')
+        expect(screen.queryByRole('button', {name: 'treasury.booking.add'})).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('action.more: Getränke')).not.toBeInTheDocument()
     })
 })
