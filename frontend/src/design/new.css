@@ -251,6 +251,30 @@ html[data-design="new"] {
         }
     }
 
+    /* ── Neuigkeiten: one post per block, nothing ruled off inside it ─────── */
+    .kce-feed {
+        gap: 0;
+
+        .kce-feed-title {
+            font-size: 16px;
+        }
+
+        .kce-feed-text {
+            font-size: 14px;
+        }
+
+        .kce-reactions,
+        .kce-trip-expenses {
+            border-top: 0;
+            padding-top: 0;
+        }
+
+        .kce-option,
+        .kce-retract {
+            min-height: 44px;
+        }
+    }
+
     /* ── Shell ─────────────────────────────────────────────────────────────── */
     /* Header buttons keep their size next to the island; the area that answers a tap grows to 44px */
     .app-header > header > div.h-14 button {

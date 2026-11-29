@@ -16,7 +16,7 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
-import {SkeletonCard} from '@/components/ui/Skeleton'
+import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
@@ -32,6 +32,8 @@ import {formatTripRange, isTripPast} from '@/lib/tripDates.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
+import {useUiDesign} from '@/lib/design'
 
 function fDateTime(isoStr: string) {
     return new Date(isoStr).toLocaleString('de-DE', {
@@ -162,7 +164,7 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
                          className="kce-card p-4">
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
-                                <p className="font-bold text-ink text-sm leading-snug">{a.title}</p>
+                                <p className="kce-feed-title font-bold text-ink text-sm leading-snug">{a.title}</p>
                                 {a.media_url && (
                                     <ZoomableImage
                                         src={a.media_url}
@@ -170,7 +172,7 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
                                     />
                                 )}
                                 {a.text && (
-                                    <Markdown text={a.text} className="text-muted text-xs mt-1"/>
+                                    <Markdown text={a.text} className="kce-feed-text text-muted text-xs mt-1"/>
                                 )}
                                 <p className="text-xs text-muted mt-2">
                                     {a.created_by_name && (
@@ -474,11 +476,11 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                         <span className="text-lg">🚌</span>
-                        <p className="font-bold text-ink text-sm leading-snug">{trip.destination}</p>
+                        <p className="kce-feed-title font-bold text-ink text-sm leading-snug">{trip.destination}</p>
                     </div>
                     <p className="text-xs text-accent-fg font-bold">{formatTripRange(trip.date, trip.end_date)}</p>
                     {trip.note && (
-                        <Markdown text={trip.note} className="text-muted text-xs mt-1"/>
+                        <Markdown text={trip.note} className="kce-feed-text text-muted text-xs mt-1"/>
                     )}
                     {trip.created_by_name && (
                         <p className="text-xs text-muted mt-1.5">von {trip.created_by_name}</p>
@@ -515,6 +517,7 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
 
 function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedProps) {
     const t = useT()
+    const isNewDesign = useUiDesign() === 'new'
     const qc = useQueryClient()
     const [delId, setDelId] = useState<number | null>(null)
     const [saving, setSaving] = useState(false)
@@ -653,7 +656,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                             <div className="flex items-start justify-between gap-2 mb-2">
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <p className="font-bold text-ink text-sm leading-snug">{poll.title}</p>
+                                        <p className="kce-feed-title font-bold text-ink text-sm leading-snug">{poll.title}</p>
                                         {poll.is_closed && (
                                             <span className="text-xs px-1.5 py-0.5 rounded font-bold bg-surface-2 text-muted border border-line/40">
                                                 {t('committee.poll.closed')}
@@ -664,7 +667,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                         </span>
                                     </div>
                                     {poll.text && (
-                                        <Markdown text={poll.text} className="text-muted text-xs mt-1"/>
+                                        <Markdown text={poll.text} className="kce-feed-text text-muted text-xs mt-1"/>
                                     )}
                                     {poll.created_by_name && (
                                         <p className="text-xs text-muted mt-1">
@@ -700,7 +703,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                             type="button"
                                             disabled={poll.is_closed || voted}
                                             onClick={() => toggleOption(poll, opt.id)}
-                                            className={`relative w-full text-left rounded-lg px-3 py-2 text-sm transition-all overflow-hidden border ${
+                                            className={`kce-option relative w-full text-left rounded-lg px-3 py-2 text-sm transition-all overflow-hidden border ${
                                                 isMyVote
                                                     ? 'border-accent bg-accent/10 text-ink'
                                                     : isSelected
@@ -735,7 +738,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                             </div>
 
                             {/* Vote / Retract actions */}
-                            {!poll.is_closed && (
+                            {!poll.is_closed && !(isNewDesign && !voted && selected.length === 0) && (
                                 <div className="mt-3 flex gap-2">
                                     {!voted ? (
                                         <Button
@@ -746,7 +749,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                         </Button>
                                     ) : (
                                         <button
-                                            className="text-xs text-muted hover:text-danger-fg underline"
+                                            className="kce-retract text-xs text-muted hover:text-danger-fg underline"
                                             disabled={voting === poll.id}
                                             onClick={() => handleRetract(poll.id)}>
                                             {t('committee.poll.retract')}
@@ -859,6 +862,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
 
 export function CommitteePage() {
     const t = useT()
+    const isNewDesign = useUiDesign() === 'new'
     const user = useAppStore(s => s.user)
     const regularMembers = useAppStore(s => s.regularMembers)
     // `tab` doubles as the post-type filter of the single feed ('all' = everything).
@@ -934,31 +938,42 @@ export function CommitteePage() {
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             {/* Header */}
-            <div className="flex-shrink-0 px-3 pt-3 pb-0">
+            <div className={`flex-shrink-0 ${isNewDesign ? 'px-4' : 'px-3'} pt-3 pb-0`}>
+                {/* New design: one line instead of a second strip below the section navigation */}
+                {isNewDesign && (
+                    <div className="mb-2 border-b border-line/70 pb-1">
+                        <AreaPicker label={t('committee.pick')} items={FILTERS} value={tab} onChange={setTab}/>
+                    </div>
+                )}
                 <div className="flex items-center gap-2 mb-2">
                     <input
                         className="kce-input flex-1 min-w-0"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder={t('committee.search')}
+                        aria-label={t('committee.search')}
                     />
                     <AddButton iconOnly label={t('committee.new')} onClick={() => setMenuOpen(true)}/>
                 </div>
-                <div className="flex gap-1.5 mb-3 overflow-x-auto" role="group" aria-label={t('committee.title')}>
-                    {FILTERS.map(f => (
-                        <button key={f.id} type="button" aria-pressed={tab === f.id}
-                                className={`chip flex-shrink-0 whitespace-nowrap ${tab === f.id ? 'active' : ''}`}
-                                onClick={() => setTab(f.id)}>
-                            {f.label}
-                        </button>
-                    ))}
-                </div>
+                {!isNewDesign && (
+                    <div className="flex gap-1.5 mb-3 overflow-x-auto" role="group" aria-label={t('committee.title')}>
+                        {FILTERS.map(f => (
+                            <button key={f.id} type="button" aria-pressed={tab === f.id}
+                                    className={`chip flex-shrink-0 whitespace-nowrap ${tab === f.id ? 'active' : ''}`}
+                                    onClick={() => setTab(f.id)}>
+                                {f.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
-            <div className="page-scroll px-3 pb-24">
-                {loading && <SkeletonCard className="mb-2"/>}
-                {!loading && empty && <Empty icon="📣" text={t('committee.none')}/>}
-                <div className="flex flex-col gap-3">
+            <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} pb-24`}>
+                {loading && (isNewDesign ? <SkeletonRows rows={4}/> : <SkeletonCard className="mb-2"/>)}
+                {!loading && empty && (isNewDesign
+                    ? <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>
+                    : <Empty icon="📣" text={t(sq ? 'search.noResults' : 'committee.none')}/>)}
+                <div className="kce-feed flex flex-col gap-3">
                     <AnnouncementsTab {...common} visible={shown('announcements')}
                         addOpen={adding === 'announcement'} setAddOpen={v => setAdding(v ? 'announcement' : null)}
                         deepLink={deepLink?.kind === 'announcement' ? deepLink : null}
@@ -983,7 +998,7 @@ export function CommitteePage() {
                                 <span className="text-xl flex-shrink-0" aria-hidden="true">📄</span>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-sm font-bold text-ink truncate">{doc.title}</span>
+                                        <span className="kce-feed-title text-sm font-bold text-ink truncate">{doc.title}</span>
                                         {dateStr && (
                                             <span className="text-xs text-muted flex-shrink-0">
                                                 {fDateTime(dateStr)}
@@ -991,7 +1006,7 @@ export function CommitteePage() {
                                         )}
                                     </div>
                                     {summary && (
-                                        <p className="text-xs text-muted mt-1 line-clamp-2">{summary}</p>
+                                        <p className="kce-feed-text text-xs text-muted mt-1 line-clamp-2">{summary}</p>
                                     )}
                                 </div>
                                 <ChevronRight size={16} className="text-muted flex-shrink-0" aria-hidden="true"/>

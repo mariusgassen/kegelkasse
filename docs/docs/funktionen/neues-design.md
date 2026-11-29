@@ -143,6 +143,16 @@ funktioniert trotzdem.
 - **Kassenbuch** zeigt den Kassenstand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
   als Zeilen nach Monaten. Bei einer Suche sind alle Monate mit Treffern offen
 
+## Verein: Neuigkeiten und Mitglieder
+
+- In den **Neuigkeiten** wählst du oben unter **Beiträge**, was du sehen willst; eine zweite
+  Reiterleiste gibt es nicht
+- Beiträge stehen mit größerer Schrift untereinander. **Abstimmen** erscheint, sobald du etwas
+  ausgewählt hast
+- Bei den **Mitgliedern** stehen neben der Suche für Admins **+** (neues Mitglied) und ein ⋮-Menü mit
+  **Rollen**, **Einladungen** und den inaktiven Konten
+- Die Listen heißen **App-Nutzer**, **Ohne App-Zugang** (bisher Spieler-Roster) und **Bekannte Gäste**
+
 ## Statistiken und Roadmap
 
 - In den **Statistiken** steht unter den Reitern eine Zeile mit dem gewählten Abend bzw. Jahr. Ein

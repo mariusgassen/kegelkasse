@@ -154,7 +154,7 @@ export function TripExpenses({trip, canWrite = false}: { trip: ClubTrip; canWrit
     })
     if (!hasExpenses && !canWrite) return null
     return (
-        <div className="mt-3 pt-3 border-t border-line">
+        <div className="kce-trip-expenses mt-3 pt-3 border-t border-line">
             {hasExpenses && (
                 <ExpandableCard bare open={open} onToggle={setOpen} headerClassName="text-sm"
                                 data-testid="trip-expenses"

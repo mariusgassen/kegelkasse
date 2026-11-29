@@ -9,7 +9,9 @@ import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
-import {ActionItem, type SheetAction} from '@/components/ui/ActionSheet.tsx'
+import {ActionItem, CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
+import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
+import {useUiDesign} from '@/lib/design'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {MemberRow} from '@/components/ui/MemberRow.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
@@ -40,6 +42,9 @@ export function MembersPage() {
     const t = useT()
     const isOnline = useOnline()
     const qc = useQueryClient()
+    const isNewDesign = useUiDesign() === 'new'
+    // The new design's rows touch: a hairline separates them
+    const rowGap = isNewDesign ? '' : 'mb-2'
     const {regularMembers, setRegularMembers, user, setUser} = useAppStore()
     const {evening, invalidate: invalidateEvening} = useActiveEvening()
     const admin = isAdmin(user)
@@ -64,7 +69,7 @@ export function MembersPage() {
     })
 
     // App-Nutzer — admins always fetch all so we know if inactive exist
-    const {data: appUsers = [], refetch: refetchUsers, isLoading: usersLoading} = useQuery({
+    const {data: appUsers = [], refetch: refetchUsers, isLoading: usersLoading, isError: usersFailed} = useQuery({
         queryKey: ['club-members', admin],
         queryFn: () => api.getMembers(admin),
         staleTime: 60000,
@@ -463,18 +468,46 @@ export function MembersPage() {
     })
     const inactiveUsers = appUsers.filter(u => !u.is_active)
 
+    // What the admin does to the club as a whole; the new design keeps it behind one menu
+    const clubActions: SheetAction[] = !admin ? [] : [
+        {icon: '🛡️', label: t('member.roles.menu'), onClick: () => setRolesMenuOpen(true)},
+        {icon: '📨', label: t('club.tab.invites'), disabled: !isOnline, onClick: openGeneralInvite},
+        ...(inactiveUsers.length > 0 ? [{
+            icon: '💤',
+            label: showInactive ? t('member.hideInactive') : `+ ${inactiveUsers.length} ${t('member.showInactive')}`,
+            onClick: () => setShowInactive(v => !v),
+        }] : []),
+    ]
+    // Who has no app access is only known once the accounts are there
+    const accountsMissing = usersFailed && appUsers.length === 0
+    // A search without hits must not claim the club has nobody
+    const nothing = (key: Parameters<typeof t>[0], icon: string) => {
+        const text = t(q ? 'search.noResults' : key)
+        return isNewDesign ? <p className="py-3 text-sm text-muted">{text}</p> : <Empty icon={icon} text={text}/>
+    }
+
     return (
-        <div className="page-scroll px-3 py-3 pb-24">
+        <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} py-3 pb-24`}>
 
             {/* ── Suche ── */}
-            <SearchInput
-                className="mb-4"
-                value={search}
-                onChange={setSearch}
-                placeholder={t('member.search')}
-            />
+            {isNewDesign ? (
+                <div className="flex items-center gap-2">
+                    <SearchInput className="min-w-0 flex-1" value={search} onChange={setSearch}
+                                 placeholder={t('member.search')}/>
+                    {admin && <AddButton iconOnly label={t('member.add')} onClick={openNew}/>}
+                    <CardActionMenu title={t('member.manage')} label={t('member.manage')} actions={clubActions}/>
+                </div>
+            ) : (
+                <SearchInput
+                    className="mb-4"
+                    value={search}
+                    onChange={setSearch}
+                    placeholder={t('member.search')}
+                />
+            )}
 
             {/* ── App-Nutzer ── */}
+            {isNewDesign ? <LedgerHeading title={t('member.appUsers')} aside={activeUsers.length || undefined}/> : (
             <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="sec-heading mb-0">{t('member.appUsers')}</div>
                 <div className="flex flex-wrap justify-end gap-1">
@@ -498,11 +531,12 @@ export function MembersPage() {
                     )}
                 </div>
             </div>
+            )}
 
             {usersLoading && activeUsers.length === 0
                 ? <SkeletonRows rows={3}/>
                 : activeUsers.length === 0
-                ? <Empty icon="📱" text={t('member.noAppUsers')}/>
+                ? nothing('member.noAppUsers', '📱')
                 : activeUsers.map(u => {
                     const linked = regularMembers.find(m => m.id === u.regular_member_id)
                     const displayName = linked?.nickname || u.name
@@ -536,7 +570,7 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={u.id}
-                            className="mb-2"
+                            className={rowGap}
                             name={displayName}
                             avatar={u.avatar}
                             isMe={u.id === user?.id}
@@ -564,7 +598,21 @@ export function MembersPage() {
             }
 
             {/* Inactive users */}
-            {showInactive && inactiveUsers.length > 0 && (
+            {showInactive && inactiveUsers.length > 0 && isNewDesign && (
+                <>
+                    <LedgerHeading title={t('member.inactive')} aside={inactiveUsers.length}/>
+                    {inactiveUsers.map(u => (
+                        <LedgerRow key={u.id} lead={<Avatar name={u.name} variant="muted"/>}
+                                   title={<span className="truncate text-muted line-through">{u.name}</span>}
+                                   trailing={admin && (
+                                       <Button variant="secondary" size="sm" onClick={() => handleReactivate(u.id)}>
+                                           {t('member.reactivate')}
+                                       </Button>
+                                   )}/>
+                    ))}
+                </>
+            )}
+            {showInactive && inactiveUsers.length > 0 && !isNewDesign && (
                 <>
                     <Caption className="mt-3 mb-2">{t('member.inactive')}
                     </Caption>
@@ -586,14 +634,22 @@ export function MembersPage() {
             )}
 
             {/* ── Spieler-Roster ── */}
-            <div className="flex items-center justify-between mt-4 mb-3">
-                <div className="sec-heading mb-0">{t('member.roster')}</div>
-                {admin && (
-                    <AddButton label={t('member.add')} onClick={openNew}/>
-                )}
-            </div>
-            {unlinkedRoster.length === 0
-                ? <Empty icon="👥" text={t('member.none')}/>
+            {isNewDesign ? (
+                // Without the accounts the list holds the whole roster, and must not be called otherwise
+                <LedgerHeading title={t(accountsMissing ? 'member.roster' : 'member.withoutApp')}
+                               aside={usersLoading ? undefined : unlinkedRoster.length || undefined}/>
+            ) : (
+                <div className="flex items-center justify-between mt-4 mb-3">
+                    <div className="sec-heading mb-0">{t('member.roster')}</div>
+                    {admin && (
+                        <AddButton label={t('member.add')} onClick={openNew}/>
+                    )}
+                </div>
+            )}
+            {isNewDesign && usersLoading
+                ? <SkeletonRows rows={5}/>
+                : unlinkedRoster.length === 0
+                ? nothing(isNewDesign && !accountsMissing ? 'member.allWithApp' : 'member.none', '👥')
                 : unlinkedRoster.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name
@@ -626,7 +682,7 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={m.id}
-                            className="mb-2"
+                            className={rowGap}
                             name={displayName}
                             avatar={m.avatar}
                             avatarVariant={deactivated ? 'muted' : undefined}
@@ -649,7 +705,8 @@ export function MembersPage() {
 
             {/* ── Gäste ── */}
             {savedGuests.length > 0 && (<>
-                <div className="sec-heading mt-4">{t('player.knownGuests')}</div>
+                {isNewDesign ? <LedgerHeading title={t('player.knownGuests')} aside={savedGuests.length}/>
+                    : <div className="sec-heading mt-4">{t('player.knownGuests')}</div>}
                 {savedGuests.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name
@@ -671,11 +728,12 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={m.id}
-                            className="mb-2"
+                            className={rowGap}
                             name={displayName}
                             avatar={m.avatar}
                             avatarVariant="muted"
-                            meta={<>{m.nickname ? m.name + ' · ' : ''}<span>{t('member.guestLabel')}</span> · <span>{formatEveningCount(m.evening_count)}</span></>}
+                            // In the new design the heading already says that these are guests
+                            meta={<>{m.nickname ? m.name + ' · ' : ''}{!isNewDesign && <><span>{t('member.guestLabel')}</span> · </>}<span>{formatEveningCount(m.evening_count)}</span></>}
                             trailing={inEvening
                                 ? <span className="text-accent-fg text-sm flex-shrink-0" aria-hidden="true">✓</span>
                                 : undefined}
