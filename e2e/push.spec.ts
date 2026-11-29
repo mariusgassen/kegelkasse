@@ -88,21 +88,24 @@ async function stubPushApis(page: Page, { subscribed = false } = {}): Promise<vo
     }, { subscribed })
 }
 
-/** Open the profile sheet by clicking the avatar / profile button. */
-async function openProfileSheet(page: Page): Promise<void> {
-    // The profile button is typically in the header/nav area
+/** Open notification settings: /profile -> AreaPicker -> Notifications (new default), with classic ProfileSheet fallback. */
+async function openNotificationSettings(page: Page): Promise<void> {
+    // The profile button is in the header/nav area
     await page.getByRole('button', { name: /profil|avatar|account/i }).first().click()
-    // Wait for the sheet to be visible
+    await page.waitForURL('**/profile*', { timeout: 5000 }).catch(() => {})
+    if (page.url().includes('/profile')) {
+        await page.locator('.page-scroll button[aria-haspopup="dialog"]').first().click()
+        await page.getByRole('dialog').getByRole('button', { name: /benachrichtigungen|notifications/i }).click()
+        return
+    }
+    // Legacy classic ProfileSheet fallback
     await page.waitForSelector('[data-testid="profile-sheet"], .sheet, [role="dialog"]', { timeout: 5000 })
-        .catch(() => {
-            // Fallback: look for the push notification section heading
-        })
-    // The profile sheet is split into "Meine Saison" / "Einstellungen" tabs — the push
-    // subscription controls live under Einstellungen (Settings), not the default season tab.
-    const settingsTab = page.getByRole('button', { name: /einstellungen|settings/i })
-    await settingsTab.first().click({ timeout: 5000 }).catch(() => {
-        // Older single-view profile sheet without tabs — nothing to switch to.
-    })
+        .catch(() => {})
+    await page.getByRole('button', { name: /einstellungen|settings/i }).first().click({ timeout: 5000 }).catch(() => {})
+}
+
+function getPushSwitch(page: Page) {
+    return page.getByRole('switch', { name: /push auf diesem gerät|push on this device/i })
 }
 
 // ---------------------------------------------------------------------------
@@ -130,18 +133,13 @@ test.describe('Push notification status', () => {
         )
 
         await page.goto('/')
-        await openProfileSheet(page)
+        await openNotificationSettings(page)
 
-        // The push section should not show a subscribe button when VAPID is not configured
-        // (the component hides the UI when configured=false and subscribed=false)
-        await expect(
-            page.getByText(/Benachrichtigungen/i).first()
-        ).toBeVisible({ timeout: 10_000 }).catch(() => {
-            // Push section may be hidden entirely — that's also correct behaviour
-        })
+        // The push switch should not be shown when VAPID is not configured and user is not subscribed
+        await expect(getPushSwitch(page)).not.toBeVisible({ timeout: 5000 })
     })
 
-    test('shows subscribe button when VAPID is configured but not subscribed', async ({ page }) => {
+    test('shows subscribe switch when VAPID is configured but not subscribed', async ({ page }) => {
         await loginViaStorage(page, jwt)
         await stubPushApis(page, { subscribed: false })
 
@@ -156,10 +154,11 @@ test.describe('Push notification status', () => {
         )
 
         await page.goto('/')
-        await openProfileSheet(page)
+        await openNotificationSettings(page)
 
-        const subscribeBtn = page.getByRole('button', { name: /aktivier|enable|abonnieren/i })
-        await expect(subscribeBtn).toBeVisible({ timeout: 10_000 })
+        const pushSwitch = getPushSwitch(page)
+        await expect(pushSwitch).toBeVisible({ timeout: 10_000 })
+        await expect(pushSwitch).toHaveAttribute('aria-checked', 'false')
     })
 })
 
@@ -182,10 +181,11 @@ test.describe('Subscribe flow', () => {
         })
 
         await page.goto('/')
-        await openProfileSheet(page)
+        await openNotificationSettings(page)
 
-        const subscribeBtn = page.getByRole('button', { name: /aktivier|enable|abonnieren/i })
-        await subscribeBtn.click()
+        const pushSwitch = getPushSwitch(page)
+        await expect(pushSwitch).toHaveAttribute('aria-checked', 'false', { timeout: 10_000 })
+        await pushSwitch.click()
 
         // Wait for the API call to happen
         await page.waitForResponse('**/push/subscribe', { timeout: 10_000 })
@@ -213,13 +213,14 @@ test.describe('Unsubscribe flow', () => {
         })
 
         await page.goto('/')
-        await openProfileSheet(page)
+        await openNotificationSettings(page)
 
-        const unsubscribeBtn = page.getByRole('button', { name: /deaktivier|disable|abbestellen/i })
-        await expect(unsubscribeBtn).toBeVisible({ timeout: 10_000 })
+        const pushSwitch = getPushSwitch(page)
+        await expect(pushSwitch).toBeVisible({ timeout: 10_000 })
+        await expect(pushSwitch).toHaveAttribute('aria-checked', 'true')
 
         const responsePromise = page.waitForResponse('**/push/unsubscribe**', { timeout: 10_000 })
-        await unsubscribeBtn.click()
+        await pushSwitch.click()
         await responsePromise
         expect(unsubscribeCalled).toBe(true)
     })
@@ -254,7 +255,7 @@ test.describe('Test push flow', () => {
         })
 
         await page.goto('/')
-        await openProfileSheet(page)
+        await openNotificationSettings(page)
 
         // Wait for the push preferences section to render (Test button is inside it)
         const testBtn = page.getByRole('button', { name: /^Test$/i })

@@ -5,6 +5,8 @@ import App from './App'
 import {ScoreboardPage} from './pages/ScoreboardPage'
 import {scoreboardToken} from './lib/scoreboard'
 import {restoreAppIcon} from './lib/appIcon'
+import {applyUiDesign, getUiDesign} from './lib/design'
+import {useAppStore} from './store/app'
 import './index.css'
 import './design/new.css'
 
@@ -18,7 +20,10 @@ const tvToken = scoreboardToken(window.location.pathname)
 
 // Club-branded install icon (#102): point the head links at the last known club icon right away,
 // so installing from the login screen or a cold start already picks it up.
-if (!tvToken) restoreAppIcon()
+if (!tvToken) {
+    restoreAppIcon()
+    applyUiDesign(getUiDesign(useAppStore.getState().user))
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

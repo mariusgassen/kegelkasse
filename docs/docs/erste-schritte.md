@@ -85,10 +85,10 @@ Lesbarkeit nötig ist, behält dabei aber ihren Farbton. Dasselbe gilt für Team
 und Abzeichen-Stufen — jede Schrift- und Linienfarbe wird gegen ihren Hintergrund geprüft, sodass keine
 Kombination aus Vereinsfarbe und Hell/Dunkel-Modus unleserlich werden kann.
 
-## Design: Klassisch oder Neu
+## Design: Neu (Standard) oder Klassisch
 
-Ebenfalls unter **Profil → Einstellungen** wählst du bei **Design**, ob die App für dich im
-gewohnten Aussehen oder im [neuen Design](./funktionen/neues-design) erscheint.
+Unter **Profil → Konto und Darstellung** wählst du bei **Design**, ob du das [neue Standard-Design](./funktionen/neues-design)
+nutzt oder bei Bedarf auf die klassische Legacy-Ansicht (**Klassisch**) wechselst.
 
 ## Schriftgrößen
 

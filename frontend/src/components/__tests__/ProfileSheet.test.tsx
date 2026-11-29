@@ -1128,10 +1128,22 @@ describe('ProfileSheet — design choice', () => {
         await act(async () => { fireEvent.click(screen.getByText(label)) })
     }
 
-    it('starts on classic for a member who never chose', async () => {
+    it('shows classic as active when user explicitly chose classic', async () => {
         await renderProfileSheet({ tab: 'settings' })
         expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('defaults to new for a member who never chose', async () => {
+        const { useAppStore } = await import('@/store/app.ts')
+        const unchosen = { ...MEMBER_USER, ui_design: undefined }
+        vi.mocked(useAppStore).mockImplementation(((sel?: (s: unknown) => unknown) => {
+            const state = { user: unchosen, setUser, regularMembers: [] }
+            return sel ? sel(state) : state
+        }) as any)
+        await renderProfileSheet({ tab: 'settings' })
+        expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('switches at once, saves the choice and takes over what the server says', async () => {

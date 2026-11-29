@@ -11,10 +11,11 @@ beim Laden schon ihre Umrisse, eine angetippte Zeile wächst zu ihrem Detailfens
 gibt bei bestätigten Aktionen ein kurzes Vibrationssignal. Diese Seite erklärt, was du wo siehst —
 und wie du es abschalten kannst, wenn dir das zu viel ist.
 
-## Design: Klassisch oder Neu
+## Design: Neu (Standard) oder Klassisch
 
-Unter **Profil → Einstellungen → Design** wählst du zwischen dem gewohnten und dem
-[neuen Design](./neues-design). Die Wahl gilt nur für dich, auf all deinen Geräten.
+Unter **Profil → Konto und Darstellung → Design** nutzt du standardmäßig das
+[neue Design](./neues-design) und kannst bei Bedarf zur klassischen Ansicht (**Klassisch**)
+wechseln. Die Wahl gilt nur für dich, auf all deinen Geräten.
 
 ## Ladezustände: Umrisse statt „Lade…"
 
