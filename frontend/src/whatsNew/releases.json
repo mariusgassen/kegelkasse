@@ -1,6 +1,184 @@
 {
   "releases": [
     {
+      "version": "1.84.0",
+      "date": "2026-11-29",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "a565732",
+              "pr": 706,
+              "sha": "a565732",
+              "text": {
+                "en": "Betreiber-Einstellungen bekommen einen eigenen Bereich",
+                "de": "Betreiber-Einstellungen bekommen einen eigenen Bereich"
+              }
+            },
+            {
+              "key": "3801a25",
+              "pr": 702,
+              "sha": "3801a25",
+              "text": {
+                "en": "einheitliche Neu-Knöpfe, ruhigere Seiten und Zu-/Absagen auf den Termin-Karten",
+                "de": "Einheitliche Neu-Knöpfe, ruhigere Seiten und Zu-/Absagen auf den Termin-Karten"
+              }
+            },
+            {
+              "key": "086e935",
+              "pr": 714,
+              "sha": "086e935",
+              "text": {
+                "en": "Neues Design als Standardansicht, Klassisch als optionale Legacy-Ansicht",
+                "de": "Neues Design als Standardansicht, Klassisch weiterhin als optionale ältere Ansicht"
+              }
+            },
+            {
+              "key": "bb166f4",
+              "pr": 705,
+              "sha": "bb166f4",
+              "text": {
+                "en": "neues Design räumt Neuigkeiten und Mitglieder auf",
+                "de": "Neues Design räumt Neuigkeiten und Mitglieder auf"
+              }
+            },
+            {
+              "key": "38d12d3",
+              "pr": 704,
+              "sha": "38d12d3",
+              "text": {
+                "en": "neues Design zeigt Konten und Kassenbuch als übersichtliche Listen",
+                "de": "Neues Design zeigt Konten und Kassenbuch als übersichtliche Listen"
+              }
+            },
+            {
+              "key": "600a8b1",
+              "pr": 698,
+              "sha": "600a8b1",
+              "text": {
+                "en": "neues Design zeigt Start, Kasse und Protokoll als übersichtliche Listen",
+                "de": "Neues Design zeigt Start, Kasse und Protokoll als übersichtliche Listen"
+              }
+            },
+            {
+              "key": "3c3d15e",
+              "pr": 695,
+              "sha": "3c3d15e",
+              "text": {
+                "en": "neues Design zur Wahl, mit schnellerer Strafen-Erfassung am Kegelabend",
+                "de": "Neues Design zur Wahl, mit schnellerer Erfassung der Strafen am Kegelabend"
+              }
+            },
+            {
+              "key": "d64b91f",
+              "pr": 710,
+              "sha": "d64b91f",
+              "text": {
+                "en": "Profil als eigene Seite mit Bereichen im neuen Design",
+                "de": "Profil als eigene Seite mit Bereichen im neuen Design"
+              }
+            },
+            {
+              "key": "ba3a7d9",
+              "pr": 711,
+              "sha": "ba3a7d9",
+              "text": {
+                "en": "Schnellerfassung mit einstellbarem Timer und Abbrechen, nur eine König-Krönung",
+                "de": "Schnellerfassung mit einstellbarem Timer und Abbrechen, nur eine König-Krönung"
+              }
+            },
+            {
+              "key": "757dd66",
+              "pr": 709,
+              "sha": "757dd66",
+              "text": {
+                "en": "Schnellerfassung mit ruhiger Rückmeldung und Platz am Handy",
+                "de": "Schnellerfassung mit ruhiger Rückmeldung und mehr Platz am Handy"
+              }
+            },
+            {
+              "key": "fea656b",
+              "pr": 703,
+              "sha": "fea656b",
+              "text": {
+                "en": "Termine als übersichtliche Liste und Gesamtzahl mit Gästen auf der Startseite",
+                "de": "Termine als übersichtliche Liste und Gesamtzahl mit Gästen auf der Startseite"
+              }
+            },
+            {
+              "key": "1610091",
+              "pr": 712,
+              "sha": "1610091",
+              "text": {
+                "en": "Zeugwart, Dokumente, Saisonabschluss und Sticker im neuen Design",
+                "de": "Zeugwart, Dokumente, Saisonabschluss und Sticker im neuen Design"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "dca65d7",
+              "pr": 708,
+              "sha": "dca65d7",
+              "text": {
+                "en": "die Betreiber-Rolle heißt überall „Betreiber“",
+                "de": "Die Betreiber-Rolle heißt überall „Betreiber“"
+              }
+            },
+            {
+              "key": "98718a7",
+              "pr": 707,
+              "sha": "98718a7",
+              "text": {
+                "en": "Dokumente in den Neuigkeiten und einzeilige Filter",
+                "de": "Dokumente in den Neuigkeiten und einzeilige Filter"
+              }
+            },
+            {
+              "key": "3092e46",
+              "pr": 713,
+              "sha": "3092e46",
+              "text": {
+                "en": "einheitliche Aktionssymbole, flache Rollenliste und verbliebene Restpunkte",
+                "de": "Einheitliche Aktionssymbole, flache Rollenliste und weitere Kleinigkeiten"
+              }
+            },
+            {
+              "key": "2c24ff7",
+              "pr": 701,
+              "sha": "2c24ff7",
+              "text": {
+                "en": "Offline-Buchungen zählen genau einmal und bleiben bei schlechtem Empfang erhalten",
+                "de": "Offline-Buchungen zählen genau einmal und bleiben bei schlechtem Empfang erhalten"
+              }
+            },
+            {
+              "key": "3a3d7e9",
+              "pr": 699,
+              "sha": "3a3d7e9",
+              "text": {
+                "en": "Reiterleisten im neuen Design scrollen nur noch seitlich, Verwaltung ohne dritte Leiste",
+                "de": "Reiterleisten im neuen Design scrollen nur noch seitlich, Verwaltung ohne dritte Leiste"
+              }
+            },
+            {
+              "key": "76b05f6",
+              "pr": 700,
+              "sha": "76b05f6",
+              "text": {
+                "en": "Verwaltung für Kassenwarte sichtbar, keine verschluckten Tipps beim Erfassen",
+                "de": "Verwaltung für Kassenwarte sichtbar, keine verschluckten Tipps mehr beim Erfassen"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.83.1",
       "date": "2026-11-28",
       "sections": [

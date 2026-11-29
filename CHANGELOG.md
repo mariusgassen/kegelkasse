@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.84.0](https://github.com/mariusgassen/kegelkasse/compare/v1.83.1...v1.84.0) (2026-11-29)
+
+
+### Features
+
+* Betreiber-Einstellungen bekommen einen eigenen Bereich ([#706](https://github.com/mariusgassen/kegelkasse/issues/706)) ([a565732](https://github.com/mariusgassen/kegelkasse/commit/a565732e6db916b72b113627b8a56fc3880b7b57))
+* einheitliche Neu-Knöpfe, ruhigere Seiten und Zu-/Absagen auf den Termin-Karten ([#702](https://github.com/mariusgassen/kegelkasse/issues/702)) ([3801a25](https://github.com/mariusgassen/kegelkasse/commit/3801a256a2b40bec3bd0966da4ee88737308cdd4))
+* Neues Design als Standardansicht, Klassisch als optionale Legacy-Ansicht ([#714](https://github.com/mariusgassen/kegelkasse/issues/714)) ([086e935](https://github.com/mariusgassen/kegelkasse/commit/086e93541593434126a18d4c63cf17ebe0f8cb8a))
+* neues Design räumt Neuigkeiten und Mitglieder auf ([#705](https://github.com/mariusgassen/kegelkasse/issues/705)) ([bb166f4](https://github.com/mariusgassen/kegelkasse/commit/bb166f4762f10ffc93c297bbdc47c717876c27bc))
+* neues Design zeigt Konten und Kassenbuch als übersichtliche Listen ([#704](https://github.com/mariusgassen/kegelkasse/issues/704)) ([38d12d3](https://github.com/mariusgassen/kegelkasse/commit/38d12d31b4e106b2b17259ae462276be4fc499a1))
+* neues Design zeigt Start, Kasse und Protokoll als übersichtliche Listen ([#698](https://github.com/mariusgassen/kegelkasse/issues/698)) ([600a8b1](https://github.com/mariusgassen/kegelkasse/commit/600a8b1b964fd351006f9091bcb5bb31985a9d2f))
+* neues Design zur Wahl, mit schnellerer Strafen-Erfassung am Kegelabend ([#695](https://github.com/mariusgassen/kegelkasse/issues/695)) ([3c3d15e](https://github.com/mariusgassen/kegelkasse/commit/3c3d15ecee621a88049f9e0af7d9ff9d44698d3e))
+* Profil als eigene Seite mit Bereichen im neuen Design ([#710](https://github.com/mariusgassen/kegelkasse/issues/710)) ([d64b91f](https://github.com/mariusgassen/kegelkasse/commit/d64b91f9d7c9ea16f992f4f1e07d13eb9d1f1f05))
+* Schnellerfassung mit einstellbarem Timer und Abbrechen, nur eine König-Krönung ([#711](https://github.com/mariusgassen/kegelkasse/issues/711)) ([ba3a7d9](https://github.com/mariusgassen/kegelkasse/commit/ba3a7d959ad55fbf80d2f37443e0e23f4e2dea13))
+* Schnellerfassung mit ruhiger Rückmeldung und Platz am Handy ([#709](https://github.com/mariusgassen/kegelkasse/issues/709)) ([757dd66](https://github.com/mariusgassen/kegelkasse/commit/757dd661f0e50bbc56aba462c651c4d09c37b437))
+* Termine als übersichtliche Liste und Gesamtzahl mit Gästen auf der Startseite ([#703](https://github.com/mariusgassen/kegelkasse/issues/703)) ([fea656b](https://github.com/mariusgassen/kegelkasse/commit/fea656ba5c2972fc36e843520bd18bed23df118b))
+* Zeugwart, Dokumente, Saisonabschluss und Sticker im neuen Design ([#712](https://github.com/mariusgassen/kegelkasse/issues/712)) ([1610091](https://github.com/mariusgassen/kegelkasse/commit/16100917cb6ed382550f2dc8c823236348f90e81))
+
+
+### Bug Fixes
+
+* die Betreiber-Rolle heißt überall „Betreiber“ ([#708](https://github.com/mariusgassen/kegelkasse/issues/708)) ([dca65d7](https://github.com/mariusgassen/kegelkasse/commit/dca65d7341b568ce38c251fa13d66fb7a5236362))
+* Dokumente in den Neuigkeiten und einzeilige Filter ([#707](https://github.com/mariusgassen/kegelkasse/issues/707)) ([98718a7](https://github.com/mariusgassen/kegelkasse/commit/98718a7fe91e1a3439ad40977ad53cdfdb576a64))
+* einheitliche Aktionssymbole, flache Rollenliste und verbliebene Restpunkte ([#713](https://github.com/mariusgassen/kegelkasse/issues/713)) ([3092e46](https://github.com/mariusgassen/kegelkasse/commit/3092e4675605508d5fd0189de93009f19fa999d2))
+* Offline-Buchungen zählen genau einmal und bleiben bei schlechtem Empfang erhalten ([#701](https://github.com/mariusgassen/kegelkasse/issues/701)) ([2c24ff7](https://github.com/mariusgassen/kegelkasse/commit/2c24ff734ff649e506499cd6d5a8bdbbcef2833b))
+* Reiterleisten im neuen Design scrollen nur noch seitlich, Verwaltung ohne dritte Leiste ([#699](https://github.com/mariusgassen/kegelkasse/issues/699)) ([3a3d7e9](https://github.com/mariusgassen/kegelkasse/commit/3a3d7e9ced84d574cb8583b735f7442d81d6e773))
+* Verwaltung für Kassenwarte sichtbar, keine verschluckten Tipps beim Erfassen ([#700](https://github.com/mariusgassen/kegelkasse/issues/700)) ([76b05f6](https://github.com/mariusgassen/kegelkasse/commit/76b05f6fa096b522dce401f71409b1a3562d738f))
+
 ## [1.83.1](https://github.com/mariusgassen/kegelkasse/compare/v1.83.0...v1.83.1) (2026-11-28)
 
 
