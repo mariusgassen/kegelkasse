@@ -130,7 +130,6 @@ describe('RoadmapPage', () => {
     it('renders the header and lists roadmap items', async () => {
         renderPage()
         expect(screen.getByText('roadmap.title')).toBeInTheDocument()
-        expect(screen.getByText('roadmap.subtitle')).toBeInTheDocument()
 
         await waitFor(() => {
             expect(screen.getByText('Desktop-Master-Detail')).toBeInTheDocument()

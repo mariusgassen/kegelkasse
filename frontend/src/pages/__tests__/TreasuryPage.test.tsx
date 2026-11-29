@@ -2517,6 +2517,22 @@ describe('TreasuryPage — new design', () => {
         expect(setTab).toHaveBeenCalledWith('audit')
     })
 
+    it('shows placeholders, not an empty till, while the figures load', async () => {
+        vi.clearAllMocks()
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['overview', setTab] as any)
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: { ...ADMIN_USER, ui_design: 'new' }, regularMembers: REGULAR_MEMBERS,
+        }))
+        await setupWithData()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getExpenses).mockReturnValue(new Promise(() => {}) as any)
+        await renderTreasuryPage()
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        expect(screen.queryByTestId('cash-flow-bar')).not.toBeInTheDocument()
+    })
+
     it('keeps tabs, header and request placement in the classic design', async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')

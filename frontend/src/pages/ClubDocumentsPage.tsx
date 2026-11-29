@@ -30,6 +30,7 @@ import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {aiErrorKey} from '@/lib/aiErrors.ts'
 import {toDateInput, todayDateInput} from '@/lib/datetime.ts'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 import type {
     ClubDocument, ClubDocumentResponse, ClubDocumentType, DocumentReviewRequest,
 } from '@/types.ts'
@@ -709,14 +710,11 @@ export function ClubDocumentsPage() {
         <div className="page-scroll p-4 space-y-3">
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h1 className="sec-heading">📄 {t('document.title')}</h1>
-                    <p className="text-xs text-muted">{t('document.subtitle')}</p>
+                    <h1 className="sec-heading kce-tab-title">📄 {t('document.title')}</h1>
                 </div>
                 {(data?.can_upload ?? Boolean(user)) && (
-                    <Button variant="primary" className="flex-shrink-0" data-testid="document-add-button"
-                            onClick={() => setUploadGroup(null)}>
-                        + {t('document.upload')}
-                    </Button>
+                    <AddButton label={t('document.upload')} data-testid="document-add-button"
+                               onClick={() => setUploadGroup(null)}/>
                 )}
             </div>
 

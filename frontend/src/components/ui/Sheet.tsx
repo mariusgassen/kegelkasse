@@ -157,23 +157,26 @@ export function Sheet({open, onClose, title, icon, header, children, onSubmit, o
                     viewTransitionName: morph ? MORPH_NAME : undefined,
                 }}
             >
-                {/* Drag handle */}
-                <div
-                    ref={handleRef}
-                    className="sheet-handle"
-                />
-                {/* Title row with close button */}
-                <div className="flex items-center justify-between gap-2 mb-4">
-                    {header ?? <div className="sheet-title mb-0">{icon && <><span aria-hidden="true">{icon}</span>{' '}</>}<span>{title}</span></div>}
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label={t('action.close')}
-                        className="w-11 h-11 rounded-full flex items-center justify-center bg-surface-2 text-muted active:opacity-60 flex-shrink-0"
-                        style={{fontSize: 16, lineHeight: 1}}
-                    >
-                        ✕
-                    </button>
+                {/* Handle and title row stay put together: a long sheet never scrolls its way to close out of reach */}
+                <div className="sheet-head">
+                    {/* Drag handle */}
+                    <div
+                        ref={handleRef}
+                        className="sheet-handle"
+                    />
+                    {/* Title row with close button */}
+                    <div className="flex items-center justify-between gap-2">
+                        {header ?? <div className="sheet-title mb-0">{icon && <><span aria-hidden="true">{icon}</span>{' '}</>}<span>{title}</span></div>}
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label={t('action.close')}
+                            className="w-11 h-11 rounded-full flex items-center justify-center bg-surface-2 text-muted active:opacity-60 flex-shrink-0"
+                            style={{fontSize: 16, lineHeight: 1}}
+                        >
+                            ✕
+                        </button>
+                    </div>
                 </div>
                 {inner}
             </div>

@@ -986,7 +986,7 @@ export function TreasuryPage() {
                         setShowMyAccount(!showMyAccount)
                     }}
                     debtors={debtors} credits={credits} settled={exactlySettled} guests={guestDebtors}
-                    loading={balancesLoading && balances.length === 0}
+                    loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     avatarOf={id => regularMembers.find(m => m.id === id)?.avatar}
                     onExport={() => setShowExportSheet(true)} onAnalysis={() => setTab('analysis')}
                     onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}

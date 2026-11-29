@@ -625,6 +625,9 @@
 
     .sheet-panel {
         @apply w-full max-w-2xl bg-surface border border-line rounded-t-3xl px-4 pb-8 pt-0 overflow-y-auto animate-slide-up;
+        /* Height of .sheet-head (handle, its gap, close button, padding), for whatever sticks below it */
+        --sheet-head-h: calc(28px + 3.75rem);
+        scroll-padding-top: var(--sheet-head-h);
         max-height: 100%;
         overflow-x: hidden;
         overscroll-behavior: contain;
@@ -632,22 +635,44 @@
     }
 
     /* Large invisible touch target; visual bar rendered via ::before */
+    /* Handle and title row of a sheet: stay reachable when a tall sheet scrolls (long forms,
+       keyboard focus). Reaches over the panel's side padding so nothing shows past it. */
+    .sheet-head {
+        @apply -mx-4 mb-1 px-4 pb-3;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--surface);
+        border-radius: 1.5rem 1.5rem 0 0;
+    }
+
     .sheet-handle {
         @apply w-full flex items-center justify-center cursor-grab active:cursor-grabbing mb-1;
         height: 28px;
         touch-action: none;
-        /* Stays reachable when a tall sheet scrolls (long forms, keyboard focus). */
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        background: var(--surface);
-        border-radius: 1.5rem 1.5rem 0 0;
     }
 
     .sheet-handle::before {
         content: '';
         @apply w-10 h-1.5 bg-line rounded-full;
         display: block;
+    }
+
+    /* "Create something new": one size everywhere */
+    .kce-add {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: .375rem;
+        min-height: 44px;
+        padding: .5rem 1rem;
+        font-size: .875rem;
+    }
+
+    .kce-add-icon {
+        width: 44px;
+        padding: 0;
     }
 
     .sheet-title {

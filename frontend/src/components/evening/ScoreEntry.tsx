@@ -73,7 +73,7 @@ export function ScoreEntry({rows, values, onChange}: ScoreEntryProps) {
                     )
                 })}
             </ul>
-            <div role="group" aria-label={t('game.scores')} className="sticky top-1 grid grid-cols-3 gap-1.5">
+            <div role="group" aria-label={t('game.scores')} className="sticky top-[calc(var(--sheet-head-h,0px)+0.25rem)] grid grid-cols-3 gap-1.5">
                 {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map(k => (
                     <button key={k} type="button" className={keyClass} onClick={() => type(k)}>{k}</button>
                 ))}

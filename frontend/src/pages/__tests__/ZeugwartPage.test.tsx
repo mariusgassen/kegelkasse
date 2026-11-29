@@ -123,7 +123,7 @@ describe('ZeugwartPage', () => {
         vi.mocked(api.listInventory).mockResolvedValue({can_edit: true, items: []})
         vi.mocked(api.createInventoryItem).mockResolvedValue(STICKER)
         renderPage()
-        fireEvent.click(await screen.findByText('+ zeugwart.add'))
+        fireEvent.click(await screen.findByRole('button', {name: 'zeugwart.add'}))
         fireEvent.change(await screen.findByLabelText('zeugwart.name'), {target: {value: 'Nadel'}})
         fireEvent.change(screen.getByLabelText('zeugwart.stock'), {target: {value: '3'}})
         fireEvent.change(screen.getByLabelText('zeugwart.target'), {target: {value: '12'}})
@@ -135,7 +135,7 @@ describe('ZeugwartPage', () => {
     it('does not submit an item without a name', async () => {
         vi.mocked(api.listInventory).mockResolvedValue({can_edit: true, items: []})
         renderPage()
-        fireEvent.click(await screen.findByText('+ zeugwart.add'))
+        fireEvent.click(await screen.findByRole('button', {name: 'zeugwart.add'}))
         await screen.findByLabelText('zeugwart.name')
         expect(screen.getByText('action.save')).toBeDisabled()
     })

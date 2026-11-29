@@ -31,9 +31,12 @@ Jedes Mitglied kann seine Teilnahme direkt am Termin angeben:
 |--------|-----------|
 | ✅ Zusage | Ich bin dabei |
 | ❌ Absage | Ich kann nicht |
-| *(keine Angabe)* | Noch unentschieden |
+| *(keine Angabe)* | Zählt als dabei, bis du absagst |
 
 Tippe auf den Termin und wähle deinen Status über die Schaltflächen.
+
+Auf jedem kommenden Termin steht, wie viele Mitglieder **dabei** sind und wie viele **abgesagt**
+haben. Gäste zählen dort nicht mit, sie stehen darunter unter **Gäste**.
 
 ### RSVP für andere Mitglieder setzen *(Admin)*
 
@@ -56,9 +59,11 @@ Bekannte Gäste (aus der Stammspieler-Liste als Gast markiert) können dem Termi
 
 Ein neu eingetragener Gast wird **sofort** als bekannter Gast gespeichert (Verein → „Bekannte Gäste") und steht damit auch für alle folgenden Termine zur Auswahl — nicht erst wenn der Abend gestartet wird. Existiert dort bereits ein Gast mit **exakt demselben vollständigen Namen** (Groß-/Kleinschreibung egal), wird automatisch der bestehende Eintrag verknüpft statt ein Duplikat anzulegen; tippe den vollen Namen einfach ein, der passende Gast wird dir vorgeschlagen.
 
-## Abend aus Termin starten *(Admin)*
+## Abend aus Termin starten
 
-Wenn der Spieltag kommt, kann direkt aus dem Termin ein echter Abend gestartet werden:
+Am Spieltag erscheint auf dem Termin der Knopf **▶ Abend starten**; jedes Mitglied kann ihn nutzen.
+Vorher ist auf der Karte kein Startknopf zu sehen. Läuft gerade noch ein anderer Abend, steht dort
+stattdessen der Hinweis, dass dieser erst beendet werden muss.
 
 1. Tippe auf **Abend starten**
 2. Wähle, ob alle **Zusagen** automatisch als Spieler importiert werden sollen
@@ -72,7 +77,7 @@ Mit **Zusagen importieren** entfällt das manuelle Hinzufügen der Spieler — a
 
 Alle geplanten Termine können als **iCal-Feed** in externe Kalender-Apps importiert werden (Apple Kalender, Google Calendar, Outlook). Der Feed ist **persönlich**: Jeder Termin zeigt deine eigene Zu- oder Absage.
 
-1. Tippe oben rechts auf **Kalender abonnieren**
+1. Tippe unter den kommenden Terminen auf **Kalender abonnieren**
 2. Wähle deine Kalender-App: **In Apple Kalender oder App öffnen**, **Zu Google Kalender hinzufügen** oder **Zu Outlook hinzufügen** — oder kopiere den Link und füge ihn manuell als neuen Kalender ein
 
 | Deine Antwort | Im Kalender |

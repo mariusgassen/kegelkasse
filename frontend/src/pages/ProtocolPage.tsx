@@ -30,6 +30,7 @@ import {Beer, ListFilter, Plus, X, Zap} from 'lucide-react'
 import {useUiDesign} from '@/lib/design'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
+import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -80,7 +81,7 @@ interface ProtocolPageProps {
 export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     const t = useT()
     const qc = useQueryClient()
-    const {evening, invalidate, cancelPendingItem} = useActiveEvening()
+    const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
     const penaltyTypes = useAppStore(s => s.penaltyTypes)
     const setPenaltyTypes = useAppStore(s => s.setPenaltyTypes)
     const regularMembers = useAppStore(s => s.regularMembers)
@@ -141,10 +142,11 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     const [editAmount, setEditAmount] = useState('')
     const [editDate, setEditDate] = useState('')
 
+    if (!evening && isLoading) return <div className="page-scroll px-3 py-3"><SkeletonRows rows={6}/></div>
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading">📋 {t('evening.tab.log')}</div>
+                <div className="sec-heading kce-tab-title">📋 {t('evening.tab.log')}</div>
                 <Empty icon="⚠️" text={t('evening.noActive')}/>
             </div>
         )

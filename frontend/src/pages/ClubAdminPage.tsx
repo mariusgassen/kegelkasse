@@ -35,9 +35,10 @@ import {Switch} from '@/components/ui/Switch'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
-import {SkeletonCard} from '@/components/ui/Skeleton'
+import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import {Button} from '@/components/ui/Button.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
@@ -54,15 +55,15 @@ export function ClubAdminPage() {
     const [tab, setTab] = useHashTab<'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'roles' | 'members' | 'pins' | 'season' | 'backups'>('settings', ['settings', 'penalties', 'templates', 'teams', 'clubs', 'roles', 'members', 'pins', 'season', 'backups'])
 
     const qc = useQueryClient()
-    const {data: club} = useQuery({queryKey: ['club'], queryFn: api.getClub, staleTime: 60000})
-    const {data: penaltyTypes = [], refetch: refetchPT} = useQuery({
+    const {data: club, isLoading: clubLoading} = useQuery({queryKey: ['club'], queryFn: api.getClub, staleTime: 60000})
+    const {data: penaltyTypes = [], refetch: refetchPT, isLoading: penaltyTypesLoading} = useQuery({
         queryKey: ['penalty-types'], queryFn: async () => {
             const d = await api.listPenaltyTypes();
             setPenaltyTypes(d);
             return d
         }
     })
-    const {data: gameTemplates = [], refetch: refetchGT} = useQuery({
+    const {data: gameTemplates = [], refetch: refetchGT, isLoading: templatesLoading} = useQuery({
         queryKey: ['game-templates'], queryFn: async () => {
             const d = await api.listGameTemplates();
             setGameTemplates(d);
@@ -131,20 +132,24 @@ export function ClubAdminPage() {
                     <OfflineNotice message={t('offline.noticeAdmin')}/>
                     {shownTab === 'settings' && (
                         <AdminGuard roles={['admin', 'it_admin']}>
-                            <ClubSettingsTab club={club} onSaved={async () => {
-                                await qc.invalidateQueries({queryKey: ['club']})
-                                showToast(t('club.savedOk'))
-                            }}/>
+                            {clubLoading ? <SkeletonCard lines={5}/> : (
+                                <ClubSettingsTab club={club} onSaved={async () => {
+                                    await qc.invalidateQueries({queryKey: ['club']})
+                                    showToast(t('club.savedOk'))
+                                }}/>
+                            )}
                         </AdminGuard>
                     )}
                     {shownTab === 'penalties' && (
                         <AdminGuard>
-                            <PenaltyTypesTab penaltyTypes={penaltyTypes} onChanged={refetchPT}/>
+                            {penaltyTypesLoading ? <SkeletonRows rows={5}/>
+                                : <PenaltyTypesTab penaltyTypes={penaltyTypes} onChanged={refetchPT}/>}
                         </AdminGuard>
                     )}
                     {shownTab === 'templates' && (
                         <AdminGuard>
-                            <GameTemplatesTab templates={gameTemplates} onChanged={refetchGT}/>
+                            {templatesLoading ? <SkeletonRows rows={5}/>
+                                : <GameTemplatesTab templates={gameTemplates} onChanged={refetchGT}/>}
                         </AdminGuard>
                     )}
                     {shownTab === 'teams' && (
@@ -343,7 +348,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             {canAdmin && section === 'general' && <>
             {/* ── Allgemein ── */}
             <div className="kce-card p-4">
-                <div className="sec-heading mb-3">{t('club.settings.general')}</div>
+                <div className="sec-heading kce-tab-title mb-3">{t('club.settings.general')}</div>
                 <Field label={t('club.name.label')} className="mb-3">
                     <input className="kce-input" value={clubName} onChange={e => setClubName(e.target.value)}
                            placeholder="Vereinsname"/>
@@ -864,7 +869,7 @@ function EmailSettingsCard() {
     const t = useT()
     const isOnline = useOnline()
     const qc = useQueryClient()
-    const {data: saved} = useQuery<EmailSettings>({
+    const {data: saved, isLoading} = useQuery<EmailSettings>({
         queryKey: ['email-settings'],
         queryFn: api.getEmailSettings,
         staleTime: 60000,
@@ -932,6 +937,8 @@ function EmailSettingsCard() {
             setTesting(false)
         }
     }
+
+    if (isLoading) return <SkeletonCard lines={3}/>
 
     return (
         <div className="kce-card p-4">
@@ -1008,7 +1015,7 @@ function TelegramSettingsCard() {
     const t = useT()
     const isOnline = useOnline()
     const qc = useQueryClient()
-    const {data: saved} = useQuery<TelegramSettings>({
+    const {data: saved, isLoading} = useQuery<TelegramSettings>({
         queryKey: ['telegram-settings'],
         queryFn: api.getTelegramSettings,
         staleTime: 60000,
@@ -1060,6 +1067,8 @@ function TelegramSettingsCard() {
             setTesting(false)
         }
     }
+
+    if (isLoading) return <SkeletonCard lines={3}/>
 
     return (
         <div className="kce-card p-4">
@@ -1116,7 +1125,7 @@ function AiSettingsCard() {
     const t = useT()
     const isOnline = useOnline()
     const qc = useQueryClient()
-    const {data: saved} = useQuery<AiSettings>({
+    const {data: saved, isLoading} = useQuery<AiSettings>({
         queryKey: ['ai-settings'],
         queryFn: api.getAiSettings,
         staleTime: 60000,
@@ -1128,6 +1137,7 @@ function AiSettingsCard() {
         if (saved) setForm(saved)
     }, [saved])
 
+    if (isLoading) return <SkeletonCard lines={3}/>
     if (!form) return null
     const set = (patch: Partial<AiSettings>) => setForm(f => f ? {...f, ...patch} : f)
     const limitOk = Number.isInteger(form.calls_per_hour) && form.calls_per_hour >= 1
@@ -1289,7 +1299,7 @@ function ReminderSettingsCard() {
         }
     }
 
-    if (isLoading) return null
+    if (isLoading) return <SkeletonCard lines={3}/>
 
     const WEEKDAYS = [
         {v: 0, label: t('reminders.weekday.mon')},
@@ -1469,6 +1479,15 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
     const [name, setName] = useState('')
     const [amount, setAmount] = useState('0.50')
     const [soundKey, setSoundKey] = useState<string | null>(null)
+    const [adding, setAdding] = useState(false)
+
+    function openNew() {
+        setIcon('⚠️')
+        setName('')
+        setAmount('0.50')
+        setSoundKey(null)
+        setAdding(true)
+    }
 
     // edit sheet
     const [editPt, setEditPt] = useState<PenaltyType | null>(null)
@@ -1487,6 +1506,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
 
     return (
         <div>
+            <AddButton label={t('club.penalty.newLabel')} className="mb-3" disabled={!isOnline} onClick={openNew}/>
             {penaltyTypes.map(pt => (
                 <div key={pt.id} className="kce-card p-3 mb-2 flex items-center gap-3">
                     <span className="text-xl">{pt.icon}</span>
@@ -1505,36 +1525,45 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                         ]}/>
                 </div>
             ))}
-            <form className="kce-card p-3 mt-2" onSubmit={async e => {
-                e.preventDefault()
-                if (!name.trim()) return
-                try {
-                    await api.createPenaltyType({icon, name, default_amount: parseAmount(amount), sound_key: soundKey})
-                    setIcon('⚠️');
-                    setName('');
-                    setAmount('0.50');
-                    setSoundKey(null);
-                    onChanged()
-                } catch (err) { toastError(err) }
-            }}>
-                <div className="field-label">{t('club.penalty.newLabel')}</div>
-                <div className="flex gap-2 mb-2">
-                    <EmojiPickerButton value={icon} onChange={setIcon}/>
-                    <input className="kce-input flex-1" value={name} onChange={e => setName(e.target.value)}
-                           placeholder="Name"/>
-                    <input className="kce-input w-20" type="text" inputMode="decimal" value={amount}
-                           onChange={e => setAmount(e.target.value)}/>
-                    <SoundPickerButton value={soundKey} onChange={setSoundKey}/>
+            <Sheet open={adding} onClose={() => setAdding(false)} title={t('club.penalty.newLabel')}
+                   onSubmit={async () => {
+                       if (!name.trim()) return
+                       try {
+                           await api.createPenaltyType({icon, name, default_amount: parseAmount(amount), sound_key: soundKey})
+                           setAdding(false)
+                           onChanged()
+                       } catch (err) { toastError(err) }
+                   }}>
+                <div className="flex flex-col gap-3">
+                    <div className="flex gap-2">
+                        <Field label={t('club.penalty.icon')}>
+                            <EmojiPickerButton value={icon} onChange={setIcon}/>
+                        </Field>
+                        <Field label={t('club.penalty.name')} className="flex-1">
+                            <input className="kce-input" value={name} onChange={e => setName(e.target.value)}
+                                   placeholder={t('club.penalty.name')}/>
+                        </Field>
+                        <Field label={t('sound.pick')}>
+                            <SoundPickerButton value={soundKey} onChange={setSoundKey}/>
+                        </Field>
+                    </div>
+                    <Field label={t('club.penalty.defaultAmount')}>
+                        <div className="flex items-center gap-2">
+                            <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">€</span>
+                            <input className="kce-input flex-1" type="text" inputMode="decimal" value={amount}
+                                   onChange={e => setAmount(e.target.value)}/>
+                        </div>
+                    </Field>
+                    <Button type="submit" variant="primary" block disabled={!isOnline || !name.trim()}>
+                        {isOnline ? t('action.add') : t('offline.btnLabel')}
+                    </Button>
+                    <PenaltySuggestions onPick={sg => {
+                        setIcon(sg.icon)
+                        setName(sg.name)
+                        setAmount(sg.amount.toFixed(2))
+                    }}/>
                 </div>
-                <Button type="submit" variant="primary" size="sm" block disabled={!isOnline}>
-                    {isOnline ? `+ ${t('action.add')}` : t('offline.btnLabel')}
-                </Button>
-                <PenaltySuggestions onPick={sg => {
-                    setIcon(sg.icon)
-                    setName(sg.name)
-                    setAmount(sg.amount.toFixed(2))
-                }}/>
-            </form>
+            </Sheet>
 
             <Sheet open={!!editPt} onClose={() => setEditPt(null)} title={t('club.penalty.editLabel')}
                    onSubmit={async () => {
@@ -1553,10 +1582,10 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">{t('club.penalty.editHint')}</p>
                     <div className="flex gap-2">
-                        <Field label="Icon">
+                        <Field label={t('club.penalty.icon')}>
                             <EmojiPickerButton value={editIcon} onChange={setEditIcon}/>
                         </Field>
-                        <Field label="Name" className="flex-1">
+                        <Field label={t('club.penalty.name')} className="flex-1">
                             <input className="kce-input" value={editName}
                                    onChange={e => setEditName(e.target.value)}/>
                         </Field>
@@ -1638,7 +1667,7 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
 
     return (
         <div>
-            <Button variant="primary" size="sm" className="mb-3" onClick={openNew} disabled={!isOnline}>+ {t('club.template.add')}</Button>
+            <AddButton label={t('club.template.add')} className="mb-3" onClick={openNew} disabled={!isOnline}/>
             {!templates.length && <Empty icon="🏆" text={t('club.template.none')}/>}
             {templates.map((gt, i) => (
                 <div key={gt.id} className="kce-card p-3 mb-2 flex items-start gap-3">
@@ -1745,7 +1774,7 @@ function SuperadminClubsTab({qc}: { qc: ReturnType<typeof useQueryClient> }) {
     const [editName, setEditName] = useState('')
     const [editSlug, setEditSlug] = useState('')
     const [deleteClubId, setDeleteClubId] = useState<number | null>(null)
-    const {data: clubs = [], refetch} = useQuery({
+    const {data: clubs = [], refetch, isLoading} = useQuery({
         queryKey: ['superadmin-clubs'],
         queryFn: api.listAllClubs,
     })
@@ -1793,6 +1822,7 @@ function SuperadminClubsTab({qc}: { qc: ReturnType<typeof useQueryClient> }) {
 
     return (
         <div className="flex flex-col gap-3">
+            {isLoading && <SkeletonRows rows={2}/>}
             {clubs.map(c => (
                 <div key={c.id} className="kce-card p-3 flex items-center gap-3">
                     <div className="flex-1 min-w-0">
@@ -1877,7 +1907,7 @@ function SuperadminClubsTab({qc}: { qc: ReturnType<typeof useQueryClient> }) {
 function ClubTeamsTab() {
     const t = useT()
     const isOnline = useOnline()
-    const {data: teams = [], refetch} = useQuery({
+    const {data: teams = [], refetch, isLoading} = useQuery({
         queryKey: ['club-teams'],
         queryFn: api.listClubTeams,
     })
@@ -1914,8 +1944,9 @@ function ClubTeamsTab() {
     return (
         <div>
             <p className="text-xs text-muted mb-3">{t('club.teams.description')}</p>
-            <Button variant="primary" size="sm" className="mb-3" disabled={!isOnline} onClick={openNew}>+ {t('club.teams.add')}</Button>
-            {teams.length === 0 && <Empty icon="🤝" text={t('club.teams.none')}/>}
+            <AddButton label={t('club.teams.add')} className="mb-3" disabled={!isOnline} onClick={openNew}/>
+            {isLoading ? <SkeletonRows rows={3}/>
+                : teams.length === 0 && <Empty icon="🤝" text={t('club.teams.none')}/>}
             {teams.map(team => (
                 <div key={team.id} className="kce-card p-3 mb-2 flex items-center gap-3">
                     <div
@@ -1961,7 +1992,7 @@ function ClubTeamsTab() {
 // ── Pins ──
 function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
     const t = useT()
-    const {data: pins = [], refetch} = useQuery({queryKey: ['pins'], queryFn: api.listPins})
+    const {data: pins = [], refetch, isLoading} = useQuery({queryKey: ['pins'], queryFn: api.listPins})
     const [sheet, setSheet] = useState(false)
     const [editing, setEditing] = useState<ClubPin | null>(null)
     const [pinName, setPinName] = useState('')
@@ -1998,8 +2029,8 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
 
     return (
         <div>
-            <Button variant="primary" size="sm" className="mb-3" onClick={openNew}>+ {t('pin.add')}</Button>
-            {pins.length === 0 && <Empty icon="📌" text={t('pin.none')}/>}
+            <AddButton label={t('pin.add')} className="mb-3" onClick={openNew}/>
+            {isLoading ? <SkeletonRows rows={3}/> : pins.length === 0 && <Empty icon="📌" text={t('pin.none')}/>}
             {pins.map(p => {
                 const holderMember = p.holder_regular_member_id
                     ? regularMembers.find(m => m.id === p.holder_regular_member_id)
@@ -2198,7 +2229,7 @@ function BackupsTab() {
 
     return (
         <div className="space-y-4 p-1">
-            <div className="sec-heading">{t('backup.title')}</div>
+            <div className="sec-heading kce-tab-title">{t('backup.title')}</div>
 
             {/* Manual trigger */}
             <button

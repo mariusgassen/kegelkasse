@@ -36,8 +36,8 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Markdown, InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {memberLabels, scheduledGuestLabels} from '@/lib/guestNames'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
-const TODAY = todayDateInput()
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -601,7 +601,8 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
     const [startSheet, setStartSheet] = useState(false)
 
     const isAlreadyStarted = se.evening_id !== null
-    const canStart = se.scheduled_at.slice(0, 10) <= TODAY && !isAlreadyStarted
+    // Read now, not when the app was opened: it may have stayed open past midnight
+    const isDue = se.scheduled_at.slice(0, 10) <= todayDateInput()
 
     async function removeGuest(gid: number) {
         try {
@@ -620,13 +621,17 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                     <div className="text-sm font-bold text-ink">{fDateTimeLong(se.scheduled_at)}</div>
                     {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
                     {se.note && <InlineMarkdown text={se.note} className="block text-xs text-muted mt-0.5 italic truncate"/>}
-                </div>
-                <div className="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
-                    {se.absent_count > 0 && (
-                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-danger/15 text-danger-fg">
-                            ❌ {se.absent_count}
+                    {/* Members only, like the RSVP list: who has not declined counts as coming */}
+                    <div className="flex flex-wrap gap-x-3 mt-1 text-xs font-bold">
+                        <span className="text-positive-fg">
+                            <span aria-hidden="true">✅ </span>{t('schedule.attendingCount').replace('{n}', String(se.attending_count))}
                         </span>
-                    )}
+                        <span className={se.absent_count > 0 ? 'text-danger-fg' : 'text-muted'}>
+                            <span aria-hidden="true">❌ </span>{t('schedule.absentCount').replace('{n}', String(se.absent_count))}
+                        </span>
+                    </div>
+                </div>
+                <div className="flex-shrink-0 mt-0.5">
                     <CardActionMenu
                         title={fDateTimeLong(se.scheduled_at)}
                         actions={[
@@ -695,38 +700,25 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                 )}
             </div>
 
-            {/* Start button (any club member, only on/after date — a kegelabend
-                shouldn't be blocked from starting just because no admin is present) */}
-            <div className="mt-2.5 pt-2.5 border-t border-surface-2">
-                {isAlreadyStarted ? (
-                    <Button
-                        variant="primary" block className="text-sm"
-                        onClick={() => onNavigate?.()}>
-                        🎳 {t('evening.active')}
-                    </Button>
-                ) : activeEveningId !== null ? (
-                    <>
+            {/* Starting (any club member — a kegelabend shouldn't be blocked just because no admin is
+                present) is offered from the day itself; before that there is nothing to press */}
+            {(isAlreadyStarted || isDue) && (
+                <div className="mt-2.5 pt-2.5 border-t border-surface-2">
+                    {isAlreadyStarted ? (
                         <Button
-                            variant="secondary" block className="text-sm opacity-60 cursor-not-allowed"
-                            disabled>
+                            variant="primary" block className="text-sm"
+                            onClick={() => onNavigate?.()}>
+                            🎳 {t('evening.active')}
+                        </Button>
+                    ) : activeEveningId !== null ? (
+                        <p className="text-xs text-muted text-center">{t('evening.alreadyActive')}</p>
+                    ) : (
+                        <Button variant="primary" block className="text-sm" onClick={() => setStartSheet(true)}>
                             <span aria-hidden="true">▶</span> <span>{t('schedule.start')}</span>
                         </Button>
-                        <p className="text-xs text-muted text-center mt-1">{t('evening.alreadyActive')}</p>
-                    </>
-                ) : (
-                    <>
-                        <button
-                            className={canStart ? 'btn-primary w-full text-sm' : 'btn-secondary w-full text-sm opacity-40 cursor-not-allowed'}
-                            disabled={!canStart}
-                            onClick={() => canStart && setStartSheet(true)}>
-                            <span aria-hidden="true">▶</span> <span>{t('schedule.start')}</span>
-                        </button>
-                        {!canStart && (
-                            <p className="text-xs text-muted text-center mt-1">{t('schedule.startNotToday')}</p>
-                        )}
-                    </>
-                )}
-            </div>
+                    )}
+                </div>
+            )}
 
             {startSheet && (
                 <StartEveningSheet
@@ -751,7 +743,7 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
     onSaved: () => void
 }) {
     const t = useT()
-    const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${TODAY}T${defaultTime}`
+    const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${todayDateInput()}T${defaultTime}`
     const [datetime, setDatetime] = useState(initialDatetime)
     const [venue, setVenue] = useState(initial?.venue ?? defaultVenue)
     const [note, setNote] = useState(initial?.note ?? '')
@@ -1036,7 +1028,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
     }, [hashVersion, evenings]) // eslint-disable-line react-hooks/exhaustive-deps
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
     const [backlogSheet, setBacklogSheet] = useState(false)
-    const [backlogDate, setBacklogDate] = useState(TODAY)
+    const [backlogDate, setBacklogDate] = useState(todayDateInput)
     const [backlogVenue, setBacklogVenue] = useState('')
     const [saving, setSaving] = useState(false)
     const [attendanceEveningId, setAttendanceEveningId] = useState<number | null>(null)
@@ -1143,7 +1135,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                        placeholder={t('history.search')}/>
                 <Button variant="secondary" size="sm" className="whitespace-nowrap flex-shrink-0"
                         onClick={() => {
-                            setBacklogDate(TODAY)
+                            setBacklogDate(todayDateInput())
                             setBacklogVenue(defaultVenue)
                             setBacklogSheet(true)
                         }}>
@@ -1513,7 +1505,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     }
 
     const upcoming = (schedules ?? []).filter(s =>
-        s.scheduled_at.slice(0, 10) >= TODAY &&
+        s.scheduled_at.slice(0, 10) >= todayDateInput() &&
         (s.evening_id === null || s.evening_id === activeEveningId)
     )
     const VISIBLE = 2
@@ -1530,16 +1522,8 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
             {/* ── Upcoming ── */}
             <div className="flex items-center justify-between mb-0">
                 <div className="sec-heading flex-1">📅 {t('schedule.upcoming')}</div>
-                <div className="flex items-center gap-1.5 ml-2 mb-3 flex-shrink-0">
-                    <Button variant="secondary" size="xs" className="inline-flex items-center gap-1"
-                            onClick={() => setIcalSheet(true)}>
-                        <CalendarPlus size={14} strokeWidth={2} aria-hidden="true"/>
-                        {t('schedule.subscribeCalendar')}
-                    </Button>
-                    <Button variant="secondary" size="xs"
-                            onClick={() => setEditSheet('new')}>
-                        + {t('schedule.add')}
-                    </Button>
+                <div className="ml-2 mb-3 flex-shrink-0">
+                    <AddButton label={t('schedule.add')} onClick={() => setEditSheet('new')}/>
                 </div>
             </div>
 
@@ -1578,6 +1562,13 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                         )}
                     </>
             }
+
+            {/* Below the list: next to the add button it squeezed the heading onto two lines */}
+            <Button variant="secondary" size="sm" block className="inline-flex items-center justify-center gap-1.5 mb-3"
+                    onClick={() => setIcalSheet(true)}>
+                <CalendarPlus size={16} strokeWidth={2} aria-hidden="true"/>
+                {t('schedule.subscribeCalendar')}
+            </Button>
 
             {/* ── History ── */}
             <HistorySection onNavigate={onNavigate} defaultVenue={defaultVenue}/>

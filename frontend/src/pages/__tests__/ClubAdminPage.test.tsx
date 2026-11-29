@@ -610,11 +610,12 @@ describe('ClubAdminPage — penalties tab', () => {
         })
     })
 
-    it('shows add button', async () => {
+    it('adds through a sheet behind one button, not a form below the list', async () => {
         await renderClubAdminPage()
-        await waitFor(() => {
-            expect(screen.getByText(/action\.add/)).toBeInTheDocument()
-        })
+        await waitFor(() => screen.getByRole('button', { name: 'club.penalty.newLabel' }))
+        expect(screen.queryByPlaceholderText('club.penalty.name')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
+        expect(screen.getByPlaceholderText('club.penalty.name')).toBeInTheDocument()
     })
 })
 
@@ -704,11 +705,11 @@ describe('ClubAdminPage — penalties CRUD', () => {
         vi.mocked(api.createPenaltyType).mockResolvedValueOnce({ id: 99, icon: '⚠️', name: 'Test', default_amount: 0.50, sort_order: 99 } as any)
         await renderClubAdminPage()
         await waitFor(() => screen.getByText('Bier'))
+        fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
         // Fill in name input and submit
-        const nameInput = screen.getByPlaceholderText('Name')
+        const nameInput = screen.getByPlaceholderText('club.penalty.name')
         fireEvent.change(nameInput, { target: { value: 'Neue Strafe' } })
-        const form = document.querySelector('form')!
-        fireEvent.submit(form)
+        fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.createPenaltyType).toHaveBeenCalledWith(
                 expect.objectContaining({ name: 'Neue Strafe' })
@@ -721,12 +722,12 @@ describe('ClubAdminPage — penalties CRUD', () => {
         vi.mocked(api.createPenaltyType).mockResolvedValueOnce({ id: 99, icon: '⚠️', name: 'Test', default_amount: 0.50, sort_order: 99, sound_key: 'buzzer' } as any)
         await renderClubAdminPage()
         await waitFor(() => screen.getByText('Bier'))
-        fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Null-Strafe' } })
+        fireEvent.click(screen.getByRole('button', { name: 'club.penalty.newLabel' }))
+        fireEvent.change(screen.getByPlaceholderText('club.penalty.name'), { target: { value: 'Null-Strafe' } })
         // Sound picker is the second "sound.pick"-labelled trigger button (first is inside the edit sheet, not yet open).
         fireEvent.click(screen.getByLabelText('sound.pick'))
         fireEvent.click(screen.getByText('sound.preset.buzzer'))
-        const form = document.querySelector('form')!
-        fireEvent.submit(form)
+        fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.createPenaltyType).toHaveBeenCalledWith(
                 expect.objectContaining({ name: 'Null-Strafe', sound_key: 'buzzer' })
@@ -2262,12 +2263,12 @@ describe('ClubAdminPage — new design', () => {
         vi.mocked(useHashTab).mockReturnValue(['backups', setTab] as any)
         await renderClubAdminPage()
         expect(screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'club.settingsSection.general' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'club.settingsSection.general' })).toBeInTheDocument()
     })
 
     it('sets the settings sections apart as a segment', async () => {
         await renderClubAdminPage()
-        const general = screen.getByRole('button', { name: 'club.settingsSection.general' })
+        const general = await screen.findByRole('button', { name: 'club.settingsSection.general' })
         expect(general.parentElement).toHaveClass('kce-subtabs')
     })
 })
@@ -2302,6 +2303,45 @@ describe('ClubAdminPage — treasurers and IT admins', () => {
         await openAs(['member', 'it_admin'])
         expect(screen.getByText('club.tab.settings')).toBeInTheDocument()
         expect(screen.queryByText('season.tab')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'club.settingsSection.integrations' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'club.settingsSection.integrations' })).toBeInTheDocument()
+    })
+})
+
+describe('ClubAdminPage — loading', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupDefaultApiMocks()
+        await setupAsAdmin()
+    })
+
+    async function renderOn(tab: string) {
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue([tab, vi.fn()] as any)
+        await renderClubAdminPage()
+    }
+
+    it('holds the club settings back until the club has arrived', async () => {
+        const { api } = await import('@/api/client.ts')
+        let arrive: (club: unknown) => void = () => {}
+        vi.mocked(api.getClub).mockReturnValue(new Promise(resolve => { arrive = resolve }) as any)
+        await renderOn('settings')
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        // No form with empty fields that look like the stored settings
+        expect(screen.queryByRole('button', { name: 'club.settingsSection.general' })).not.toBeInTheDocument()
+        arrive({ id: 1, name: 'TestClub', settings: {} })
+        expect(await screen.findByDisplayValue('TestClub')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['penalties', 'listPenaltyTypes', 'club.penalty.add'],
+        ['templates', 'listGameTemplates', 'club.template.add'],
+        ['teams', 'listClubTeams', 'club.teams.none'],
+        ['pins', 'listPins', 'pin.none'],
+    ] as const)('shows placeholders on the %s tab while its list loads', async (tab, call, absent) => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api[call]).mockReturnValue(new Promise(() => {}) as any)
+        await renderOn(tab)
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        if (tab === 'teams' || tab === 'pins') expect(screen.queryByText(absent)).not.toBeInTheDocument()
     })
 })

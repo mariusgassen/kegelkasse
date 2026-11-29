@@ -25,10 +25,12 @@ import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
 import {useUiDesign} from '@/lib/design'
+import {AddButton} from '@/components/ui/AddButton.tsx'
+import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 
 export function EveningPage() {
     const t = useT()
-    const {evening, invalidate, activeEveningId, isPending, cancelPendingItem} = useActiveEvening()
+    const {evening, isLoading, invalidate, activeEveningId, isPending, cancelPendingItem} = useActiveEvening()
     const isNewDesign = useUiDesign() === 'new'
     const {regularMembers, user} = useAppStore()
     const {data: club} = useQuery({queryKey: ['club'], queryFn: api.getClub, staleTime: 60000})
@@ -75,7 +77,7 @@ export function EveningPage() {
     if (!activeEveningId && !evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading">🎳 {t('nav.evening')}</div>
+                <div className="sec-heading kce-tab-title">🎳 {t('nav.evening')}</div>
                 <div className="kce-card p-5">
                     <Empty icon="🎳" text={t('evening.noActiveHint')}/>
                     <Button variant="primary" block className="mt-2"
@@ -87,7 +89,7 @@ export function EveningPage() {
         )
     }
 
-    if (!evening) return null
+    if (!evening) return isLoading ? <div className="page-scroll px-3 py-3"><SkeletonRows rows={5}/></div> : null
 
     const players = evening.players
     const teams = evening.teams
@@ -178,7 +180,7 @@ export function EveningPage() {
     return (
         <div className="page-scroll px-3 py-3 pb-24">
             <div className="flex items-center justify-between mb-3">
-                <div className="sec-heading mb-0">🎳 {t('nav.evening')}</div>
+                <div className="sec-heading kce-tab-title mb-0">🎳 {t('nav.evening')}</div>
                 {!evening.is_closed && (
                     <span
                         className="text-xs font-extrabold tracking-widest text-accent-fg border border-accent rounded px-1.5 py-0.5">
@@ -303,9 +305,7 @@ export function EveningPage() {
                                 }}>
                             🎲
                         </Button>
-                        <Button variant="secondary" size="xs" onClick={openNewTeam}>
-                            + {t('team.create')}
-                        </Button>
+                        <AddButton label={t('team.create')} onClick={openNewTeam}/>
                     </div>
                 )}
             </div>
@@ -347,12 +347,12 @@ export function EveningPage() {
                     👤 {t('team.members')} ({players.length})
                 </div>
                 {!evening.is_closed && (
-                    <Button variant="secondary" size="xs" onClick={() => {
+                    <AddButton label={t('player.add')} onClick={() => {
                         setGuestName('')
                         setSelectedMemberIds(new Set())
                         setAddPlayerTeamId(teams.length > 0 ? teams[0].id : null)
                         setPlayerSheet(true)
-                    }}>+ {t('player.add')}</Button>
+                    }}/>
                 )}
             </div>
 

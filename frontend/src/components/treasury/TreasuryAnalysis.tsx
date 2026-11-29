@@ -253,8 +253,6 @@ export function TreasuryAnalysis() {
 
     return (
         <div>
-            <p className="text-xs text-muted mb-3">{t('treasury.analysis.intro')}</p>
-
             {/* ── Nach Spielern filtern — expanded by default: it is the point of this view ── */}
             <div className="kce-card p-3 mb-3" data-testid="balance-filter">
                 <div className="flex items-center justify-between gap-2 mb-1">

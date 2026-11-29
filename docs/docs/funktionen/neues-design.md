@@ -118,6 +118,19 @@ funktioniert trotzdem.
 - Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
   **Begleichen** und **Übertragen** im ⋮-Menü
 
+## Statistiken und Roadmap
+
+- In den **Statistiken** steht unter den Reitern eine Zeile mit dem gewählten Abend bzw. Jahr. Ein
+  Tipp darauf öffnet die Liste zur Auswahl
+- In der **Roadmap** liegen die Auswahl nach Kategorie, Schlagwort und Version gemeinsam hinter
+  **Filtern**; **Filter aufheben** setzt alles zurück
+
+## Ruhigere Seiten
+
+- Eine Überschrift, die nur den Namen des Reiters oder Menüpunkts wiederholt, wird nicht mehr
+  angezeigt (für Screenreader bleibt sie erhalten)
+- Reiterleisten, die sich seitlich schieben lassen, zeigen keinen Scrollbalken
+
 ## Vereinsverwaltung
 
 - Oben steht der aktuelle Bereich, zum Beispiel **Einstellungen**. Ein Tipp darauf öffnet die Liste

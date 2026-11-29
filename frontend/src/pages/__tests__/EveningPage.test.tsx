@@ -1924,3 +1924,20 @@ describe('EveningPage — new design', () => {
         expect(screen.getByRole('button', { name: /penalty\.absence\.calculate/ })).toBeInTheDocument()
     })
 })
+
+describe('EveningPage — loading', () => {
+    it('shows placeholders instead of an empty page while the evening loads', async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: undefined, isLoading: true, invalidate: vi.fn(), activeEveningId: 1, isPending: false,
+        } as any)
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockReturnValue({
+            user: ADMIN_USER, regularMembers: REGULAR_MEMBERS, setActiveEveningId: vi.fn(),
+        } as any)
+        await setupDefaultApiMocks()
+        await renderEveningPage()
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    })
+})

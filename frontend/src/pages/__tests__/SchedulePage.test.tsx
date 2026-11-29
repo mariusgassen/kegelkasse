@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -366,7 +366,8 @@ describe('SchedulePage — upcoming card details', () => {
     it('shows the start button for a non-admin member too — a kegelabend must not depend on an admin being present', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue(
+            [{ ...UPCOMING_SCHEDULE[0], scheduled_at: TODAY + 'T20:00:00' }] as any)
         vi.mocked(api.listRsvps).mockResolvedValue([] as any)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         await renderSchedulePage()
@@ -1077,12 +1078,10 @@ describe('SchedulePage — RsvpSheet', () => {
 describe('SchedulePage — guest display', () => {
     beforeEach(() => vi.clearAllMocks())
 
-    it('shows absent count badge when absent_count > 0', async () => {
+    it('shows how many declined', async () => {
         await setupAdminWithUpcoming([UPCOMING_WITH_ABSENT])
         await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/❌.*1/)).toBeInTheDocument()
-        })
+        expect(await screen.findByText('schedule.absentCount')).toHaveClass('text-danger-fg')
     })
 
     it('shows guests toggle button with count when guests exist', async () => {
@@ -2617,5 +2616,77 @@ describe('SchedulePage — IcalSheet copy (already have basic tests)', () => {
             fireEvent.click(copyBtn)
             await waitFor(() => expect(writeText).toHaveBeenCalled())
         }
+    })
+})
+
+describe('SchedulePage — upcoming card', () => {
+    const SE = { ...UPCOMING_SCHEDULE[0], attending_count: 9, absent_count: 0 }
+
+    beforeEach(() => vi.clearAllMocks())
+
+    async function open(se: Record<string, unknown>, activeEveningId: number | null = null) {
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: null, regularMembers: [], activeEveningId, setActiveEveningId: vi.fn(),
+        }))
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue([se] as any)
+        vi.mocked(api.listEvenings).mockResolvedValue([] as any)
+        await renderSchedulePage()
+        await waitFor(() => expect(screen.getByLabelText('action.more')).toBeInTheDocument())
+    }
+
+    it('says how many are coming and how many declined, also when nobody has', async () => {
+        await open(SE)
+        expect(screen.getByText('schedule.attendingCount')).toBeInTheDocument()
+        expect(screen.getByText('schedule.absentCount')).toBeInTheDocument()
+    })
+
+    it('has no start button before the day', async () => {
+        await open(SE)
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+    })
+
+    it('offers starting on the day', async () => {
+        await open({ ...SE, scheduled_at: TODAY + 'T20:00:00' })
+        expect(screen.getByRole('button', { name: /schedule\.start/ })).toBeEnabled()
+    })
+
+    it('says why today cannot be started while another evening runs, without a dead button', async () => {
+        await open({ ...SE, scheduled_at: TODAY + 'T20:00:00' }, 99)
+        expect(screen.getByText('evening.alreadyActive')).toBeInTheDocument()
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+    })
+
+    it('says nothing about a running evening on later dates', async () => {
+        await open(SE, 99)
+        expect(screen.queryByText('evening.alreadyActive')).not.toBeInTheDocument()
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+    })
+})
+
+describe('SchedulePage — left open past midnight', () => {
+    beforeEach(() => vi.clearAllMocks())
+    afterEach(() => { vi.useRealTimers() })
+
+    it('offers starting once the day has come', async () => {
+        const { SchedulePage } = await import('../SchedulePage')
+        // The page was loaded "yesterday"; the evening is on the day that has begun since
+        const day = new Date(Date.now() + 24 * 60 * 60 * 1000)
+        day.setHours(12, 0, 0, 0)
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(day)
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: null, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
+        }))
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue(
+            [{ ...UPCOMING_SCHEDULE[0], scheduled_at: day.toISOString().slice(0, 10) + 'T20:00:00' }] as any)
+        vi.mocked(api.listEvenings).mockResolvedValue([] as any)
+        render(<SchedulePage />, { wrapper: makeWrapper() })
+        expect(await screen.findByRole('button', { name: /schedule\.start/ })).toBeEnabled()
     })
 })

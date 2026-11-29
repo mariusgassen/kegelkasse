@@ -26,6 +26,8 @@ import {axisLeftPad, compactEuro} from '@/lib/chartAxis.ts'
 import {StatsLab} from '@/components/stats/StatsLab.tsx'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {Tabs} from '@/components/ui/Tabs'
+import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
+import {useUiDesign} from '@/lib/design'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 
 function fe(v: number) {
@@ -1276,6 +1278,7 @@ export function StatsPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
     const activeEveningId = useAppStore(s => s.activeEveningId)
+    const isNewDesign = useUiDesign() === 'new'
     const currentYear = new Date().getFullYear()
     const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>('evening', ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
@@ -1329,7 +1332,7 @@ export function StatsPage() {
     return (
         <>
         <div className="page-scroll px-3 py-3 pb-24">
-            <div className="sec-heading">{t('stats.title')}</div>
+            <h1 className="sec-heading kce-tab-title">{t('stats.title')}</h1>
 
             {/* ── Tab strip ── */}
             <Tabs value={tab} onChange={setTab} className="mb-3" items={[
@@ -1346,8 +1349,19 @@ export function StatsPage() {
                 <Empty icon="🎳" text={t('stats.noData')}/>
             ) : (
                 <>
-                    {/* Evening picker */}
-                    <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 -mx-3 px-3" style={{scrollbarWidth: 'none'}}>
+                    {/* Evening picker. New design: one line instead of a third row of choices */}
+                    {isNewDesign ? (
+                        <div className="mb-3 border-b border-line/70">
+                            <AreaPicker label={t('stats.pickEvening')} value={String(effectiveId)}
+                                        onChange={id => setPickedId(Number(id))}
+                                        items={(evening && !sortedEvenings.some(e => e.id === evening.id)
+                                            ? [evening, ...sortedEvenings] : sortedEvenings).map(e => ({
+                                            id: String(e.id),
+                                            icon: e.id === activeEveningId ? '🎳' : undefined,
+                                            label: `${fDate(e.date)}${e.venue ? ` · ${e.venue}` : ''}`,
+                                        }))}/>
+                        </div>
+                    ) : <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 -mx-3 px-3" style={{scrollbarWidth: 'none'}}>
                         {sortedEvenings.map(e => {
                             const isActive = e.id === activeEveningId
                             const isSelected = e.id === effectiveId
@@ -1359,7 +1373,7 @@ export function StatsPage() {
                                 </button>
                             )
                         })}
-                    </div>
+                    </div>}
 
                     {evening && eveningStats ? (
                         <>
@@ -1556,7 +1570,13 @@ export function StatsPage() {
             )}
 
             {/* Year picker — shared by the Jahr tab and the Statistik-Labor. */}
-            {tab !== 'evening' && (
+            {tab !== 'evening' && (isNewDesign ? (
+            <div className="mb-3 border-b border-line/70">
+                <AreaPicker label={t('stats.pickYear')} value={String(year)} onChange={y => setYear(Number(y))}
+                            items={[...new Set([year, ...yearsWithEvenings])].sort((a, b) => b - a)
+                                .map(y => ({id: String(y), label: String(y)}))}/>
+            </div>
+            ) : (
             <div className="flex items-center justify-end mb-2">
                 <div className="kce-segment flex gap-1">
                     {yearsWithEvenings.map(y => (
@@ -1568,7 +1588,7 @@ export function StatsPage() {
                     ))}
                 </div>
             </div>
-            )}
+            ))}
 
             {tab === 'year' && (
             <>

@@ -1789,3 +1789,14 @@ describe('ProtocolPage — new design', () => {
         expect(screen.getByTestId('sheet-title').textContent).toBe('penalty.enter')
     })
 })
+
+describe('ProtocolPage — loading', () => {
+    it('shows placeholders instead of "no evening" while the evening loads', async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: undefined, isLoading: true, invalidate: vi.fn() } as any)
+        await renderProtocolPage()
+        expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        expect(screen.queryByText('evening.noActive')).not.toBeInTheDocument()
+    })
+})

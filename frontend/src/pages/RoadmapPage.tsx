@@ -18,6 +18,8 @@ import {
     Copy,
     Tag as TagIcon,
     XCircle,
+    ListFilter,
+    X,
 } from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
@@ -26,6 +28,8 @@ import {Tabs} from '@/components/ui/Tabs'
 import {Sheet} from '@/components/ui/Sheet'
 import {Empty} from '@/components/ui/Empty'
 import {SkeletonRows} from '@/components/ui/Skeleton'
+import {Button} from '@/components/ui/Button.tsx'
+import {useUiDesign} from '@/lib/design'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {haptic} from '@/lib/haptics'
@@ -59,6 +63,8 @@ export function RoadmapPage() {
     const [selectedCategory, setSelectedCategory] = useState<string>('all')
     const [selectedTag, setSelectedTag] = useState<string | null>(null)
     const [selectedVersion, setSelectedVersion] = useState<string | null>(null)
+    const [filterOpen, setFilterOpen] = useState(false)
+    const isNewDesign = useUiDesign() === 'new'
     const [openCommentId, setOpenCommentId] = useState<number | null>(null)
 
     // Modals
@@ -335,6 +341,77 @@ export function RoadmapPage() {
         return translated !== key ? translated : cat
     }
 
+    const isFiltered = selectedCategory !== 'all' || selectedTag !== null || selectedVersion !== null
+    const clearFilters = () => {
+        setSelectedCategory('all')
+        setSelectedTag(null)
+        setSelectedVersion(null)
+    }
+    // Category, tag and version pills; classic shows them in place, the new design in a sheet
+    const filters = (
+        <>
+        {/* Category & Tag pills */}
+        <div className={`flex items-center gap-1.5 text-xs ${isNewDesign ? 'flex-wrap' : 'overflow-x-auto pb-1 no-scrollbar'}`}>
+            <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                    selectedCategory === 'all'
+                        ? 'bg-ink text-canvas border-ink'
+                        : 'bg-surface-2 text-muted border-line hover:text-ink'
+                }`}
+            >
+                {t('roadmap.tab.all')}
+            </button>
+            {availableCategories.map(cat => (
+                <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(selectedCategory === cat ? 'all' : cat)}
+                    className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                        selectedCategory === cat
+                            ? 'bg-accent text-on-accent border-accent'
+                            : 'bg-surface-2 text-muted border-line hover:text-ink'
+                    }`}
+                >
+                    {getCategoryLabel(cat)}
+                </button>
+            ))}
+            {selectedTag && (
+                <button
+                    type="button"
+                    onClick={() => setSelectedTag(null)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold bg-accent-tint text-accent-tint-fg border border-accent/40 flex-shrink-0"
+                >
+                    <span>#{selectedTag}</span>
+                    <span>×</span>
+                </button>
+            )}
+        </div>
+
+        {/* Version pills */}
+        {availableVersions.length > 0 && (
+            <div className={`flex items-center gap-1.5 text-xs ${isNewDesign ? 'flex-wrap' : 'overflow-x-auto pb-1 no-scrollbar'}`} aria-label={t('roadmap.filter.version')}>
+                {availableVersions.map(v => (
+                    <button
+                        key={v}
+                        type="button"
+                        aria-pressed={selectedVersion === v}
+                        onClick={() => setSelectedVersion(selectedVersion === v ? null : v)}
+                        className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                            selectedVersion === v
+                                ? 'bg-accent text-on-accent border-accent'
+                                : 'bg-surface-2 text-muted border-line hover:text-ink'
+                        }`}
+                    >
+                        v{v}
+                    </button>
+                ))}
+            </div>
+        )}
+        </>
+    )
+
     return (
         <div className="page-scroll pb-24 max-w-3xl mx-auto px-4 pt-3">
             {/* Header */}
@@ -344,9 +421,6 @@ export function RoadmapPage() {
                         <span>🗺️</span>
                         <span>{t('roadmap.title')}</span>
                     </h1>
-                    <p className="text-xs text-muted mt-0.5">
-                        {t('roadmap.subtitle')}
-                    </p>
                 </div>
                 <div className="flex items-center gap-2">
                     {isSuper && (
@@ -399,64 +473,26 @@ export function RoadmapPage() {
                     )}
                 </div>
 
-                {/* Category & Tag pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-                    <button
-                        type="button"
-                        onClick={() => setSelectedCategory('all')}
-                        className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
-                            selectedCategory === 'all'
-                                ? 'bg-ink text-canvas border-ink'
-                                : 'bg-surface-2 text-muted border-line hover:text-ink'
-                        }`}
-                    >
-                        {t('roadmap.tab.all')}
-                    </button>
-                    {availableCategories.map(cat => (
-                        <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setSelectedCategory(selectedCategory === cat ? 'all' : cat)}
-                            className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
-                                selectedCategory === cat
-                                    ? 'bg-accent text-on-accent border-accent'
-                                    : 'bg-surface-2 text-muted border-line hover:text-ink'
-                            }`}
-                        >
-                            {getCategoryLabel(cat)}
-                        </button>
-                    ))}
-                    {selectedTag && (
-                        <button
-                            type="button"
-                            onClick={() => setSelectedTag(null)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold bg-accent-tint text-accent-tint-fg border border-accent/40 flex-shrink-0"
-                        >
-                            <span>#{selectedTag}</span>
-                            <span>×</span>
-                        </button>
-                    )}
-                </div>
-
-                {/* Version pills */}
-                {availableVersions.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs" aria-label={t('roadmap.filter.version')}>
-                        {availableVersions.map(v => (
-                            <button
-                                key={v}
-                                type="button"
-                                aria-pressed={selectedVersion === v}
-                                onClick={() => setSelectedVersion(selectedVersion === v ? null : v)}
-                                className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
-                                    selectedVersion === v
-                                        ? 'bg-accent text-on-accent border-accent'
-                                        : 'bg-surface-2 text-muted border-line hover:text-ink'
-                                }`}
-                            >
-                                v{v}
-                            </button>
-                        ))}
+                {/* New design: one button instead of two rows of pills above the status tabs */}
+                {isNewDesign ? (
+                    <div className="flex items-center gap-2">
+                        <Button variant="secondary" onClick={() => setFilterOpen(true)}>
+                            <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
+                        </Button>
+                        {isFiltered && (
+                            <Button variant="secondary" onClick={clearFilters}>
+                                <X size={16} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.clearFilter')}
+                            </Button>
+                        )}
                     </div>
+                ) : filters}
+                {isNewDesign && (
+                    <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title={t('protocol.filter')}>
+                        <div className="space-y-3">
+                            {filters}
+                            <Button variant="primary" block onClick={() => setFilterOpen(false)}>{t('action.done')}</Button>
+                        </div>
+                    </Sheet>
                 )}
 
                 {/* Status Tabs */}
