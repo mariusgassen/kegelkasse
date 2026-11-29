@@ -155,7 +155,8 @@ const storeState = {
     setActiveEveningId: vi.fn(),
 }
 
-vi.mock('@/store/app.ts', () => ({
+vi.mock('@/store/app.ts', async (importOriginal) => ({
+    hasRole: (await importOriginal<typeof import('@/store/app.ts')>()).hasRole,
     useAppStore: Object.assign(
         vi.fn((sel?: any) => (sel ? sel(storeState) : storeState)),
         { getState: () => storeState },
@@ -349,6 +350,15 @@ describe('App — authenticated', () => {
         await renderApp()
         await waitFor(() => screen.getByText('nav.manage'))
         expect(screen.getByText('nav.committee')).toBeInTheDocument()
+    })
+
+    // Roles come on top of "member", so the primary role alone says nothing
+    it.each(['treasurer', 'it_admin'])('shows the Verwaltung section to a member who is also %s', async role => {
+        storeState.user = { ...mockUser, role: 'member', roles: ['member', role] } as any
+        const { usePage } = await import('@/hooks/usePage.ts')
+        vi.mocked(usePage).mockReturnValue(['stats', vi.fn()] as any)
+        await renderApp()
+        await waitFor(() => expect(screen.getByText('nav.manage')).toBeInTheDocument())
     })
 
     it('hides the Verein section strip on a non-group page', async () => {

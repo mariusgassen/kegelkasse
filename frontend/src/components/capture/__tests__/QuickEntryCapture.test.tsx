@@ -5,6 +5,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {api} from '@/api/client.ts'
 import {offlineQueue} from '@/offlineQueue.ts'
 import {toastError} from '@/utils/error.ts'
+import {showToast} from '@/components/ui/Toast.tsx'
 import {useAppStore} from '@/store/app.ts'
 import {HOLD_MS} from '@/lib/capture.ts'
 import {QUICK_ENTRY_EVENT, type QuickEntryEventDetail} from '@/lib/quickEntryEvents.ts'
@@ -20,6 +21,7 @@ vi.mock('@/api/client.ts', () => ({
 }))
 vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn()}}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
+vi.mock('@/components/ui/Toast.tsx', () => ({showToast: vi.fn()}))
 vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => false, useAudioCallouts: () => false}))
 
 const evening = {
@@ -55,7 +57,7 @@ function open() {
         </QueryClientProvider>
     )
     const view = render(page())
-    return {rerender: () => act(async () => { view.rerender(page()) })}
+    return {rerender: () => act(async () => { view.rerender(page()) }), unmount: view.unmount}
 }
 
 const board = () => within(screen.getByTestId('capture-board'))
@@ -165,6 +167,30 @@ describe('quick entry — new design', () => {
         expect(screen.getByText('capture.discardMessage')).toBeInTheDocument()
         await tap(within(screen.getByRole('dialog')).getByRole('button', {name: 'capture.discard'}))
         expect(onClose).toHaveBeenCalled()
+    })
+
+    // The evening ended on another device, or "back": the screen goes without anyone being asked
+    it('says which collected penalties were not booked when the screen closes under them', async () => {
+        const page = open()
+        await tap(penalty('Gosse'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        page.unmount()
+        expect(showToast).toHaveBeenCalledExactlyOnceWith('capture.lost: Gosse ×2, Bande', 'error')
+    })
+
+    it('says nothing after the user discarded them, or once they were handed out', async () => {
+        const discarded = open()
+        await tap(penalty('Gosse'))
+        await tap(screen.getByRole('button', {name: 'action.close'}))
+        await tap(within(screen.getByRole('dialog')).getByRole('button', {name: 'capture.discard'}))
+        discarded.unmount()
+        const handedOut = open()
+        await tap(board().getByRole('button', {name: /capture\.several/}))
+        await tap(penalty('Gosse'))
+        await tap(person('Hansi'))
+        handedOut.unmount()
+        expect(showToast).not.toHaveBeenCalled()
     })
 
     it('takes a booking back from the receipt', async () => {

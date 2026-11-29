@@ -27,7 +27,7 @@ import {
     ChevronsRight,
     type LucideIcon,
 } from 'lucide-react'
-import {useAppStore} from './store/app'
+import {hasRole, useAppStore} from './store/app'
 import {useT} from './i18n'
 import {api} from './api/client'
 import {router} from './router'
@@ -96,7 +96,8 @@ export function RootLayout() {
     const t = useT()
     const queryClient = useQueryClient()
     const [page, setPage] = usePage<PageId>('evening', [...ROUTE_PAGES])
-    const isAdminRole = user?.role === 'admin' || user?.role === 'superadmin'
+    // Treasurers and IT admins have areas of their own there; roles can come on top of "member"
+    const canManageClub = hasRole(user, 'admin', 'it_admin', 'treasurer')
     const inVerein = VEREIN_PAGES.includes(page)
     // Side-rail collapse (≥lg only — the bottom bar on mobile ignores this entirely).
     const navCollapsed = useNavCollapsedStore(s => s.collapsed)
@@ -290,7 +291,7 @@ export function RootLayout() {
                     <nav aria-label={t('nav.verein')}
                          className="verein-subnav kce-tabs flex gap-1 overflow-x-auto px-3 py-2"
                          style={{background: 'var(--canvas)', borderBottom: '1px solid var(--line)'}}>
-                        {VEREIN_SECTIONS.filter(s => !s.adminOnly || isAdminRole).map(s => (
+                        {VEREIN_SECTIONS.filter(s => !s.adminOnly || canManageClub).map(s => (
                             <button key={s.id} type="button" aria-current={page === s.id ? 'page' : undefined}
                                     onClick={() => setPage(s.id)}
                                     className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${page === s.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>

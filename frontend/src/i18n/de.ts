@@ -1480,6 +1480,7 @@ export const de = {
     "capture.hintIdle": "Erst Person, dann Strafen. Oder erst Strafen, dann Person.",
     "capture.hintSelected": "Strafen antippen. Ein Tipp auf die Person hebt die Auswahl auf.",
     "capture.discard": "Verwerfen",
+    "capture.lost": "Nicht gebucht",
     "capture.discardTitle": "Gesammelte Strafen verwerfen?",
     "capture.discardMessage": "Sie sind noch nicht gespeichert.",
     "capture.remove": "Entfernen",

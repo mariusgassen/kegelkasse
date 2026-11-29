@@ -391,6 +391,44 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
     })
 
+    // "Person, penalty, next person, penalty" must come out the same on a slow network
+    it('charges the next person alone while an earlier booking is still saving', async () => {
+        const { api } = await import('@/api/client.ts')
+        const arrivals: Array<(value: unknown) => void> = []
+        vi.mocked(api.addPenalty).mockImplementation(() => new Promise(resolve => { arrivals.push(resolve) }) as any)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))
+        fireEvent.click(screen.getAllByText('Hansi')[0])
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))  // the same button, still saving the first one
+        fireEvent.click(screen.getByText(/🍺 Bier/))    // nobody selected any more
+        await waitFor(() => expect(api.addPenalty).toHaveBeenCalledTimes(2))
+        expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11]])
+        await act(async () => { arrivals.forEach(resolve => resolve([])) })
+        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
+    })
+
+    // It can fail long after the tap: selecting the players again would charge them with the next one
+    it('names a failed booking instead of selecting its players again', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { toastError } = await import('@/utils/error.ts')
+        let fail!: (reason: unknown) => void
+        vi.mocked(api.addPenalty)
+            .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }) as any)
+            .mockResolvedValue([] as any)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))
+        fireEvent.click(screen.getAllByText('Hansi')[0])
+        await act(async () => { fireEvent.click(screen.getByText(/🍺 Bier/)) })
+        await act(async () => { fail(new Error('HTTP 504')) })
+        expect(vi.mocked(toastError).mock.calls[0][0]).toEqual(new Error('capture.lost: Strafe – Admin (HTTP 504)'))
+        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
+        fireEvent.click(screen.getAllByText('Hansi')[0])
+        await act(async () => { fireEvent.click(screen.getByText(/⚠️ Strafe/)) })
+        expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11], [11]])
+    })
+
     it('calls api.addPenalty with multiple player ids when multiple selected', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()

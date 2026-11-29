@@ -1,6 +1,7 @@
-import {useEffect, useRef, useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {api, authState, NetworkError, flushOfflineQueue} from '@/api/client.ts'
+import {api, NetworkError, flushOfflineQueue} from '@/api/client.ts'
+import {watchEvening} from '@/lib/eveningStream.ts'
 import {useAppStore} from '@/store/app.ts'
 import {pendingStore} from '@/pendingStore.ts'
 import {offlineQueue, SYNC_FLUSHED_EVENT, type QueuedRequest} from '@/offlineQueue.ts'
@@ -311,7 +312,6 @@ export function useActiveEvening() {
     const activeEveningId = useAppStore(s => s.activeEveningId)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
     const qc = useQueryClient()
-    const esRef = useRef<EventSource | null>(null)
 
     // When a temp evening is resolved to a real ID, update the store so the
     // evening page reloads against the real server resource.
@@ -360,52 +360,11 @@ export function useActiveEvening() {
         [serverEvening, queueItems, activeEveningId],
     )
 
-    // SSE subscription — invalidates query instantly when server signals a change.
-    // Auto-reconnects with exponential backoff (1s → 2s → 4s … max 30s) so users
-    // don't need to manually reload after network hiccups or server restarts.
+    // Live updates; a temp evening has no server-side stream
     useEffect(() => {
-        if (!activeEveningId) return
-        if (isPending) return  // temp evening has no server-side SSE stream
-        const token = authState.getToken()
-        if (!token) return
-
-        let closed = false
-        let backoff = 1000
-        let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-
-        function connect() {
-            if (closed) return
-            const es = new EventSource(`/api/v1/evening/${activeEveningId}/events?token=${encodeURIComponent(token!)}`)
-            esRef.current = es
-
-            es.onopen = () => {
-                backoff = 1000 // reset on successful connection
-            }
-            es.onmessage = (e) => {
-                if (e.data === 'updated') {
-                    qc.invalidateQueries({queryKey: ['evening', activeEveningId]})
-                }
-            }
-            es.onerror = () => {
-                es.close()
-                if (!closed) {
-                    reconnectTimer = setTimeout(() => {
-                        backoff = Math.min(backoff * 2, 30_000)
-                        connect()
-                    }, backoff)
-                }
-            }
-        }
-
-        connect()
-
-        return () => {
-            closed = true
-            if (reconnectTimer) clearTimeout(reconnectTimer)
-            esRef.current?.close()
-            esRef.current = null
-        }
-    }, [activeEveningId])
+        if (!activeEveningId || isPending) return
+        return watchEvening(activeEveningId, qc)
+    }, [activeEveningId, isPending, qc])
 
     // Clear stale activeEveningId when the evening has been closed or is no longer reachable (e.g. deleted).
     // Also invalidate the evenings list so SchedulePage doesn't show a stale "active evening" card,

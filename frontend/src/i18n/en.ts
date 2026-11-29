@@ -1480,6 +1480,7 @@ export const en = {
     "capture.hintIdle": "Pick the person first, then penalties. Or penalties first, then the person.",
     "capture.hintSelected": "Tap penalties. Tap the person again to deselect.",
     "capture.discard": "Discard",
+    "capture.lost": "Not booked",
     "capture.discardTitle": "Discard collected penalties?",
     "capture.discardMessage": "They have not been saved yet.",
     "capture.remove": "Remove",

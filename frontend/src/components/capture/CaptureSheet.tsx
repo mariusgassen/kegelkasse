@@ -117,7 +117,11 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
             {leaving && (
                 <ConfirmSheet open withCancel title={t('capture.discardTitle')} message={t('capture.discardMessage')}
                               confirmLabel={t('capture.discard')}
-                              onClose={() => setLeaving(null)} onConfirm={leaving}/>
+                              onClose={() => setLeaving(null)}
+                              onConfirm={() => {
+                                  capture.discard()
+                                  leaving()
+                              }}/>
             )}
         </>
     )
