@@ -23,14 +23,17 @@ ist. Ohne eigene Wahl bleibt es bei **Klassisch**.
 ## Strafen erfassen (Schnellerfassung und Handy)
 
 Am Tablet ist das die **Schnellerfassung** (⚡), am Handy der Knopf **+ Strafe** im Protokoll.
-Beide funktionieren gleich, und es gibt keinen Bestätigen-Knopf.
+Beide funktionieren gleich, und es gibt keinen Bestätigen-Knopf. Auch am Handy lässt sich die
+Schnellerfassung nutzen: Dort stehen die Personen mit Name und Betrag und die Strafen mit Preis
+jeweils zu dritt nebeneinander.
 
 ### Erst Person, dann Strafen
 
 Tippe die Person an und danach jede Strafe, die sie bei diesem Wurf bekommen hat. **Jeder Tipp
 wird sofort gespeichert.** Die Auswahl bleibt stehen und löst sich
 
-- nach **6 Sekunden** ohne weiteren Tipp (der Balken unter dem Namen läuft dabei ab),
+- nach **6 Sekunden** ohne weiteren Tipp (ein Balken beim Namen läuft für alle Ausgewählten
+  gemeinsam ab),
 - wenn du die Person noch einmal antippst oder eine andere wählst.
 
 ### Erst Strafen, dann Person
@@ -44,7 +47,7 @@ Gerät beendet wurde —, nennt eine Meldung die gesammelten Strafen, die **nich
 
 ### Mehrere Personen
 
-Mit **Mehrere** wählst du mehrere Personen auf einmal: Jede angetippte Strafe geht an alle. Hast du
+Mit dem Schalter **Mehrere** wählst du mehrere Personen auf einmal: Jede angetippte Strafe geht an alle. Hast du
 schon Strafen gesammelt, bekommt jede danach angetippte Person die ganze Sammlung — jede nur
 einmal. Die nächste Strafe, die du danach antippst, beginnt eine neue Sammlung.
 
@@ -56,7 +59,10 @@ Auswahl auf; rückt die Kamera weiter, bleibt deine Auswahl stehen.
 
 ### Vertipper zurücknehmen
 
-- In der Schnellerfassung öffnet sich nach jeder Buchung die **Live-Insel** mit **Rückgängig**
+- In der Schnellerfassung zeigt die **Live-Insel** bei jeder Buchung nur eine kleine Notiz mit dem
+  Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause von 6 Sekunden öffnet sie sich
+  mit der **Summe** seit der letzten Pause: **Rückgängig** nimmt alles davon zurück, **OK** schließt.
+  Schließt du die Erfassung vorher, kommt die Summe sofort
 - Am Handy nimmt **Letzte zurück** unten im Eingabefenster alles zurück, was der letzte Tipp
   gebucht hat (eine ganze Sammlung oder eine Strafe für mehrere Personen); noch einmal getippt, ist
   der Tipp davor an der Reihe. Was davon betroffen ist, steht daneben unter **Zuletzt**
@@ -78,7 +84,8 @@ stehen, oder für einen Euro-Betrag.
 ## Getränke
 
 In der Schnellerfassung ist die Reihenfolge umgekehrt: zuerst **Bierrunde** oder **Schnapsrunde**,
-dann trinken **alle** mit — tippe nur an, wer nicht dabei ist, und buche die Runde.
+dann trinken **alle** mit — tippe nur an, wer nicht dabei ist, und tippe auf **Runde buchen**.
+Darunter steht die letzte Runde, damit keine doppelt gebucht wird.
 
 ## Protokoll
 

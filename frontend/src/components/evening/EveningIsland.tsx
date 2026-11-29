@@ -800,16 +800,24 @@ function QuickEntryActivity() {
                             subtitleLines={2}
                         />
                         {undo && (
-                            <IslandButton
-                                size="compact"
-                                tone={{kind: 'accent', color: ACCENT, text: 'var(--on-accent)'}}
-                                onPress={() => {
-                                    undo()
-                                    setActive(null)
-                                }}
-                            >
-                                {t('action.undo')}
-                            </IslandButton>
+                            <div style={{display: 'flex', gap: 8, width: '100%'}}>
+                                <IslandButton
+                                    size="compact"
+                                    onPress={() => {
+                                        undo()
+                                        setActive(null)
+                                    }}
+                                >
+                                    {t('action.undo')}
+                                </IslandButton>
+                                <IslandButton
+                                    size="compact"
+                                    tone={{kind: 'accent', color: ACCENT, text: 'var(--on-accent)'}}
+                                    onPress={() => setActive(null)}
+                                >
+                                    {t('action.ok')}
+                                </IslandButton>
+                            </div>
                         )}
                     </ExpandedBottom>
                 ),

@@ -3,13 +3,14 @@ import {useT} from '@/i18n'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
+import {Switch} from '@/components/ui/Switch.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {useCaptureController} from '@/hooks/useCaptureController.ts'
 import {useAppStore} from '@/store/app.ts'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes.ts'
 import type {Evening, EveningPlayer} from '@/types.ts'
 import {PenaltyPad} from './PenaltyPad.tsx'
-import {HoldBar} from './PlayerTile.tsx'
+import {HoldBar} from './HoldBar.tsx'
 import {padCounts, sessionLines} from './captureView.ts'
 
 const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
@@ -74,11 +75,8 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
     return (
         <>
             <Sheet open onClose={() => leave(onClose)} title={t('capture.title')}>
-                <div className="flex items-center justify-end pb-2">
-                    <Button type="button" aria-pressed={multi} className={multi ? '!border-accent !text-accent-fg' : ''}
-                            onClick={capture.toggleMulti}>
-                        {t('capture.several')}
-                    </Button>
+                <div className="flex items-center justify-end pb-1 [&>label]:min-h-11">
+                    <Switch checked={multi} onChange={capture.toggleMulti} label={t('capture.several')}/>
                 </div>
                 <div role="group" aria-label={t('penalty.who')} className="grid grid-cols-3 gap-1.5 border-b border-line pb-3">
                     {players.map(p => {
@@ -90,7 +88,6 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                                 <span className="truncate">{displayName(p)}</span>
                                 {done && <span aria-label={t('capture.delivered')}>✓</span>}
                                 {isMe(p) && <MeBadge/>}
-                                {on && <HoldBar holdKey={capture.holdKey}/>}
                             </button>
                         )
                     })}
@@ -100,8 +97,10 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                                 onTap={capture.tapPenalty} onCustom={() => leave(onCustom)}/>
                 </div>
                 {/* The pseudo-element covers the panel's bottom padding, where the pad would show through */}
-                <div className="sticky bottom-0 -mx-4 flex items-center gap-2 border-t border-line bg-surface px-4 py-3 after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-surface after:content-['']"
+                <div className="sticky bottom-0 -mx-4 border-t border-line bg-surface after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-surface after:content-['']"
                      data-testid="capture-footer">
+                    <HoldBar holdKey={capture.holdKey} active={capture.waiting}/>
+                    <div className="flex items-center gap-2 px-4 py-3">
                     <p className="min-w-0 flex-1" aria-live="polite">
                         <span className="block truncate font-extrabold">{title}</span>
                         <span className="block text-xs text-muted">{detail}</span>
@@ -112,6 +111,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                         </Button>
                     )}
                     {collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}
+                    </div>
                 </div>
             </Sheet>
             {leaving && (

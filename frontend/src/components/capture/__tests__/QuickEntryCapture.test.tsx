@@ -65,6 +65,12 @@ const person = (name: string) => within(board().getByRole('region', {name: 'pena
 const penalty = (name: string) => within(board().getByRole('region', {name: 'capture.penalties'})).getByRole('button', {name: new RegExp(name)})
 const tap = (element: HTMLElement) => act(async () => { fireEvent.click(element) })
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+/** Takes the island's full receipt up on its undo: it follows the pause, small ones before it offer nothing. */
+const undoReceipt = async () => {
+    if (!last()?.undo) await wait(HOLD_MS + 10)
+    const receipt = last()
+    await act(async () => { receipt.undo!() })
+}
 const sent = () => vi.mocked(api.addPenalty).mock.calls.map(([, body]) =>
     [body.player_ids, body.penalty_type_name, body.amount])
 
@@ -186,7 +192,7 @@ describe('quick entry — new design', () => {
         await tap(within(screen.getByRole('dialog')).getByRole('button', {name: 'capture.discard'}))
         discarded.unmount()
         const handedOut = open()
-        await tap(board().getByRole('button', {name: /capture\.several/}))
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
         await tap(penalty('Gosse'))
         await tap(person('Hansi'))
         handedOut.unmount()
@@ -198,7 +204,7 @@ describe('quick entry — new design', () => {
         await tap(person('Hansi'))
         await tap(penalty('Gosse'))
         expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse', subtitle: 'Hansi'})
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(api.deletePenalty).toHaveBeenCalledWith(42, 101)
     })
 
@@ -208,7 +214,7 @@ describe('quick entry — new design', () => {
         open()
         await tap(person('Hansi'))
         await tap(penalty('Gosse'))
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(api.deletePenalty).not.toHaveBeenCalled()
         await act(async () => { arrive([{id: 500}]) })
         expect(api.deletePenalty).toHaveBeenCalledWith(42, 500)
@@ -224,7 +230,7 @@ describe('quick entry — new design', () => {
             {id: 3, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: stamp - 1}, timestamp: 0},
             {id: 4, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: stamp}, timestamp: 0},
         ])
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(offlineQueue.remove).toHaveBeenCalledExactlyOnceWith(4)
         expect(api.deletePenalty).not.toHaveBeenCalled()
     })
@@ -243,7 +249,7 @@ describe('quick entry — new design', () => {
         vi.mocked(api.getEvening).mockResolvedValue({
             penalty_log: [{id: 899, client_timestamp: stamp - 1}, {id: 900, client_timestamp: stamp}], drink_rounds: [],
         } as never)
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(api.getEvening).toHaveBeenCalledWith(42)
         expect(api.deletePenalty).toHaveBeenCalledExactlyOnceWith(42, 900)
         expect(last()).toMatchObject({kind: 'undo'})
@@ -254,7 +260,7 @@ describe('quick entry — new design', () => {
         vi.mocked(offlineQueue.getAll).mockResolvedValue([
             {id: 4, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: stamp}, timestamp: 0, unanswered: true},
         ])
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(offlineQueue.remove).not.toHaveBeenCalled()
         expect(toastError).toHaveBeenCalledWith(expect.objectContaining({name: 'SentUnansweredError'}))
         expect(events.some(e => e.kind === 'undo')).toBe(false)
@@ -262,7 +268,7 @@ describe('quick entry — new design', () => {
 
     it('does not claim to have taken back what it cannot find', async () => {
         await bookOffline()
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         expect(api.deletePenalty).not.toHaveBeenCalled()
         expect(toastError).toHaveBeenCalledWith(new Error('capture.undoNotFound'))
         expect(events.some(e => e.kind === 'undo')).toBe(false)
@@ -282,19 +288,19 @@ describe('quick entry — new design', () => {
 
     it('offers a tray again to the person whose hand-out was taken back', async () => {
         open()
-        await tap(board().getByRole('button', {name: /capture\.several/}))
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
         await tap(penalty('Gosse'))
         await tap(person('Hansi'))
         await tap(person('Hansi'))  // has it already
         expect(api.addPenalty).toHaveBeenCalledTimes(1)
-        await act(async () => { last().undo!() })
+        await undoReceipt()
         await tap(person('Hansi'))
         expect(api.addPenalty).toHaveBeenCalledTimes(2)
     })
 
     it('closes without asking once the collected penalties have been handed out', async () => {
         open()
-        await tap(board().getByRole('button', {name: /capture\.several/}))
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
         await tap(penalty('Gosse'))
         await tap(person('Hansi'))
         await tap(screen.getByRole('button', {name: 'action.close'}))
@@ -306,7 +312,7 @@ describe('quick entry — new design', () => {
         await tap(board().getByRole('button', {name: /capture\.beerRound/}))
         expect(screen.getByText('2 capture.drinkOf 2')).toBeInTheDocument()
         await tap(person('Hansi'))
-        await tap(screen.getByRole('button', {name: /capture\.bookRound · 1/}))
+        await tap(screen.getByRole('button', {name: 'capture.bookRound'}))
         expect(api.addDrinkRound).toHaveBeenCalledWith(42, expect.objectContaining({drink_type: 'beer', participant_ids: [10]}))
         expect(board().getByRole('region', {name: 'capture.penalties'})).toBeInTheDocument()
     })
@@ -356,3 +362,80 @@ describe('quick entry — new design', () => {
         expect(screen.getByTestId('capture-total').textContent).toContain('0,30')
     })
 })
+
+describe('quick entry — receipts', () => {
+    const receipts = () => events.filter(e => e.undo)
+
+    it('stays small while booking and sums up once after the pause', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS - 500)
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS - 500)
+        await tap(penalty('Bande'))
+        expect(events.map(e => [e.icon, !!e.undo])).toEqual([['🚫', false], ['🚫', false], ['💥', false]])
+        await wait(HOLD_MS + 10)
+        expect(receipts()).toHaveLength(1)
+        expect(last()).toMatchObject({kind: 'penalty', title: '3 capture.penalties', subtitle: 'Hansi'})
+        expect(last().badge).toContain('0,70')
+        await undoReceipt()
+        expect(vi.mocked(api.deletePenalty).mock.calls.map(c => c[1]).sort()).toEqual([101, 102, 103])
+    })
+
+    it('names one kind of penalty with its number and everybody who got it', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(person('Admin'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({title: 'Gosse ×2', subtitle: 'Hansi, Admin', icon: '🚫'})
+    })
+
+    it('sums up although the person was tapped off before the pause ended', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(person('Hansi'))
+        expect(receipts()).toHaveLength(0)
+        await wait(HOLD_MS + 10)
+        expect(receipts()).toHaveLength(1)
+    })
+
+    it('sums up when the screen closes before the pause ends', async () => {
+        const page = open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await act(async () => { page.unmount() })
+        expect(receipts()).toHaveLength(1)
+    })
+
+    it('leaves out what was taken back in between', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        evening.penalty_log = []
+        await wait(HOLD_MS + 10)
+        await undoReceipt()
+        const before = events.length
+        await wait(HOLD_MS * 2)
+        // Nothing left to sum up, and no second receipt
+        expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
+    })
+
+    it('runs one countdown for the whole screen', async () => {
+        open()
+        const bar = () => screen.getByTestId('hold-bar')
+        expect(screen.getAllByTestId('hold-bar')).toHaveLength(1)
+        expect(bar()).toBeEmptyDOMElement()
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
+        await tap(person('Hansi'))
+        await tap(person('Admin'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+        await wait(HOLD_MS + 10)
+        expect(bar()).toBeEmptyDOMElement()
+    })
+})
+

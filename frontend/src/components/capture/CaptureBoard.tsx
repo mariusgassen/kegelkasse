@@ -1,14 +1,16 @@
 import {useState} from 'react'
-import {Users, X} from 'lucide-react'
+import {X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
 import {Button} from '@/components/ui/Button.tsx'
+import {Switch} from '@/components/ui/Switch.tsx'
 import type {CaptureController, DrinkKind} from '@/hooks/useCaptureController.ts'
 import type {Evening, EveningPlayer, PenaltyType} from '@/types.ts'
 import {PlayerTile} from './PlayerTile.tsx'
 import {PenaltyPad} from './PenaltyPad.tsx'
 import {RecentList} from './RecentList.tsx'
 import {DrinkPanel} from './DrinkPanel.tsx'
+import {HoldBar} from './HoldBar.tsx'
 import {padCounts, sessionLines, type CaptureLine} from './captureView.ts'
 
 export interface PlayerOverview {
@@ -80,7 +82,7 @@ export function CaptureBoard({
 
     const people = (
         <section aria-label={t('penalty.who')}
-                 className={`flex flex-shrink-0 flex-col gap-2 border-line p-3 ${wide ? 'w-[19rem] overflow-y-auto border-r' : 'max-h-[34vh] overflow-y-auto border-b'}`}>
+                 className={`flex flex-shrink-0 flex-col border-line ${wide ? 'w-[19rem] gap-2 overflow-y-auto border-r p-3' : 'max-h-[44vh] gap-1.5 overflow-y-auto border-b px-2 pb-2'}`}>
             <div className="flex min-h-11 items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-muted">{t(round ? 'capture.drinkWho' : 'penalty.who')}</h2>
                 {round ? (
@@ -89,11 +91,9 @@ export function CaptureBoard({
                         <Button type="button" onClick={() => setRound({...round, without: players.map(p => p.id)})}>{t('action.none')}</Button>
                     </div>
                 ) : (
-                    <Button type="button" aria-pressed={multi}
-                            className={multi ? '!border-accent !text-accent-fg' : ''}
-                            onClick={capture.toggleMulti}>
-                        <Users size={16} strokeWidth={2} aria-hidden="true"/> {t('capture.several')}
-                    </Button>
+                    <div className="[&>label]:min-h-11">
+                        <Switch checked={multi} onChange={capture.toggleMulti} label={t('capture.several')}/>
+                    </div>
                 )}
             </div>
             <div className={`grid content-start gap-2 ${wide ? 'grid-cols-2' : 'grid-cols-3 sm:grid-cols-4'}`}>
@@ -112,7 +112,7 @@ export function CaptureBoard({
                                     isCurrent={!round && currentPlayerId === p.id}
                                     pressed={round ? joins : selected.includes(p.id)}
                                     waiting={collecting} delivered={collecting && applied.includes(p.id)}
-                                    holdKey={round ? undefined : capture.holdKey}
+                                    compact={!wide}
                                     value={money(o?.penaltyEuro ?? 0)}
                                     detail={round ? (joins ? '✓' : t('capture.drinkOut')) : drinks}
                                     pending={saving > 0 ? `+${money(saving)}` : undefined}
@@ -126,7 +126,7 @@ export function CaptureBoard({
     /* What is selected or collected. On narrow screens it stays above the scrolling penalties,
        without the single lines — the recent entries below list those. */
     const statusPanel = (
-        <div className={`flex flex-col gap-1 ${wide ? '' : 'flex-shrink-0 border-b border-line px-3 py-2'}`} data-testid="capture-status">
+        <div className={`flex flex-col gap-1 ${wide ? '' : 'flex-shrink-0 border-b border-line px-3 pb-1 pt-1.5'}`} data-testid="capture-status">
             <p className="flex justify-between gap-3 text-xs text-muted">
                 <span>{status.kicker}</span>
                 {!wide && rows.length > 0 && (
@@ -136,9 +136,10 @@ export function CaptureBoard({
                 )}
             </p>
             <div className="flex items-center justify-between gap-3">
-                <h2 className="truncate font-display text-2xl font-bold" aria-live="polite">{status.title}</h2>
+                <h2 className={`truncate font-display font-bold ${wide ? 'text-2xl' : 'text-xl'}`} aria-live="polite">{status.title}</h2>
                 {!wide && collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}
             </div>
+            <HoldBar holdKey={capture.holdKey} active={capture.waiting}/>
             {wide && (rows.length > 0 ? (
                 <>
                     <ul>
@@ -183,12 +184,14 @@ export function CaptureBoard({
             <div className="grid grid-cols-2 gap-2.5 border-b border-line pb-2.5">
                 {(['beer', 'shots'] as const).map(kind => (
                     <button key={kind} type="button" onClick={() => startRound(kind)}
-                            className="min-h-14 rounded-xl border border-line font-extrabold transition-transform active:scale-[.97]">
+                            className={`rounded-xl border border-line font-extrabold transition-transform active:scale-[.97] ${wide ? 'min-h-14' : 'min-h-11 text-sm'}`}>
                         <span aria-hidden="true">{kind === 'beer' ? '🍺' : '🥃'}</span> {t(kind === 'beer' ? 'capture.beerRound' : 'capture.shotsRound')}
                     </button>
                 ))}
             </div>
-            <PenaltyPad layout="tablet" groups={penaltyGroups} counts={counts} money={money} onTap={capture.tapPenalty}/>
+            {/* On a phone the price sits on each button, which leaves room for three of them side by side */}
+            <PenaltyPad layout={wide ? 'tablet' : 'phone'} groups={penaltyGroups} counts={counts} money={money}
+                        onTap={capture.tapPenalty}/>
         </div>
     )
 
