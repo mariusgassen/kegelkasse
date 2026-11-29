@@ -117,6 +117,10 @@ vi.mock('@/pages/MembersPage.tsx', () => ({
     MembersPage: () => <div data-testid="members-page" />,
 }))
 
+vi.mock('@/pages/ProfilePage.tsx', () => ({
+    ProfilePage: () => <div data-testid="profile-page" />,
+}))
+
 vi.mock('@/hooks/useEvening.ts', () => ({
     useActiveEvening: vi.fn(() => ({
         evening: null,
@@ -128,6 +132,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 
 vi.mock('@/hooks/usePage.ts', () => ({
     usePage: vi.fn(() => ['evening', vi.fn()]),
+    useHashTab: vi.fn(() => ['season', vi.fn()]),
     clearAuthParams: vi.fn(),
 }))
 
@@ -680,6 +685,30 @@ describe('App — authenticated interactions', () => {
         })
         expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: { tab: 'account' } })
         navigate.mockRestore()
+    })
+
+    it('opens ProfileSheet and navigates off /profile when switching from new to classic', async () => {
+        const {router} = await import('@/router')
+        const {usePage} = await import('@/hooks/usePage.ts')
+        storeState.user = { ...mockUser, ui_design: 'new' }
+        vi.mocked(usePage).mockReturnValue(['profile', vi.fn()] as any)
+        const {rerender, unmount} = await renderApp()
+        await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+        try {
+            storeState.user = { ...mockUser, ui_design: 'classic' }
+            const App = (await import('../App')).default
+            const qc = makeQueryClient()
+            rerender(<QueryClientProvider client={qc}><App /></QueryClientProvider>)
+            await waitFor(() => {
+                expect(screen.getByTestId('profile-sheet')).toBeInTheDocument()
+            })
+            expect(navigate).toHaveBeenCalledWith({ to: '/home', replace: true })
+        } finally {
+            navigate.mockRestore()
+            vi.mocked(usePage).mockReturnValue(['evening', vi.fn()] as any)
+            unmount()
+        }
     })
 
     it('opens NotificationPanel when bell button is clicked', async () => {

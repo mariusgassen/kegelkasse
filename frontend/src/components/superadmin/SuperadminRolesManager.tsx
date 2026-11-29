@@ -3,6 +3,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Check, Plus} from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
+import {useUiDesign} from '@/lib/design'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
@@ -61,6 +62,7 @@ const ROLE_CONFIG: {
 
 export function SuperadminRolesManager() {
     const t = useT()
+    const isNew = useUiDesign() === 'new'
     const qc = useQueryClient()
     const [search, setSearch] = useState('')
     const [updatingId, setUpdatingId] = useState<number | null>(null)
@@ -129,7 +131,7 @@ export function SuperadminRolesManager() {
             ) : filteredUsers.length === 0 ? (
                 <p className="text-sm text-muted">{t('superadmin.roles.empty')}</p>
             ) : (
-                <div className="space-y-2">
+                <div className={isNew ? '' : 'space-y-2'}>
                     {filteredUsers.map(u => {
                         const uRoles = getUserRoles(u)
                         const isPlainMember = !ROLE_CONFIG.some(rc => uRoles.includes(rc.role))
@@ -137,7 +139,9 @@ export function SuperadminRolesManager() {
                         return (
                             <div
                                 key={u.id}
-                                className="kce-card p-3 border border-line rounded-xl flex flex-col gap-2.5"
+                                className={isNew
+                                    ? 'border-b border-line/70 py-3 flex flex-col gap-2.5'
+                                    : 'kce-card p-3 border border-line rounded-xl flex flex-col gap-2.5'}
                             >
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                                     <div className="min-w-0">
@@ -155,7 +159,7 @@ export function SuperadminRolesManager() {
                                     </div>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-line/50">
+                                <div className={`flex flex-wrap items-center gap-1.5 ${isNew ? '' : 'pt-1.5 border-t border-line/50'}`}>
                                     <span className="text-xs font-medium text-muted mr-1">
                                         {t('superadmin.roles.role')}:
                                     </span>

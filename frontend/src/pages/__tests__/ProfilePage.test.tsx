@@ -29,6 +29,7 @@ vi.mock('@/api/client.ts', () => ({
         getPushStatus: vi.fn(), getPushPreferences: vi.fn(), updatePushPreferences: vi.fn(),
         updateProfile: vi.fn(), updateAvatar: vi.fn(), updateLocale: vi.fn(), updateDesign: vi.fn(), me: vi.fn(),
         testPush: vi.fn(), sendDigestNow: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn(),
+        startTelegramLink: vi.fn(), unlinkTelegram: vi.fn(),
     },
 }))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
@@ -272,5 +273,47 @@ describe('ProfilePage', () => {
         } finally {
             delete (routerMod.router as {state?: unknown}).state
         }
+    })
+
+    it('cancels an in-flight Telegram link when switching areas away and back', async () => {
+        const {api} = await import('@/api/client.ts')
+        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+        let resolveLink!: (v: {deep_link: string; expires_in: number}) => void
+        vi.mocked(api.getPushStatus).mockResolvedValue({
+            configured: true, email_configured: true, telegram_configured: true, telegram_linked: false,
+        } as any)
+        vi.mocked(api.startTelegramLink).mockImplementation(() => new Promise(r => { resolveLink = r }))
+        try {
+            await open('notifications')
+            const connectBtn = await screen.findByRole('button', {name: 'telegram.connect'})
+            fireEvent.click(connectBtn)
+            await switchTo('profile.area.season')
+            await switchTo('profile.area.notifications')
+            await act(async () => { resolveLink({deep_link: 'https://t.me/bot?start=1', expires_in: 300}) })
+            expect(openSpy).not.toHaveBeenCalled()
+        } finally {
+            openSpy.mockRestore()
+        }
+    })
+
+    it('keeps a newer same-key preference edit when an older request fails', async () => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.getPushPreferences).mockResolvedValue({
+            penalties: ['push'], reminder_debt: [], reminder_schedule: ['push'],
+            reminder_schedule_days: 5, digest_frequency: 'off',
+        } as any)
+        let rejectFirst!: (err: Error) => void
+        let resolveSecond!: (v: any) => void
+        vi.mocked(api.updatePushPreferences)
+            .mockImplementationOnce(() => new Promise((_, rej) => { rejectFirst = rej }))
+            .mockImplementationOnce(() => new Promise(res => { resolveSecond = res }))
+        await open('notifications')
+        const input = (await screen.findByLabelText('push.reminder_schedule_days')) as HTMLInputElement
+        fireEvent.change(input, {target: {value: '7'}})
+        fireEvent.change(input, {target: {value: '10'}})
+        expect(input.value).toBe('10')
+        await act(async () => { resolveSecond({ok: true}) })
+        await act(async () => { rejectFirst(new Error('stale fail')) })
+        expect((screen.getByLabelText('push.reminder_schedule_days') as HTMLInputElement).value).toBe('10')
     })
 })

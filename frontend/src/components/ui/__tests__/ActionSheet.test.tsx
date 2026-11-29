@@ -2,6 +2,7 @@ import {describe, it, expect, vi} from 'vitest'
 import {render, screen, fireEvent} from '@testing-library/react'
 import React from 'react'
 import {ActionItem, MoreButton, CardActionMenu} from '../ActionSheet'
+import {useAppStore} from '@/store/app'
 
 describe('ActionItem', () => {
     it('renders the icon and label and fires onClick', () => {
@@ -12,6 +13,21 @@ describe('ActionItem', () => {
         expect(btn.className).toContain('text-danger-fg') // danger styling
         fireEvent.click(btn)
         expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('renders Lucide icon and flat hairline row in the new design', () => {
+        useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
+        const {unmount} = render(<ActionItem icon="🗑️" label="Löschen" onClick={vi.fn()} danger/>)
+        try {
+            const btn = screen.getByRole('button', {name: /Löschen/})
+            expect(btn.className).not.toContain('kce-card')
+            expect(btn.className).toContain('border-b')
+            expect(btn).not.toHaveTextContent('🗑️')
+            expect(btn.querySelector('svg')).not.toBeNull()
+        } finally {
+            unmount()
+            useAppStore.setState({user: null})
+        }
     })
 
     it('does not fire onClick when disabled', () => {

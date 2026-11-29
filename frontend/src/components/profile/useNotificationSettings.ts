@@ -30,6 +30,7 @@ export function useNotificationSettings(active: boolean) {
     const [pushPrefs, setPushPrefs] = useState<PushPreferences | null>(null)
     const prefsRef = useRef<PushPreferences | null>(null)
     prefsRef.current = pushPrefs
+    const prefSeqRef = useRef<Partial<Record<keyof PushPreferences, number>>>({})
     const [prefsError, setPrefsError] = useState(false)
 
     const loadStatus = useCallback(() => {
@@ -143,21 +144,33 @@ export function useNotificationSettings(active: boolean) {
         fetchPrefs()
     }, [active, fetchPrefs])
 
-    /** Shows the change at once and takes it back when the server refuses it. */
+    /** Shows the change at once and takes it back when the server refuses it (unless superseded by a newer edit). */
     async function updatePrefs(patch: Partial<PushPreferences>) {
         const prev = prefsRef.current
         if (!prev) return
         const rollback: Partial<PushPreferences> = {}
+        const sentSeq: Partial<Record<keyof PushPreferences, number>> = {}
         for (const key of Object.keys(patch) as (keyof PushPreferences)[]) {
             (rollback as Record<string, unknown>)[key] = prev[key]
+            const nextSeq = (prefSeqRef.current[key] ?? 0) + 1
+            prefSeqRef.current[key] = nextSeq
+            sentSeq[key] = nextSeq
         }
         prefsRef.current = {...prev, ...patch}
         setPushPrefs(cur => cur ? {...cur, ...patch} : cur)
         try {
             await api.updatePushPreferences(patch)
         } catch (e) {
-            prefsRef.current = prefsRef.current ? {...prefsRef.current, ...rollback} : prefsRef.current
-            setPushPrefs(cur => cur ? {...cur, ...rollback} : cur)
+            const activeRollback: Partial<PushPreferences> = {}
+            for (const key of Object.keys(rollback) as (keyof PushPreferences)[]) {
+                if (prefSeqRef.current[key] === sentSeq[key]) {
+                    (activeRollback as Record<string, unknown>)[key] = rollback[key]
+                }
+            }
+            if (Object.keys(activeRollback).length > 0) {
+                prefsRef.current = prefsRef.current ? {...prefsRef.current, ...activeRollback} : prefsRef.current
+                setPushPrefs(cur => cur ? {...cur, ...activeRollback} : cur)
+            }
             toastError(e)
         }
     }
