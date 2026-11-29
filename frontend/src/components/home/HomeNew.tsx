@@ -1,7 +1,6 @@
-import {Check} from 'lucide-react'
 import {useT} from '@/i18n'
 import {router} from '@/router'
-import {useRsvp} from '@/hooks/useRsvp.ts'
+import {RsvpSegment} from '@/components/schedule/RsvpSegment.tsx'
 import {useEveningSnapshot} from '@/hooks/useEvening.ts'
 import {useAppStore} from '@/store/app.ts'
 import {entryValue} from '@/components/capture/captureView.ts'
@@ -38,9 +37,6 @@ interface HomeNewProps {
 
 function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string; onChanged: () => void}) {
     const t = useT()
-    const {busy, setStatus} = useRsvp(se, onChanged)
-    const attending = se.my_rsvp === 'attending'
-    const absent = se.my_rsvp === 'absent'
     const facts = [se.venue, se.attending_count > 0 && t('home.attendingCount').replace('{n}', String(se.attending_count))]
         .filter(Boolean).join(' · ')
     return (
@@ -48,22 +44,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
             <p className="text-base font-bold">{date}</p>
             {facts && <p className="text-sm text-muted">{facts}</p>}
             {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
-            {!attending && !absent && <p className="mt-2 text-sm font-bold">{t('home.rsvp.prompt')}</p>}
-            <div className="kce-segment kce-segment-raised mt-2 flex" role="group" aria-label={t('home.rsvp.prompt')}>
-                {/* Tapping the current answer does nothing: no taking it back by accident */}
-                <button type="button" className="flex flex-1 items-center justify-center gap-1.5 font-bold"
-                        disabled={busy} aria-pressed={attending}
-                        onClick={() => { if (!attending) setStatus('attending') }}>
-                    {attending && <Check size={16} strokeWidth={2.5} aria-hidden="true"/>}
-                    {t('home.rsvp.yes')}
-                </button>
-                <button type="button" className="flex flex-1 items-center justify-center gap-1.5 font-bold"
-                        disabled={busy} aria-pressed={absent}
-                        onClick={() => { if (!absent) setStatus('absent') }}>
-                    {absent && <Check size={16} strokeWidth={2.5} aria-hidden="true"/>}
-                    {t(absent ? 'home.rsvp.noState' : 'home.rsvp.no')}
-                </button>
-            </div>
+            <RsvpSegment se={se} onChanged={onChanged} withPrompt/>
         </div>
     )
 }

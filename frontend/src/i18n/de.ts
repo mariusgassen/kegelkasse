@@ -352,7 +352,7 @@ export const de = {
     "history.backlog": "Nachtragen",
     "history.search": "Abend suchen (Datum, Ort)…",
     "history.none": "Noch keine abgeschlossenen Abende.",
-    "history.players": "SpielerIn",
+    "history.players": "SpielerInnen",
     "history.total": "Kasse",
     "history.reopen": "Wiedereröffnen",
     "history.archived": "Archiviert",

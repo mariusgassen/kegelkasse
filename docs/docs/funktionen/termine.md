@@ -33,7 +33,8 @@ Jedes Mitglied kann seine Teilnahme direkt am Termin angeben:
 | ❌ Absage | Ich kann nicht |
 | *(keine Angabe)* | Zählt als dabei, bis du absagst |
 
-Tippe auf den Termin und wähle deinen Status über die Schaltflächen.
+Tippe auf den Termin und wähle deinen Status über die Schaltflächen. Im
+[neuen Design](neues-design.md#termine) gibt es dafür den Umschalter **Dabei** / **Absagen**.
 
 Auf jedem kommenden Termin steht, wie viele Mitglieder **dabei** sind und wie viele **abgesagt**
 haben. Gäste zählen dort nicht mit, sie stehen darunter unter **Gäste**.

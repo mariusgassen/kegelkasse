@@ -108,6 +108,17 @@ funktioniert trotzdem.
   ändert nichts; zurückziehen kannst du sie unter **Termine**
 - Darunter folgen die **Neuigkeiten** mit denselben Filtern wie gewohnt
 
+## Termine
+
+- Jeder kommende Termin zeigt Datum, Ort, Notiz und wie viele **dabei** sind und **abgesagt** haben
+- Deine Antwort gibst du mit dem Umschalter **Dabei** / **Absagen**. Ein zweiter Tipp auf deine
+  Antwort zieht sie zurück
+- Die Zeile **Gäste** nennt, wer mitkommt; ein Tipp öffnet die Liste zum Hinzufügen und Entfernen
+- **Kalender abonnieren** und weitere Termine sind Zeilen unter der Liste
+- In der **Historie** klappst du einen Abend auf: Spiele, Strafen je Person, Getränke, Mitspielende
+  und Highlights. **Wiedereröffnen** und **Löschen** liegen im ⋮-Menü daneben
+- Einen Abend trägst du mit **+** neben der Suche nach
+
 ## Kasse
 
 - Es gibt vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
