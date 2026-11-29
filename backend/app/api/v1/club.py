@@ -284,7 +284,7 @@ def _set_club_member_roles(db: Session, actor: User, member_id: int, requested_r
     if not target.is_active:
         raise HTTPException(400, "Cannot modify roles of an inactive user")
     if target.is_superadmin and not actor.is_superadmin:
-        raise HTTPException(403, "Cannot modify superadmin roles")
+        raise HTTPException(403, "Cannot modify operator roles")
 
     valid_roles = {r.value for r in UserRole}
     club_assignable = {r.value for r in CLUB_ASSIGNABLE_ROLES}
@@ -296,7 +296,7 @@ def _set_club_member_roles(db: Session, actor: User, member_id: int, requested_r
         existing_platform = target.all_roles & platform_roles
         requested_platform = set(requested_roles) & platform_roles
         if requested_platform != existing_platform:
-            raise HTTPException(403, "Only superadmin can assign platform roles")
+            raise HTTPException(403, "Only the operator can assign platform roles")
 
     normalized = normalize_roles(requested_roles)
     ensure_club_retains_admin(db, target, new_roles=normalized)
@@ -333,7 +333,7 @@ def deactivate_member(member_id: int, db: Session = Depends(get_db),
     target = db.query(User).filter(User.id == member_id, User.club_id == user.club_id).first()
     if not target: raise HTTPException(404)
     if target.is_superadmin:
-        raise HTTPException(403, "Cannot deactivate superadmin")
+        raise HTTPException(403, "Cannot deactivate the operator")
     if target.id == user.id:
         raise HTTPException(400, "Verwende 'Konto löschen' im eigenen Profil")
     ensure_club_retains_admin(db, target, will_be_active=False)

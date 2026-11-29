@@ -68,9 +68,11 @@ function Stanza({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label
                 <LedgerRow key={b.label}
                            title={<span className="truncate font-mono text-sm">{b.label}</span>}
                            subtitle={<>
+                               {/* A line each: together they do not fit beside the menu on a phone */}
                                <span className="block truncate">
-                                   {TYPE_LABEL[b.type] ?? b.type} · {fmtTs(b.timestamp.start)} – {fmtTs(b.timestamp.stop)}
+                                   {TYPE_LABEL[b.type] ?? b.type} · {t('backup.start')} {fmtTs(b.timestamp.start)}
                                </span>
+                               <span className="block truncate">{t('backup.end')} {fmtTs(b.timestamp.stop)}</span>
                                <span className="block truncate">
                                    {t('backup.size')} {fmtBytes(b.info.size)} · {t('backup.repo')} {fmtBytes(b.info.repository.size)}
                                </span>

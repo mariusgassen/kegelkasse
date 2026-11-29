@@ -39,7 +39,7 @@ Kegelkasse kennt drei Benutzerrollen mit unterschiedlichen Rechten:
     Zusätzlich: Vereinseinstellungen, Strafentypen, Vorlagen, Mitglieder einladen & verwalten.
   </div>
   <div style={{flex: 1, minWidth: 200, padding: '1rem', borderRadius: 8, border: '1px solid var(--ifm-color-emphasis-300)', background: 'var(--ifm-card-background-color)'}}>
-    <strong>⚡ Superadmin</strong><br/>
+    <strong>⚡ Betreiber</strong><br/>
     Vollzugriff auf alle Clubs und Systemfunktionen.
   </div>
 </div>

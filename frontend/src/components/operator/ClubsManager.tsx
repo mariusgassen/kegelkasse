@@ -26,7 +26,7 @@ export function ClubsManager() {
     const [editName, setEditName] = useState('')
     const [editSlug, setEditSlug] = useState('')
     const [deleteClubId, setDeleteClubId] = useState<number | null>(null)
-    const {data: clubs = [], refetch, isLoading} = useQuery({
+    const {data: clubs = [], refetch, isLoading, error} = useQuery({
         queryKey: ['superadmin-clubs'],
         queryFn: api.listAllClubs,
     })
@@ -63,23 +63,41 @@ export function ClubsManager() {
         setEditSlug(c.slug)
     }
 
+    /** A club's name shows in the header and beside every user in the global roles. */
+    const refreshClubs = () => {
+        refetch()
+        qc.invalidateQueries({queryKey: ['club']})
+        qc.invalidateQueries({queryKey: ['superadmin-users']})
+    }
+
     const handleUpdate = async () => {
-        if (!editClub) return
+        if (saving || !editClub) return
+        setSaving(true)
         try {
             await api.updateClub(editClub.id, {name: editName.trim(), slug: editSlug.trim()})
             setEditClub(null)
-            refetch()
+            refreshClubs()
             showToast(t('superadmin.clubs.updated'))
-        } catch (e) { toastError(e) }
+        } catch (e) {
+            toastError(e)
+        } finally {
+            setSaving(false)
+        }
     }
 
     const handleDelete = async (clubId: number) => {
+        if (saving) return
+        setSaving(true)
         try {
             await api.deleteClub(clubId)
             setDeleteClubId(null)
-            refetch()
+            refreshClubs()
             showToast(t('superadmin.clubs.deleted'))
-        } catch (e) { toastError(e) }
+        } catch (e) {
+            toastError(e)
+        } finally {
+            setSaving(false)
+        }
     }
 
     return (
@@ -88,6 +106,7 @@ export function ClubsManager() {
                 <AddButton label={t('superadmin.clubs.create')} onClick={() => setCreating(true)}/>
             </div>
             {isLoading && <SkeletonRows rows={2}/>}
+            {error && <p className="mt-3 text-sm text-danger-fg" role="alert">{(error as Error).message}</p>}
             {clubs.map(c => (
                 <LedgerRow key={c.id}
                            title={<span className="truncate">{c.name}</span>}
@@ -102,7 +121,7 @@ export function ClubsManager() {
                                        {t('superadmin.clubs.switch')}
                                    </Button>
                                )}
-                               <CardActionMenu title={c.name} actions={[
+                               <CardActionMenu title={c.name} label={`${t('action.more')}: ${c.name}`} actions={[
                                    {icon: '✏️', label: t('superadmin.clubs.edit'), onClick: () => openEdit(c)},
                                    // The club one is working in cannot be deleted
                                    ...(c.is_active ? [] : [{
@@ -138,7 +157,7 @@ export function ClubsManager() {
                                    onChange={e => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                                    placeholder={t('superadmin.clubs.slugPlaceholder')}/>
                         </Field>
-                        <Button type="submit" variant="primary" block disabled={!editName.trim() || !editSlug.trim()}>
+                        <Button type="submit" variant="primary" block disabled={saving || !editName.trim() || !editSlug.trim()}>
                             {t('action.save')}
                         </Button>
                     </div>
@@ -147,7 +166,8 @@ export function ClubsManager() {
 
             {deleteClubId !== null && (
                 <ConfirmSheet open onClose={() => setDeleteClubId(null)} title={t('superadmin.clubs.delete')}
-                              message={t('superadmin.clubs.deleteConfirm')} onConfirm={() => handleDelete(deleteClubId)}/>
+                              message={t('superadmin.clubs.deleteConfirm')} busy={saving}
+                              onConfirm={() => handleDelete(deleteClubId)}/>
             )}
         </div>
     )

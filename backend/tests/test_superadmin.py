@@ -282,7 +282,7 @@ class TestUserRoleManagement:
             headers=superadmin_headers,
         )
         assert resp.status_code == 400
-        assert "only active superadmin" in resp.json()["detail"]
+        assert "only active operator" in resp.json()["detail"]
 
     def test_invalid_role(self, client, superadmin_headers, member_user):
         resp = client.patch(
@@ -332,7 +332,7 @@ class TestUserRoleManagement:
             headers=superadmin_headers,
         )
         assert resp.status_code == 400
-        assert "only active superadmin" in resp.json()["detail"]
+        assert "only active operator" in resp.json()["detail"]
 
     def test_inactive_users_excluded_and_roles_revoked(
         self, client, superadmin_headers, member_user, club, db

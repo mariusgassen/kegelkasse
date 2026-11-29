@@ -88,7 +88,7 @@ const config: Config = {
           items: [
             {label: 'Mitglied', to: '/rollen/mitglied'},
             {label: 'Admin', to: '/rollen/admin'},
-            {label: 'Superadmin', to: '/rollen/superadmin'},
+            {label: 'Betreiber', to: '/rollen/superadmin'},
           ],
         },
         {

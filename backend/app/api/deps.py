@@ -56,7 +56,7 @@ def require_it_admin(user: User = Depends(get_current_user)) -> User:
 
 def require_superadmin(user: User = Depends(get_current_user)) -> User:
     if not user.is_superadmin:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Superadmin required")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator required")
     return user
 
 

@@ -65,7 +65,7 @@ export function SuperadminRolesManager() {
     const [search, setSearch] = useState('')
     const [updatingId, setUpdatingId] = useState<number | null>(null)
 
-    const {data: users = [], isLoading} = useQuery({
+    const {data: users = [], isLoading, error} = useQuery({
         queryKey: ['superadmin-users'],
         queryFn: api.superadminListUsers,
     })
@@ -124,6 +124,8 @@ export function SuperadminRolesManager() {
 
             {isLoading ? (
                 <SkeletonRows rows={4} />
+            ) : error && users.length === 0 ? (
+                <p className="text-sm text-danger-fg" role="alert">{(error as Error).message}</p>
             ) : filteredUsers.length === 0 ? (
                 <p className="text-sm text-muted">{t('superadmin.roles.empty')}</p>
             ) : (

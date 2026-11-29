@@ -44,6 +44,7 @@ API docs: http://localhost:8000/api/docs. Env: copy `.env.example` to `.env`.
 - API calls only in `api/client.ts`, typed with `types.ts`. Errors via `toastError`/`showToast`.
 - After any mutation, invalidate/refetch all affected queries (including dependent ones, e.g. payment request → `['payment-requests']`, `['my-balance']`); never rely on optimistic state alone.
 - Reuse shared primitives in `components/ui/` (`Sheet`, `MemberRow`, `Avatar`, `MemberBadges`/`MeBadge`, `StatTile`, `ExpandableCard`, `ActionSheet`/`CardActionMenu`, `ZoomableImage`, skeletons, `CountUp`) instead of re-rolling them. Every bottom sheet is `<Sheet>`.
+- The role `superadmin` is called "Betreiber" ("operator") in every UI text and user doc; its areas live on `/operator`.
 - Display names: `member.nickname || member.name` everywhere. Mark the current user with `<MeBadge/>` (`common.me`) and sort them first in non-ranking lists.
 - Colors: semantic tokens only (from `lib/tokens.ts`; `-fg` = readable as text, `on-` = text on a fill) — never hex/`rgba`/Tailwind palette colors in UI chrome. Kiosk views (`TabletQuickEntryPage`, `CameraCapturePage`, `BowlingGame`) are dark-only.
 - Type scale: 12px (`text-xs`) is the minimum; no `text-[10px]`-style sizes. SVG text is sized against its viewBox.

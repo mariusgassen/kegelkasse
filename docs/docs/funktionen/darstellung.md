@@ -124,8 +124,8 @@ Solche versteckten Erklärungen gibt es in der App nicht mehr:
 ## Das ⋮-Menü
 
 Wo vorher mehrere kleine Symbol-Knöpfe nebeneinander standen (Termin-Zeile, die
-Verwaltungs-Listen für Strafenarten, Spielvorlagen, Teams und Nadeln, die Vereins-Übersicht der
-Superadmins), gibt es jetzt **einen ⋮-Knopf**. Ein Tipp darauf öffnet eine Liste mit ausgeschriebenen
+Verwaltungs-Listen für Strafenarten, Spielvorlagen, Teams und Nadeln, die Vereinsliste des
+Betreibers), gibt es jetzt **einen ⋮-Knopf**. Ein Tipp darauf öffnet eine Liste mit ausgeschriebenen
 Aktionen — „Bearbeiten", „Löschen", „Rückmeldungen" — statt drei Glyphen, die man raten muss.
 
 Nebeneffekt, der wichtiger ist als er klingt: **Löschen** steht dort als eigener, rot markierter
