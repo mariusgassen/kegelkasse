@@ -205,4 +205,53 @@ describe('ProfilePage', () => {
         await act(async () => { fireEvent.click(screen.getByText('operator.title')) })
         await waitFor(() => expect(navigate).toHaveBeenCalledWith({to: '/operator'}))
     })
+
+    it('preserves hidden non-push channels when toggling a pushOnly switch', async () => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.getPushStatus).mockResolvedValue({configured: true, email_configured: false, telegram_configured: false} as any)
+        vi.mocked(api.getPushPreferences).mockResolvedValue({
+            penalties: ['push', 'email'], reminder_debt: [], reminder_schedule: ['email'], digest_frequency: 'off',
+        } as any)
+        await open('notifications')
+        const penalties = await screen.findByRole('switch', {name: 'push.pref.penalties'})
+        // Reminder days stay hidden while only a non-push channel is saved and pushOnly switch is off
+        expect(screen.queryByLabelText('push.reminder_schedule_days')).not.toBeInTheDocument()
+        await act(async () => { fireEvent.click(penalties) })
+        expect(api.updatePushPreferences).toHaveBeenCalledWith({penalties: ['email']})
+        await act(async () => { fireEvent.click(screen.getByRole('switch', {name: 'push.pref.penalties'})) })
+        expect(api.updatePushPreferences).toHaveBeenCalledWith({penalties: ['email', 'push']})
+    })
+
+    it('shows retry when push preferences fail to load and recovers on click', async () => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.getPushPreferences)
+            .mockRejectedValueOnce(new Error('network'))
+            .mockResolvedValueOnce({penalties: ['push'], reminder_debt: [], reminder_schedule: [], digest_frequency: 'off'} as any)
+        await open('notifications')
+        expect(await screen.findByText('error.serverDown')).toBeInTheDocument()
+        await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'error.retry'})) })
+        expect(await screen.findByText('push.pref.penalties')).toBeInTheDocument()
+    })
+
+    it('syncs account form fields when user changes', async () => {
+        const {ProfilePage} = await import('../ProfilePage')
+        startArea = 'account'
+        const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
+        const {rerender} = render(<QueryClientProvider client={qc}><ProfilePage/></QueryClientProvider>)
+        expect(screen.getByDisplayValue('Hans Schmidt')).toBeInTheDocument()
+        user = {...MEMBER, id: 9, name: 'Neuer Name'}
+        rerender(<QueryClientProvider client={qc}><ProfilePage/></QueryClientProvider>)
+        expect(screen.getByDisplayValue('Neuer Name')).toBeInTheDocument()
+    })
+
+    it('maps legacy ?tab=settings to the account area', async () => {
+        const routerMod = await import('@/router')
+        ;(routerMod.router as {state?: unknown}).state = {location: {search: {tab: 'settings'}}}
+        try {
+            await open('season')
+            expect(screen.getByRole('button', {name: /^profile\.title/})).toHaveTextContent('profile.area.account')
+        } finally {
+            delete (routerMod.router as {state?: unknown}).state
+        }
+    })
 })

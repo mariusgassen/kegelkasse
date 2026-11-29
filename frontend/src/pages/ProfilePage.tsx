@@ -1,6 +1,7 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useT} from '@/i18n'
 import {useHashTab} from '@/hooks/usePage.ts'
+import {router} from '@/router'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
 import {WrappedDeck} from '@/components/WrappedDeck'
@@ -28,6 +29,11 @@ export function ProfilePage() {
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
+    // Legacy links & bookmarks sometimes still ask for `?tab=settings`; map that to account
+    useEffect(() => {
+        const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
+        if (rawTab === 'settings') setArea('account')
+    }, [setArea])
     // Held here, so that switching areas keeps what was typed
     const form = useAccountForm()
     const notifications = useNotificationSettings(area === 'notifications')
@@ -42,12 +48,13 @@ export function ProfilePage() {
 
             {area === 'account' && (
                 <>
-                    <div className="flex flex-col gap-3 pt-2">
+                    <form className="flex flex-col gap-3 pt-2"
+                          onSubmit={e => { e.preventDefault(); void form.save() }}>
                         <AccountFields form={form}/>
-                        <Button variant="primary" block disabled={form.saving} onClick={form.save}>
+                        <Button type="submit" variant="primary" block disabled={form.saving}>
                             {form.saving ? t('action.saving') : t('action.save')}
                         </Button>
-                    </div>
+                    </form>
                     <LedgerHeading title={t('profile.tab.settings')}/>
                     <AppearanceSettings/>
                     <AccountActions/>

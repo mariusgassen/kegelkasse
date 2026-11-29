@@ -91,6 +91,14 @@ const VEREIN_SECTIONS: { id: RoutePage; Icon: LucideIcon; labelKey: string; admi
 
 /** Where a link's profile tab leads on the profile page. */
 const PROFILE_AREA = {season: 'season', settings: 'account', notifications: 'notifications'} as const
+/** Map any `/profile?tab=...` value onto a sheet tab when returning to or visiting in classic mode. */
+const CLASSIC_PROFILE_TAB = {
+    season: 'season',
+    notifications: 'notifications',
+    account: 'settings',
+    settings: 'settings',
+    app: 'settings',
+} as const
 
 const EveningIsland = lazy(() => import('./components/evening/EveningIsland'))
 
@@ -168,6 +176,30 @@ export function RootLayout() {
         setProfileTab(tab)
         setProfileOpen(true)
     }, [design])
+
+    // Switching designs while inside Profile (or landing on /profile in classic mode) keeps the right surface
+    const prevDesignRef = useRef(design)
+    useEffect(() => {
+        const switched = prevDesignRef.current !== design
+        prevDesignRef.current = design
+        if (switched && design === 'new' && profileOpen) {
+            setProfileOpen(false)
+            setProfileTab(undefined)
+            router.navigate({to: '/profile', search: {tab: 'account'}}).catch(() => {})
+            return
+        }
+        if (design === 'classic' && page === 'profile') {
+            const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
+            const mapped = switched
+                ? 'settings'
+                : (typeof rawTab === 'string' && rawTab in CLASSIC_PROFILE_TAB
+                    ? CLASSIC_PROFILE_TAB[rawTab as keyof typeof CLASSIC_PROFILE_TAB]
+                    : undefined)
+            setProfileTab(mapped)
+            setProfileOpen(true)
+            router.navigate({to: activeEveningId ? '/evening' : '/home', replace: true}).catch(() => {})
+        }
+    }, [design, page, profileOpen, activeEveningId])
 
     // AI search answers and the notification prompt link to the profile
     useEffect(() => {
@@ -276,18 +308,21 @@ export function RootLayout() {
                             </button>
                             {/* Avatar button */}
                             <button
-                                aria-label="Profil"
+                                aria-label={t('profile.title')}
                                 aria-current={page === 'profile' ? 'page' : undefined}
-                                className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-sm flex-shrink-0 active:opacity-70 transition-opacity"
-                                style={{
-                                    background: user?.avatar ? 'transparent' : 'linear-gradient(135deg,var(--accent-shade),var(--accent))',
-                                    color: 'var(--canvas)'
-                                }}
+                                className="relative w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 active:opacity-70 transition-opacity"
                                 onClick={() => openProfile()}>
-                                {user?.avatar
-                                    ? <img src={user.avatar} alt="" className="w-full h-full object-cover"/>
-                                    : (user?.name || '?')[0].toUpperCase()
-                                }
+                                <span
+                                    className="w-full h-full rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-sm"
+                                    style={{
+                                        background: user?.avatar ? 'transparent' : 'linear-gradient(135deg,var(--accent-shade),var(--accent))',
+                                        color: 'var(--canvas)'
+                                    }}>
+                                    {user?.avatar
+                                        ? <img src={user.avatar} alt="" className="w-full h-full object-cover"/>
+                                        : (user?.name || '?')[0].toUpperCase()
+                                    }
+                                </span>
                             </button>
                         </div>
                     </div>
@@ -380,7 +415,9 @@ export function RootLayout() {
             </nav>
 
             <NotificationPrompt/>
-            <ProfileSheet open={profileOpen} initialTab={profileTab} onClose={() => { setProfileOpen(false); setProfileTab(undefined) }}/>
+            {design === 'classic' && (
+                <ProfileSheet open={profileOpen} initialTab={profileTab} onClose={() => { setProfileOpen(false); setProfileTab(undefined) }}/>
+            )}
             <PdfViewerSheet/>
             <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)}/>
             <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)}/>

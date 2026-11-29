@@ -143,7 +143,6 @@ export function HelpLinks({onWhatsNew, onLeave}: HelpLinksProps) {
                     {badge}
                 </button>
             )}
-            {!isNew && <OperatorLink onLeave={onLeave}/>}
             {pageRow('/roadmap', t('profile.roadmap'), '🗺️', Map)}
             {pageRow('/book', t('profile.book'), '📘', Book)}
             <ExternalRow path="/docs/index.html" label={t('profile.docs')} emoji="📖" Icon={BookOpen}/>

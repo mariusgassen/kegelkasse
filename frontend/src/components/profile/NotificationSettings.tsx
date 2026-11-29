@@ -88,20 +88,23 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
     const {isIos, isStandalone} = usePwaInstall()
     const {
         pushSupported, pushConfigured, pushSubscribed, pushLoading, togglePush,
-        emailConfigured, telegramConfigured, telegramLinked, telegramConnecting, connectTelegram, disconnectTelegram,
-        pushPrefs, setPushChannels, setDigestFrequency, setReminderDays,
+        emailConfigured, telegramConfigured, telegramLinked, statusLoaded, telegramConnecting, connectTelegram, disconnectTelegram,
+        pushPrefs, prefsError, reloadPrefs, setPushChannels, setDigestFrequency, setReminderDays,
         pushTesting, testPush, digestTesting, sendDigest,
     } = state
     const channels = {emailEnabled: emailConfigured, telegramEnabled: telegramConfigured && telegramLinked}
 
-    // With push as the only channel there is nothing to choose between: on or off
-    const pushOnly = isNew && !channels.emailEnabled && !channels.telegramEnabled
-    const row = (label: string, value: ChannelPref, onChange: (v: ChannelPref) => void, disabled?: boolean) =>
-        pushOnly ? (
+    // With push as the only channel there is nothing to choose between: on or off (wait for status so hidden channels aren't misread)
+    const pushOnly = isNew && statusLoaded && !channels.emailEnabled && !channels.telegramEnabled
+    const row = (label: string, value: ChannelPref, onChange: (v: ChannelPref) => void, disabled?: boolean) => {
+        const selected: NotificationChannel[] = Array.isArray(value) ? value : []
+        return pushOnly ? (
             <div className="flex min-h-14 items-center border-b border-line/70">
                 <Switch end label={label} disabled={disabled}
-                        checked={Array.isArray(value) && value.includes('push')}
-                        onChange={on => onChange(on ? ['push'] : [])}/>
+                        checked={selected.includes('push')}
+                        onChange={on => onChange(on
+                            ? (selected.includes('push') ? selected : [...selected, 'push'])
+                            : selected.filter(c => c !== 'push'))}/>
             </div>
         ) : (
             <div className={isNew ? 'flex min-h-14 items-center justify-between gap-3 border-b border-line/70' : 'flex items-center justify-between py-0.5'}>
@@ -109,6 +112,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                 <ChannelToggles label={label} value={value} onChange={onChange} disabled={disabled} {...channels}/>
             </div>
         )
+    }
     const channelRow = (key: keyof PushPreferences) => (
         <div key={key}>
             {row(t(`push.pref.${key}` as Parameters<typeof t>[0]), pushPrefs![key] as ChannelPref,
@@ -182,7 +186,12 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                 </div>
             ))}
 
-            {isNew && !pushPrefs && <SkeletonRows rows={5}/>}
+            {isNew && !pushPrefs && (prefsError ? (
+                <div className="flex min-h-14 items-center justify-between gap-3 py-2 border-b border-line/70">
+                    <span className="text-sm text-danger-fg">{t('error.serverDown')}</span>
+                    <Button type="button" variant="secondary" size="sm" onClick={reloadPrefs}>{t('error.retry')}</Button>
+                </div>
+            ) : <SkeletonRows rows={5}/>)}
 
             {/* Push notification preferences — shown whenever prefs loaded, not just when subscribed */}
             {pushPrefs && (
@@ -199,7 +208,9 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
 
                     {/* reminder_schedule + per-user days_before */}
                     {channelRow('reminder_schedule')}
-                    {(pushPrefs.reminder_schedule?.length ?? 0) > 0 && (
+                    {Array.isArray(pushPrefs.reminder_schedule) && pushPrefs.reminder_schedule.some(c =>
+                        c === 'push' || (c === 'email' && channels.emailEnabled) || (c === 'telegram' && channels.telegramEnabled)
+                    ) && (
                         <div className="flex items-center justify-between py-0.5 pl-2">
                             <span className="text-xs text-muted">{t('push.reminder_schedule_days')}</span>
                             <input

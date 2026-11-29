@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useId, useState} from 'react'
 import {useT} from '@/i18n'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
@@ -10,7 +10,7 @@ import {AccountActions} from '@/components/profile/AccountActions.tsx'
 import {AccountFields} from '@/components/profile/AccountFields.tsx'
 import {AppearanceSettings} from '@/components/profile/AppearanceSettings.tsx'
 import {AvatarEditor} from '@/components/profile/AvatarEditor.tsx'
-import {HelpLinks, InstallRow, VersionLine} from '@/components/profile/HelpLinks.tsx'
+import {HelpLinks, InstallRow, OperatorLink, VersionLine} from '@/components/profile/HelpLinks.tsx'
 import {NotificationSettings} from '@/components/profile/NotificationSettings.tsx'
 import {SeasonSection} from '@/components/profile/SeasonSection.tsx'
 import {useAccountForm} from '@/components/profile/useAccountForm.ts'
@@ -27,23 +27,27 @@ interface Props {
 
 /** The classic look's profile; the new look shows the same sections on a page of their own. */
 export function ProfileSheet({open, onClose, initialTab}: Props) {
+    if (!open) return null
+    return <ProfileSheetBody onClose={onClose} initialTab={initialTab}/>
+}
+
+function ProfileSheetBody({onClose, initialTab}: Omit<Props, 'open'>) {
     const t = useT()
+    const formId = useId()
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
     const wanted = initialTab && (initialTab === 'season' ? 'season' : 'settings')
     const [tab, setTab] = useState<'season' | 'settings'>(wanted ?? 'season')
     useEffect(() => {
-        if (open && wanted) setTab(wanted)
-    }, [open, wanted])
-    // Held here, so that switching tabs or closing the sheet keeps what was typed
+        if (wanted) setTab(wanted)
+    }, [wanted])
+    // Held here, so that switching tabs inside the sheet keeps what was typed
     const form = useAccountForm(onClose)
-    const notifications = useNotificationSettings(open)
-
-    if (!open) return null
+    const notifications = useNotificationSettings(true)
 
     return (
-        <Sheet open={open} onClose={onClose} title={t('profile.title')}
+        <Sheet open onClose={onClose} title={t('profile.title')}
                header={
                    <Tabs value={tab} onChange={setTab} className="" items={[
                        {id: 'season', label: t('profile.tab.season'), icon: '🎳'},
@@ -60,14 +64,18 @@ export function ProfileSheet({open, onClose, initialTab}: Props) {
             {tab === 'settings' && (
                 <div className="flex flex-col gap-3">
                     <AvatarEditor/>
-                    <AccountFields form={form}/>
+                    <form id={formId} className="flex flex-col gap-3"
+                          onSubmit={e => { e.preventDefault(); void form.save() }}>
+                        <AccountFields form={form}/>
+                    </form>
                     <AppearanceSettings/>
                     <InstallRow onShowHowTo={() => setInstallHowToOpen(true)}/>
                     <NotificationSettings state={notifications}/>
-                    <Button variant="primary" block disabled={form.saving} onClick={form.save}>
+                    <Button type="submit" form={formId} variant="primary" block disabled={form.saving}>
                         {form.saving ? t('action.saving') : t('action.save')}
                     </Button>
                     <HelpLinks onWhatsNew={() => setWhatsNewOpen(true)} onLeave={onClose}/>
+                    <OperatorLink onLeave={onClose}/>
                     <AccountActions/>
                     <VersionLine/>
                 </div>

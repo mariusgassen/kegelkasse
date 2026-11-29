@@ -16,7 +16,7 @@ interface SwitchProps {
  */
 export function Switch({checked, onChange, label, hint, disabled, end}: SwitchProps) {
     return (
-        <label className={`flex items-center gap-3 cursor-pointer ${end ? 'w-full flex-row-reverse' : ''}`}>
+        <label className={`flex items-center gap-3 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${end ? 'w-full min-h-12 self-stretch py-2 flex-row-reverse' : ''}`}>
             <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
                     onClick={() => onChange(!checked)}
                     className={`relative w-11 h-6 rounded-full flex-shrink-0 transition-colors disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-surface-2 border border-line'}`}>

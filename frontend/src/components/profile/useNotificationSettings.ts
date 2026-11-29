@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
@@ -17,17 +17,26 @@ export function useNotificationSettings(active: boolean) {
     const [emailConfigured, setEmailConfigured] = useState(false)
     const [telegramConfigured, setTelegramConfigured] = useState(false)
     const [telegramLinked, setTelegramLinked] = useState(false)
+    const [statusLoaded, setStatusLoaded] = useState(false)
     const [telegramConnecting, setTelegramConnecting] = useState(false)
     const telegramPollRef = useRef<number | null>(null)
+    const activeRef = useRef(active)
+    activeRef.current = active
+    const mountedRef = useRef(true)
     const pushSupported = typeof window !== 'undefined' && 'PushManager' in window && 'serviceWorker' in navigator
     const [pushPrefs, setPushPrefs] = useState<PushPreferences | null>(null)
+    const prefsRef = useRef<PushPreferences | null>(null)
+    prefsRef.current = pushPrefs
+    const [prefsError, setPrefsError] = useState(false)
 
     function loadStatus() {
         return api.getPushStatus().then(s => {
+            if (!mountedRef.current) return null
             setPushConfigured(s.configured)
             setEmailConfigured(s.email_configured)
             setTelegramConfigured(s.telegram_configured)
             setTelegramLinked(s.telegram_linked)
+            setStatusLoaded(true)
             return s
         }).catch(() => null)
     }
@@ -38,7 +47,7 @@ export function useNotificationSettings(active: boolean) {
         if (pushSupported) {
             navigator.serviceWorker.ready.then(reg =>
                 reg.pushManager.getSubscription()
-            ).then(sub => setPushSubscribed(!!sub)).catch(() => {})
+            ).then(sub => { if (mountedRef.current) setPushSubscribed(!!sub) }).catch(() => {})
         }
         loadStatus()
     }, [active, pushSupported])
@@ -52,20 +61,31 @@ export function useNotificationSettings(active: boolean) {
         }
         setTelegramConnecting(false)
     }, [active])
-    useEffect(() => () => {
-        if (telegramPollRef.current) clearTimeout(telegramPollRef.current)
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+            if (telegramPollRef.current) clearTimeout(telegramPollRef.current)
+        }
     }, [])
 
     async function connectTelegram() {
+        if (telegramPollRef.current) {
+            clearTimeout(telegramPollRef.current)
+            telegramPollRef.current = null
+        }
         setTelegramConnecting(true)
         try {
             const {deep_link} = await api.startTelegramLink()
+            if (!mountedRef.current || !activeRef.current) return
             window.open(deep_link, '_blank')
             let tries = 0
             const MAX_TRIES = 40 // ~2 minutes at 3s polling
             const poll = async () => {
+                if (!mountedRef.current || !activeRef.current) return
                 tries++
                 const s = await loadStatus()
+                if (!mountedRef.current || !activeRef.current) return
                 if (s?.telegram_linked) {
                     setTelegramConnecting(false)
                     showToast(t('telegram.linked'))
@@ -79,8 +99,10 @@ export function useNotificationSettings(active: boolean) {
             }
             telegramPollRef.current = window.setTimeout(poll, 3000)
         } catch (e) {
-            setTelegramConnecting(false)
-            toastError(e)
+            if (mountedRef.current) {
+                setTelegramConnecting(false)
+                toastError(e)
+            }
         }
     }
 
@@ -93,20 +115,38 @@ export function useNotificationSettings(active: boolean) {
         }
     }
 
+    const reloadPrefs = useCallback(() => {
+        setPrefsError(false)
+        api.getPushPreferences().then(p => {
+            if (!mountedRef.current) return
+            setPushPrefs(p)
+            setPrefsError(false)
+        }).catch(() => {
+            if (mountedRef.current) setPrefsError(true)
+        })
+    }, [])
+
     // Load push preferences whenever the settings show (independent of subscription status)
     useEffect(() => {
         if (!active) return
-        api.getPushPreferences().then(setPushPrefs).catch(() => {})
-    }, [active])
+        reloadPrefs()
+    }, [active, reloadPrefs])
 
     /** Shows the change at once and takes it back when the server refuses it. */
     async function updatePrefs(patch: Partial<PushPreferences>) {
-        if (!pushPrefs) return
-        setPushPrefs({...pushPrefs, ...patch})
+        const prev = prefsRef.current
+        if (!prev) return
+        const rollback: Partial<PushPreferences> = {}
+        for (const key of Object.keys(patch) as (keyof PushPreferences)[]) {
+            (rollback as Record<string, unknown>)[key] = prev[key]
+        }
+        prefsRef.current = {...prev, ...patch}
+        setPushPrefs(cur => cur ? {...cur, ...patch} : cur)
         try {
             await api.updatePushPreferences(patch)
         } catch (e) {
-            setPushPrefs(pushPrefs) // revert
+            prefsRef.current = prefsRef.current ? {...prefsRef.current, ...rollback} : prefsRef.current
+            setPushPrefs(cur => cur ? {...cur, ...rollback} : cur)
             toastError(e)
         }
     }
@@ -169,8 +209,8 @@ export function useNotificationSettings(active: boolean) {
 
     return {
         pushSupported, pushConfigured, pushSubscribed, pushLoading, togglePush,
-        emailConfigured, telegramConfigured, telegramLinked, telegramConnecting, connectTelegram, disconnectTelegram,
-        pushPrefs, setPushChannels, setDigestFrequency, setReminderDays,
+        emailConfigured, telegramConfigured, telegramLinked, statusLoaded, telegramConnecting, connectTelegram, disconnectTelegram,
+        pushPrefs, prefsError, reloadPrefs, setPushChannels, setDigestFrequency, setReminderDays,
         pushTesting, testPush, digestTesting, sendDigest,
     }
 }
