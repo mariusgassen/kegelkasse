@@ -56,13 +56,16 @@ export function AccountsNew({
     const account = (b: OverviewBalance, guest: boolean) => {
         const isOpen = expanded === b.regular_member_id
         const isMe = !guest && b.regular_member_id === myMemberId
+        const credit = b.balance > 0.01
+        // Within a cent either way counts as settled, and never reads "-0,00 €"
+        const balance = owes(b) || credit ? b.balance : 0
         return (
             <div key={b.regular_member_id}>
                 <LedgerRow lead={<Avatar name={name(b)} src={avatarOf(b.regular_member_id)} variant={guest ? 'muted' : 'default'}/>}
                            title={<><span className="truncate">{name(b)}</span>{isMe && <MeBadge/>}</>}
                            subtitle={`${t('treasury.penaltiesLabel')} ${money(b.penalty_total)} · ${t('treasury.paidLabel')} ${money(b.payments_total)}`}
-                           value={<span className={owes(b) ? 'text-danger-fg' : b.balance > 0.01 ? 'text-positive-fg' : 'text-muted'}>
-                               {b.balance > 0.01 ? '+' : ''}{money(b.balance)}
+                           value={<span className={owes(b) ? 'text-danger-fg' : credit ? 'text-positive-fg' : 'text-muted'}>
+                               {credit ? '+' : ''}{money(balance)}
                            </span>}
                            expanded={isOpen} onClick={() => onExpand(isOpen ? null : b.regular_member_id)}
                            trailing={guest && admin && owes(b) && (
@@ -72,7 +75,7 @@ export function AccountsNew({
                                ]}/>
                            )}/>
                 {isOpen && (
-                    <div className="border-b border-line/70 pb-3">
+                    <div className="pb-3">
                         {/* Above the history: it can be long */}
                         {admin && !guest && (
                             <div className="mt-3 flex gap-2">
@@ -86,7 +89,8 @@ export function AccountsNew({
                                 </Button>
                             </div>
                         )}
-                        {isMe && myPayment}
+                        {/* Its dividing line would double the one above */}
+                        {isMe && <div className="[&>div]:border-t-0">{myPayment}</div>}
                         {statement(b.regular_member_id, name(b))}
                     </div>
                 )}

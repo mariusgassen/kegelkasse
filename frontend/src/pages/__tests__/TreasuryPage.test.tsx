@@ -2581,7 +2581,7 @@ describe('TreasuryPage — new design', () => {
         expect(screen.queryByTestId('statement-evening')).not.toBeInTheDocument()
         fireEvent.click(months[1])
         expect(screen.getByTestId('statement-evening')).toBeInTheDocument()
-        fireEvent.click(screen.getByLabelText('action.more: Bar'))
+        fireEvent.click(screen.getByLabelText(/^action\.more: Bar,/))
         fireEvent.click(screen.getByText('action.edit'))
         expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.booking.edit')
     })
@@ -2600,7 +2600,7 @@ describe('TreasuryPage — new design', () => {
         fireEvent.click(accountRow('Hansi'))
         await screen.findByText('Bar')
         expect(screen.queryByRole('button', {name: 'treasury.payment.record'})).not.toBeInTheDocument()
-        expect(screen.queryByLabelText('action.more: Bar')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText(/^action\.more: Bar,/)).not.toBeInTheDocument()
         expect(screen.queryByLabelText('action.more: Gunda')).not.toBeInTheDocument()
     })
 
@@ -2652,6 +2652,7 @@ describe('TreasuryPage — new design', () => {
         await screen.findByText('Getränke')
         fireEvent.change(screen.getByPlaceholderText('treasury.bookings.search'), {target: {value: 'Altlast'}})
         expect(screen.getByText('Franz')).toBeInTheDocument()
+        expect(screen.getByTestId('booking-month-sep')).toHaveAttribute('aria-expanded', 'true')
         expect(screen.queryByText('Getränke')).not.toBeInTheDocument()
     })
 
@@ -2662,11 +2663,11 @@ describe('TreasuryPage — new design', () => {
         expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.booking.add')
         expect(screen.getByRole('button', {name: /treasury\.booking\.club/})).toHaveClass('chip', 'active')
         fireEvent.click(screen.getByText('close-sheet'))
-        fireEvent.click(screen.getByLabelText('action.more: Getränke'))
+        fireEvent.click(screen.getByLabelText(/^action\.more: Getränke,/))
         fireEvent.click(screen.getByText('action.edit'))
         expect(screen.getByDisplayValue('20.00')).toBeInTheDocument()
         fireEvent.click(screen.getByText('close-sheet'))
-        fireEvent.click(screen.getByLabelText('action.more: Getränke'))
+        fireEvent.click(screen.getByLabelText(/^action\.more: Getränke,/))
         fireEvent.click(screen.getByText('action.delete'))
         expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.expense.deleteConfirm')
     })
@@ -2675,6 +2676,46 @@ describe('TreasuryPage — new design', () => {
         await open({tab: 'bookings', admin: false})
         await screen.findByText('Getränke')
         expect(screen.queryByRole('button', {name: 'treasury.booking.add'})).not.toBeInTheDocument()
-        expect(screen.queryByLabelText('action.more: Getränke')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText(/^action\.more: Getränke,/)).not.toBeInTheDocument()
+    })
+
+    const line = (title: string) => screen.getByText(title, {selector: 'span.truncate'}).closest('.border-b')!
+
+    it('shows money coming in from a negative expense, and a write-off as no money', async () => {
+        await open({tab: 'bookings', data: api => {
+            api.getExpenses.mockResolvedValue([{id: 2, amount: -30, description: 'Spende', date: null, created_at: '2026-01-11T10:00:00', updated_at: null}])
+            api.getAllPayments.mockResolvedValue([
+                {id: 13, regular_member_id: 6, member_name: 'Franz', amount: 4, note: null, is_writeoff: true, created_at: '2026-01-05T08:00:00', updated_at: null},
+            ])
+        }})
+        await screen.findByText('Spende')
+        expect(line('Spende').querySelector('.text-positive-fg')?.textContent).toMatch(/^\+30,00/)
+        expect(line('Franz').textContent).toContain('treasury.payment.writeoff')
+        expect(line('Franz').querySelector('span.text-muted')).not.toBeNull()
+        expect(line('Franz').querySelector('.text-positive-fg')).toBeNull()
+    })
+
+    it('fills in what is owed when settling, for members and guests', async () => {
+        await open({tab: 'accounts'})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        fireEvent.click(screen.getByRole('button', {name: 'treasury.payment.settle'}))
+        expect(screen.getByDisplayValue('5.50')).toBeInTheDocument()
+        fireEvent.click(screen.getByText('close-sheet'))
+        fireEvent.click(accountRow('Hansi'))
+        fireEvent.click(screen.getByLabelText('action.more: Gunda'))
+        fireEvent.click(screen.getByText('treasury.payment.settle'))
+        expect(screen.getByDisplayValue('2.00')).toBeInTheDocument()
+    })
+
+    it('never shows a negative zero', async () => {
+        await open({tab: 'accounts', data: api => {
+            api.getMemberBalances.mockResolvedValue([{regular_member_id: 6, name: 'Franz', nickname: null, balance: -0.004, payments_total: 0, penalty_total: 0}])
+            api.getMemberPayments.mockResolvedValue([{id: 10, amount: 3, note: 'Bar', created_at: '2026-02-05T10:00:00', updated_at: null, date: null}])
+        }})
+        await waitFor(() => expect(accountRow('Franz')).toBeInTheDocument())
+        fireEvent.click(accountRow('Franz'))
+        await screen.findByText('Bar')
+        expect(document.body.textContent).not.toMatch(/-0,00/)
     })
 })

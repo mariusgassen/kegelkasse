@@ -4,7 +4,7 @@ import {ChevronDown} from 'lucide-react'
 const money = (v: number) => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 
 /** A month of the new design's booking lists: what came in and went out, and what was left. */
-export function MonthHeader({date, open, onToggle, inflow, outflow, closing, closingLabel, bars, testId}: {
+export function MonthHeader({date, open, onToggle, inflow, outflow, closing, closingLabel, signed, bars, testId}: {
     date: Date
     open: boolean
     onToggle: () => void
@@ -14,6 +14,8 @@ export function MonthHeader({date, open, onToggle, inflow, outflow, closing, clo
     outflow?: number
     closing?: number
     closingLabel: string
+    /** Colour a positive closing figure too: on an account it is credit. */
+    signed?: boolean
     bars?: ReactNode
     testId: string
 }) {
@@ -28,14 +30,17 @@ export function MonthHeader({date, open, onToggle, inflow, outflow, closing, clo
                 </span>
                 {closing != null && (
                     <span className="text-right text-sm text-muted">
-                        {closingLabel} <span className={`font-bold ${closing < 0 ? 'text-danger-fg' : 'text-ink'}`}>{money(closing)}</span>
+                        {closingLabel} <span className={`font-bold ${closing < 0 ? 'text-danger-fg' : signed ? 'text-positive-fg' : 'text-ink'}`}>
+                            {money(closing || 0)}
+                        </span>
                     </span>
                 )}
             </span>
             {inflow != null && outflow != null && (
                 <span className="flex w-full gap-3 pl-6 text-xs font-bold">
                     <span className="text-positive-fg">+{money(inflow)}</span>
-                    <span className="text-danger-fg">{money(outflow)}</span>
+                    {/* A month without outgoings must not read "-0,00 €" */}
+                    <span className="text-danger-fg">{money(outflow || 0)}</span>
                 </span>
             )}
             {bars}

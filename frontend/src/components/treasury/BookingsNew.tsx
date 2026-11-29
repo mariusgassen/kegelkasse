@@ -74,7 +74,8 @@ export function BookingsNew({cash, admin, onAdd, search, onSearch, loading, line
                        {line.amount >= 0 ? '+' : ''}{money(line.amount)}
                    </span>}
                    trailing={admin && (
-                       <CardActionMenu title={t('treasury.booking.edit')} label={`${t('action.more')}: ${line.title}`} actions={[
+                       <CardActionMenu title={t('treasury.booking.edit')}
+                                       label={`${t('action.more')}: ${line.title}, ${money(line.amount)}, ${day(line.date)}`} actions={[
                            {icon: '✏️', label: t('action.edit'), onClick: line.onEdit},
                            {icon: '🗑️', label: t('action.delete'), danger: true, onClick: line.onDelete},
                        ]}/>

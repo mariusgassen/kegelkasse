@@ -56,7 +56,8 @@ export function StatementNew<P extends StatementPayment>({entries, months, eveni
                            {p.amount >= 0 ? '+' : ''}{money(p.amount)}
                        </span>}
                        trailing={admin && (
-                           <CardActionMenu title={t('treasury.booking.edit')} label={`${t('action.more')}: ${title}`} actions={[
+                           <CardActionMenu title={t('treasury.booking.edit')}
+                                           label={`${t('action.more')}: ${title}, ${money(p.amount)}, ${day(p.date ?? p.created_at)}`} actions={[
                                {icon: '✏️', label: t('action.edit'), onClick: () => onEdit(p)},
                                {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => onDelete(p)},
                            ]}/>
@@ -74,7 +75,7 @@ export function StatementNew<P extends StatementPayment>({entries, months, eveni
                         <MonthHeader testId="statement-month-sep" date={group.date} open={open}
                                      onToggle={() => onToggle(group.key, open)}
                                      inflow={month?.paid} outflow={month && -month.penalties} closing={month?.closing}
-                                     closingLabel={t('treasury.statement.monthClosing')}
+                                     closingLabel={t('treasury.statement.monthClosing')} signed
                                      bars={month && monthBars(month)}/>
                         {open && group.items.map(row)}
                     </div>
