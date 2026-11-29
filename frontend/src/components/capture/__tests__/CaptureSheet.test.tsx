@@ -84,7 +84,7 @@ describe('CaptureSheet — undo last', () => {
 
     it('takes back a penalty for everybody it was booked to', async () => {
         open()
-        await tap(screen.getByRole('button', {name: 'capture.several'}))
+        await tap(screen.getByRole('switch', {name: 'capture.several'}))
         await tap(person('Hansi'))
         await tap(person('Uschi'))
         await tap(penalty('Gosse'))
@@ -147,7 +147,7 @@ describe('CaptureSheet — undo last', () => {
 
     it('can take back a handed-out tray while it is still collected', async () => {
         open()
-        await tap(screen.getByRole('button', {name: 'capture.several'}))
+        await tap(screen.getByRole('switch', {name: 'capture.several'}))
         await tap(penalty('Gosse'))
         await tap(person('Hansi'))
         await tap(undo())

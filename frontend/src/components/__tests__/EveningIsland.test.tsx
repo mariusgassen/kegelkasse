@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
-import {render, screen, act, fireEvent} from '@testing-library/react'
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {Evening, ScheduledEvening, User} from '@/types.ts'
 import 'fake-indexeddb/auto'
@@ -321,6 +321,20 @@ describe('EveningIsland', () => {
         const button = await screen.findByRole('button', {name: 'action.undo'}, {timeout: 3000})
         await act(async () => { fireEvent.click(button) })
         expect(undo).toHaveBeenCalledOnce()
+    })
+
+    it('closes the receipt with OK and keeps the booking', async () => {
+        const undo = vi.fn()
+        renderIsland(evening())
+        await act(async () => {
+            announceQuickEntryEvent({
+                kind: 'penalty', icon: '🧱', title: 'Pudelkönig', subtitle: 'Hans', badge: '+0,50 €', undo,
+            })
+        })
+        const button = await screen.findByRole('button', {name: 'action.ok'}, {timeout: 3000})
+        await act(async () => { fireEvent.click(button) })
+        await waitFor(() => expect(screen.queryByRole('button', {name: 'action.ok'})).not.toBeInTheDocument(), {timeout: 3000})
+        expect(undo).not.toHaveBeenCalled()
     })
 
     it('shows the next scheduled evening in idle mode without balance and supports 1-tap RSVP', async () => {

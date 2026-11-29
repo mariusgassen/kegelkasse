@@ -36,6 +36,14 @@ interface Sent {
     ts: number
     kind: 'penalties' | 'drinks'
     done: Promise<SaveResult>
+    /** The server's ids once saved, one per player in the booking's order. */
+    ids?: number[]
+    /** Positions (among the booking's players) of entries that were removed one by one. */
+    removed?: Set<number>
+    /** The server refused it: nothing was charged. */
+    failed?: boolean
+    /** Taken back, or on its way to being taken back. */
+    undone?: boolean
 }
 
 /** Everything one tap booked, so that it can be taken back as a whole. */
@@ -57,7 +65,7 @@ export interface CaptureControllerOptions {
     displayName: (p: EveningPlayer) => string
     /** Format an amount in euros. */
     money: (amount: number) => string
-    /** Whether the island receipt offers to take the booking back (default yes). */
+    /** Whether the island's summary offers to take the bookings back (default yes). */
     receiptUndo?: boolean
 }
 
@@ -91,6 +99,13 @@ export function useCaptureController(options: CaptureControllerOptions) {
     /** Penalty bookings made here and not taken back, newest last. */
     const [history, setHistory] = useState<PenaltyBooking[]>([])
     const [undoing, setUndoing] = useState(false)
+    /** Bookings made since the last pause, which the island has not summed up yet. */
+    const pendingRef = useRef<PenaltyBooking[]>([])
+    const [summing, setSumming] = useState(false)
+    const setPending = useCallback((bookings: PenaltyBooking[]) => {
+        pendingRef.current = bookings
+        setSumming(bookings.length > 0)
+    }, [])
 
     const commit = useCallback((next: CaptureState) => {
         stateRef.current = next
@@ -147,25 +162,84 @@ export function useCaptureController(options: CaptureControllerOptions) {
         await refresh()
     }, [qc, refresh, t])
 
-    const announceUndo = useCallback((sent: Sent[], booking?: Pick<PenaltyBooking, 'playerIds' | 'trayNo'>) => async () => {
+    /** Takes back the given bookings as one; what fails stays booked. */
+    const announceUndo = useCallback((targets: Array<Pick<PenaltyBooking, 'sent'> & Partial<PenaltyBooking>>) => async () => {
+        const sent = targets.flatMap(b => b.sent)
+        const targeted = (list: Sent[]) => targets.some(b => b.sent === list)
+        // Not to be summed up while it is being taken back
+        setPending(pendingRef.current.filter(b => !targeted(b.sent)))
+        sent.forEach(s => { s.undone = true })
         const results = await Promise.allSettled(sent.map(takeBack))
-        const stillBooked = (_: unknown, i: number) => results[i].status === 'rejected'
-        const left = sent.filter(stillBooked)
+        const failed = new Set(sent.filter((_, i) => results[i].status === 'rejected'))
+        failed.forEach(s => { s.undone = false })
         // What could not be taken back stays the booking "undo last" means, so a retry hits it again
         setHistory(list => list.flatMap(b => {
-            if (b.sent !== sent) return [b]
-            return left.length ? [{...b, sent: left, items: b.items.filter(stillBooked)}] : []
+            if (!targeted(b.sent)) return [b]
+            const left = b.sent.filter(s => failed.has(s))
+            return left.length
+                ? [{...b, sent: left, items: b.items.filter((_, i) => failed.has(b.sent[i]))}]
+                : []
         }))
         const failure = results.find(r => r.status === 'rejected')
         if (failure) {
             toastError(failure.reason)
             return
         }
-        if (booking?.trayNo !== undefined) {
-            commit(captureStep(stateRef.current, {type: 'unapply', playerIds: booking.playerIds, trayNo: booking.trayNo}).state)
+        for (const b of targets) {
+            if (b.trayNo === undefined || !b.playerIds) continue
+            commit(captureStep(stateRef.current, {type: 'unapply', playerIds: b.playerIds, trayNo: b.trayNo}).state)
         }
         announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
-    }, [commit, takeBack, t])
+    }, [commit, setPending, takeBack, t])
+
+    /** Shows on the island what of these bookings is charged; false when nothing is. */
+    const receipt = useCallback((bookings: PenaltyBooking[], offerUndo: boolean) => {
+        const people = new Set<number>()
+        const types = new Map<number, PenaltyType>()
+        let pieces = 0
+        let total = 0
+        for (const b of bookings) {
+            b.items.forEach(({type, count}, i) => {
+                const sent = b.sent[i]
+                if (sent.failed || sent.undone) return
+                const receivers = b.playerIds.filter((_, position) => !sent.removed?.has(position))
+                if (!receivers.length) return
+                pieces += count * receivers.length
+                total += type.default_amount * count * receivers.length
+                types.set(type.id, type)
+                receivers.forEach(id => people.add(id))
+            })
+        }
+        if (!pieces) return false
+        const only = types.size === 1 ? [...types.values()][0] : null
+        const ids = [...people]
+        announceQuickEntryEvent({
+            kind: 'penalty',
+            icon: only ? only.icon : '🎳',
+            title: only ? `${only.name}${pieces > 1 ? ` ×${pieces}` : ''}` : `${pieces} ${t('capture.penalties')}`,
+            subtitle: ids.length > 1 && ids.length <= 3 ? ids.map(id => nameOf([id])).join(', ') : nameOf(ids),
+            badge: `+${optionsRef.current.money(total)}`,
+            undo: offerUndo ? announceUndo(bookings) : undefined,
+        })
+        return true
+    }, [announceUndo, nameOf, t])
+
+    /** The island's full receipt: everything booked since the last pause, to confirm or take back. */
+    const summarise = useCallback((offerUndo: boolean) => {
+        const bookings = pendingRef.current
+        if (!bookings.length) return
+        setPending([])
+        const sent = bookings.flatMap(b => b.sent)
+        const refused = new Set(sent.filter(s => s.failed))
+        receipt(bookings, offerUndo)
+        // One still on its way may yet be refused: the figures must not stay wrong then
+        Promise.all(sent.map(s => s.done)).then(() => {
+            if (!sent.some(s => s.failed && !refused.has(s)) || sent.some(s => s.undone)) return
+            if (!receipt(bookings, offerUndo)) {
+                announceQuickEntryEvent({kind: 'undo', icon: '⚠️', title: t('capture.lost'), subtitle: '', badge: '✕'})
+            }
+        })
+    }, [receipt, setPending, t])
 
     const book = useCallback((booking: Booking) => {
         const {eveningId, penaltyTypes, money} = optionsRef.current
@@ -193,14 +267,23 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 },
             )
             done.then(refresh).catch(() => {}).finally(() => setSaving(list => list.filter(s => s.ts !== ts)))
-            return {eveningId, ts, kind: 'penalties', done}
+            const entry: Sent = {eveningId, ts, kind: 'penalties', done}
+            done.then(result => {
+                if (result === 'failed') entry.failed = true
+                else if (result) entry.ids = result
+            })
+            return entry
         })
-        setHistory(list => [...list, {sent, items, playerIds: booking.playerIds, trayNo: booking.trayNo}])
+        const booked: PenaltyBooking = {sent, items, playerIds: booking.playerIds, trayNo: booking.trayNo}
+        setHistory(list => [...list, booked])
+        setPending([...pendingRef.current, booked])
         if (audioCallouts) playSound(items[items.length - 1].type.sound_key)
         haptic('success')
         const total = items.reduce((sum, i) => sum + i.type.default_amount * i.count, 0) * booking.playerIds.length
         const one = items.length === 1 && items[0].count === 1
         const pieces = items.reduce((sum, i) => sum + i.count, 0)
+        // Small, so that it covers nothing: the next tap usually follows at once. The full receipt
+        // comes after the pause
         announceQuickEntryEvent({
             kind: 'penalty',
             icon: items.length === 1 ? items[0].type.icon : '🎳',
@@ -209,10 +292,9 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 : `${pieces} ${t('capture.penalties')}`,
             subtitle: nameOf(booking.playerIds),
             badge: `+${money(total)}`,
-            undo: optionsRef.current.receiptUndo === false ? undefined : announceUndo(sent, booking),
         })
         return sent.map(s => s.ts)
-    }, [audioCallouts, announceUndo, nameOf, refresh, t])
+    }, [audioCallouts, nameOf, refresh, setPending, t])
 
     // `useT` is new on every render, and so is `book`. `dispatch` must not be: the hold timer below
     // depends on it and would start over whenever anything re-renders the page
@@ -238,7 +320,11 @@ export function useCaptureController(options: CaptureControllerOptions) {
     // Closing on purpose discards them first
     const tRef = useRef(t)
     tRef.current = t
+    const summariseRef = useRef(summarise)
+    summariseRef.current = summarise
     useEffect(() => () => {
+        // Whatever covered the island is gone with this screen, so the undo is offered in any case
+        summariseRef.current(true)
         const {tray, applied} = stateRef.current
         if (!tray.length || applied.length) return
         const names = countTray(tray).flatMap(({penaltyTypeId, count}) => {
@@ -248,12 +334,16 @@ export function useCaptureController(options: CaptureControllerOptions) {
         if (names.length) showToast(`${tRef.current('capture.lost')}: ${names.join(', ')}`, 'error')
     }, [])
 
-    const holding = state.selected.length > 0
+    // One timer for the whole screen: it releases the selection and sums up what was booked
+    const waiting = state.selected.length > 0 || summing
     useEffect(() => {
-        if (!holding) return
-        const timer = setTimeout(() => dispatch({type: 'release'}), HOLD_MS)
+        if (!waiting) return
+        const timer = setTimeout(() => {
+            summariseRef.current(optionsRef.current.receiptUndo !== false)
+            if (stateRef.current.selected.length) dispatch({type: 'release'})
+        }, HOLD_MS)
         return () => clearTimeout(timer)
-    }, [holding, holdKey, dispatch])
+    }, [waiting, holdKey, dispatch])
 
     const playerIds = options.players.map(p => p.id).join()
     const typeIds = options.penaltyTypes.map(pt => pt.id).join()
@@ -276,6 +366,8 @@ export function useCaptureController(options: CaptureControllerOptions) {
             },
         )
         done.then(refresh).catch(() => {})
+        // A round is activity too: the penalties' summary must not push its receipt aside early
+        setHoldKey(k => k + 1)
         haptic('success')
         announceQuickEntryEvent({
             kind: 'drink',
@@ -283,7 +375,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
             title: t(kind === 'beer' ? 'drinks.beer' : 'drinks.shots'),
             subtitle: nameOf(participantIds),
             badge: `${participantIds.length}×`,
-            undo: announceUndo([{eveningId, ts, kind: 'drinks', done}]),
+            undo: announceUndo([{sent: [{eveningId, ts, kind: 'drinks', done}]}]),
         })
     }, [announceUndo, nameOf, refresh, t])
 
@@ -293,15 +385,23 @@ export function useCaptureController(options: CaptureControllerOptions) {
         try {
             if (id < 0) {
                 await cancelPendingItem(id, kind)
+                // Which booking a waiting entry belongs to is not known here: better no summary than a wrong one
+                if (kind === 'penalty') setPending([])
             } else {
                 await (kind === 'penalty' ? api.deletePenalty(eveningId, id) : api.deleteDrinkRound(eveningId, id))
+                if (kind === 'penalty') {
+                    for (const sent of pendingRef.current.flatMap(b => b.sent)) {
+                        const position = sent.ids?.indexOf(id) ?? -1
+                        if (position >= 0) sent.removed = new Set([...sent.removed ?? [], position])
+                    }
+                }
                 await refresh()
             }
             announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
         } catch (e: unknown) {
             toastError(e)
         }
-    }, [refresh, t])
+    }, [refresh, setPending, t])
 
     const last = history.length ? history[history.length - 1] : null
 
@@ -309,7 +409,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
     const undoLast = () => {
         if (!last || undoing) return  // a double tap must not take back two bookings
         setUndoing(true)
-        announceUndo(last.sent, last)().finally(() => setUndoing(false))
+        announceUndo([last])().finally(() => setUndoing(false))
     }
 
     return {
@@ -318,6 +418,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         undoing,
         state,
         holdKey,
+        waiting,
         saving,
         session,
         tapPenalty: (penaltyTypeId: number) => dispatch({type: 'penalty', penaltyTypeId}),

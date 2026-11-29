@@ -189,6 +189,19 @@ html[data-design="new"] {
         }
     }
 
+    /* The capture screens' countdown: one bar across the status, in the club's colour */
+    .kce-hold-track {
+        position: relative;
+        height: 5px;
+        flex-shrink: 0;
+
+        .kce-hold {
+            background: var(--accent);
+            opacity: 1;
+            border-radius: 3px;
+        }
+    }
+
     /* A strip below another one reads as a choice within the page, not as more navigation */
     .kce-tabs.kce-subtabs {
         gap: 3px;
