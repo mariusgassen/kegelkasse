@@ -36,10 +36,14 @@ interface Sent {
     ts: number
     kind: 'penalties' | 'drinks'
     done: Promise<SaveResult>
-    /** The server's ids once saved, to notice entries that are removed one by one. */
+    /** The server's ids once saved, one per player in the booking's order. */
     ids?: number[]
-    /** How many of its entries have been removed that way. */
-    removed?: number
+    /** Positions (among the booking's players) of entries that were removed one by one. */
+    removed?: Set<number>
+    /** The server refused it: nothing was charged. */
+    failed?: boolean
+    /** Taken back, or on its way to being taken back. */
+    undone?: boolean
 }
 
 /** Everything one tap booked, so that it can be taken back as a whole. */
@@ -164,8 +168,10 @@ export function useCaptureController(options: CaptureControllerOptions) {
         const targeted = (list: Sent[]) => targets.some(b => b.sent === list)
         // Not to be summed up while it is being taken back
         setPending(pendingRef.current.filter(b => !targeted(b.sent)))
+        sent.forEach(s => { s.undone = true })
         const results = await Promise.allSettled(sent.map(takeBack))
         const failed = new Set(sent.filter((_, i) => results[i].status === 'rejected'))
+        failed.forEach(s => { s.undone = false })
         // What could not be taken back stays the booking "undo last" means, so a retry hits it again
         setHistory(list => list.flatMap(b => {
             if (!targeted(b.sent)) return [b]
@@ -186,27 +192,25 @@ export function useCaptureController(options: CaptureControllerOptions) {
         announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
     }, [commit, setPending, takeBack, t])
 
-    /** The island's full receipt: everything booked since the last pause, to confirm or take back. */
-    const summarise = useCallback((offerUndo: boolean) => {
-        const bookings = pendingRef.current
-        if (!bookings.length) return
-        setPending([])
+    /** Shows on the island what of these bookings is charged; false when nothing is. */
+    const receipt = useCallback((bookings: PenaltyBooking[], offerUndo: boolean) => {
         const people = new Set<number>()
         const types = new Map<number, PenaltyType>()
         let pieces = 0
         let total = 0
         for (const b of bookings) {
             b.items.forEach(({type, count}, i) => {
-                const receivers = b.playerIds.length - (b.sent[i].removed ?? 0)
-                if (receivers <= 0) return
-                pieces += count * receivers
-                total += type.default_amount * count * receivers
+                const sent = b.sent[i]
+                if (sent.failed || sent.undone) return
+                const receivers = b.playerIds.filter((_, position) => !sent.removed?.has(position))
+                if (!receivers.length) return
+                pieces += count * receivers.length
+                total += type.default_amount * count * receivers.length
                 types.set(type.id, type)
-                b.playerIds.forEach(id => people.add(id))
+                receivers.forEach(id => people.add(id))
             })
         }
-        // Everything was removed from the list again
-        if (!pieces) return
+        if (!pieces) return false
         const only = types.size === 1 ? [...types.values()][0] : null
         const ids = [...people]
         announceQuickEntryEvent({
@@ -217,7 +221,25 @@ export function useCaptureController(options: CaptureControllerOptions) {
             badge: `+${optionsRef.current.money(total)}`,
             undo: offerUndo ? announceUndo(bookings) : undefined,
         })
-    }, [announceUndo, nameOf, setPending, t])
+        return true
+    }, [announceUndo, nameOf, t])
+
+    /** The island's full receipt: everything booked since the last pause, to confirm or take back. */
+    const summarise = useCallback((offerUndo: boolean) => {
+        const bookings = pendingRef.current
+        if (!bookings.length) return
+        setPending([])
+        const sent = bookings.flatMap(b => b.sent)
+        const refused = new Set(sent.filter(s => s.failed))
+        receipt(bookings, offerUndo)
+        // One still on its way may yet be refused: the figures must not stay wrong then
+        Promise.all(sent.map(s => s.done)).then(() => {
+            if (!sent.some(s => s.failed && !refused.has(s)) || sent.some(s => s.undone)) return
+            if (!receipt(bookings, offerUndo)) {
+                announceQuickEntryEvent({kind: 'undo', icon: '⚠️', title: t('capture.lost'), subtitle: '', badge: '✕'})
+            }
+        })
+    }, [receipt, setPending, t])
 
     const book = useCallback((booking: Booking) => {
         const {eveningId, penaltyTypes, money} = optionsRef.current
@@ -246,7 +268,10 @@ export function useCaptureController(options: CaptureControllerOptions) {
             )
             done.then(refresh).catch(() => {}).finally(() => setSaving(list => list.filter(s => s.ts !== ts)))
             const entry: Sent = {eveningId, ts, kind: 'penalties', done}
-            done.then(result => { if (Array.isArray(result)) entry.ids = result })
+            done.then(result => {
+                if (result === 'failed') entry.failed = true
+                else if (result) entry.ids = result
+            })
             return entry
         })
         const booked: PenaltyBooking = {sent, items, playerIds: booking.playerIds, trayNo: booking.trayNo}
@@ -341,6 +366,8 @@ export function useCaptureController(options: CaptureControllerOptions) {
             },
         )
         done.then(refresh).catch(() => {})
+        // A round is activity too: the penalties' summary must not push its receipt aside early
+        setHoldKey(k => k + 1)
         haptic('success')
         announceQuickEntryEvent({
             kind: 'drink',
@@ -364,7 +391,8 @@ export function useCaptureController(options: CaptureControllerOptions) {
                 await (kind === 'penalty' ? api.deletePenalty(eveningId, id) : api.deleteDrinkRound(eveningId, id))
                 if (kind === 'penalty') {
                     for (const sent of pendingRef.current.flatMap(b => b.sent)) {
-                        if (sent.ids?.includes(id)) sent.removed = (sent.removed ?? 0) + 1
+                        const position = sent.ids?.indexOf(id) ?? -1
+                        if (position >= 0) sent.removed = new Set([...sent.removed ?? [], position])
                     }
                 }
                 await refresh()

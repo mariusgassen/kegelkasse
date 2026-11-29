@@ -425,6 +425,85 @@ describe('quick entry — receipts', () => {
         expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
     })
 
+    it('leaves a booking the server refused out of the sum', async () => {
+        vi.mocked(api.addPenalty).mockRejectedValueOnce(new Error('nein'))
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Bande'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({title: 'Gosse', subtitle: 'Hansi'})
+        expect(last().badge).toContain('0,10')
+    })
+
+    it('shows no sum when everything was refused', async () => {
+        vi.mocked(api.addPenalty).mockRejectedValue(new Error('nein'))
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 10)
+        expect(receipts()).toHaveLength(0)
+    })
+
+    it('corrects the sum when a booking is refused after it was shown', async () => {
+        let refuse!: (reason: unknown) => void
+        vi.mocked(api.addPenalty).mockReturnValueOnce(new Promise((_, r) => { refuse = r }) as never)
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Bande'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 10)
+        expect(last().badge).toContain('0,60')
+        await act(async () => { refuse(new Error('nein')) })
+        expect(last()).toMatchObject({title: 'Gosse'})
+        expect(last().badge).toContain('0,10')
+        expect(receipts()).toHaveLength(2)
+    })
+
+    it('says so when the only booking is refused after the sum was shown', async () => {
+        let refuse!: (reason: unknown) => void
+        vi.mocked(api.addPenalty).mockReturnValueOnce(new Promise((_, r) => { refuse = r }) as never)
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Bande'))
+        await wait(HOLD_MS + 10)
+        await act(async () => { refuse(new Error('nein')) })
+        expect(last()).toMatchObject({kind: 'undo', title: 'capture.lost'})
+    })
+
+    it('names only who still has the penalty after one entry was removed', async () => {
+        let id = 200
+        vi.mocked(api.addPenalty).mockImplementation((_, body) =>
+            Promise.resolve((body.player_ids ?? []).map(() => ({id: ++id}))) as never)
+        const page = open()
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
+        await tap(person('Hansi'))
+        await tap(person('Admin'))
+        await tap(penalty('Bande'))
+        evening.penalty_log = [{
+            id: 202, player_id: 10, player_name: 'Admin', penalty_type_name: 'Bande', icon: '💥',
+            amount: 1, unit_amount: 0.5, mode: 'count', game_id: null, client_timestamp: Date.now(),
+        }]
+        await page.rerender()
+        await tap(screen.getByRole('button', {name: /capture\.remove: Admin, Bande/}))
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({title: 'Bande', subtitle: 'Hansi'})
+        expect(last().badge).toContain('0,50')
+    })
+
+    it('starts the pause over when a drink round is booked', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(board().getByRole('button', {name: /capture\.beerRound/}))
+        await wait(HOLD_MS - 1000)
+        await tap(screen.getByRole('button', {name: 'capture.bookRound'}))
+        await wait(HOLD_MS - 1000)
+        expect(last()).toMatchObject({kind: 'drink'})
+        await wait(1100)
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse'})
+    })
+
     it('runs one countdown for the whole screen', async () => {
         open()
         const bar = () => screen.getByTestId('hold-bar')

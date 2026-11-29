@@ -62,7 +62,9 @@ Auswahl auf; rückt die Kamera weiter, bleibt deine Auswahl stehen.
 - In der Schnellerfassung zeigt die **Live-Insel** bei jeder Buchung nur eine kleine Notiz mit dem
   Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause von 6 Sekunden öffnet sie sich
   mit der **Summe** seit der letzten Pause: **Rückgängig** nimmt alles davon zurück, **OK** schließt.
-  Schließt du die Erfassung vorher, kommt die Summe sofort
+  Schließt du die Erfassung vorher, kommt die Summe sofort. Fehlgeschlagene Buchungen zählt
+  sie nicht mit. Im Eingabefenster am Handy bietet sie kein Rückgängig, solange das Fenster offen ist
+  (dafür gibt es **Letzte zurück**).
 - Am Handy nimmt **Letzte zurück** unten im Eingabefenster alles zurück, was der letzte Tipp
   gebucht hat (eine ganze Sammlung oder eine Strafe für mehrere Personen); noch einmal getippt, ist
   der Tipp davor an der Reihe. Was davon betroffen ist, steht daneben unter **Zuletzt**
