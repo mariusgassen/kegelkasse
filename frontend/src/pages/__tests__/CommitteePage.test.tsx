@@ -298,7 +298,8 @@ describe('CommitteePage — search filtering', () => {
         await waitFor(() => {
             expect(screen.queryByText('Wichtige Ankündigung')).not.toBeInTheDocument()
             expect(screen.queryByText('Anderes Thema')).not.toBeInTheDocument()
-            expect(screen.getByText('committee.none')).toBeInTheDocument()
+            expect(screen.getByText('search.noResults')).toBeInTheDocument()
+            expect(screen.queryByText('committee.none')).not.toBeInTheDocument()
         })
     })
 })
@@ -1455,5 +1456,50 @@ describe('CommitteePage — merged feed', () => {
 
         fireEvent.click(screen.getByText('committee.tab.polls'))
         expect(setTab).toHaveBeenCalledWith('polls')
+    })
+})
+
+describe('CommitteePage — new design', () => {
+    const setTab = vi.fn()
+    const POLL = {
+        id: 7, title: 'Wohin?', text: null, mode: 'single', is_closed: false, can_edit: false, created_at: '2026-01-02T10:00:00',
+        options: [{id: 1, text: 'Brauhaus', vote_count: 0, voted_by_me: false}, {id: 2, text: 'Linde', vote_count: 0, voted_by_me: false}],
+    }
+
+    beforeEach(() => vi.clearAllMocks())
+
+    async function open(design: 'new' | 'classic' = 'new') {
+        const {useHashTab} = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['all', setTab] as any)
+        const {isAdmin, useAppStore} = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(false)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({user: {id: 1, ui_design: design}, regularMembers: []}))
+        await setupDefaultMocks()
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.listPolls).mockResolvedValue([POLL] as any)
+        await renderCommitteePage()
+        await screen.findByText('Wohin?')
+    }
+
+    it('chooses the kind of post on one line instead of a second strip', async () => {
+        await open()
+        expect(screen.queryByRole('group', {name: 'committee.title'})).not.toBeInTheDocument()
+        const picker = screen.getByRole('button', {name: /committee\.pick.*home\.filter\.all/})
+        fireEvent.click(picker)
+        fireEvent.click(screen.getByRole('button', {name: 'committee.tab.polls'}))
+        expect(setTab).toHaveBeenCalledWith('polls')
+    })
+
+    it('offers to vote only once something is chosen', async () => {
+        await open()
+        expect(screen.queryByRole('button', {name: 'committee.poll.vote'})).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: /Brauhaus/}))
+        expect(screen.getByRole('button', {name: 'committee.poll.vote'})).toBeEnabled()
+    })
+
+    it('keeps the filter chips and the waiting vote button in the classic design', async () => {
+        await open('classic')
+        expect(screen.getByRole('group', {name: 'committee.title'})).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'committee.poll.vote'})).toBeDisabled()
     })
 })

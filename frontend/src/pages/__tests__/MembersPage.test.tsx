@@ -1683,4 +1683,72 @@ describe('MembersPage — club role assignment menu', () => {
     })
 })
 
+describe('MembersPage — new design', () => {
+    beforeEach(() => vi.clearAllMocks())
 
+    async function open({design = 'new', admin = true} = {}) {
+        const {isAdmin, useAppStore} = await import('@/store/app.ts')
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(isAdmin).mockReturnValue(admin)
+        vi.mocked(api.listPins).mockResolvedValue([] as any)
+        vi.mocked(api.getMembers).mockResolvedValue(APP_USERS_WITH_INACTIVE as any)
+        const store = {
+            user: {id: 10, role: admin ? 'admin' : 'member', name: 'Admin User', regular_member_id: 1, ui_design: design},
+            regularMembers: MEMBERS_WITH_UNLINKED, setRegularMembers: vi.fn(), setUser: vi.fn(),
+        }
+        vi.mocked(useAppStore).mockImplementation(((sel?: any) => sel ? sel(store) : store) as any)
+        await renderMembersPage()
+        await screen.findByLabelText('member.actionsFor Hansi')
+        return api
+    }
+
+    it('keeps what concerns the whole club behind one menu', async () => {
+        const api = await open()
+        expect(screen.queryByTestId('members-roles-menu-btn')).not.toBeInTheDocument()
+        expect(screen.queryByText('Inactive Pete')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: 'action.more'}))
+        expect(screen.getByText('member.roles.menu')).toBeInTheDocument()
+        expect(screen.getByText('club.tab.invites')).toBeInTheDocument()
+        fireEvent.click(screen.getByText('+ 1 member.showInactive'))
+        expect(screen.getByText('Inactive Pete')).toBeInTheDocument()
+        vi.mocked(api.reactivateMember).mockResolvedValue({} as any)
+        fireEvent.click(screen.getByRole('button', {name: 'member.reactivate'}))
+        await waitFor(() => expect(api.reactivateMember).toHaveBeenCalledWith(12))
+    })
+
+    it('adds a member with the button beside the search', async () => {
+        await open()
+        fireEvent.click(screen.getByRole('button', {name: 'member.add'}))
+        expect(screen.getByTestId('sheet')).toBeInTheDocument()
+    })
+
+    it('gives members the lists only', async () => {
+        await open({admin: false})
+        expect(screen.queryByRole('button', {name: 'member.add'})).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: 'action.more'})).not.toBeInTheDocument()
+    })
+
+    it('heads the three lists and does not call every guest a guest again', async () => {
+        await open()
+        for (const name of ['member.appUsers', 'member.withoutApp', 'player.knownGuests']) {
+            expect(screen.getByRole('heading', {name})).toBeInTheDocument()
+        }
+        expect(screen.queryByText('member.guestLabel')).not.toBeInTheDocument()
+        expect(screen.getByLabelText('member.actionsFor Klauschen')).toBeInTheDocument()
+    })
+
+    it.each(['new', 'classic'])('says a search found nobody (%s)', async design => {
+        await open({design})
+        fireEvent.change(screen.getByPlaceholderText('member.search'), {target: {value: 'zzz'}})
+        expect(screen.getAllByText('search.noResults').length).toBeGreaterThan(0)
+        expect(screen.queryByText('member.none')).not.toBeInTheDocument()
+        expect(screen.queryByText('member.allWithApp')).not.toBeInTheDocument()
+    })
+
+    it('keeps the classic headings and buttons', async () => {
+        await open({design: 'classic'})
+        expect(screen.getByText('member.roster')).toBeInTheDocument()
+        expect(screen.getByTestId('members-roles-menu-btn')).toBeInTheDocument()
+        expect(screen.queryByText('member.withoutApp')).not.toBeInTheDocument()
+    })
+})

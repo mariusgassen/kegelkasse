@@ -135,7 +135,7 @@ export function ItemReactionBar({parentType, parentId, commentOpen, onCommentTog
     const showComments = onCommentToggle !== undefined
 
     return (
-        <div className="flex items-center gap-2 flex-wrap mt-2 pt-2 border-t border-line/20">
+        <div className="kce-reactions flex items-center gap-2 flex-wrap mt-2 pt-2 border-t border-line/20">
             {/* 💬 comment toggle — same size as other pills */}
             {showComments && (
                 <button
