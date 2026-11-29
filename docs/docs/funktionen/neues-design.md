@@ -104,9 +104,25 @@ funktioniert trotzdem.
 - Läuft ein Abend, beginnt die Seite mit Summe, Anzahl, laufendem Spiel und dem Knopf **Zum Abend**
 - Unter **Für dich** stehen dein Konto, deine Strafen von heute (ohne laufenden Abend die vom letzten
   Abend) und dein Saisonschnitt als Zeilen; ein Tipp führt zu den Einzelheiten
-- Beim **nächsten Termin** wählst du **Dabei** oder **Absagen**. Ein zweiter Tipp auf deine Antwort
-  ändert nichts; zurückziehen kannst du sie unter **Termine**
+- Beim **nächsten Termin** siehst du, wie viele insgesamt kommen (Mitglieder und Gäste), und wählst
+  **Dabei** oder **Absagen**. Solange du nichts gewählt hast, zählst du als dabei; ein zweiter Tipp auf
+  deine Antwort ändert nichts
 - Darunter folgen die **Neuigkeiten** mit denselben Filtern wie gewohnt
+
+## Termine
+
+- Jeder kommende Termin zeigt Datum, Ort, Notiz und wie viele **insgesamt** kommen, aufgeteilt in
+  Mitglieder, die **dabei** sind, und **Gäste**, dazu die Zahl der **Absagen**
+- Deine Antwort gibst du mit dem Umschalter **Dabei** / **Absagen**. Solange nichts gewählt ist, hast
+  du noch nicht ausdrücklich geantwortet und zählst als dabei; ein zweiter Tipp auf deine Antwort
+  ändert nichts
+- Die Zeile **Gäste** nennt, wer mitkommt; ein Tipp öffnet die Liste zum Hinzufügen und Entfernen
+- Am Abendtag erscheint **Abend starten**, bei einem bereits gestarteten Termin **Zum Abend**
+- Das ⋮-Menü eines Termins enthält die Zu- und Absagen, **Bearbeiten** und **Löschen**
+- **Kalender abonnieren** und weitere Termine sind Zeilen unter der Liste
+- In der **Historie** klappst du einen Abend auf: Spiele, Strafen je Person, Getränke, Mitspielende
+  und Highlights. **Wiedereröffnen** und **Löschen** liegen im ⋮-Menü neben **Abend teilen**
+- Einen Abend trägst du mit **+** neben der Suche nach
 
 ## Kasse
 

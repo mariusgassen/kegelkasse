@@ -19,6 +19,7 @@ import {SkeletonCard} from '@/components/ui/Skeleton'
 import {CountUp} from '@/components/ui/CountUp'
 import {InlineMarkdown} from '@/components/ui/Markdown'
 import {useRsvp} from '@/hooks/useRsvp.ts'
+import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
 import {HomeNew} from '@/components/home/HomeNew.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from '@/components/home/community.ts'
 import type {ScheduledEvening} from '@/types.ts'
@@ -113,9 +114,7 @@ function NextAppointment({se, locale, onChanged}: {
         <div>
             <div className="text-base font-bold text-ink">{fDateTime(se.scheduled_at, locale)}</div>
             {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
-            {se.attending_count > 0 && (
-                <div className="text-sm text-muted mt-0.5">✅ {se.attending_count}</div>
-            )}
+            <AttendanceCounts se={se} className="mt-1"/>
 
             {responded ? (
                 // Already answered → show the current state and offer the single opposite action.

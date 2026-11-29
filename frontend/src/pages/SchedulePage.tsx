@@ -19,14 +19,12 @@ import {useEveningList} from '@/hooks/useEvening.ts'
 import {ClubPin, ClubTeam, Evening, EveningListItem, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {UnplannedAttendanceSheet} from '@/pages/EveningPage.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
-import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
+import {CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {buildEventFeed} from '@/lib/liveEvening.ts'
 import {EventTicker} from '@/components/evening/EventTicker.tsx'
-import {buildPenaltyTimeline, gamesWithPenalties, hasManualPenalties} from '@/lib/protocolTimeline.ts'
-import {PenaltyTimeline} from '@/components/evening/PenaltyTimeline.tsx'
 import {computeEveningRecap, renderRecapCardImage, shareOrDownloadRecapImage} from '@/lib/recapCard'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {useClub} from '@/hooks/useClub.ts'
@@ -35,8 +33,16 @@ import {Switch} from '@/components/ui/Switch'
 import {Button} from '@/components/ui/Button.tsx'
 import {Markdown, InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
-import {memberLabels, scheduledGuestLabels} from '@/lib/guestNames'
+import {scheduledGuestLabels} from '@/lib/guestNames'
+import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
+import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
+import {HistoryDetailNew} from '@/components/schedule/HistoryDetailNew.tsx'
+import {HistoryTimeline} from '@/components/schedule/HistoryTimeline.tsx'
+import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
+import {penaltyTotals} from '@/lib/historyTotals.ts'
+import {useUiDesign} from '@/lib/design'
 
 
 function fe(v: number) {
@@ -60,6 +66,19 @@ function fDate(date: string) {
     return new Date(dateOnly + 'T00:00:00').toLocaleDateString('de-DE', {
         day: '2-digit', month: '2-digit', year: 'numeric',
     })
+}
+
+/** The ⋮ menu of an upcoming date. */
+function appointmentActions(t: ReturnType<typeof useT>, on: {
+    onViewRsvps: () => void
+    onEdit: () => void
+    onDelete: () => void
+}): SheetAction[] {
+    return [
+        {icon: '👥', label: t('schedule.rsvpTitle'), onClick: on.onViewRsvps},
+        {icon: '✏️', label: t('action.edit'), onClick: on.onEdit},
+        {icon: '🗑️', label: t('action.delete'), onClick: on.onDelete, danger: true},
+    ]
 }
 
 // ── RSVP Chip pair ────────────────────────────────────────────────────────────
@@ -91,111 +110,6 @@ function RsvpChips({se, onUpdate}: { se: ScheduledEvening; onUpdate: () => void 
                     ].join(' ')}>
                 {isAbsent ? `✓ ${t('rsvp.absent.active')}` : t('rsvp.absent.short')}
             </button>
-        </div>
-    )
-}
-
-// ── Add-guest inline form ─────────────────────────────────────────────────────
-function AddGuestForm({se, onAdded, onCancel}: {
-    se: ScheduledEvening
-    onAdded: (guest: ScheduledEveningGuest) => void
-    onCancel: () => void
-}) {
-    const t = useT()
-    const regularMembers = useAppStore(s => s.regularMembers)
-    const knownGuests = regularMembers.filter(m => m.is_guest || m.deactivated_at)
-    // Filter out guests already in the scheduled evening
-    const alreadyAdded = new Set(se.guests.map(g => g.regular_member_id).filter(Boolean))
-    const availableKnownGuests = knownGuests.filter(m => !alreadyAdded.has(m.id))
-
-    const [name, setName] = useState('')
-    const [matchedId, setMatchedId] = useState<number | null>(null)
-    const [saving, setSaving] = useState(false)
-
-    function pickKnown(m: RegularMember) {
-        setName(m.nickname || m.name)
-        setMatchedId(m.id)
-    }
-
-    async function submit() {
-        if (!name.trim()) return
-        setSaving(true)
-        try {
-            const guest = await api.addScheduledGuest(se.id, {
-                name: name.trim(),
-                regular_member_id: matchedId ?? undefined,
-            })
-            if (guest) {
-                onAdded(guest)
-                // The backend eagerly saved (or linked) a roster entry for the guest —
-                // refresh so it shows up under "Bekannte Gäste" immediately
-                api.listRegularMembers().then(d => useAppStore.getState().setRegularMembers(d))
-            } else {
-                // Queued offline — optimistically show the guest in the list
-                onAdded({id: -Date.now(), name: name.trim(), regular_member_id: matchedId})
-            }
-        } catch (e) {
-            toastError(e)
-        } finally {
-            setSaving(false)
-        }
-    }
-
-    const guestLabel = memberLabels(availableKnownGuests)
-    return (
-        <div className="mt-2 p-2.5 rounded-lg bg-canvas border border-line space-y-2">
-            {/* Known guest chips */}
-            {availableKnownGuests.length > 0 && (
-                <div>
-                    <div className="text-xs text-muted font-bold uppercase tracking-wider mb-1">
-                        {t('player.knownGuests')}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                        {availableKnownGuests.map(m => (
-                            <button
-                                key={m.id}
-                                type="button"
-                                className={`chip ${matchedId === m.id ? 'active' : ''}`}
-                                onClick={() => pickKnown(m)}
-                            >
-                                {guestLabel.get(m.id) ?? (m.nickname || m.name)}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
-            {/* New guest name input */}
-            <div>
-                {availableKnownGuests.length > 0 && (
-                    <div className="text-xs text-muted font-bold uppercase tracking-wider mb-1">
-                        {t('player.newGuest')}
-                    </div>
-                )}
-                <input
-                    className="kce-input"
-                    placeholder={t('schedule.guestName')}
-                    value={name}
-                    onChange={e => {
-                        setName(e.target.value)
-                        // Typing a known guest's full name (not the Kegelname) links to it —
-                        // the same case-insensitive full-name rule the backend applies
-                        const typed = e.target.value.trim().toLowerCase()
-                        const match = availableKnownGuests.find(
-                            m => m.name.trim().toLowerCase() === typed)
-                        setMatchedId(match ? match.id : null)
-                    }}
-                    autoFocus={availableKnownGuests.length === 0}
-                />
-                {matchedId && (
-                    <p className="text-xs text-positive-fg mt-1">✓ <span>{t('schedule.guestKnown')}</span></p>
-                )}
-            </div>
-            <div className="flex gap-2">
-                <Button variant="secondary" size="sm" className="flex-1" onClick={onCancel}>{t('action.cancel')}</Button>
-                <Button variant="primary" size="sm" className="flex-1" disabled={saving || !name.trim()} onClick={submit}>
-                    {t('action.save')}
-                </Button>
-            </div>
         </div>
     )
 }
@@ -621,24 +535,12 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                     <div className="text-sm font-bold text-ink">{fDateTimeLong(se.scheduled_at)}</div>
                     {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
                     {se.note && <InlineMarkdown text={se.note} className="block text-xs text-muted mt-0.5 italic truncate"/>}
-                    {/* Members only, like the RSVP list: who has not declined counts as coming */}
-                    <div className="flex flex-wrap gap-x-3 mt-1 text-xs font-bold">
-                        <span className="text-positive-fg">
-                            <span aria-hidden="true">✅ </span>{t('schedule.attendingCount').replace('{n}', String(se.attending_count))}
-                        </span>
-                        <span className={se.absent_count > 0 ? 'text-danger-fg' : 'text-muted'}>
-                            <span aria-hidden="true">❌ </span>{t('schedule.absentCount').replace('{n}', String(se.absent_count))}
-                        </span>
-                    </div>
+                    <AttendanceCounts se={se} className="mt-1"/>
                 </div>
                 <div className="flex-shrink-0 mt-0.5">
                     <CardActionMenu
                         title={fDateTimeLong(se.scheduled_at)}
-                        actions={[
-                            {icon: '👥', label: t('schedule.rsvpTitle'), onClick: onViewRsvps},
-                            {icon: '✏️', label: t('action.edit'), onClick: onEdit},
-                            {icon: '🗑️', label: t('action.delete'), onClick: onDelete, danger: true},
-                        ]}/>
+                        actions={appointmentActions(t, {onViewRsvps, onEdit, onDelete})}/>
                 </div>
             </div>
 
@@ -870,9 +772,12 @@ function IcalSheet({clubName, onClose}: { clubName: string; onClose: () => void 
 // ── RSVP quick sheet (opened from push notification deep link) ────────────────
 function RsvpQuickSheet({se, onClose, onUpdate}: { se: ScheduledEvening; onClose: () => void; onUpdate: () => void }) {
     const t = useT()
+    const isNewDesign = useUiDesign() === 'new'
     const [busy, setBusy] = useState(false)
 
     async function toggle(status: RsvpStatus) {
+        // The new design never takes an answer back: choosing it again just closes the sheet
+        if (isNewDesign && se.my_rsvp === status) return onClose()
         setBusy(true)
         try {
             if (se.my_rsvp === status) await api.removeRsvp(se.id)
@@ -996,6 +901,7 @@ function RsvpSheet({se, onClose}: { se: ScheduledEvening; onClose: () => void })
 function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => void; defaultVenue?: string }) {
     const t = useT()
     const qc = useQueryClient()
+    const isNewDesign = useUiDesign() === 'new'
     const user = useAppStore(s => s.user)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
     const activeEveningId = useAppStore(s => s.activeEveningId)
@@ -1126,7 +1032,75 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
         }
     }
 
-    return (
+    function openBacklog() {
+        setBacklogDate(todayDateInput())
+        setBacklogVenue(defaultVenue)
+        setBacklogSheet(true)
+    }
+
+    const timeline = (detail: Evening) => (
+        <HistoryTimeline detail={detail} playerId={historyFilterPlayer} onPlayer={setHistoryFilterPlayer}
+                         gameId={historyFilterGame} onGame={setHistoryFilterGame}/>
+    )
+
+    function historyActions(ev: EveningListItem): SheetAction[] {
+        const actions: SheetAction[] = []
+        if (!ev.season_closed) actions.push({icon: '↩️', label: t('history.reopen'), onClick: () => doReopen(ev.id)})
+        if (isAdmin(user)) actions.push({icon: '🗑️', label: t('action.delete'), onClick: () => setConfirmDeleteId(ev.id), danger: true})
+        return actions
+    }
+
+    const eveningFacts = (ev: EveningListItem) => `${ev.venue ?? '–'} · ${ev.player_count} ${t('history.players')}`
+
+    const newList = () => (
+        <>
+            <h2 className="mb-2 mt-6 text-sm font-bold text-muted">{t('nav.history')}</h2>
+            <div className="mb-1 flex items-center gap-2">
+                <input className="kce-input min-w-0 flex-1" value={search} onChange={e => setSearch(e.target.value)}
+                       placeholder={t('history.search')}/>
+                <AddButton iconOnly label={t('history.backlog')} onClick={openBacklog}/>
+            </div>
+
+            {activeEvening && (
+                <LedgerRow title={<>
+                    <span>{fDate(activeEvening.date)}</span>
+                    <span className="rounded border border-accent px-1 text-xs font-extrabold text-accent-fg">
+                        {t('evening.active')}
+                    </span>
+                </>} subtitle={eveningFacts(activeEvening)} onClick={() => onNavigate?.()}/>
+            )}
+
+            {isLoading
+                ? <SkeletonRows rows={3}/>
+                : closed.length === 0
+                    ? <p className="py-3 text-sm text-muted">{t('history.none')}</p>
+                    : closed.map(ev => {
+                        const isExpanded = expandedId === ev.id
+                        return (
+                            <div key={ev.id} id={`history-evening-${ev.id}`}>
+                                <LedgerRow title={fDate(ev.date)} expanded={isExpanded}
+                                           subtitle={ev.season_closed
+                                               ? `${eveningFacts(ev)} · ${t('history.archived')}` : eveningFacts(ev)}
+                                           onClick={() => toggleExpanded(ev.id, isExpanded)}/>
+                                {isExpanded && (expandedEvening ? (
+                                    <HistoryDetailNew detail={expandedEvening} title={fDate(ev.date)}
+                                                      actions={historyActions(ev)} sharing={sharingId === ev.id}
+                                                      onShare={() => handleShareRecap(ev, expandedEvening)}
+                                                      timeline={timeline(expandedEvening)}/>
+                                ) : <SkeletonChart height="4rem" className="py-2"/>)}
+                            </div>
+                        )
+                    })
+            }
+
+            {confirmDeleteId !== null && (
+                <ConfirmSheet open onClose={() => setConfirmDeleteId(null)} title={t('history.deleteConfirm')}
+                              withCancel onConfirm={() => doDelete(confirmDeleteId)}/>
+            )}
+        </>
+    )
+
+    const classicList = () => (
         <>
             <div className="sec-heading mt-5">📚 {t('nav.history')}</div>
 
@@ -1134,11 +1108,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                 <input className="kce-input flex-1" value={search} onChange={e => setSearch(e.target.value)}
                        placeholder={t('history.search')}/>
                 <Button variant="secondary" size="sm" className="whitespace-nowrap flex-shrink-0"
-                        onClick={() => {
-                            setBacklogDate(todayDateInput())
-                            setBacklogVenue(defaultVenue)
-                            setBacklogSheet(true)
-                        }}>
+                        onClick={openBacklog}>
                     + {t('history.backlog')}
                 </Button>
             </div>
@@ -1201,7 +1171,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                     <div>
                                                         <div className="text-xs text-muted">{t('history.total')}</div>
                                                         <div className="font-bold text-accent-fg">
-                                                            {fe(detail.penalty_log.reduce((s, l) => s + (l.mode === 'euro' ? l.amount : (l.unit_amount != null ? l.amount * l.unit_amount : 0)), 0))}
+                                                            {fe(penaltyTotals(detail).sum)}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1241,84 +1211,29 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                         ))}
                                                     </div>
                                                 )}
-                                                {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at)) && (() => {
-                                                    const gamesWithPen = gamesWithPenalties(detail)
-                                                    const manualPenalties = hasManualPenalties(detail)
-                                                    const totals = new Map<string, { name: string; amount: number }>()
-                                                    for (const l of detail.penalty_log) {
-                                                        const cur = totals.get(l.player_name) ?? {name: l.player_name, amount: 0}
-                                                        totals.set(l.player_name, {
-                                                            ...cur,
-                                                            amount: cur.amount + (l.mode === 'euro' ? l.amount : (l.unit_amount != null ? l.amount * l.unit_amount : 0)),
-                                                        })
-                                                    }
-                                                    const sortedTotals = [...totals.values()].sort((a, b) => b.amount - a.amount)
-                                                    return (
-                                                        <div className="mb-3">
-                                                            <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                                ⚠️ {t('nav.penalties')}
-                                                            </div>
-                                                            {/* Compact per-player totals — always visible so the card doesn't need
-                                                                the full timeline open just to see who paid what. */}
-                                                            {sortedTotals.length > 0 && (
-                                                                <div className="mb-1.5">
-                                                                    {sortedTotals.map(({name, amount}) => (
-                                                                        <div key={name} className="flex items-center justify-between py-0.5">
-                                                                            <span className="text-xs text-ink">{name}</span>
-                                                                            <span className="text-xs text-danger-fg font-bold">{fe(amount)}</span>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-                                                            <ExpandableCard bare headerClassName="py-1"
-                                                                            title={<span className="text-xs font-bold text-accent-fg">📜 {t('history.fullTimeline')}</span>}>
-                                                                {/* Player filter chips */}
-                                                                {detail.players.length > 1 && (
-                                                                    <div className="flex flex-wrap gap-1.5 mb-1.5">
-                                                                        <button className={`chip ${historyFilterPlayer === null ? 'active' : ''}`}
-                                                                                onClick={() => setHistoryFilterPlayer(null)}>
-                                                                            {t('action.all')}
-                                                                        </button>
-                                                                        {detail.players.map(p => (
-                                                                            <button key={p.id}
-                                                                                    className={`chip ${historyFilterPlayer === p.id ? 'active' : ''}`}
-                                                                                    onClick={() => setHistoryFilterPlayer(historyFilterPlayer === p.id ? null : p.id)}>
-                                                                                {p.is_king ? '👑 ' : ''}{p.name}
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                                {/* Game filter chips */}
-                                                                {gamesWithPen.length > 0 && (
-                                                                    <div className="flex flex-wrap gap-1.5 mb-2">
-                                                                        <button className={`chip ${historyFilterGame === null ? 'active' : ''}`}
-                                                                                onClick={() => setHistoryFilterGame(null)}>
-                                                                            {t('action.all')}
-                                                                        </button>
-                                                                        {gamesWithPen.map((g, i) => (
-                                                                            <button key={g.id}
-                                                                                    className={`chip ${historyFilterGame === g.id ? 'active' : ''}`}
-                                                                                    onClick={() => setHistoryFilterGame(historyFilterGame === g.id ? null : g.id)}>
-                                                                                🏆 {g.name || `${t('game.game')} ${i + 1}`}
-                                                                            </button>
-                                                                        ))}
-                                                                        {manualPenalties && (
-                                                                            <button className={`chip ${historyFilterGame === -1 ? 'active' : ''}`}
-                                                                                    onClick={() => setHistoryFilterGame(historyFilterGame === -1 ? null : -1)}>
-                                                                                ✋ {t('penalty.manual')}
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                                <PenaltyTimeline
-                                                                    events={buildPenaltyTimeline(detail, {
-                                                                        filterPlayerId: historyFilterPlayer,
-                                                                        filterGameId: historyFilterGame,
-                                                                    })}/>
-                                                            </ExpandableCard>
+                                                {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at)) && (
+                                                    <div className="mb-3">
+                                                        <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
+                                                            ⚠️ {t('nav.penalties')}
                                                         </div>
-                                                    )
-                                                })()}
+                                                        {/* Compact per-player totals — always visible so the card doesn't need
+                                                            the full timeline open just to see who paid what. */}
+                                                        {detail.penalty_log.length > 0 && (
+                                                            <div className="mb-1.5">
+                                                                {penaltyTotals(detail).byPlayer.map(({name, amount}) => (
+                                                                    <div key={name} className="flex items-center justify-between py-0.5">
+                                                                        <span className="text-xs text-ink">{name}</span>
+                                                                        <span className="text-xs text-danger-fg font-bold">{fe(amount)}</span>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                        <ExpandableCard bare headerClassName="py-1"
+                                                                        title={<span className="text-xs font-bold text-accent-fg">📜 {t('history.fullTimeline')}</span>}>
+                                                            {timeline(detail)}
+                                                        </ExpandableCard>
+                                                    </div>
+                                                )}
                                                 {detail.drink_rounds.length > 0 && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
@@ -1398,6 +1313,12 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                         )
                     })
             }
+        </>
+    )
+
+    return (
+        <>
+            {isNewDesign ? newList() : classicList()}
 
             <Sheet open={backlogSheet} onClose={() => setBacklogSheet(false)}
                    title={t('history.backlog')} onSubmit={submitBacklog}>
@@ -1443,6 +1364,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const onNavigate = onNavigateProp ?? (() => { router.navigate({to: '/evening'}).catch(() => {}) })
     const t = useT()
     const qc = useQueryClient()
+    const isNewDesign = useUiDesign() === 'new'
     const user = useAppStore(s => s.user)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
     const activeEveningId = useAppStore(s => s.activeEveningId)
@@ -1464,6 +1386,8 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const [rsvpQuickSheet, setRsvpQuickSheet] = useState<ScheduledEvening | null>(null)
     const [icalSheet, setIcalSheet] = useState(false)
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+    // New design only: the classic card opens the start sheet itself
+    const [startFor, setStartFor] = useState<ScheduledEvening | null>(null)
 
     // Deep link: ?event=ID → auto-open RSVP quick sheet (member) or RSVP sheet (admin).
     // Re-runs on router-search changes (e.g. from a push-notification click while already here).
@@ -1514,25 +1438,49 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const hiddenCount = upcoming.length - VISIBLE
 
     return (
-        <div className="page-scroll px-3 py-3 pb-24">
+        <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} py-3 pb-24`}>
 
             {/* ── Guest requests from the club website (hidden until the first one arrives) ── */}
             <GuestRequestsSection/>
 
             {/* ── Upcoming ── */}
-            <div className="flex items-center justify-between mb-0">
-                <div className="sec-heading flex-1">📅 {t('schedule.upcoming')}</div>
-                <div className="ml-2 mb-3 flex-shrink-0">
+            {isNewDesign ? (
+                <div className="mb-1 flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-bold text-muted">{t('schedule.upcoming')}</h2>
                     <AddButton label={t('schedule.add')} onClick={() => setEditSheet('new')}/>
                 </div>
-            </div>
+            ) : (
+                <div className="flex items-center justify-between mb-0">
+                    <div className="sec-heading flex-1">📅 {t('schedule.upcoming')}</div>
+                    <div className="ml-2 mb-3 flex-shrink-0">
+                        <AddButton label={t('schedule.add')} onClick={() => setEditSheet('new')}/>
+                    </div>
+                </div>
+            )}
 
             {isLoading
                 ? <SkeletonRows rows={3}/>
                 : upcoming.length === 0
-                    ? <Empty icon="📅" text={t('schedule.none')}/>
+                    ? isNewDesign
+                        ? <p className="py-3 text-sm text-muted">{t('schedule.none')}</p>
+                        : <Empty icon="📅" text={t('schedule.none')}/>
                     : <>
-                        {visibleUpcoming.map(se => (
+                        {visibleUpcoming.map(se => isNewDesign ? (
+                            <AppointmentNew
+                                key={se.id}
+                                se={se}
+                                title={fDateTimeLong(se.scheduled_at)}
+                                activeEveningId={activeEveningId}
+                                actions={appointmentActions(t, {
+                                    onViewRsvps: () => setRsvpSheet(se),
+                                    onEdit: () => setEditSheet(se),
+                                    onDelete: () => setConfirmDeleteId(se.id),
+                                })}
+                                onRsvpUpdate={invalidate}
+                                onStart={() => setStartFor(se)}
+                                onNavigate={onNavigate}
+                            />
+                        ) : (
                             <UpcomingCard
                                 key={se.id}
                                 se={se}
@@ -1546,14 +1494,19 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                                 onNavigate={onNavigate}
                             />
                         ))}
-                        {hiddenCount > 0 && !showAllUpcoming && (
+                        {isNewDesign && hiddenCount > 0 && (
+                            <LedgerRow expanded={showAllUpcoming} onClick={() => setShowAllUpcoming(v => !v)}
+                                       title={showAllUpcoming ? t('schedule.showLess')
+                                           : `${hiddenCount} ${t('schedule.moreUpcoming')}`}/>
+                        )}
+                        {!isNewDesign && hiddenCount > 0 && !showAllUpcoming && (
                             <button
                                 className="w-full text-xs text-muted py-2 mb-1 border border-dashed border-line rounded-lg hover:text-ink hover:border-ink transition-colors"
                                 onClick={() => setShowAllUpcoming(true)}>
                                 + {hiddenCount} {t('schedule.moreUpcoming')}
                             </button>
                         )}
-                        {showAllUpcoming && hiddenCount > 0 && (
+                        {!isNewDesign && showAllUpcoming && hiddenCount > 0 && (
                             <button
                                 className="w-full text-xs text-muted py-1.5 mb-1"
                                 onClick={() => setShowAllUpcoming(false)}>
@@ -1564,16 +1517,31 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
             }
 
             {/* Below the list: next to the add button it squeezed the heading onto two lines */}
-            <Button variant="secondary" size="sm" block className="inline-flex items-center justify-center gap-1.5 mb-3"
-                    onClick={() => setIcalSheet(true)}>
-                <CalendarPlus size={16} strokeWidth={2} aria-hidden="true"/>
-                {t('schedule.subscribeCalendar')}
-            </Button>
+            {isNewDesign ? (
+                <LedgerRow lead={<CalendarPlus size={20} strokeWidth={2}/>} title={t('schedule.subscribeCalendar')}
+                           onClick={() => setIcalSheet(true)}/>
+            ) : (
+                <Button variant="secondary" size="sm" block className="inline-flex items-center justify-center gap-1.5 mb-3"
+                        onClick={() => setIcalSheet(true)}>
+                    <CalendarPlus size={16} strokeWidth={2} aria-hidden="true"/>
+                    {t('schedule.subscribeCalendar')}
+                </Button>
+            )}
 
             {/* ── History ── */}
             <HistorySection onNavigate={onNavigate} defaultVenue={defaultVenue}/>
 
             {/* ── Sheets ── */}
+            {startFor && (
+                <StartEveningSheet
+                    se={startFor}
+                    onClose={() => setStartFor(null)}
+                    onStarted={(id) => {
+                        setStartFor(null)
+                        handleStarted(id)
+                    }}
+                />
+            )}
             {editSheet !== null && (
                 <ScheduleEditSheet
                     initial={editSheet === 'new' ? undefined : editSheet}

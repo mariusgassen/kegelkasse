@@ -2,7 +2,9 @@ import type {ReactNode} from 'react'
 import {ChevronDown, ChevronRight} from 'lucide-react'
 
 /** Section heading of the new design's flat lists, optionally with a link on the right. */
-export function LedgerHeading({title, action, onAction, aside}: {
+export function LedgerHeading({title, action, onAction, aside, as: Heading = 'h2'}: {
+    /** `h3` for the parts of something that already has a heading. */
+    as?: 'h2' | 'h3'
     title: ReactNode
     action?: string
     onAction?: () => void
@@ -12,7 +14,7 @@ export function LedgerHeading({title, action, onAction, aside}: {
     // With a link, leave room for the area that answers a tap around it
     return (
         <div className={`mt-5 flex items-center justify-between gap-3 ${action ? 'mb-3' : 'mb-1'}`}>
-            <h2 className="text-sm font-bold text-muted">{title}</h2>
+            <Heading className="text-sm font-bold text-muted">{title}</Heading>
             {aside && <span className="text-sm text-muted">{aside}</span>}
             {action && (
                 <button type="button" onClick={onAction}

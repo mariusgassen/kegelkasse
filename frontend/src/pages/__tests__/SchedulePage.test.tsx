@@ -2690,3 +2690,241 @@ describe('SchedulePage — left open past midnight', () => {
         expect(await screen.findByRole('button', { name: /schedule\.start/ })).toBeEnabled()
     })
 })
+
+describe('SchedulePage — new design', () => {
+    const DATE = { ...UPCOMING_SCHEDULE[0], scheduled_at: FUTURE_DATE + 'T20:00:00', note: null, attending_count: 7, absent_count: 2 }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+    })
+    afterEach(async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+    })
+
+    async function open({ upcoming = [DATE], activeEveningId = null as number | null, admin = true, history = [] as any[],
+                          onNavigate = undefined as (() => void) | undefined } = {}) {
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(admin)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: { id: 1, role: admin ? 'admin' : 'member', ui_design: 'new' }, regularMembers: [],
+            setActiveEveningId: vi.fn(), activeEveningId,
+        }))
+        await setupDefaultMocks()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue(upcoming as any)
+        vi.mocked(api.getEvening).mockResolvedValue(CLOSED_EVENING_DETAIL as any)
+        const { useEveningList } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useEveningList).mockReturnValue({ data: history, isLoading: false } as any)
+        const { SchedulePage } = await import('../SchedulePage')
+        render(<SchedulePage onNavigate={onNavigate} />, { wrapper: makeWrapper() })
+        return api
+    }
+
+    const button = (name: RegExp | string) => screen.getByRole('button', { name })
+
+    it('shows both counts and answers with the two-way switch', async () => {
+        const api = await open()
+        await screen.findByText('schedule.attendingCount')
+        expect(screen.getByText('schedule.absentCount')).toBeInTheDocument()
+        expect(screen.queryByText('home.rsvp.prompt')).not.toBeInTheDocument()
+        expect(screen.queryByText('rsvp.absent.short')).not.toBeInTheDocument()
+        vi.mocked(api.setRsvp).mockResolvedValue({} as any)
+        fireEvent.click(button('home.rsvp.no'))
+        await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'absent'))
+    })
+
+    it('leaves the answer alone on a second tap', async () => {
+        const api = await open({ upcoming: [{ ...DATE, my_rsvp: 'absent' as any }] })
+        const declined = await screen.findByRole('button', { name: 'home.rsvp.noState' })
+        expect(declined).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(declined)
+        expect(api.removeRsvp).not.toHaveBeenCalled()
+        expect(api.setRsvp).not.toHaveBeenCalled()
+    })
+
+    it('only closes the notification sheet when the current answer is chosen again', async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams('rsvp=1'))
+        const api = await open({ upcoming: [{ ...DATE, my_rsvp: 'absent' as any }] })
+        await screen.findByText('schedule.rsvpQuickTitle')
+        fireEvent.click(screen.getByRole('button', { name: /rsvp\.absent\.short/ }))
+        expect(screen.queryByText('schedule.rsvpQuickTitle')).not.toBeInTheDocument()
+        expect(api.removeRsvp).not.toHaveBeenCalled()
+    })
+
+    it('offers starting on the day itself and opens the start sheet', async () => {
+        await open({ upcoming: [{ ...DATE, scheduled_at: TODAY + 'T20:00:00' }] })
+        fireEvent.click(await screen.findByRole('button', { name: 'schedule.start' }))
+        expect(screen.getByText('schedule.startConfirm')).toBeInTheDocument()
+    })
+
+    it('has nothing to press before the day', async () => {
+        await open({ activeEveningId: 99 })
+        await screen.findByText('schedule.attendingCount')
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+        expect(screen.queryByText('evening.alreadyActive')).not.toBeInTheDocument()
+    })
+
+    it('says why today cannot be started while another evening runs', async () => {
+        await open({ upcoming: [{ ...DATE, scheduled_at: TODAY + 'T20:00:00' }], activeEveningId: 99 })
+        expect(await screen.findByText('evening.alreadyActive')).toBeInTheDocument()
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+    })
+
+    it('lists the guests in their own sheet and removes one', async () => {
+        const api = await open({ upcoming: [{ ...DATE, guests: [{ id: 5, name: 'Uli', regular_member_id: null }] as any }] })
+        const row = await screen.findByRole('button', { name: /schedule\.guests.*Uli/ })
+        // No form on the page itself
+        expect(screen.queryByPlaceholderText('schedule.guestName')).not.toBeInTheDocument()
+        fireEvent.click(row)
+        expect(screen.queryByPlaceholderText('schedule.guestName')).not.toBeInTheDocument()
+        vi.mocked(api.removeScheduledGuest).mockResolvedValue(undefined as any)
+        fireEvent.click(button('action.delete: Uli'))
+        await waitFor(() => expect(api.removeScheduledGuest).toHaveBeenCalledWith(1, 5))
+        fireEvent.click(button('schedule.addGuest'))
+        expect(screen.getByPlaceholderText('schedule.guestName')).toBeInTheDocument()
+    })
+
+    it('opens an empty guest list straight on the form and saves', async () => {
+        const api = await open()
+        fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
+        vi.mocked(api.addScheduledGuest).mockResolvedValue({ id: 9, name: 'Neu', regular_member_id: 30 } as any)
+        fireEvent.change(screen.getByPlaceholderText('schedule.guestName'), { target: { value: 'Neu' } })
+        fireEvent.click(button('action.save'))
+        await waitFor(() => expect(api.addScheduledGuest).toHaveBeenCalledWith(1, { name: 'Neu', regular_member_id: undefined }))
+        await waitFor(() => expect(screen.queryByPlaceholderText('schedule.guestName')).not.toBeInTheDocument())
+    })
+
+    it('deletes a date from its menu after asking', async () => {
+        const api = await open()
+        await screen.findByText('schedule.attendingCount')
+        fireEvent.click(button('action.more'))
+        fireEvent.click(screen.getByText('action.delete'))
+        vi.mocked(api.deleteScheduledEvening).mockResolvedValue(undefined as any)
+        fireEvent.click(button('action.confirmDelete'))
+        await waitFor(() => expect(api.deleteScheduledEvening).toHaveBeenCalledWith(1))
+    })
+
+    it('unfolds further dates and folds them again', async () => {
+        await open({ upcoming: [1, 2, 3].map(id => ({ ...DATE, id })) })
+        await waitFor(() => expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(2))
+        fireEvent.click(button('1 schedule.moreUpcoming'))
+        expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(3)
+        fireEvent.click(button('schedule.showLess'))
+        expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(2)
+    })
+
+    it('opens the calendar subscription from its row', async () => {
+        await open()
+        await screen.findByText('schedule.attendingCount')
+        fireEvent.click(button('schedule.subscribeCalendar'))
+        expect(await screen.findByText('schedule.icalCopy')).toBeInTheDocument()
+    })
+
+    async function unfold(evening: any = CLOSED_EVENING, admin = true) {
+        const api = await open({ upcoming: [], history: [evening], admin })
+        fireEvent.click(await screen.findByRole('button', { name: /Stammlokal/ }))
+        await screen.findByText('recap.share')
+        return api
+    }
+
+    it('unfolds a past evening with totals and keeps the timeline closed', async () => {
+        await unfold()
+        expect(screen.getByRole('button', { name: /Stammlokal/ })).toHaveAttribute('aria-expanded', 'true')
+        expect(screen.getByText('Eröffnungsspiel', { exact: false })).toBeInTheDocument()
+        expect(screen.getByText('Amazing game!')).toBeInTheDocument()
+        expect(screen.getByText('👑 Hans, Klaus')).toBeInTheDocument()
+        expect(screen.getAllByText(/2,50/).length).toBeGreaterThan(0)
+        expect(screen.queryByText(/▶ Eröffnungsspiel/)).not.toBeInTheDocument()
+        fireEvent.click(button(/history\.fullTimeline/))
+        expect(screen.getByText(/▶ Eröffnungsspiel/)).toBeInTheDocument()
+    })
+
+    it('reopens a past evening from its menu', async () => {
+        const api = await unfold()
+        vi.mocked(api.updateEvening).mockResolvedValue({} as any)
+        fireEvent.click(button('action.more'))
+        fireEvent.click(screen.getByText('history.reopen'))
+        await waitFor(() => expect(api.updateEvening).toHaveBeenCalledWith(20, { is_closed: false }))
+    })
+
+    it('deletes a past evening only after asking', async () => {
+        const api = await unfold()
+        fireEvent.click(button('action.more'))
+        fireEvent.click(screen.getByText('action.delete'))
+        expect(api.deleteEvening).not.toHaveBeenCalled()
+        vi.mocked(api.deleteEvening).mockResolvedValue(undefined as any)
+        fireEvent.click(button('action.confirmDelete'))
+        await waitFor(() => expect(api.deleteEvening).toHaveBeenCalledWith(20))
+    })
+
+    it('has no menu on an archived evening for a member', async () => {
+        await unfold({ ...CLOSED_EVENING, season_closed: true }, false)
+        expect(screen.getByRole('button', { name: /history\.archived/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'action.more' })).not.toBeInTheDocument()
+    })
+
+    it('leads to the evening from a date that is already started', async () => {
+        const onNavigate = vi.fn()
+        await open({ upcoming: [{ ...DATE, scheduled_at: TODAY + 'T20:00:00', evening_id: 5 as any }], activeEveningId: 5, onNavigate })
+        fireEvent.click(await screen.findByRole('button', { name: 'home.openEvening' }))
+        expect(onNavigate).toHaveBeenCalled()
+        expect(screen.queryByText('schedule.start')).not.toBeInTheDocument()
+    })
+
+    it('puts the running evening on top of the history', async () => {
+        const onNavigate = vi.fn()
+        await open({ upcoming: [], history: [{ ...CLOSED_EVENING, id: 30, is_closed: false }], activeEveningId: 30, onNavigate })
+        fireEvent.click(await screen.findByRole('button', { name: /evening\.active.*Stammlokal/ }))
+        expect(onNavigate).toHaveBeenCalled()
+    })
+
+    it('unfolds the evening a link points to', async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams('evening=20'))
+        const api = await open({ upcoming: [], history: [CLOSED_EVENING] })
+        expect(await screen.findByText('recap.share')).toBeInTheDocument()
+        expect(api.getEvening).toHaveBeenCalledWith(20)
+        expect(document.getElementById('history-evening-20')).toBeInTheDocument()
+    })
+
+    it('shares the recap of an unfolded evening', async () => {
+        const recap = await import('@/lib/recapCard')
+        vi.mocked(recap.renderRecapCardImage).mockResolvedValue(new Blob() as any)
+        vi.mocked(recap.shareOrDownloadRecapImage).mockResolvedValue('shared' as any)
+        await unfold()
+        fireEvent.click(button('recap.share'))
+        await waitFor(() => expect(recap.shareOrDownloadRecapImage).toHaveBeenCalled())
+    })
+
+    it('sums up the drinks and lists the rounds on demand', async () => {
+        await unfold()
+        expect(screen.getByRole('heading', { level: 3, name: 'drinks.title' })).toBeInTheDocument()
+        expect(screen.getByText('1× drinks.beer · 1× drinks.shots')).toBeInTheDocument()
+        const rounds = button(/history\.allRounds/)
+        expect(rounds).toHaveAttribute('aria-expanded', 'false')
+        fireEvent.click(rounds)
+        expect(rounds).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('saves a guest with the keyboard', async () => {
+        const api = await open()
+        fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
+        vi.mocked(api.addScheduledGuest).mockResolvedValue({ id: 9, name: 'Neu', regular_member_id: 30 } as any)
+        const input = screen.getByPlaceholderText('schedule.guestName')
+        fireEvent.keyDown(input, { key: 'Enter' })
+        expect(api.addScheduledGuest).not.toHaveBeenCalled()
+        fireEvent.change(input, { target: { value: 'Neu' } })
+        fireEvent.keyDown(input, { key: 'Enter' })
+        await waitFor(() => expect(api.addScheduledGuest).toHaveBeenCalledTimes(1))
+    })
+
+    it('adds a past evening with the add button beside the search', async () => {
+        await open({ upcoming: [] })
+        fireEvent.click(await screen.findByRole('button', { name: 'history.backlog' }))
+        expect(screen.getByText('evening.startButton', { exact: false })).toBeInTheDocument()
+    })
+})
