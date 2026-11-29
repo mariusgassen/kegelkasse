@@ -101,12 +101,12 @@ vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin User',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const MEMBER_USER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans Schmidt',
-    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5,
+    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5, ui_design: 'classic' as const,
 }
 
 const MY_STATS = {
@@ -268,7 +268,7 @@ describe('ProfileSheet — basic display', () => {
         const {useAppStore} = await import('@/store/app.ts')
         const before = vi.mocked(useAppStore).getMockImplementation()
         vi.mocked(useAppStore).mockImplementation((() => ({
-            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de'}, setUser: vi.fn(), regularMembers: [],
+            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de', ui_design: 'classic'}, setUser: vi.fn(), regularMembers: [],
         })) as any)
         try {
             await setupApiMocks()
@@ -1128,10 +1128,22 @@ describe('ProfileSheet — design choice', () => {
         await act(async () => { fireEvent.click(screen.getByText(label)) })
     }
 
-    it('starts on classic for a member who never chose', async () => {
+    it('shows classic as active when user explicitly chose classic', async () => {
         await renderProfileSheet({ tab: 'settings' })
         expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'true')
         expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('defaults to new for a member who never chose', async () => {
+        const { useAppStore } = await import('@/store/app.ts')
+        const unchosen = { ...MEMBER_USER, ui_design: undefined }
+        vi.mocked(useAppStore).mockImplementation(((sel?: (s: unknown) => unknown) => {
+            const state = { user: unchosen, setUser, regularMembers: [] }
+            return sel ? sel(state) : state
+        }) as any)
+        await renderProfileSheet({ tab: 'settings' })
+        expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('switches at once, saves the choice and takes over what the server says', async () => {

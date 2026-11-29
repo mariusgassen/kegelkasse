@@ -69,10 +69,10 @@ anschließend automatisch neu geladen.
 
 ## Schnellerfassung am Tablet ⚡
 
-:::tip Neues Design
-Wer im Profil auf das [neue Design](./neues-design) umgestellt hat, erfasst anders: Person und
-Strafen in beliebiger Reihenfolge, mehrere Strafen nacheinander, **Rückgängig** direkt nach der
-Buchung. Der folgende Abschnitt beschreibt das klassische Design.
+:::tip Klassische Ansicht
+Im Standard-Design ([neues Design](./neues-design)) erfasst du Person und Strafen in beliebiger
+Reihenfolge, mehrere Strafen nacheinander und kannst direkt **Rückgängig** tippen. Der folgende
+Abschnitt beschreibt die klassische Legacy-Ansicht.
 :::
 
 Die Schnellerfassung zeigt beim Buchen sofort, was passiert ist:

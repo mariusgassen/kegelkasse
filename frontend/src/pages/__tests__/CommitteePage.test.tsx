@@ -14,7 +14,7 @@ vi.mock('@/hooks/usePage.ts', () => ({
 }))
 
 vi.mock('@/store/app.ts', () => ({
-    useAppStore: vi.fn((sel: any) => sel({ user: null, regularMembers: [] })),
+    useAppStore: vi.fn((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] })),
     isAdmin: vi.fn(() => false),
 }))
 
@@ -157,6 +157,7 @@ async function setupAsAdmin() {
             preferred_locale: 'de',
             avatar: null,
             regular_member_id: 1,
+            ui_design: 'classic' as const,
         },
         regularMembers: [],
     }))
@@ -176,6 +177,7 @@ async function setupAsCommitteeMember() {
             preferred_locale: 'de',
             avatar: null,
             regular_member_id: 5,
+            ui_design: 'classic' as const,
         },
         regularMembers: [
             { id: 5, name: 'VA Member', nickname: null, is_committee: true },
@@ -373,7 +375,7 @@ describe('CommitteePage — admin and canWrite', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('admin sees add announcement button', async () => {
@@ -426,7 +428,7 @@ describe('CommitteePage — add announcement sheet', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('add announcement sheet opens when button is clicked', async () => {
@@ -1360,7 +1362,7 @@ describe('CommitteePage — deep link parsing', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.listAnnouncements).mockResolvedValue([] as any)
         vi.mocked(api.listTrips).mockResolvedValue([] as any)

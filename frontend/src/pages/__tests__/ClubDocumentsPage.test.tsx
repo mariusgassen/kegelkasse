@@ -359,7 +359,25 @@ describe('ClubDocumentsPage', () => {
         renderPage()
         await screen.findByTestId('document-review-card')
         await waitFor(() => expect(flashMock).toHaveBeenCalledWith('document-7'))
-        expect(screen.getByTestId('document-review-card').className).toContain('border-accent')
+        expect(screen.getByTestId('document-review-card').className).toContain('border-l-accent')
+    })
+
+    it('highlights the linked request with border-accent in classic design', async () => {
+        mockHashParams.value = 'item=7'
+        apiMock.listMyDocumentReviewRequests.mockResolvedValue({requests: [REQUEST]})
+        const {useAppStore} = await import('@/store/app.ts')
+        const prev = vi.mocked(useAppStore).getMockImplementation()
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = {user: {id: 1, role: 'member', ui_design: 'classic'}}
+            return sel ? sel(store) : store
+        })
+        try {
+            renderPage()
+            await screen.findByTestId('document-review-card')
+            expect(screen.getByTestId('document-review-card').className).toContain('border-accent')
+        } finally {
+            if (prev) vi.mocked(useAppStore).mockImplementation(prev)
+        }
     })
 
     it('lets an admin remind, close and delete a review request', async () => {

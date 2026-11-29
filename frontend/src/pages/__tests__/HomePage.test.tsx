@@ -19,8 +19,10 @@ vi.mock('@/offlineQueue.ts', () => ({
     offlineQueue: {getAll: () => queued()}, SYNC_FLUSHED_EVENT: 'kegelkasse:sync-flushed',
 }))
 
+const CLASSIC_USER = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de', ui_design: 'classic' as const}
+
 const storeState = {
-    user: {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} as any,
+    user: {...CLASSIC_USER} as any,
     activeEveningId: null as number | null,
     regularMembers: [{id: 7, name: 'Rudi Ratlos', nickname: 'Rudi'}] as any[],
 }
@@ -77,7 +79,7 @@ beforeEach(() => {
     throwTrackingMock.mockReturnValue(true)
     queued.mockResolvedValue([])
     storeState.activeEveningId = null
-    storeState.user = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} as any
+    storeState.user = {...CLASSIC_USER} as any
     api.listScheduledEvenings.mockResolvedValue([])
     api.getMyBalance.mockResolvedValue({regular_member_id: 7, penalty_total: 0, payments_total: 0, balance: 0})
     api.listAnnouncements.mockResolvedValue([])
@@ -234,7 +236,7 @@ describe('HomePage', () => {
     })
 
     it('hides the account section for a member without a linked regular member', async () => {
-        storeState.user = {regular_member_id: null, name: 'Gast', preferred_locale: 'de'} as any
+        storeState.user = {regular_member_id: null, name: 'Gast', preferred_locale: 'de', ui_design: 'classic'} as any
         await renderHome()
         await waitFor(() => screen.getByText('home.noAppointment'))
         expect(screen.queryByText('profile.myBalance')).not.toBeInTheDocument()
@@ -285,7 +287,7 @@ describe('HomePage', () => {
 
 describe('HomePage — new design', () => {
     afterEach(() => {
-        storeState.user = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'}
+        storeState.user = {...CLASSIC_USER}
         storeState.activeEveningId = null
     })
 
@@ -400,7 +402,7 @@ describe('HomePage — documents in the news', () => {
         uploaded_at: '2026-01-1' + id + 'T10:00:00', decision_date: null, effective_date: null,
     })
 
-    afterEach(() => { storeState.user = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'} })
+    afterEach(() => { storeState.user = {...CLASSIC_USER} })
 
     it.each(['classic', 'new'])('lists the current documents with their text formatted (%s)', async design => {
         storeState.user = {...storeState.user, ui_design: design}

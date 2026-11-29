@@ -23,8 +23,10 @@ vi.mock('@/hooks/useEvening.ts', () => ({
     useEveningList: vi.fn(),
 }))
 
+const CLASSIC_USER = { ui_design: 'classic' as const }
+
 const storeState = {
-    user: null as any,
+    user: { ...CLASSIC_USER } as any,
     activeEveningId: null as any,
     regularMembers: [] as any[],
 }
@@ -309,6 +311,7 @@ async function setupWithUser(regular_member_id: number = 2) {
         preferred_locale: 'de',
         avatar: null,
         regular_member_id,
+        ui_design: 'classic',
     }
     storeState.user = user
     const { useAppStore } = await import('@/store/app.ts')
@@ -320,7 +323,7 @@ async function setupWithUser(regular_member_id: number = 2) {
 describe('StatsPage — loading and empty states', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -373,7 +376,7 @@ describe('StatsPage — loading and empty states', () => {
 describe('StatsPage — year section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -433,7 +436,7 @@ describe('StatsPage — year section', () => {
 describe('StatsPage — member ranking', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -523,7 +526,7 @@ describe('StatsPage — hall of shame', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         throwTrackingMock.mockReturnValue(true)
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -592,7 +595,7 @@ describe('StatsPage — hall of shame', () => {
 describe('StatsPage — current user highlighting', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -659,7 +662,7 @@ const EVENING_WITH_PLAYERS = {
 describe('StatsPage — evening analysis section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -712,7 +715,7 @@ describe('StatsPage — evening analysis section', () => {
 describe('StatsPage — evening stats with player data', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -820,7 +823,7 @@ describe('StatsPage — evening stats with player data', () => {
 describe('StatsPage — correlation section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -907,7 +910,7 @@ describe('StatsPage — correlation section', () => {
 describe('StatsPage — cumulative chart axis labels', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = null
+        storeState.user = { ...CLASSIC_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -951,7 +954,7 @@ describe('StatsPage — new design pickers', () => {
         storeState.user = { ui_design: 'new' }
         await setupDefaultMocks()
     })
-    afterEach(() => { storeState.user = null })
+    afterEach(() => { storeState.user = { ...CLASSIC_USER } })
 
     it.each(['year', 'lab'] as const)('opens the %s tab of a club without any evening', async tab => {
         await renderStatsPage(tab)

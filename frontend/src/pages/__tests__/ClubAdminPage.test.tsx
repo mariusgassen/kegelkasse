@@ -24,7 +24,7 @@ vi.mock('@/store/app.ts', async (importOriginal) => {
         ...actual,
         useAppStore: vi.fn((sel?: any) => {
             const store = {
-                user: null,
+                user: { ui_design: 'classic' },
                 regularMembers: [],
                 setPenaltyTypes: vi.fn(),
                 setRegularMembers: vi.fn(),
@@ -133,12 +133,12 @@ vi.mock('@/utils/share.ts', () => ({ shareOrCopy: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', roles: ['admin', 'it_admin'], email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const SUPERADMIN_USER = {
     id: 1, role: 'superadmin', roles: ['superadmin'], email: 'super@test.de', name: 'Super',
-    username: 'super', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: 'super', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const PENALTY_TYPES = [
@@ -269,7 +269,7 @@ describe('ClubAdminPage — tab navigation', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
+            const store = { user: { ui_design: 'classic' }, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
             return sel ? sel(store) : store
         })
     })
@@ -339,7 +339,7 @@ describe('ClubAdminPage — settings tab', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: null, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
+            const store = { user: { ui_design: 'classic' }, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
             return sel ? sel(store) : store
         })
         await renderClubAdminPage()

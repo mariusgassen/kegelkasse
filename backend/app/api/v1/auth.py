@@ -60,7 +60,7 @@ def _user_dict(u: User) -> dict:
         "roles": sorted(list(u.all_roles)),
         "club_id": u.club_id,
         "preferred_locale": u.preferred_locale,
-        "ui_design": u.ui_design or "classic",
+        "ui_design": u.ui_design or "new",
         "avatar": u.avatar,
         "regular_member_id": u.regular_member_id,
     }

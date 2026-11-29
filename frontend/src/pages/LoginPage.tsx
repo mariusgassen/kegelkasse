@@ -153,7 +153,7 @@ export function LoginPage({onLogin}: LoginPageProps) {
                 </div>
             </div>
 
-            <div className="kce-card w-full max-w-sm p-6">
+            <div className="kce-card bg-surface w-full max-w-sm p-6">
                 {mode === 'login' ? (
                     <>
                         <h2 className="font-display font-bold text-ink text-lg mb-5">{t('auth.login')}</h2>

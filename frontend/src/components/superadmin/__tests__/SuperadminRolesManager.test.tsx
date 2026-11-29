@@ -40,6 +40,7 @@ describe('SuperadminRolesManager', () => {
     })
 
     it('renders cards in classic design with valid theme token classes', async () => {
+        useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
         const {unmount} = renderMgr()
         try {
             const row = (await screen.findByText('Max Admin')).closest('.kce-card')
@@ -52,6 +53,7 @@ describe('SuperadminRolesManager', () => {
             expect(treasurerBtn.className).not.toContain('bg-ok-tint')
         } finally {
             unmount()
+            useAppStore.setState({user: null})
         }
     })
 

@@ -1,6 +1,7 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {render, screen, fireEvent} from '@testing-library/react'
 import type {Achievement} from '@/types'
+import {useAppStore} from '@/store/app'
 
 // useT returns the key verbatim so we can assert on i18n keys directly.
 vi.mock('@/i18n', () => ({
@@ -18,7 +19,13 @@ const LIST: Achievement[] = [
     badge({key: 'stammgast', icon: '📅', earned: false, tier: null, progress: 4, target: 10}),
 ]
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
+})
+afterEach(() => {
+    useAppStore.setState({user: null})
+})
 
 describe('AchievementShelf', () => {
     it('renders the shelf header, count and tap hint', () => {

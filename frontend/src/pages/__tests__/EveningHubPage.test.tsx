@@ -94,6 +94,16 @@ async function renderHubPage(props = {}) {
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 
+beforeEach(async () => {
+    const { useAppStore } = await import('@/store/app.ts')
+    useAppStore.setState({ user: { id: 1, ui_design: 'classic' } as any })
+})
+
+afterEach(async () => {
+    const { useAppStore } = await import('@/store/app.ts')
+    useAppStore.setState({ user: null })
+})
+
 describe('EveningHubPage — no active evening', () => {
     beforeEach(() => {
         vi.clearAllMocks()

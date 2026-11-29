@@ -1,6 +1,6 @@
 /*
  * The new look: flat lists separated by hairlines instead of stacked cards, one filled action per
- * screen, and touch targets of at least 44px. A member switches to it in their profile.
+ * screen, and touch targets of at least 44px. This is the default; classic stays opt-in in Profile.
  *
  * Everything here is scoped to `html[data-design="new"]`; the classic look is untouched. Colours are
  * the club's semantic tokens, so branding and light mode carry over unchanged. The file is

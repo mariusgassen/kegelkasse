@@ -98,9 +98,9 @@ export function AppearanceSettings() {
                 (['dark', 'light', 'system'] as Theme[]).map(th => ({value: th, label: t(`settings.theme.${th}`)})),
                 theme, setTheme))}
 
-            {/* Classic or new look — a personal choice that follows the member */}
+            {/* New look is the default; classic legacy view stays available on demand */}
             {choice(t('settings.design.title'), segment(t('settings.design.title'),
-                (['classic', 'new'] as const).map(d => ({value: d, label: t(`settings.design.${d}`)})),
+                (['new', 'classic'] as const).map(d => ({value: d, label: t(`settings.design.${d}`)})),
                 design, chooseDesign), '🎨', t('settings.design.hint'))}
 
             {toggle('effects', '🎉', effectsEnabled, setEffectsEnabled)}

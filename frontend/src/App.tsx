@@ -3,7 +3,7 @@
  * Once authenticated it mounts the TanStack Router (#64); the shell (header, nav, overlays)
  * lives in RootLayout, and each page is a code-split route.
  */
-import {useEffect, useState} from 'react'
+import {useEffect, useLayoutEffect, useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {RouterProvider} from '@tanstack/react-router'
 import {useAppStore} from './store/app'
@@ -268,7 +268,7 @@ export default function App() {
     }, [user?.preferred_locale])
 
     // The member's chosen look; styles under `html[data-design="new"]` apply only to it
-    useEffect(() => {
+    useLayoutEffect(() => {
         applyUiDesign(getUiDesign(user))
     }, [user])
 

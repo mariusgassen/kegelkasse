@@ -16,7 +16,7 @@ vi.mock('@/store/app.ts', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/store/app.ts')>()
     return {
         ...actual,
-        useAppStore: vi.fn((sel: any) => sel({ user: null, regularMembers: [] })),
+        useAppStore: vi.fn((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] })),
         isAdmin: vi.fn(() => false),
     }
 })
@@ -81,12 +81,12 @@ vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
+    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
 }
 
 const MEMBER_USER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans',
-    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5,
+    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5, ui_design: 'classic' as const,
 }
 
 const BALANCES = [
@@ -182,7 +182,7 @@ describe('TreasuryPage — overview tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('renders treasury heading', async () => {
@@ -256,7 +256,7 @@ describe('TreasuryPage — balance-history chart x-axis labels', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('renders only one date label even when two bookings share the same calendar day', async () => {
@@ -296,7 +296,7 @@ describe('TreasuryPage — accounts tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['accounts', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('shows member accounts search input', async () => {
@@ -373,7 +373,7 @@ describe('TreasuryPage — bookings tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['bookings', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('shows bookings search input', async () => {
@@ -463,7 +463,7 @@ describe('TreasuryPage — bookings deep-link (?q=)', () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('switches to the bookings tab and pre-fills the search from ?q= (used by GlobalSearch)', async () => {
@@ -504,7 +504,7 @@ describe('TreasuryPage — my balance section', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('shows Ich badge for current user in debtors list', async () => {
@@ -559,7 +559,7 @@ describe('TreasuryPage — overview clarity sections', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('shows money-flow breakdown rows under the cash hero', async () => {
@@ -1415,7 +1415,7 @@ describe('TreasuryPage — balance-history chart point clustering', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     async function setupSameDayPayments() {
@@ -1467,7 +1467,7 @@ describe('TreasuryPage — balance-history chart debt points & scroll', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     async function setupDebtTimeline(checkpoints: { ts: string; total_debt: number }[]) {
@@ -1555,7 +1555,7 @@ describe('TreasuryPage — balance-history chart member three-line view', () => 
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     it('draws a third penalties line with its own legend in the member scope', async () => {
@@ -2336,7 +2336,7 @@ describe('TreasuryPage — bars next to the numbers', () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: null, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
     })
 
     async function onTab(tab: string) {

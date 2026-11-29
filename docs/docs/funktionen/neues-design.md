@@ -6,19 +6,20 @@ sidebar_label: Neues Design
 
 # Neues Design
 
-Neben dem gewohnten Aussehen (**Klassisch**) gibt es ein neues Design: flache Listen statt Karten,
-ein deutlicher Hauptknopf pro Seite, größere Tippflächen und eine neue Erfassung für den
-Kegelabend. Vereinsfarben, Logo, Hell/Dunkel und alle Daten sind in beiden Designs gleich.
+Das neue Design ist die Standardansicht der App: flache Listen statt Karten, ein deutlicher
+Hauptknopf pro Seite, größere Tippflächen und die schnelle Erfassung für den Kegelabend. Wer die
+bisherige Ansicht benötigt, kann bei Bedarf jederzeit auf **Klassisch** umstellen. Vereinsfarben,
+Logo, Hell/Dunkel und alle Daten sind in beiden Designs gleich.
 
 ## Umschalten
 
 1. Tippe auf dein Profilsymbol oben rechts
-2. Im klassischen Design: Tab **⚙️ Einstellungen**. Im neuen Design: Bereich **Konto und Darstellung**
-3. Wähle unter **Design** zwischen **Klassisch** und **Neu**
+2. Im neuen Design: Bereich **Konto und Darstellung** (im klassischen Design: Tab **⚙️ Einstellungen**)
+3. Wähle unter **Design** zwischen **Neu** und **Klassisch**
 
 Die Wahl gilt **nur für dich, auf all deinen Geräten**. Andere Mitglieder entscheiden selbst, und
-du kannst jederzeit zurückwechseln. Das Tablet auf der Bahn folgt dem Konto, das dort angemeldet
-ist. Ohne eigene Wahl bleibt es bei **Klassisch**.
+du kannst jederzeit hin- und herwechseln. Das Tablet auf der Bahn folgt dem Konto, das dort
+angemeldet ist. Ohne eigene Wahl ist das neue Design aktiv.
 
 ## Profil
 
