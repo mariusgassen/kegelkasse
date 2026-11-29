@@ -1,5 +1,6 @@
 import {describe, it, expect} from 'vitest'
-import {throwTrackingEnabled, audioCalloutsEnabled} from '../clubSettings'
+import {throwTrackingEnabled, audioCalloutsEnabled, captureHoldMs} from '../clubSettings'
+import {HOLD_MS} from '@/lib/capture'
 import type {ClubSettings} from '@/types'
 
 const settings = (over: Partial<ClubSettings> = {}): ClubSettings => ({
@@ -43,5 +44,19 @@ describe('audioCalloutsEnabled', () => {
 
     it('is disabled only when explicitly false', () => {
         expect(audioCalloutsEnabled(settings({audio_callouts_enabled: false}))).toBe(false)
+    })
+})
+
+describe('captureHoldMs', () => {
+    it('defaults to HOLD_MS when missing or null', () => {
+        expect(captureHoldMs(settings())).toBe(HOLD_MS)
+        expect(captureHoldMs(null)).toBe(HOLD_MS)
+        expect(captureHoldMs(undefined)).toBe(HOLD_MS)
+    })
+
+    it('converts configured seconds to ms and clamps to 2..15 s', () => {
+        expect(captureHoldMs(settings({capture_hold_seconds: 3}))).toBe(3000)
+        expect(captureHoldMs(settings({capture_hold_seconds: 0}))).toBe(2000)
+        expect(captureHoldMs(settings({capture_hold_seconds: 99}))).toBe(15000)
     })
 })

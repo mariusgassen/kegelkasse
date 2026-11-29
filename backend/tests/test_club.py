@@ -174,6 +174,22 @@ class TestUpdateClubSettings:
         verify = client.get("/api/v1/club/", headers=admin_headers)
         assert verify.json()["settings"]["audio_callouts_enabled"] is True
 
+    def test_capture_hold_seconds_defaults_to_four_and_validates_range(
+            self, client: TestClient, admin_headers: dict, auth_headers: dict, club_with_settings: Club):
+        verify = client.get("/api/v1/club/", headers=auth_headers)
+        assert verify.json()["settings"]["capture_hold_seconds"] == 4
+
+        resp = client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"capture_hold_seconds": 3})
+        assert resp.status_code == 200
+        verify = client.get("/api/v1/club/", headers=admin_headers)
+        assert verify.json()["settings"]["capture_hold_seconds"] == 3
+
+        assert client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"capture_hold_seconds": 1}).status_code == 400
+        assert client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"capture_hold_seconds": 16}).status_code == 400
+
     def test_admin_can_update_map_style_and_rejects_invalid(self, client: TestClient, admin_headers: dict, club_with_settings: Club):
         verify = client.get("/api/v1/club/", headers=admin_headers)
         assert verify.json()["settings"]["map_style"] == "voyager"

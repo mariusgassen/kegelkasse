@@ -11,7 +11,8 @@ import {PenaltyPad} from './PenaltyPad.tsx'
 import {RecentList} from './RecentList.tsx'
 import {DrinkPanel} from './DrinkPanel.tsx'
 import {HoldBar} from './HoldBar.tsx'
-import {padCounts, sessionLines, type CaptureLine} from './captureView.ts'
+import {CaptureChips} from './CaptureChips.tsx'
+import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 
 export interface PlayerOverview {
     penaltyEuro: number
@@ -51,13 +52,7 @@ export function CaptureBoard({
     const lines = sessionLines(capture, evening)
     const counts = padCounts(capture, lines, new Map(penaltyTypes.map(pt => [pt.name, pt.id])))
 
-    const trayLines: CaptureLine[] = tray.flatMap((typeId, index) => {
-        const type = penaltyTypes.find(pt => pt.id === typeId)
-        return type ? [{
-            key: `t${index}`, icon: type.icon, name: type.name, count: 1, value: type.default_amount,
-            playerId: null, remove: () => capture.untray(index),
-        }] : []
-    })
+    const trayLines = buildTrayLines(tray, penaltyTypes, capture.untray)
     const rows = selected.length ? lines : trayLines
     const sum = rows.reduce((total, line) => total + line.value, 0)
     const nameOf = (id: number) => {
@@ -123,8 +118,8 @@ export function CaptureBoard({
         </section>
     )
 
-    /* What is selected or collected. On narrow screens it stays above the scrolling penalties,
-       without the single lines — the recent entries below list those. */
+    /* What is selected or collected. On narrow screens it stays above the scrolling penalties
+       with removable chips; wide screens show the full itemized list in the sidebar. */
     const statusPanel = (
         <div className={`flex flex-col gap-1 ${wide ? '' : 'flex-shrink-0 border-b border-line px-3 pb-1 pt-1.5'}`} data-testid="capture-status">
             <p className="flex justify-between gap-3 text-xs text-muted">
@@ -138,8 +133,12 @@ export function CaptureBoard({
             <div className="flex items-center justify-between gap-3">
                 <h2 className={`truncate font-display font-bold ${wide ? 'text-2xl' : 'text-xl'}`} aria-live="polite">{status.title}</h2>
                 {!wide && collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}
+                {!wide && selected.length > 0 && (
+                    <Button type="button" disabled={capture.undoing} onClick={capture.cancel}>{t('action.cancel')}</Button>
+                )}
             </div>
-            <HoldBar holdKey={capture.holdKey} active={capture.waiting}/>
+            <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
+            {!wide && <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="pt-1"/>}
             {wide && (rows.length > 0 ? (
                 <>
                     <ul>
@@ -175,6 +174,11 @@ export function CaptureBoard({
             ))}
             {wide && collecting && (
                 <Button type="button" className="mt-1" onClick={capture.discard}>{t('capture.discard')}</Button>
+            )}
+            {wide && selected.length > 0 && (
+                <Button type="button" className="mt-1" disabled={capture.undoing} onClick={capture.cancel}>
+                    {t('action.cancel')}
+                </Button>
             )}
         </div>
     )

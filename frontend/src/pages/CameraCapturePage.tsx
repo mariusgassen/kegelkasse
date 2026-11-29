@@ -18,6 +18,7 @@ import {api} from '@/api/client.ts'
 import {toastError} from '@/utils/error.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
 import {celebrate} from '@/lib/celebrate'
+import {shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import type {EveningPlayer, Game} from '@/types.ts'
 import {
     CalibrationData,
@@ -539,7 +540,7 @@ export function CameraCapturePage({onClose}: Props) {
                 scores,
                 loser_penalty: selectedGame.loser_penalty,
             })
-            if (selectedGame.is_opener && winnerRef.startsWith('p:')) {
+            if (shouldCelebrateKing(evening, selectedGame, winnerRef)) {
                 celebrate('king', `👑 ${t('celebration.king')}`)
             }
             invalidate()

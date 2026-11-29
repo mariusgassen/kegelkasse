@@ -9,6 +9,8 @@ import {
     gameStandings,
     nextOpenGame,
     canStartGameInEvening,
+    hasOpenerGame,
+    shouldCelebrateKing,
 } from '../liveEvening'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry, DrinkRound, GameThrowLog} from '../../types'
 
@@ -412,6 +414,29 @@ describe('canStartGameInEvening', () => {
         expect(canStartGameInEvening({...ok, games: [game({status: 'running'})]})).toBe(false)
         expect(canStartGameInEvening({...ok, teams: []})).toBe(false)
         expect(canStartGameInEvening({...ok, players: [player(1, 'Rudi', null)]})).toBe(false)
+    })
+})
+
+describe('hasOpenerGame & shouldCelebrateKing', () => {
+    it('detects non-deleted opener games', () => {
+        expect(hasOpenerGame(null)).toBe(false)
+        expect(hasOpenerGame(evening({games: [game({id: 1, is_opener: true, is_deleted: true})]}))).toBe(false)
+        expect(hasOpenerGame(evening({games: [game({id: 2, is_opener: true})]}))).toBe(true)
+    })
+
+    it('celebrates only the first finished opener game unless re-finishing that same game', () => {
+        const g1 = game({id: 1, is_opener: true, status: 'finished', finished_at: '2026-07-23T20:00:00Z'})
+        const g2 = game({id: 2, is_opener: true, status: 'finished', finished_at: '2026-07-23T21:00:00Z'})
+        const king = {...player(1, 'Rudi'), is_king: true}
+
+        // First opener finishing: celebrate
+        expect(shouldCelebrateKing(evening({players: [player(1, 'Rudi')], games: [g1]}), g1, 'p:1')).toBe(true)
+        // Re-finishing the first opener (even if a second opener finished later): celebrate
+        expect(shouldCelebrateKing(evening({players: [king], games: [g1, g2]}), g1, 'p:1')).toBe(true)
+        // Second opener finishing after a king was already crowned: do not celebrate
+        expect(shouldCelebrateKing(evening({players: [king], games: [g1, g2]}), g2, 'p:2')).toBe(false)
+        // Team winner never crowns a king
+        expect(shouldCelebrateKing(evening({players: [player(1, 'Rudi')], games: [g2]}), g2, 't:1')).toBe(false)
     })
 })
 

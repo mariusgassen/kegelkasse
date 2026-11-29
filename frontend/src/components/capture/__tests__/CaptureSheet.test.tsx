@@ -8,13 +8,15 @@ import {HOLD_MS} from '@/lib/capture.ts'
 import {toastError} from '@/utils/error.ts'
 import {CaptureSheet} from '../CaptureSheet.tsx'
 
+import {offlineQueue} from '@/offlineQueue.ts'
+
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key, t: (key: string) => key}))
 vi.mock('@/api/client.ts', () => ({
     api: {addPenalty: vi.fn(), deletePenalty: vi.fn(), getEvening: vi.fn()},
 }))
-vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn()}}))
+vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn(), removePlayer: vi.fn()}}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
-vi.mock('@/hooks/useClub.ts', () => ({useAudioCallouts: () => false}))
+vi.mock('@/hooks/useClub.ts', () => ({useAudioCallouts: () => false, useCaptureHoldMs: () => HOLD_MS}))
 
 const evening = {
     id: 42, date: '2026-01-10T00:00:00', is_closed: false, teams: [], games: [], highlights: [],
@@ -154,5 +156,51 @@ describe('CaptureSheet — undo last', () => {
         expect(removed()).toEqual([101])
         await tap(person('Hansi'))
         expect(api.addPenalty).toHaveBeenCalledTimes(2)
+    })
+
+    it('lets you remove a single penalty or cancel the running selection', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+        await tap(footer().getByRole('button', {name: 'capture.remove: Gosse'}))
+        expect(removed()).toEqual([101])
+        expect(footer().queryByRole('button', {name: 'capture.remove: Gosse'})).not.toBeInTheDocument()
+        await tap(footer().getByRole('button', {name: 'action.cancel'}))
+        expect(removed()).toEqual([101, 102])
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+    })
+
+    it('does not show the hold bar when nobody is selected', async () => {
+        open()
+        await tap(penalty('Gosse'))
+        await tap(person('Hansi'))
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+    })
+
+    it('removes a multi-player offline chip cleanly without resurrecting it', async () => {
+        vi.mocked(api.addPenalty).mockResolvedValue(null as never)
+        vi.mocked(offlineQueue.getAll).mockImplementation(async () => {
+            const ts = vi.mocked(api.addPenalty).mock.calls[0]?.[1].client_timestamp
+            return ts ? [{id: 7, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: ts, player_ids: [11, 12]}, timestamp: 0}] : []
+        })
+        vi.mocked(offlineQueue.removePlayer).mockResolvedValue(true)
+        open()
+        await tap(screen.getByRole('switch', {name: 'capture.several'}))
+        await tap(person('Hansi'))
+        await tap(person('Uschi'))
+        await tap(penalty('Gosse'))
+
+        await tap(footer().getByRole('button', {name: 'capture.remove: Gosse (Hansi)'}))
+        expect(offlineQueue.removePlayer).toHaveBeenCalledWith(7, 11)
+        expect(footer().queryByRole('button', {name: 'capture.remove: Gosse (Hansi)'})).not.toBeInTheDocument()
+        expect(footer().getByRole('button', {name: 'capture.remove: Gosse (Uschi)'})).toBeInTheDocument()
+
+        await tap(footer().getByRole('button', {name: 'capture.remove: Gosse (Uschi)'}))
+        expect(footer().queryByRole('button', {name: /capture\.remove: Gosse/})).not.toBeInTheDocument()
+        expect(footer().queryByRole('button', {name: 'capture.undoLast'})).not.toBeInTheDocument()
     })
 })

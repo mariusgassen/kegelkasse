@@ -11,8 +11,13 @@
  * and the booking itself live in `hooks/useCaptureController.ts`.
  */
 
-/** How long a selection survives without a tap before it lets go. */
-export const HOLD_MS = 6000
+/** Default seconds a selection survives without a tap before it lets go. */
+export const DEFAULT_HOLD_SECONDS = 4
+export const MIN_HOLD_SECONDS = 2
+export const MAX_HOLD_SECONDS = 15
+
+/** How long a selection survives without a tap before it lets go (default). */
+export const HOLD_MS = DEFAULT_HOLD_SECONDS * 1000
 
 export interface CaptureState {
     /** Evening player ids penalties are booked to right now. */

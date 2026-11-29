@@ -1,4 +1,4 @@
-import {useEffect} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {useSwUpdate} from '@/hooks/useSwUpdate'
 import {markUpdateNotificationsRead} from '@/lib/releaseNotifications'
@@ -17,6 +17,16 @@ function SwUpdateActivity() {
     const t = useT()
     const island = useIslandActions()
     const {needRefresh, applyUpdate, dismiss} = useSwUpdate()
+    const [updating, setUpdating] = useState(false)
+    const updatingRef = useRef(false)
+    const cancelledRef = useRef(false)
+
+    useEffect(() => {
+        cancelledRef.current = false
+        updatingRef.current = false
+        setUpdating(false)
+        return () => { cancelledRef.current = true }
+    }, [needRefresh])
 
     useEffect(() => {
         if (!needRefresh) {
@@ -64,16 +74,44 @@ function SwUpdateActivity() {
                             <IslandButton
                                 size="compact"
                                 label={dismissLabel}
-                                onPress={dismiss}
+                                onPress={() => {
+                                    cancelledRef.current = true
+                                    dismiss()
+                                }}
                             >
                                 {dismissLabel}
                             </IslandButton>
                             <IslandButton
                                 size="compact"
+                                disabled={updating}
                                 tone={{kind: 'accent', color: accent}}
                                 onPress={() => {
-                                    markUpdateNotificationsRead()
-                                    applyUpdate().catch(() => {})
+                                    if (updatingRef.current) return
+                                    updatingRef.current = true
+                                    setUpdating(true)
+                                    cancelledRef.current = false
+                                    // Finish marking update notifications read before reloading (and never
+                                    // queue on failure/abort) so reload doesn't leave a phantom offline entry.
+                                    void (async () => {
+                                        let timer: ReturnType<typeof setTimeout> | undefined
+                                        try {
+                                            await Promise.race([
+                                                markUpdateNotificationsRead({noQueue: true}),
+                                                new Promise<void>(resolve => {
+                                                    timer = setTimeout(resolve, 1500)
+                                                }),
+                                            ])
+                                        } finally {
+                                            if (timer !== undefined) clearTimeout(timer)
+                                        }
+                                        if (cancelledRef.current) return
+                                        try {
+                                            await applyUpdate()
+                                        } catch {
+                                            updatingRef.current = false
+                                            setUpdating(false)
+                                        }
+                                    })()
                                 }}
                             >
                                 {actionLabel}
@@ -84,7 +122,7 @@ function SwUpdateActivity() {
             },
         })
         return () => island.end(SW_UPDATE_ID)
-    }, [island, needRefresh, applyUpdate, dismiss, t])
+    }, [island, needRefresh, applyUpdate, dismiss, updating, t])
 
     return null
 }

@@ -70,6 +70,8 @@ export interface ClubSettings {
     // Audio call-outs (0-pin buzzer + per-PenaltyType sounds). Defaults to true when the club
     // predates the setting — plays on the logging device, so this is a club-level master switch.
     audio_callouts_enabled?: boolean
+    // Seconds a selected person stays active in quick capture before releasing (2–15 s).
+    capture_hold_seconds?: number
     // Unauthenticated read-only schedule at /api/v1/public/clubs/<slug>/schedule (e.g. for the
     // club's website). Opt-in — defaults to false.
     public_schedule_enabled?: boolean
@@ -517,6 +519,7 @@ export interface ClubConfigSettings {
     default_evening_time: string | null
     throw_tracking_enabled: boolean | null
     audio_callouts_enabled: boolean | null
+    capture_hold_seconds?: number | null
 }
 
 export interface ClubConfigPenaltyType {
@@ -731,6 +734,7 @@ export interface Game {
     client_timestamp: number
     active_player_id: number | null
     throws: GameThrowLog[]
+    is_deleted?: boolean
     _pendingStart?: boolean
     _pendingFinish?: boolean
 }
