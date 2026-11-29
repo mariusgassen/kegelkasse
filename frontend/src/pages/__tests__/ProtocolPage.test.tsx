@@ -45,7 +45,7 @@ vi.mock('@/utils/error.ts', () => ({ toastError: vi.fn() }))
 vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 vi.mock('@/lib/soundboard', () => ({ playSound: vi.fn() }))
 const audioCalloutsMock = vi.fn(() => true)
-vi.mock('@/hooks/useClub.ts', () => ({ useAudioCallouts: () => audioCalloutsMock() }))
+vi.mock('@/hooks/useClub.ts', () => ({ useAudioCallouts: () => audioCalloutsMock(), useCaptureHoldMs: () => 4000 }))
 vi.mock('@/utils/parse.ts', () => ({ parseAmount: (s: string) => parseFloat(s) || 0 }))
 vi.mock('@/components/ui/Sheet.tsx', () => ({
     Sheet: ({ open, children, title, onClose, onSubmit }: any) =>
