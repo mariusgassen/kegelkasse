@@ -61,6 +61,7 @@ export interface TreasurySearch { tab?: 'overview' | 'analysis' | 'charts' | 'ac
 export interface ScheduleSearch { evening?: number; event?: number; rsvp?: number; requests?: number }
 export interface CommitteeSearch { tab?: 'announcements' | 'trips' | 'polls' | 'documents'; item?: number; comment?: number }
 export interface ClubSearch { tab?: 'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'members' | 'pins' | 'committee' | 'season' | 'backups' }
+export interface OperatorSearch { tab?: 'clubs' | 'roles' | 'backups' }
 export interface DocumentsSearch { item?: number }
 export interface ZeugwartSearch { item?: number }
 export interface MembersSearch { memberName?: string }
@@ -101,6 +102,7 @@ const routeTree = rootRoute.addChildren([
     pageRoute('book', () => import('./pages/BookPage'), 'BookPage', passThrough<BookSearch>),
     pageRoute('zeugwart', () => import('./pages/ZeugwartPage'), 'ZeugwartPage', passThrough<ZeugwartSearch>),
     pageRoute('roadmap', () => import('./pages/RoadmapPage'), 'RoadmapPage', passThrough<RoadmapSearch>),
+    pageRoute('operator', () => import('./pages/OperatorPage'), 'OperatorPage', passThrough<OperatorSearch>),
 ])
 
 export const router = createRouter({

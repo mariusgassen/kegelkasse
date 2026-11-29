@@ -55,6 +55,7 @@ vi.mock('@/store/app.ts', () => ({
         regularMembers: [],
     })),
     isAdmin: vi.fn(() => false),
+    isSuperadmin: (u: {role?: string} | null) => u?.role === 'superadmin',
 }))
 
 vi.mock('@/api/client.ts', () => ({
@@ -259,6 +260,33 @@ describe('ProfileSheet — basic display', () => {
         expect(onClose).toHaveBeenCalled()
         expect(nav).toHaveBeenCalledWith({to: '/book'})
         nav.mockRestore()
+    })
+
+    it('leads the operator to their own page', async () => {
+        const {router} = await import('@/router')
+        const nav = vi.spyOn(router, 'navigate').mockResolvedValue(undefined as never)
+        const {useAppStore} = await import('@/store/app.ts')
+        const before = vi.mocked(useAppStore).getMockImplementation()
+        vi.mocked(useAppStore).mockImplementation((() => ({
+            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de'}, setUser: vi.fn(), regularMembers: [],
+        })) as any)
+        try {
+            await setupApiMocks()
+            const onClose = vi.fn()
+            await renderProfileSheet({ tab: 'settings', onClose })
+            fireEvent.click(screen.getByText('operator.title'))
+            expect(onClose).toHaveBeenCalled()
+            expect(nav).toHaveBeenCalledWith({to: '/operator'})
+        } finally {
+            vi.mocked(useAppStore).mockImplementation(before!)
+            nav.mockRestore()
+        }
+    })
+
+    it('shows nobody else the operator entry', async () => {
+        await setupApiMocks()
+        await renderProfileSheet({ tab: 'settings' })
+        expect(screen.queryByText('operator.title')).not.toBeInTheDocument()
     })
 
     it('links to the roadmap and closes the sheet', async () => {

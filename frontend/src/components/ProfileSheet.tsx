@@ -4,7 +4,7 @@ import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client'
-import {useAppStore, isAdmin} from '@/store/app'
+import {useAppStore, isAdmin, isSuperadmin} from '@/store/app'
 import {useThemeStore, type Theme} from '@/store/theme'
 import {useEffectsStore} from '@/store/effects'
 import {useIdleIslandStore} from '@/store/idleIsland'
@@ -1022,6 +1022,19 @@ export function ProfileSheet({open, onClose, initialTab}: Props) {
                                   data-testid="whats-new-badge">{t('whatsNew.new')}</span>
                         )}
                     </button>
+                    {isSuperadmin(user) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onClose()
+                                void router.navigate({to: '/operator'})
+                            }}
+                            className="kce-card p-3 flex items-center justify-between text-sm text-ink active:opacity-70 transition-opacity w-full text-left"
+                        >
+                            <span><span aria-hidden="true">🛠️</span> <span>{t('operator.title')}</span></span>
+                            <span className="text-muted text-xs">›</span>
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => {
