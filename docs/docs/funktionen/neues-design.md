@@ -200,3 +200,6 @@ funktioniert trotzdem.
   aller Bereiche — eine zweite Reiterleiste unter der Vereinsnavigation gibt es nicht
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
+- Auch der **Saisonabschluss**, der **Zeugwart** und die **Vereinsdokumente** zeigen flache Zeilen
+  mit Trennlinien statt gestapelter Karten; in den Dokumenten bleibt **Hochladen** der einzige
+  gefüllte Hauptknopf, während die Download-Knöpfe zurückhaltend dargestellt werden

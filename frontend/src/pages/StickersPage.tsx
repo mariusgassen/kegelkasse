@@ -5,7 +5,7 @@
  */
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {MapPin, Plus, Search} from 'lucide-react'
+import {MapPin, Search} from 'lucide-react'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
@@ -33,6 +33,7 @@ import {placeCount, matchesSticker, posterNames} from '@/lib/stickers.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useClub} from '@/hooks/useClub.ts'
+import {useUiDesign} from '@/lib/design'
 import type {MapStyle, Sticker} from '@/types.ts'
 import type {LatLng} from '@/components/stickers/StickerMap.tsx'
 import {Button} from '@/components/ui/Button.tsx'
@@ -398,9 +399,12 @@ export function StickersPage() {
         }
     }
 
+    const isNew = useUiDesign() === 'new'
+    const px = isNew ? 'px-4' : 'px-3'
+
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
-            <div className="flex-shrink-0 px-3 pt-2 flex items-start gap-2">
+            <div className={`flex-shrink-0 ${px} pt-2 flex items-start gap-2`}>
                 <div className="flex-1 min-w-0">
                     <ModeToggle value={tab} onChange={v => setTab(v as 'feed' | 'map')}
                                 options={[{value: 'feed', label: t('stickers.view.feed')},
@@ -416,10 +420,10 @@ export function StickersPage() {
                 <AddButton iconOnly label={t('stickers.add')} onClick={() => setForm('new')}/>
             </div>
             {stickers.length > 0 && (searchOpen || q !== '') && (
-                <div className="flex-shrink-0 px-3 pt-2 flex flex-col gap-1.5">
+                <div className={`flex-shrink-0 ${px} pt-2 flex flex-col gap-1.5`}>
                     <SearchInput value={q} onChange={setQ} placeholder={t('stickers.search')}/>
                     {posters.length > 0 && (
-                        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                        <div className={`flex gap-1.5 overflow-x-auto pb-0.5 ${isNew ? 'kce-tabs' : ''}`}>
                             {posters.map(name => {
                                 const active = q.trim().toLowerCase() === name.toLowerCase()
                                 return (
@@ -436,7 +440,7 @@ export function StickersPage() {
             )}
 
             {tab === 'map' ? (
-                <div className="flex-1 min-h-0 px-3 pt-2 pb-3 flex flex-col overflow-hidden">
+                <div className={`flex-1 min-h-0 ${px} pt-2 pb-3 flex flex-col overflow-hidden`}>
                     {isLoading && <SkeletonCard className="w-full h-full flex-1"/>}
                     {!isLoading && stickers.length === 0 && <Empty icon="🏷️" text={t('stickers.none')}/>}
                     {stickers.length > 0 && shown.length === 0 && <Empty icon="🔍" text={t('stickers.search.empty')}/>}
@@ -450,7 +454,7 @@ export function StickersPage() {
                     )}
                 </div>
             ) : (
-                <div className="page-scroll flex-1 px-3 pt-2 pb-24">
+                <div className={`page-scroll flex-1 ${px} pt-2 pb-24`}>
                     {stickers.length > 0 && (
                         <p className="text-xs text-muted mb-2">
                             {t('stickers.count').replace('{n}', String(shown.length))
@@ -462,9 +466,10 @@ export function StickersPage() {
 
                     {stickers.length > 0 && shown.length === 0 && <Empty icon="🔍" text={t('stickers.search.empty')}/>}
 
-                    <div className="flex flex-col gap-3">
+                    <div className={isNew ? 'flex flex-col kce-feed' : 'flex flex-col gap-3'}>
                         {visible.map(s => (
-                            <div key={s.id} id={`sticker-${s.id}`} className="kce-card p-3">
+                            <div key={s.id} id={`sticker-${s.id}`}
+                                 className={isNew ? 'py-3 border-b border-line/70' : 'kce-card p-3'}>
                                 <div className="flex items-center justify-between gap-2">
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm leading-snug truncate">

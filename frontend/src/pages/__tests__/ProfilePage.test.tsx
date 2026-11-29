@@ -224,6 +224,9 @@ describe('ProfilePage', () => {
 
     it('shows retry when push preferences fail to load and recovers on click', async () => {
         const {api} = await import('@/api/client.ts')
+        vi.mocked(api.getPushStatus)
+            .mockRejectedValueOnce(new Error('network'))
+            .mockResolvedValueOnce({configured: true, email_configured: true} as any)
         vi.mocked(api.getPushPreferences)
             .mockRejectedValueOnce(new Error('network'))
             .mockResolvedValueOnce({penalties: ['push'], reminder_debt: [], reminder_schedule: [], digest_frequency: 'off'} as any)
@@ -231,6 +234,7 @@ describe('ProfilePage', () => {
         expect(await screen.findByText('error.serverDown')).toBeInTheDocument()
         await act(async () => { fireEvent.click(screen.getByRole('button', {name: 'error.retry'})) })
         expect(await screen.findByText('push.pref.penalties')).toBeInTheDocument()
+        expect(api.getPushStatus).toHaveBeenCalledTimes(2)
     })
 
     it('syncs account form fields when user changes', async () => {

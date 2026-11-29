@@ -163,4 +163,18 @@ describe('ZeugwartPage', () => {
         renderPage()
         expect(await screen.findByTestId('zeugwart-keepers')).toHaveTextContent('Zoe')
     })
+
+    it('uses flat hairline rows in the new design', async () => {
+        storeState.user = {id: 2, role: 'member', ui_design: 'new'}
+        vi.mocked(api.listInventoryMovements).mockResolvedValue([
+            {id: 9, delta: 5, stock_after: 10, note: 'Nachbestellt', actor_name: 'Zoe', created_at: '2026-01-02T10:00:00Z'},
+        ])
+        renderPage()
+        const rowBtn = (await screen.findByText('Sticker')).closest('button')!
+        expect(rowBtn.className).not.toContain('kce-card')
+        expect(rowBtn.className).toContain('border-b')
+        fireEvent.click(rowBtn)
+        const historyItem = (await screen.findByText('Nachbestellt')).closest('li')!
+        expect(historyItem.className).not.toContain('kce-card')
+    })
 })

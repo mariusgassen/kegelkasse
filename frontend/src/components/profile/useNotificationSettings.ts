@@ -18,8 +18,11 @@ export function useNotificationSettings(active: boolean) {
     const [telegramConfigured, setTelegramConfigured] = useState(false)
     const [telegramLinked, setTelegramLinked] = useState(false)
     const [statusLoaded, setStatusLoaded] = useState(false)
+    const statusLoadedRef = useRef(false)
+    statusLoadedRef.current = statusLoaded
     const [telegramConnecting, setTelegramConnecting] = useState(false)
     const telegramPollRef = useRef<number | null>(null)
+    const telegramGenRef = useRef(0)
     const activeRef = useRef(active)
     activeRef.current = active
     const mountedRef = useRef(true)
@@ -29,7 +32,7 @@ export function useNotificationSettings(active: boolean) {
     prefsRef.current = pushPrefs
     const [prefsError, setPrefsError] = useState(false)
 
-    function loadStatus() {
+    const loadStatus = useCallback(() => {
         return api.getPushStatus().then(s => {
             if (!mountedRef.current) return null
             setPushConfigured(s.configured)
@@ -39,7 +42,7 @@ export function useNotificationSettings(active: boolean) {
             setStatusLoaded(true)
             return s
         }).catch(() => null)
-    }
+    }, [])
 
     // Check push status when the settings show (subscription state needs push support; config/email/telegram don't)
     useEffect(() => {
@@ -50,11 +53,12 @@ export function useNotificationSettings(active: boolean) {
             ).then(sub => { if (mountedRef.current) setPushSubscribed(!!sub) }).catch(() => {})
         }
         loadStatus()
-    }, [active, pushSupported])
+    }, [active, pushSupported, loadStatus])
 
     // Stop polling for a completed Telegram link when the settings close or unmount
     useEffect(() => {
         if (active) return
+        telegramGenRef.current += 1
         if (telegramPollRef.current) {
             clearTimeout(telegramPollRef.current)
             telegramPollRef.current = null
@@ -65,11 +69,13 @@ export function useNotificationSettings(active: boolean) {
         mountedRef.current = true
         return () => {
             mountedRef.current = false
+            telegramGenRef.current += 1
             if (telegramPollRef.current) clearTimeout(telegramPollRef.current)
         }
     }, [])
 
     async function connectTelegram() {
+        const gen = ++telegramGenRef.current
         if (telegramPollRef.current) {
             clearTimeout(telegramPollRef.current)
             telegramPollRef.current = null
@@ -77,15 +83,15 @@ export function useNotificationSettings(active: boolean) {
         setTelegramConnecting(true)
         try {
             const {deep_link} = await api.startTelegramLink()
-            if (!mountedRef.current || !activeRef.current) return
+            if (!mountedRef.current || !activeRef.current || telegramGenRef.current !== gen) return
             window.open(deep_link, '_blank')
             let tries = 0
             const MAX_TRIES = 40 // ~2 minutes at 3s polling
             const poll = async () => {
-                if (!mountedRef.current || !activeRef.current) return
+                if (!mountedRef.current || !activeRef.current || telegramGenRef.current !== gen) return
                 tries++
                 const s = await loadStatus()
-                if (!mountedRef.current || !activeRef.current) return
+                if (!mountedRef.current || !activeRef.current || telegramGenRef.current !== gen) return
                 if (s?.telegram_linked) {
                     setTelegramConnecting(false)
                     showToast(t('telegram.linked'))
@@ -99,7 +105,7 @@ export function useNotificationSettings(active: boolean) {
             }
             telegramPollRef.current = window.setTimeout(poll, 3000)
         } catch (e) {
-            if (mountedRef.current) {
+            if (mountedRef.current && telegramGenRef.current === gen) {
                 setTelegramConnecting(false)
                 toastError(e)
             }
@@ -117,6 +123,7 @@ export function useNotificationSettings(active: boolean) {
 
     const reloadPrefs = useCallback(() => {
         setPrefsError(false)
+        if (!statusLoadedRef.current) void loadStatus()
         api.getPushPreferences().then(p => {
             if (!mountedRef.current) return
             setPushPrefs(p)
@@ -124,7 +131,7 @@ export function useNotificationSettings(active: boolean) {
         }).catch(() => {
             if (mountedRef.current) setPrefsError(true)
         })
-    }, [])
+    }, [loadStatus])
 
     // Load push preferences whenever the settings show (independent of subscription status)
     useEffect(() => {

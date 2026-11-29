@@ -1,8 +1,10 @@
 import {useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
+import {ChevronRight} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
+import {useUiDesign} from '@/lib/design'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
@@ -14,6 +16,7 @@ import {toastError} from '@/utils/error.ts'
 import type {InventoryItem} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
@@ -113,6 +116,7 @@ function ItemForm({initial, onSubmit, onCancel, busy, withStock}: {
 function ItemSheet({item, canEdit, onClose}: { item: InventoryItem | null; canEdit: boolean; onClose: () => void }) {
     const t = useT()
     const isOnline = useOnline()
+    const isNew = useUiDesign() === 'new'
     const invalidate = useInvalidateInventory()
     const [amount, setAmount] = useState('')
     const [note, setNote] = useState('')
@@ -178,13 +182,14 @@ function ItemSheet({item, canEdit, onClose}: { item: InventoryItem | null; canEd
                           }), 'zeugwart.saved', () => setMode('view'))}/>
             ) : item && (
                 <div className="space-y-3" data-testid="zeugwart-detail">
-                    <div className="kce-card p-3">
+                    <div className={isNew ? 'border-b border-line/70 pb-3' : 'kce-card p-3'}>
                         <StockStatus item={item}/>
                         {item.note && <Markdown text={item.note} className="text-xs text-muted mt-2"/>}
                     </div>
 
                     {canEdit && (
-                        <Field label={recount ? t('zeugwart.recountTo') : t('zeugwart.amount')} htmlFor="zw-amount" className="kce-card p-3 space-y-2">
+                        <Field label={recount ? t('zeugwart.recountTo') : t('zeugwart.amount')} htmlFor="zw-amount"
+                               className={isNew ? 'border-b border-line/70 pb-3 space-y-2' : 'kce-card p-3 space-y-2'}>
                             <input id="zw-amount" className="kce-input" inputMode="numeric" value={amount}
                                    onChange={e => setAmount(e.target.value)}/>
                             <input className="kce-input" placeholder={t('zeugwart.movementNote')} aria-label={t('zeugwart.movementNote')}
@@ -214,13 +219,18 @@ function ItemSheet({item, canEdit, onClose}: { item: InventoryItem | null; canEd
                     )}
 
                     <div>
-                        <div className="field-label mb-1">{t('zeugwart.history')}</div>
+                        {isNew
+                            ? <LedgerHeading as="h3" title={t('zeugwart.history')}/>
+                            : <div className="field-label mb-1">{t('zeugwart.history')}</div>}
                         {isLoading ? <SkeletonRows rows={3}/> : moves.length === 0
                             ? <p className="text-xs text-muted" data-testid="zeugwart-no-history">{t('zeugwart.noHistory')}</p>
                             : (
-                                <ul className="space-y-1.5" data-testid="zeugwart-history">
+                                <ul className={isNew ? '' : 'space-y-1.5'} data-testid="zeugwart-history">
                                     {moves.map(m => (
-                                        <li key={m.id} className="kce-card p-2.5 flex items-start justify-between gap-2">
+                                        <li key={m.id}
+                                            className={isNew
+                                                ? 'border-b border-line/70 py-2.5 flex items-start justify-between gap-2'
+                                                : 'kce-card p-2.5 flex items-start justify-between gap-2'}>
                                             <div className="min-w-0">
                                                 {m.note ? <Markdown text={m.note} className="text-sm"/> : <div className="text-sm">—</div>}
                                                 <div className="text-xs text-muted">{m.actor_name} · {fDateTime(m.created_at)}</div>
@@ -249,6 +259,7 @@ function ItemSheet({item, canEdit, onClose}: { item: InventoryItem | null; canEd
 export function ZeugwartPage() {
     const t = useT()
     const isOnline = useOnline()
+    const isNew = useUiDesign() === 'new'
     const invalidate = useInvalidateInventory()
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [adding, setAdding] = useState(false)
@@ -277,7 +288,7 @@ export function ZeugwartPage() {
     }
 
     return (
-        <div className="page-scroll p-4 space-y-3">
+        <div className={`page-scroll ${isNew ? 'px-4 py-3 pb-24' : 'p-4 pb-24'} space-y-3`}>
             <div className="flex items-start justify-between gap-2">
                 <div>
                     <h1 className="sec-heading kce-tab-title">📦 {t('zeugwart.title')}</h1>
@@ -287,8 +298,8 @@ export function ZeugwartPage() {
                 )}
             </div>
 
-            <div className="text-xs text-muted">
-                <span className="field-label mr-1">{t('zeugwart.keepers')}:</span>
+            <div className={isNew ? 'text-sm text-muted' : 'text-xs text-muted'}>
+                <span className={isNew ? 'font-bold text-ink mr-1.5' : 'field-label mr-1'}>{t('zeugwart.keepers')}:</span>
                 {keepers.length === 0
                     ? <span data-testid="zeugwart-no-keepers">{t('zeugwart.noKeepers')}</span>
                     : <span data-testid="zeugwart-keepers">{keepers.map(k => k.nickname || k.name).join(', ')}</span>}
@@ -297,15 +308,20 @@ export function ZeugwartPage() {
             {isLoading ? <SkeletonRows rows={4}/> : items.length === 0
                 ? <Empty icon="📦" text={t('zeugwart.empty')}/>
                 : (
-                    <ul className="space-y-2" data-testid="zeugwart-list">
+                    <ul className={isNew ? '' : 'space-y-2'} data-testid="zeugwart-list">
                         {items.map(item => (
                             <li key={item.id}>
-                                <button type="button" className="kce-card p-3 w-full text-left active:opacity-70"
+                                <button type="button"
+                                        className={isNew
+                                            ? 'min-h-16 py-3 w-full text-left border-b border-line/70 active:opacity-70'
+                                            : 'kce-card p-3 w-full text-left active:opacity-70'}
                                         onClick={() => setSelectedId(item.id)}>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2.5">
                                         <span className="text-xl" aria-hidden="true">{item.icon ?? '📦'}</span>
-                                        <span className="text-sm font-bold flex-1 min-w-0 truncate">{item.name}</span>
-                                        <span className="text-muted" aria-hidden="true">›</span>
+                                        <span className={`${isNew ? 'text-base' : 'text-sm'} font-bold flex-1 min-w-0 truncate`}>{item.name}</span>
+                                        {isNew
+                                            ? <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
+                                            : <span className="text-muted" aria-hidden="true">›</span>}
                                     </div>
                                     <StockStatus item={item}/>
                                 </button>

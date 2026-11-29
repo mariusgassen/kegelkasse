@@ -8,14 +8,16 @@
  */
 import {useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {FileText, Sparkles, X} from 'lucide-react'
+import {Download, FileText, Sparkles, X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
 import {useAiEnabled} from '@/hooks/useAiEnabled.ts'
+import {useUiDesign} from '@/lib/design'
 import {isAdmin, useAppStore} from '@/store/app.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -84,6 +86,7 @@ function UploadSheet({group, edit, onClose, onUploaded}: {
 }) {
     const t = useT()
     const isOnline = useOnline()
+    const isNew = useUiDesign() === 'new'
     const user = useAppStore(s => s.user)
     const canUploadDecisions = isAdmin(user)
     const availableTypes = canUploadDecisions ? TYPES : TYPES.filter(v => !DECISION_TYPES.includes(v))
@@ -177,7 +180,8 @@ function UploadSheet({group, edit, onClose, onUploaded}: {
                            data-testid="document-file-input"
                            onChange={e => { setFile(e.target.files?.[0] ?? null); e.target.value = '' }}/>
                     {file ? (
-                        <div className="kce-card p-2.5 flex items-center gap-2" data-testid="document-file-chip">
+                        <div className={isNew ? 'rounded-lg bg-surface-2 p-2.5 flex items-center gap-2' : 'kce-card p-2.5 flex items-center gap-2'}
+                             data-testid="document-file-chip">
                             <FileText size={18} className="text-muted flex-shrink-0" aria-hidden="true"/>
                             <span className="text-sm flex-1 min-w-0 truncate">{file.name}</span>
                             <span className="text-xs text-muted flex-shrink-0">{fileSize(file.size)}</span>
@@ -196,7 +200,7 @@ function UploadSheet({group, edit, onClose, onUploaded}: {
                     )}
                 </Field>
                 {aiOn && file && (
-                    <div className="kce-card p-3 flex flex-col gap-2">
+                    <div className={isNew ? 'border-b border-line/70 pb-3 flex flex-col gap-2' : 'kce-card p-3 flex flex-col gap-2'}>
                         <Field label={t('document.ai.hintLabel')} htmlFor="doc-ai-hint">
                             <input id="doc-ai-hint" className="kce-input w-full" value={aiHint} maxLength={500}
                                    placeholder={t('document.ai.hintPlaceholder')}
@@ -353,6 +357,7 @@ function ReviewRequestCard({req, doc, canEdit, busy, expanded, highlight, onAck,
 }) {
     const t = useT()
     const isOnline = useOnline()
+    const isNew = useUiDesign() === 'new'
     const pct = req.recipient_count > 0
         ? Math.min(100, Math.round(req.responded_count / req.recipient_count * 100)) : 0
     const left = daysLeft(req.deadline)
@@ -360,7 +365,9 @@ function ReviewRequestCard({req, doc, canEdit, busy, expanded, highlight, onAck,
         : t('document.review.dueIn').replace('{n}', String(left))
     return (
         <div id={`document-review-${req.document_id}`}
-             className={`kce-card p-3 ${highlight ? 'border-accent' : ''}`}
+             className={isNew
+                 ? `border-b border-line/70 py-3 ${highlight ? 'border-l-2 border-l-accent pl-3' : ''}`
+                 : `kce-card p-3 ${highlight ? 'border-accent' : ''}`}
              data-testid="document-review-card" data-doc-id={req.document_id}>
             <div className="flex items-start gap-2">
                 <span className="text-xl" aria-hidden="true">📣</span>
@@ -401,9 +408,9 @@ function ReviewRequestCard({req, doc, canEdit, busy, expanded, highlight, onAck,
 
             <div className="flex flex-wrap gap-2 mt-3">
                 {doc && (
-                    <Button variant="primary" className="flex-1" data-testid="document-review-download"
+                    <Button variant={isNew ? 'secondary' : 'primary'} className="flex-1" data-testid="document-review-download"
                             disabled={busy} onClick={() => onDownload(doc)}>
-                        ⬇️ {t('document.download')}
+                        {isNew ? <Download size={16} strokeWidth={2} aria-hidden="true"/> : '⬇️'} {t('document.download')}
                     </Button>
                 )}
                 {req.is_recipient && req.status === 'open' && !req.my_response && (
@@ -484,9 +491,11 @@ function DocumentCard({doc, memberCount, canEdit, busy, history, onDownload, onA
 }) {
     const t = useT()
     const isOnline = useOnline()
+    const isNew = useUiDesign() === 'new'
     const pct = memberCount > 0 ? Math.min(100, Math.round(doc.acknowledged_count / memberCount * 100)) : 0
     return (
-        <div id={`document-${doc.id}`} className="kce-card p-3" data-testid="document-card">
+        <div id={`document-${doc.id}`} className={isNew ? 'border-b border-line/70 py-3' : 'kce-card p-3'}
+             data-testid="document-card">
             <div className="flex items-start gap-2">
                 <span className="text-xl" aria-hidden="true">{TYPE_ICON[doc.document_type]}</span>
                 <div className="flex-1 min-w-0">
@@ -544,9 +553,10 @@ function DocumentCard({doc, memberCount, canEdit, busy, history, onDownload, onA
             {/* One fixed row: both buttons share the width equally and never wrap, so the row keeps
                 its size when the right button switches between confirm and withdraw. */}
             <div className="flex gap-2 mt-3">
-                <Button variant="primary" className="flex-1 min-w-0 whitespace-nowrap" data-testid="document-download"
+                <Button variant={isNew ? 'secondary' : 'primary'} className="flex-1 min-w-0 whitespace-nowrap"
+                        data-testid="document-download"
                         disabled={busy} onClick={() => onDownload(doc)}>
-                    ⬇️ {t('document.download')}
+                    {isNew ? <Download size={16} strokeWidth={2} aria-hidden="true"/> : '⬇️'} {t('document.download')}
                 </Button>
                 {doc.my_response ? (
                     <Button variant="secondary" className="flex-1 min-w-0 whitespace-nowrap" data-testid="document-withdraw"
@@ -578,6 +588,7 @@ export function ClubDocumentsPage() {
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const canEdit = isAdmin(user)
+    const isNew = useUiDesign() === 'new'
     const [uploadGroup, setUploadGroup] = useState<ClubDocument | null | undefined>(undefined)
     const [editDoc, setEditDoc] = useState<ClubDocument | null>(null)
     const [reviewDoc, setReviewDoc] = useState<ClubDocument | null>(null)
@@ -707,7 +718,7 @@ export function ClubDocumentsPage() {
     }
 
     return (
-        <div className="page-scroll p-4 space-y-3">
+        <div className={`page-scroll ${isNew ? 'px-4 py-3 pb-24' : 'p-4 pb-24'} space-y-3`}>
             <div className="flex items-start justify-between gap-2">
                 <div>
                     <h1 className="sec-heading kce-tab-title">📄 {t('document.title')}</h1>
@@ -718,11 +729,13 @@ export function ClubDocumentsPage() {
                 )}
             </div>
 
-            <h2 className="text-sm font-bold pt-1">{t('document.review.open')}</h2>
+            {isNew
+                ? <LedgerHeading title={t('document.review.open')}/>
+                : <h2 className="text-sm font-bold pt-1">{t('document.review.open')}</h2>}
             {requests.length === 0
                 ? <p className="text-xs text-muted" data-testid="document-review-empty">{t('document.review.none')}</p>
                 : (
-                    <div className="space-y-2" data-testid="document-review-list">
+                    <div className={isNew ? '' : 'space-y-2'} data-testid="document-review-list">
                         {requests.map(req => (
                             <ReviewRequestCard key={req.id} req={req} doc={docById(req.document_id)}
                                                canEdit={canEdit} busy={busyId === req.id}
@@ -739,7 +752,7 @@ export function ClubDocumentsPage() {
             {isLoading ? <SkeletonRows rows={4}/> : current.length === 0
                 ? <Empty icon="📄" text={t('document.empty')}/>
                 : (
-                    <div className="space-y-2" data-testid="document-list">
+                    <div className={isNew ? '' : 'space-y-2'} data-testid="document-list">
                         {current.map(doc => (
                             <div key={doc.id} id={`document-${doc.id}`}>
                                 <DocumentCard doc={doc} memberCount={memberCount} canEdit={doc.can_edit ?? canEdit}
@@ -749,11 +762,14 @@ export function ClubDocumentsPage() {
                                               onReview={setReviewDoc}
                                               onToggleHistory={() => setExpanded(expanded === doc.group_id ? null : doc.group_id)}/>
                                 {expanded === doc.group_id && historyOf(doc).map(old => (
-                                    <div key={old.id} id={`document-${old.id}`} className="kce-card p-2 mt-1 ml-4 flex items-center gap-2">
+                                    <div key={old.id} id={`document-${old.id}`}
+                                         className={isNew
+                                             ? 'border-b border-line/70 py-2 pl-4 flex items-center gap-2'
+                                             : 'kce-card p-2 mt-1 ml-4 flex items-center gap-2'}>
                                         <span className="text-sm flex-1 truncate">v{old.version ?? '–'} · {fDate(old.decision_date)}</span>
-                                        <Button variant="secondary" className="text-xs"
+                                        <Button variant="secondary" size={isNew ? 'sm' : undefined} className={isNew ? undefined : 'text-xs'}
                                                 onClick={() => download(old)}>
-                                            ⬇️ {t('document.download')}
+                                            {isNew ? <Download size={14} strokeWidth={2} aria-hidden="true"/> : '⬇️'} {t('document.download')}
                                         </Button>
                                     </div>
                                 ))}

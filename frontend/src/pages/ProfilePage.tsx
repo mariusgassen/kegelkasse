@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {router} from '@/router'
@@ -29,11 +29,19 @@ export function ProfilePage() {
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
-    // Legacy links & bookmarks sometimes still ask for `?tab=settings`; map that to account
+    // Legacy links & bookmarks sometimes still ask for `?tab=settings`; map that cleanly without Back loops
+    const legacyHandledRef = useRef(false)
     useEffect(() => {
+        if (legacyHandledRef.current) return
         const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
-        if (rawTab === 'settings') setArea('account')
-    }, [setArea])
+        if (rawTab === 'settings') {
+            legacyHandledRef.current = true
+            setArea('account')
+            if (typeof router?.state?.location?.pathname === 'string') {
+                router.navigate({to: '/profile', search: {tab: 'account'}, replace: true}).catch(() => {})
+            }
+        }
+    })
     // Held here, so that switching areas keeps what was typed
     const form = useAccountForm()
     const notifications = useNotificationSettings(area === 'notifications')

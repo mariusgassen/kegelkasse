@@ -323,4 +323,20 @@ describe('SeasonTab — reopen season', () => {
             expect(vi.mocked(api.deleteSeasonSnapshot)).toHaveBeenCalledWith(SNAP.year)
         })
     })
+
+    it('renders flat layout without nested cards in the new design', async () => {
+        const { useAppStore } = await import('@/store/app')
+        const { api } = await import('@/api/client.ts')
+        useAppStore.setState({ user: { id: 1, ui_design: 'new' } as any })
+        vi.mocked(api.listSeasonSnapshots).mockResolvedValue([SNAP])
+        try {
+            await renderSeasonTab()
+            const heading = await screen.findByText('season.title')
+            expect(heading.className).toContain('sr-only')
+            const downloadBtn = await screen.findByText(/season\.snapshot\.download/i)
+            expect(downloadBtn.closest('div')!.className).not.toContain('kce-card')
+        } finally {
+            useAppStore.setState({ user: null })
+        }
+    })
 })

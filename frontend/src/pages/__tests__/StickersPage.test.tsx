@@ -383,4 +383,17 @@ describe('StickersPage', () => {
         fireEvent.click(screen.getByTestId('sticker-caption-preview-tab'))
         expect(screen.getByTestId('sticker-caption-preview')).toHaveTextContent('Direkt am Pier')
     })
+
+    it('uses flat feed styling in the new design', async () => {
+        const {useAppStore} = await import('@/store/app.ts')
+        useAppStore.setState({user: {id: 1, ui_design: 'new'} as any})
+        try {
+            renderPage()
+            const card = (await screen.findByText('Lisbon')).closest('[id^="sticker-"]')!
+            expect(card.className).not.toContain('kce-card')
+            expect(card.className).toContain('border-b')
+        } finally {
+            useAppStore.setState({user: null})
+        }
+    })
 })

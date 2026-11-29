@@ -21,7 +21,7 @@ import type {WrappedStats} from '@/types'
 interface Props {
     open: boolean
     onClose: () => void
-    /** Tab to show when opened from a link (AI search); otherwise the last tab stays. */
+    /** Tab to show when opened from a link (AI search); otherwise starts on the season tab. */
     initialTab?: OpenProfileDetail['tab']
 }
 
