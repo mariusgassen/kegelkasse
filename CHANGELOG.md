@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.84.1](https://github.com/mariusgassen/kegelkasse/compare/v1.84.0...v1.84.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* „Ich“-Markierung in Auswahl-Pills vereinheitlicht und Gäste aus Abend-Korrelation entfernt ([#715](https://github.com/mariusgassen/kegelkasse/issues/715)) ([75617ac](https://github.com/mariusgassen/kegelkasse/commit/75617ac63c6f3c5d792080c9f0da017dced76d3e))
+* Offline-Warteschlange, Erfassung und Gästeliste stabilisiert ([#717](https://github.com/mariusgassen/kegelkasse/issues/717)) ([b650a50](https://github.com/mariusgassen/kegelkasse/commit/b650a504b91e9b49398e9c247e15b6e8c39a02f2))
+
 ## [1.84.0](https://github.com/mariusgassen/kegelkasse/compare/v1.83.1...v1.84.0) (2026-11-29)
 
 
