@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {AiRecapButton} from '@/components/ai/AiRecapButton.tsx'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {CalendarPlus, X} from 'lucide-react'
@@ -34,6 +34,8 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Markdown, InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {scheduledGuestLabels} from '@/lib/guestNames'
+import {appendPendingScheduleGuest, mergeQueuedScheduleGuests, removePendingScheduleGuest, useQueuedScheduleItems} from '@/lib/scheduleGuests.ts'
+import {SYNC_FLUSHED_EVENT} from '@/offlineQueue.ts'
 import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
@@ -387,9 +389,13 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                                         className="text-muted active:text-danger-fg text-xs"
                                         onClick={async () => {
                                             try {
-                                                await api.removeScheduledGuest(se.id, g.id)
+                                                if (g.id < 0) {
+                                                    await removePendingScheduleGuest(qc, se.id, g)
+                                                } else {
+                                                    await api.removeScheduledGuest(se.id, g.id)
+                                                    qc.invalidateQueries({queryKey: ['schedule']})
+                                                }
                                                 setGuests(prev => prev.filter(x => x.id !== g.id))
-                                                qc.invalidateQueries({queryKey: ['schedule']})
                                             } catch (e) {
                                                 toastError(e)
                                             }
@@ -401,9 +407,10 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                                 <AddGuestForm
                                     se={se}
                                     onAdded={(guest) => {
-                                        setGuests(prev => [...prev, guest])
+                                        setGuests(prev => prev.some(x => x.id === guest.id) ? prev : [...prev, guest])
                                         setAddingGuest(false)
-                                        qc.invalidateQueries({queryKey: ['schedule']})
+                                        if (guest.id < 0) appendPendingScheduleGuest(qc, se.id, guest)
+                                        else qc.invalidateQueries({queryKey: ['schedule']})
                                     }}
                                     onCancel={() => setAddingGuest(false)}
                                 />
@@ -518,9 +525,13 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
     // Read now, not when the app was opened: it may have stayed open past midnight
     const isDue = se.scheduled_at.slice(0, 10) <= todayDateInput()
 
-    async function removeGuest(gid: number) {
+    async function removeGuest(guest: ScheduledEveningGuest) {
         try {
-            await api.removeScheduledGuest(se.id, gid)
+            if (guest.id < 0) {
+                await removePendingScheduleGuest(qc, se.id, guest)
+                return
+            }
+            await api.removeScheduledGuest(se.id, guest.id)
             qc.invalidateQueries({queryKey: ['schedule']})
         } catch (e) {
             toastError(e)
@@ -581,7 +592,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                                         <span>{upcomingGuestLabels.get(g.id) ?? g.name}</span>
                                         <button className="text-muted active:text-danger-fg ml-0.5 p-1 -m-0.5"
                                                 aria-label={`${t('action.delete')}: ${g.name}`}
-                                                onClick={() => removeGuest(g.id)}>
+                                                onClick={() => removeGuest(g)}>
                                             <X size={12} strokeWidth={2.5} aria-hidden="true"/>
                                         </button>
                                     </div>
@@ -591,9 +602,10 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                         {addingGuest && (
                             <AddGuestForm
                                 se={se}
-                                onAdded={() => {
+                                onAdded={(guest) => {
                                     setAddingGuest(false)
-                                    qc.invalidateQueries({queryKey: ['schedule']})
+                                    if (guest.id < 0) appendPendingScheduleGuest(qc, se.id, guest)
+                                    else qc.invalidateQueries({queryKey: ['schedule']})
                                 }}
                                 onCancel={() => setAddingGuest(false)}
                             />
@@ -1375,11 +1387,22 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const defaultVenue = club?.settings?.home_venue ?? ''
     const defaultTime = club?.settings?.default_evening_time ?? '20:00'
 
-    const {data: schedules, isLoading} = useQuery<ScheduledEvening[]>({
+    const {data: rawSchedules, isLoading} = useQuery<ScheduledEvening[]>({
         queryKey: ['schedule'],
         queryFn: api.listScheduledEvenings,
         staleTime: 30000,
     })
+    const queueItems = useQueuedScheduleItems()
+    const schedules = useMemo(
+        () => mergeQueuedScheduleGuests(rawSchedules, queueItems),
+        [rawSchedules, queueItems],
+    )
+
+    useEffect(() => {
+        const onFlushed = () => qc.invalidateQueries({queryKey: ['schedule']})
+        window.addEventListener(SYNC_FLUSHED_EVENT, onFlushed)
+        return () => window.removeEventListener(SYNC_FLUSHED_EVENT, onFlushed)
+    }, [qc])
 
     const [editSheet, setEditSheet] = useState<ScheduledEvening | null | 'new'>(null)
     const [rsvpSheet, setRsvpSheet] = useState<ScheduledEvening | null>(null)

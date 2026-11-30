@@ -59,4 +59,14 @@ export const pendingStore = {
             tx.onerror = () => { db.close(); reject(tx.error) }
         })
     },
+
+    async clear(): Promise<void> {
+        const db = await openDb()
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, 'readwrite')
+            tx.objectStore(STORE).clear()
+            tx.oncomplete = () => { db.close(); resolve() }
+            tx.onerror = () => { db.close(); reject(tx.error) }
+        })
+    },
 }

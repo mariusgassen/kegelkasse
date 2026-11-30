@@ -2934,4 +2934,59 @@ describe('SchedulePage — new design', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'history.backlog' }))
         expect(screen.getByText('evening.startButton', { exact: false })).toBeInTheDocument()
     })
+
+    it('shows an offline-added guest immediately in the new-design sheet and removes it without server DELETE (#41)', async () => {
+        const api = await open()
+        fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
+        vi.mocked(api.addScheduledGuest).mockResolvedValueOnce(null as any)
+        fireEvent.change(screen.getByPlaceholderText('schedule.guestName'), { target: { value: 'OfflineGast' } })
+        fireEvent.click(screen.getByRole('button', { name: 'action.save' }))
+        expect(await screen.findAllByText('OfflineGast')).toHaveLength(2)
+        fireEvent.click(screen.getByRole('button', { name: 'action.delete: OfflineGast' }))
+        await waitFor(() => expect(screen.queryByText('OfflineGast')).not.toBeInTheDocument())
+        expect(api.removeScheduledGuest).not.toHaveBeenCalled()
+    })
+})
+
+describe('SchedulePage — UpcomingCard offline guest (#41)', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('shows an offline-added guest immediately in the classic card and removes it without server DELETE', async () => {
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            regularMembers: [],
+            setActiveEveningId: vi.fn(),
+            activeEveningId: null,
+        }))
+        const { api } = await import('@/api/client.ts')
+        const todaySe = {
+            id: 9,
+            scheduled_at: `${new Date().toISOString().slice(0, 10)}T20:00:00`,
+            venue: 'Heim',
+            note: null,
+            evening_id: null,
+            guest_requests_enabled: true,
+            attending_count: 2,
+            absent_count: 0,
+            guests: [],
+            my_rsvp: null,
+        }
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue([todaySe] as any)
+        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
+        vi.mocked(api.listPins).mockResolvedValue([] as any)
+        vi.mocked(api.addScheduledGuest).mockResolvedValueOnce(null as any)
+
+        await renderSchedulePage()
+        await waitFor(() => screen.getByText(/schedule\.addGuest/))
+        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        fireEvent.change(screen.getByPlaceholderText('schedule.guestName'), { target: { value: 'KlassikGast' } })
+        fireEvent.click(screen.getByText('action.save'))
+        expect(await screen.findByText('KlassikGast')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'action.delete: KlassikGast' }))
+        await waitFor(() => expect(screen.queryByText('KlassikGast')).not.toBeInTheDocument())
+        expect(api.removeScheduledGuest).not.toHaveBeenCalled()
+    })
 })

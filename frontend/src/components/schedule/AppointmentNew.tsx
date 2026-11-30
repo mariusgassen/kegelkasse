@@ -10,9 +10,10 @@ import {Button} from '@/components/ui/Button.tsx'
 import {InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {scheduledGuestLabels} from '@/lib/guestNames'
+import {appendPendingScheduleGuest, removePendingScheduleGuest} from '@/lib/scheduleGuests.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
-import type {ScheduledEvening} from '@/types.ts'
+import type {ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {AddGuestForm} from './AddGuestForm.tsx'
 import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
@@ -29,9 +30,13 @@ function GuestSheet({se, title, labels, onClose}: {
     // With nobody on the list there is nothing to read first
     const [adding, setAdding] = useState(se.guests.length === 0)
 
-    async function remove(guestId: number) {
+    async function remove(guest: ScheduledEveningGuest) {
         try {
-            await api.removeScheduledGuest(se.id, guestId)
+            if (guest.id < 0) {
+                await removePendingScheduleGuest(qc, se.id, guest)
+                return
+            }
+            await api.removeScheduledGuest(se.id, guest.id)
             qc.invalidateQueries({queryKey: ['schedule']})
         } catch (e) {
             toastError(e)
@@ -46,7 +51,7 @@ function GuestSheet({se, title, labels, onClose}: {
                     <div key={g.id} className="flex items-center gap-2 border-b border-line/70">
                         <span className="min-w-0 flex-1 truncate py-3 text-base text-ink">{name}</span>
                         <button type="button" className="kce-icon-button p-2 text-muted"
-                                aria-label={`${t('action.delete')}: ${name}`} onClick={() => remove(g.id)}>
+                                aria-label={`${t('action.delete')}: ${name}`} onClick={() => remove(g)}>
                             <X size={18} strokeWidth={2} aria-hidden="true"/>
                         </button>
                     </div>
@@ -54,9 +59,10 @@ function GuestSheet({se, title, labels, onClose}: {
             })}
             {adding ? (
                 <AddGuestForm se={se}
-                              onAdded={() => {
+                              onAdded={(guest) => {
                                   setAdding(false)
-                                  qc.invalidateQueries({queryKey: ['schedule']})
+                                  if (guest.id < 0) appendPendingScheduleGuest(qc, se.id, guest)
+                                  else qc.invalidateQueries({queryKey: ['schedule']})
                               }}
                               onCancel={() => setAdding(false)}/>
             ) : (

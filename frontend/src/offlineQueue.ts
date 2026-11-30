@@ -24,6 +24,15 @@ export interface QueuedRequest {
     tempId?: number
     /** Sent, but no answer came in time: the server may already have it. */
     unanswered?: boolean
+    /** Account and club that created this entry; prevents replaying under another user on a shared device. */
+    userId?: number
+    clubId?: number
+}
+
+export interface EnqueueMeta {
+    unanswered?: boolean
+    userId?: number
+    clubId?: number
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -38,7 +47,7 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 export const offlineQueue = {
-    async enqueue(method: string, path: string, body: unknown, tempId?: number): Promise<void> {
+    async enqueue(method: string, path: string, body: unknown, tempId?: number, meta?: EnqueueMeta): Promise<void> {
         // Request persistent storage on first enqueue so iOS/Safari doesn't evict the queue
         navigator.storage?.persist?.().catch(() => {})
         const db = await openDb()
@@ -46,6 +55,9 @@ export const offlineQueue = {
             const tx = db.transaction(STORE, 'readwrite')
             const record: Omit<QueuedRequest, 'id'> = {method, path, body, timestamp: Date.now()}
             if (tempId !== undefined) record.tempId = tempId
+            if (meta?.unanswered) record.unanswered = true
+            if (meta?.userId != null) record.userId = meta.userId
+            if (meta?.clubId != null) record.clubId = meta.clubId
             tx.objectStore(STORE).add(record)
             tx.oncomplete = () => { db.close(); resolve() }
             tx.onerror = () => { db.close(); reject(tx.error) }

@@ -1,7 +1,8 @@
 import {t as tl} from '@/i18n'
-import {offlineQueue, isQueuableMutation} from '@/offlineQueue'
+import {offlineQueue, isQueuableMutation, type EnqueueMeta, type QueuedRequest} from '@/offlineQueue'
 import {pendingStore} from '@/pendingStore'
 import {persistTokenForSW} from '@/lib/tokenStore'
+import {useAppStore} from '@/store/app'
 import type {ScoreboardData} from '@/lib/scoreboard'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {withQueueLock} from '@/lib/queueLock.ts'
@@ -237,10 +238,19 @@ async function authedFetch(url: string, init: RequestInit = {}, isRetry = false)
 /**
  * End the session. Clears locally first, then tells the server to revoke the
  * refresh token — a logout the network can't refuse.
+ * Also clears queued offline work so the next account on a shared device never sends it.
  */
 export async function logout(): Promise<void> {
     const refresh = _refreshToken
     authState.clearSession()
+    await Promise.allSettled([
+        Promise.resolve().then(() => offlineQueue.clear?.()),
+        Promise.resolve().then(() => pendingStore.clear?.()),
+    ])
+    try { localStorage.removeItem(TEMP_IDS_KEY) } catch { /* ignore */ }
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+    }
     if (!refresh) return
     try {
         await fetch(`${API_BASE}/auth/logout`, {
@@ -254,6 +264,102 @@ export async function logout(): Promise<void> {
     }
 }
 
+interface QueueOwner {
+    userId?: number
+    clubId?: number | null
+}
+
+function currentQueueOwner(): QueueOwner {
+    const user = useAppStore.getState().user
+    return user ? {userId: user.id, clubId: user.club_id} : {}
+}
+
+async function persistQueueEntry(
+    method: string,
+    path: string,
+    body: unknown,
+    tempId: number | undefined,
+    meta: EnqueueMeta | undefined,
+): Promise<void> {
+    if (meta) await offlineQueue.enqueue(method, path, body, tempId, meta)
+    else if (tempId !== undefined) await offlineQueue.enqueue(method, path, body, tempId)
+    else await offlineQueue.enqueue(method, path, body)
+}
+
+async function enqueueOfflineMutation<T>(
+    method: string,
+    path: string,
+    body: unknown,
+    options: { unanswered?: boolean; owner?: QueueOwner } = {},
+): Promise<T> {
+    const {unanswered = false, owner = currentQueueOwner()} = options
+    const metaObj: EnqueueMeta = {}
+    if (unanswered) metaObj.unanswered = true
+    if (owner.userId != null) metaObj.userId = owner.userId
+    if (owner.clubId != null) metaObj.clubId = owner.clubId
+    const meta = Object.keys(metaObj).length > 0 ? metaObj : undefined
+
+    // Special case: creating an ad-hoc evening (POST /evening) works the same
+    // as starting a scheduled one — negative temp ID, queued, pendingStore record.
+    if (method === 'POST' && /^\/evening$/.test(path)) {
+        const tempId = -Date.now()
+        await persistQueueEntry(method, path, body, tempId, meta)
+        const b = body as {date?: string; venue?: string; note?: string} ?? {}
+        const date = b.date ?? todayDateInput()
+        await pendingStore.save({tempId, date, venue: b.venue ?? null, memberIds: []})
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+        return {
+            id: tempId, date, venue: b.venue ?? null, note: b.note ?? null,
+            is_closed: false, players: [], teams: [], penalty_log: [],
+            games: [], drink_rounds: [], highlights: [],
+        } as T
+    }
+
+    // Special case: starting an evening from a schedule creates a new server
+    // resource whose ID is needed immediately. We generate a negative temp
+    // ID, queue the request, persist a minimal pending-evening record, and
+    // return a fake Evening so the caller can navigate to the evening page.
+    if (method === 'POST' && /^\/schedule\/\d+\/start$/.test(path)) {
+        const tempId = -Date.now()
+        await persistQueueEntry(method, path, body, tempId, meta)
+        const date = todayDateInput()
+        await pendingStore.save({
+            tempId,
+            date,
+            venue: null,
+            memberIds: (body as {member_ids?: number[]})?.member_ids ?? [],
+        })
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+        return {id: tempId, date, venue: null} as T
+    }
+
+    // Special case: creating a RegularMember (guest) is needed before addPlayer.
+    // Return a fake member with a temp ID; the flush logic rewrites all
+    // subsequent bodies that reference this temp ID.
+    if (method === 'POST' && /^\/club\/regular-members$/.test(path)) {
+        const tempId = -Date.now()
+        await persistQueueEntry(method, path, body, tempId, meta)
+        const name = (body as {name?: string})?.name ?? ''
+        const isGuest = (body as {is_guest?: boolean})?.is_guest ?? false
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+        return {id: tempId, name, nickname: null, is_guest: isGuest, is_active: true} as T
+    }
+
+    // Special case: creating a game offline — assign a tempId so the pending game
+    // appears in the UI immediately and its start/finish operations can be
+    // rewritten to the real ID on flush.
+    if (method === 'POST' && /^\/evening\/-?\d+\/games$/.test(path)) {
+        const tempId = -Date.now()
+        await persistQueueEntry(method, path, body, tempId, meta)
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+        return {id: tempId, name: (body as {name?: string})?.name ?? ''} as T
+    }
+
+    await persistQueueEntry(method, path, body, undefined, meta)
+    window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+    return null as T
+}
+
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     const {replay = false, signal, noQueue = false} = options
     const headers: Record<string, string> = {'Content-Type': 'application/json'}
@@ -262,76 +368,16 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     // so the UI never hangs waiting for a connection that won't come.
     if (!navigator.onLine && !replay) {
         if (!noQueue && isQueuableMutation(method, path)) {
-            // Special case: creating an ad-hoc evening (POST /evening) works the same
-            // as starting a scheduled one — negative temp ID, queued, pendingStore record.
-            if (method === 'POST' && /^\/evening$/.test(path)) {
-                const tempId = -Date.now()
-                await offlineQueue.enqueue(method, path, body, tempId)
-                const b = body as {date?: string; venue?: string; note?: string} ?? {}
-                const date = b.date ?? todayDateInput()
-                await pendingStore.save({tempId, date, venue: b.venue ?? null, memberIds: []})
-                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-                return {
-                    id: tempId, date, venue: b.venue ?? null, note: b.note ?? null,
-                    is_closed: false, players: [], teams: [], penalty_log: [],
-                    games: [], drink_rounds: [], highlights: [],
-                } as T
-            }
-
-            // Special case: starting an evening from a schedule creates a new server
-            // resource whose ID is needed immediately.  We generate a negative temp
-            // ID, queue the request, persist a minimal pending-evening record, and
-            // return a fake Evening so the caller can navigate to the evening page.
-            if (method === 'POST' && /^\/schedule\/\d+\/start$/.test(path)) {
-                const tempId = -Date.now()
-                await offlineQueue.enqueue(method, path, body, tempId)
-                const date = todayDateInput()
-                await pendingStore.save({
-                    tempId,
-                    date,
-                    venue: null,
-                    memberIds: (body as {member_ids?: number[]})?.member_ids ?? [],
-                })
-                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-                return {id: tempId, date, venue: null} as T
-            }
-
-            // Special case: creating a RegularMember (guest) is needed before addPlayer.
-            // Return a fake member with a temp ID; the flush logic rewrites all
-            // subsequent bodies that reference this temp ID.
-            if (method === 'POST' && /^\/club\/regular-members$/.test(path)) {
-                const tempId = -Date.now()
-                await offlineQueue.enqueue(method, path, body, tempId)
-                const name = (body as {name?: string})?.name ?? ''
-                const isGuest = (body as {is_guest?: boolean})?.is_guest ?? false
-                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-                return {id: tempId, name, nickname: null, is_guest: isGuest, is_active: true} as T
-            }
-
-            // Special case: creating a game offline — assign a tempId so the pending game
-            // appears in the UI immediately and its start/finish operations can be
-            // rewritten to the real ID on flush.
-            if (method === 'POST' && /^\/evening\/-?\d+\/games$/.test(path)) {
-                const tempId = -Date.now()
-                await offlineQueue.enqueue(method, path, body, tempId)
-                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-                return {id: tempId, name: (body as {name?: string})?.name ?? ''} as T
-            }
-
-            await offlineQueue.enqueue(method, path, body)
-            window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-            return null as T
+            return enqueueOfflineMutation<T>(method, path, body)
         }
         throw new NetworkError()
     }
 
     // If the path references a negative (pending/temp) game ID the game hasn't been
-    // created on the server yet, so hitting the server would return 404.  Queue the
+    // created on the server yet, so hitting the server would return 404. Queue the
     // operation directly — flush will rewrite the temp ID to the real one.
     if (!replay && /\/games\/-\d+/.test(path) && isQueuableMutation(method, path)) {
-        await offlineQueue.enqueue(method, path, body)
-        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-        return null as T
+        return enqueueOfflineMutation<T>(method, path, body)
     }
 
     let res: Response
@@ -339,25 +385,30 @@ async function request<T>(method: string, path: string, body?: unknown, options:
         res = await authedFetch(API_BASE + path, {
             method, headers, body: body ? JSON.stringify(body) : undefined, signal,
         })
-    } catch {
+    } catch (err) {
         if (!replay && !noQueue && isQueuableMutation(method, path)) {
-            // Game creation on network failure: assign tempId so the game is visible offline.
-            if (method === 'POST' && /^\/evening\/-?\d+\/games$/.test(path)) {
-                const tempId = -Date.now()
-                await offlineQueue.enqueue(method, path, body, tempId)
-                window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-                return {id: tempId, name: (body as {name?: string})?.name ?? ''} as T
-            }
-            await offlineQueue.enqueue(method, path, body)
-            window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
-            // Return null so callers treat this as success (sheet closes, etc.)
-            return null as T
+            // `NetworkError` here comes from `tryRefresh()` after a 401 (never applied); any
+            // other rejection means `fetch()` failed after possibly reaching the server.
+            const unanswered = !(err instanceof NetworkError)
+            const queued = await enqueueOfflineMutation<T>(method, path, body, {unanswered})
+            if (navigator.onLine) scheduleRetry()
+            return queued
         }
         throw new NetworkError()
     }
     if (res.status === 401) {
+        const owner = currentQueueOwner()
+        if (!replay && !noQueue && isQueuableMutation(method, path)) {
+            await enqueueOfflineMutation(method, path, body, {owner})
+        }
         authState._fireUnauthorized()
         throw new UnauthorizedError()
+    }
+    if (!replay && !noQueue && MAYBE_APPLIED.includes(res.status)
+        && isQueuableMutation(method, path) && safeToResend(method, path)) {
+        const queued = await enqueueOfflineMutation<T>(method, path, body, {unanswered: true})
+        if (navigator.onLine) scheduleRetry()
+        return queued
     }
     if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -1295,9 +1346,40 @@ function loadTempIds(): Record<string, string> {
     }
 }
 
+function isForeignQueueItem(item: QueuedRequest, userId: number, clubId?: number | null): boolean {
+    if (item.userId == null) return false
+    if (item.userId !== userId) return true
+    return clubId != null && item.clubId != null && item.clubId !== clubId
+}
+
+/** Discards queued entries belonging to another account/club (e.g. after a user switch on a shared tablet). */
+export async function pruneForeignQueueItems(userId: number, clubId?: number | null): Promise<void> {
+    let removedAny = false
+    await withQueueLock(async () => {
+        const items = await offlineQueue.getAll()
+        for (const item of items) {
+            if (!isForeignQueueItem(item, userId, clubId)) continue
+            if (item.id !== undefined) {
+                await offlineQueue.remove(item.id)
+                removedAny = true
+            }
+            if (item.tempId !== undefined && item.tempId < 0) {
+                pendingStore.remove(item.tempId).catch(() => {})
+            }
+        }
+        if ((await offlineQueue.getAll()).length === 0) {
+            try { localStorage.removeItem(TEMP_IDS_KEY) } catch { /* ignore */ }
+        }
+    })
+    if (removedAny && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
+    }
+}
+
 async function replayQueue(): Promise<{ applied: number; errors: number }> {
     let queued = await offlineQueue.getAll()
     if (queued.length === 0) return {applied: 0, errors: 0}
+    if (!authState.isLoggedIn()) return {applied: 0, errors: 0}
 
     if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(SYNC_STARTED_EVENT, {detail: {total: queued.length}}))
@@ -1324,10 +1406,31 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
     // A further round for what was queued while the previous one ran
     while (queued.length && !postponed) {
         for (const item of [...queued].sort((a, b) => a.timestamp - b.timestamp)) {
+            if (!authState.isLoggedIn()) {
+                postponed = true
+                retryLater = false
+                break
+            }
+            if (item.userId != null) {
+                const currentUser = useAppStore.getState().user
+                if (!currentUser) {
+                    postponed = true
+                    retryLater = false
+                    break
+                }
+                if (isForeignQueueItem(item, currentUser.id, currentUser.club_id)) {
+                    if (item.id !== undefined) await offlineQueue.remove(item.id)
+                    if (item.tempId !== undefined && item.tempId < 0) {
+                        pendingStore.remove(item.tempId).catch(() => {})
+                    }
+                    continue
+                }
+            }
             const limit = new AbortController()
             let timer: ReturnType<typeof setTimeout> | undefined
+            let resolvedPath = item.path
             try {
-                const resolvedPath = rewrite(item.path)
+                resolvedPath = rewrite(item.path)
                 const resolvedBody = item.body != null
                     ? JSON.parse(rewrite(JSON.stringify(item.body)))
                     : item.body
@@ -1364,7 +1467,7 @@ async function replayQueue(): Promise<{ applied: number; errors: number }> {
                 applied++
             } catch (e) {
                 const busy = e instanceof HttpError && (TRY_LATER.includes(e.status)
-                    || (MAYBE_APPLIED.includes(e.status) && safeToResend(item.method, item.path)))
+                    || (MAYBE_APPLIED.includes(e.status) && safeToResend(item.method, resolvedPath)))
                 if (e instanceof NetworkError || e instanceof UnauthorizedError || limit.signal.aborted || busy) {
                     // Offline, no answer in time, signed out or the server is busy: keep the rest
                     postponed = true

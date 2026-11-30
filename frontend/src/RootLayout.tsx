@@ -30,6 +30,7 @@ import {
 import {hasRole, useAppStore} from './store/app'
 import {useT} from './i18n'
 import {api} from './api/client'
+import {SYNC_FLUSHED_EVENT} from './offlineQueue'
 import {router} from './router'
 import {usePage} from './hooks/usePage'
 import {useHeaderHeightVar} from './hooks/useHeaderHeightVar'
@@ -154,6 +155,15 @@ export function RootLayout() {
 
     const {containerRef: mainRef, pullDistance, dragging: ptrDragging, refreshing: ptrRefreshing} =
         usePullToRefresh(handleRefresh)
+
+    // Refresh schedule after offline queue flushes so pending negative-ID guests get replaced cleanly
+    useEffect(() => {
+        const onFlushed = () => {
+            queryClient.invalidateQueries({queryKey: ['schedule']})
+        }
+        window.addEventListener(SYNC_FLUSHED_EVENT, onFlushed)
+        return () => window.removeEventListener(SYNC_FLUSHED_EVENT, onFlushed)
+    }, [queryClient])
 
     // Cmd/Ctrl+K opens global search from anywhere
     useEffect(() => {

@@ -129,10 +129,33 @@ export function useCaptureController(options: CaptureControllerOptions) {
         return p ? optionsRef.current.displayName(p) : '?'
     }, [t])
 
-    /** Takes one sent request back, wherever it is by now. */
-    const takeBack = useCallback(async (sent: Sent) => {
+    const dropHistorySent = useCallback((shouldDrop: (s: Sent) => boolean) => {
+        const removedStamps = new Set<number>()
+        const nextHistory = historyRef.current.flatMap(b => {
+            const keptSent: Sent[] = []
+            const keptItems: typeof b.items = []
+            b.sent.forEach((s, i) => {
+                if (shouldDrop(s)) {
+                    removedStamps.add(s.ts)
+                } else {
+                    keptSent.push(s)
+                    keptItems.push(b.items[i])
+                }
+            })
+            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
+        })
+        historyRef.current = nextHistory
+        setHistory(nextHistory)
+        if (removedStamps.size) {
+            sessionRef.current = sessionRef.current.filter(ts => !removedStamps.has(ts))
+            setSession(sessionRef.current)
+        }
+    }, [])
+
+    /** Takes one sent request back, wherever it is by now. Returns false when nothing was booked. */
+    const takeBack = useCallback(async (sent: Sent): Promise<boolean> => {
         const ids = await sent.done
-        if (ids === 'failed') return
+        if (ids === 'failed') return false
         const {eveningId, kind, ts} = sent
         const remove = (id: number) => kind === 'penalties'
             ? api.deletePenalty(eveningId, id)
@@ -167,6 +190,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         }
         qc.invalidateQueries({queryKey: ['evening', eveningId]})
         await refresh()
+        return true
     }, [qc, refresh, t])
 
     /** Takes back the given bookings as one; what fails stays booked. */
@@ -190,35 +214,19 @@ export function useCaptureController(options: CaptureControllerOptions) {
         const failed = new Set(sent.filter((_, i) => results[i].status === 'rejected'))
         failed.forEach(s => { s.undone = false })
         // What could not be taken back stays the booking "undo last" means, so a retry hits it again
-        const nextHistory = historyRef.current.flatMap(b => {
-            const keptSent: Sent[] = []
-            const keptItems: typeof b.items = []
-            b.sent.forEach((s, i) => {
-                if (!targetedSent.has(s) || failed.has(s)) {
-                    keptSent.push(s)
-                    keptItems.push(b.items[i])
-                }
-            })
-            return keptSent.length ? [{...b, sent: keptSent, items: keptItems}] : []
-        })
-        historyRef.current = nextHistory
-        setHistory(nextHistory)
-        const removedStamps = new Set(sent.filter(s => !failed.has(s)).map(s => s.ts))
-        if (removedStamps.size) {
-            sessionRef.current = sessionRef.current.filter(ts => !removedStamps.has(ts))
-            setSession(sessionRef.current)
-        }
+        dropHistorySent(s => targetedSent.has(s) && !failed.has(s))
         const failure = results.find(r => r.status === 'rejected')
         if (failure) {
             toastError(failure.reason)
             return
         }
+        if (!results.some(r => r.status === 'fulfilled' && r.value)) return
         for (const b of targets) {
             if (b.trayNo === undefined || !b.playerIds) continue
             commit(captureStep(stateRef.current, {type: 'unapply', playerIds: b.playerIds, trayNo: b.trayNo}).state)
         }
         announceQuickEntryEvent({kind: 'undo', icon: '↩️', title: t('capture.undone'), subtitle: '', badge: '✕'})
-    }, [commit, setPending, takeBack, t])
+    }, [commit, dropHistorySent, setPending, takeBack, t])
 
     /** Shows on the island what of these bookings is charged; false when nothing is. */
     const receipt = useCallback((bookings: PenaltyBooking[], offerUndo: boolean) => {
@@ -297,8 +305,12 @@ export function useCaptureController(options: CaptureControllerOptions) {
             done.then(refresh).catch(() => {}).finally(() => setSaving(list => list.filter(s => s.ts !== ts)))
             const entry: Sent = {eveningId, ts, kind: 'penalties', done}
             done.then(result => {
-                if (result === 'failed') entry.failed = true
-                else if (result) entry.ids = result
+                if (result === 'failed') {
+                    entry.failed = true
+                    dropHistorySent(s => s === entry)
+                } else if (result) {
+                    entry.ids = result
+                }
             })
             return entry
         })
@@ -323,7 +335,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
             badge: `+${money(total)}`,
         })
         return sent.map(s => s.ts)
-    }, [audioCallouts, nameOf, refresh, setPending, t])
+    }, [audioCallouts, dropHistorySent, nameOf, refresh, setPending, t])
 
     // `useT` is new on every render, and so is `book`. `dispatch` must not be: the hold timer below
     // depends on it and would start over whenever anything re-renders the page
