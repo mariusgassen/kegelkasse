@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.84.2](https://github.com/mariusgassen/kegelkasse/compare/v1.84.1...v1.84.2) (2026-11-30)
+
+
+### Dependencies
+
+* bump the production-dependencies group in /backend with 4 updates ([#720](https://github.com/mariusgassen/kegelkasse/issues/720)) ([8e61d39](https://github.com/mariusgassen/kegelkasse/commit/8e61d39f66d3c850ea1d8e3ae49060734dee52f9))
+* bump the production-dependencies group in /frontend with 5 updates ([#719](https://github.com/mariusgassen/kegelkasse/issues/719)) ([032254e](https://github.com/mariusgassen/kegelkasse/commit/032254e6aa33f10973e5798ba6f60c7835d2ff77))
+
 ## [1.84.1](https://github.com/mariusgassen/kegelkasse/compare/v1.84.0...v1.84.1) (2026-11-30)
 
 
