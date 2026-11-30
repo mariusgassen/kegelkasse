@@ -203,4 +203,26 @@ describe('CaptureSheet — undo last', () => {
         expect(footer().queryByRole('button', {name: /capture\.remove: Gosse/})).not.toBeInTheDocument()
         expect(footer().queryByRole('button', {name: 'capture.undoLast'})).not.toBeInTheDocument()
     })
+
+    it('removes a rejected booking from "last" so undo is not offered for it (#47)', async () => {
+        vi.mocked(api.addPenalty)
+            .mockResolvedValueOnce([{id: 101}] as never)
+            .mockRejectedValueOnce(new Error('rejected'))
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 100)
+        expect(footer().getByText(/capture\.last: Hansi · Gosse/)).toBeInTheDocument()
+
+        await tap(person('Hansi'))
+        await tap(penalty('Bande'))
+        await wait(HOLD_MS + 100)
+        expect(toastError).toHaveBeenCalledWith(new Error('rejected'))
+        // Last remains the successful booking, not the rejected Bande
+        expect(footer().getByText(/capture\.last: Hansi · Gosse/)).toBeInTheDocument()
+
+        await tap(undo())
+        expect(removed()).toEqual([101])
+        expect(footer().queryByRole('button', {name: 'capture.undoLast'})).not.toBeInTheDocument()
+    })
 })

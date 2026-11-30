@@ -1,7 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {QueueBusyError, withQueueLock} from '../queueLock'
 
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+})
 
 /** A task that runs until `finish` is called. */
 function held() {
@@ -44,5 +47,33 @@ describe('withQueueLock', () => {
         await vi.advanceTimersByTimeAsync(5000)
         slow.finish()
         await expect(result).resolves.toBeUndefined()
+    })
+
+    it('acquires the cross-tab navigator lock when available', async () => {
+        const request = vi.fn(async (_name: string, _opts: unknown, cb: () => Promise<void>) => {
+            await cb()
+        })
+        vi.stubGlobal('navigator', {locks: {request}})
+        const result = await withQueueLock(async () => 'cross-tab-ok')
+        expect(result).toBe('cross-tab-ok')
+        expect(request).toHaveBeenCalledWith('kegelkasse:offline-queue', expect.any(Object), expect.any(Function))
+    })
+
+    it('aborts waiting on a busy cross-tab lock when maxWaitMs expires', async () => {
+        vi.useFakeTimers()
+        let capturedSignal: AbortSignal | undefined
+        const request = vi.fn((_name: string, opts: {signal?: AbortSignal}) => {
+            capturedSignal = opts.signal
+            return new Promise<void>((_resolve, reject) => {
+                opts.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+            })
+        })
+        vi.stubGlobal('navigator', {locks: {request}})
+        const late = vi.fn(async () => {})
+        const waiting = expect(withQueueLock(late, 500)).rejects.toBeInstanceOf(QueueBusyError)
+        await vi.advanceTimersByTimeAsync(500)
+        await waiting
+        expect(capturedSignal?.aborted).toBe(true)
+        expect(late).not.toHaveBeenCalled()
     })
 })

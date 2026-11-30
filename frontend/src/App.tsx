@@ -9,7 +9,7 @@ import {RouterProvider} from '@tanstack/react-router'
 import {useAppStore} from './store/app'
 import {useThemeStore, type Theme} from './store/theme'
 import {Locale, useI18n, useT, t as tI18n} from './i18n'
-import {api, authState, NetworkError, UnauthorizedError} from './api/client'
+import {api, authState, flushOfflineQueue, NetworkError, pruneForeignQueueItems, UnauthorizedError} from './api/client'
 import {LoginPage} from './pages/LoginPage'
 import {AppLogoAnimated} from './components/Logo'
 import {showToast} from './components/ui/Toast'
@@ -274,9 +274,20 @@ export default function App() {
 
     // Resets the on-device bowling Easter-egg state (#80) when a different user takes over a
     // shared device, so a member never inherits another member's "discovered" flag/high score.
+    // Also discard any offline-queued items from another account and flush our own pending queue.
     useEffect(() => {
-        if (user?.id != null) useBowlingStore.getState().syncOwner(user.id)
-    }, [user?.id])
+        if (user?.id == null) return
+        useBowlingStore.getState().syncOwner(user.id)
+        pruneForeignQueueItems(user.id, user.club_id)
+            .then(() => {
+                if (!navigator.onLine) return
+                return flushOfflineQueue().then(({applied, errors}) => {
+                    if (applied > 0) showToast(tI18n('sync.flushed'))
+                    if (errors > 0) showToast(tI18n('sync.flushErrors'), 'error')
+                })
+            })
+            .catch(() => {})
+    }, [user?.id, user?.club_id])
 
     // Apply club theme whenever club data or the user's light/dark/system preference changes;
     // in 'system' mode also react to the OS-level prefers-color-scheme flipping without a reload.

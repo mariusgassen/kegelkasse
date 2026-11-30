@@ -590,6 +590,12 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
      * after it was tapped, and would then ride along with whoever is being booked by that time.
      */
     function reportNotBooked(what: string, bookedIds: number[], e: unknown) {
+        // A gateway timeout/error may still have been applied by the server — never claim "Not booked"
+        const status = e instanceof Error && 'status' in e ? (e as {status?: unknown}).status : undefined
+        if (status === 502 || status === 504) {
+            toastError(new Error(`${t('sync.unanswered')} (${what} – ${playerNamesLabel(bookedIds)})`))
+            return
+        }
         // Signing in again and queued requests have messages of their own
         const own = !(e instanceof Error) || ['UnauthorizedError', 'OfflineQueuedError'].includes(e.name)
         toastError(own ? e : new Error(`${t('capture.lost')}: ${what} – ${playerNamesLabel(bookedIds)} (${(e as Error).message})`))

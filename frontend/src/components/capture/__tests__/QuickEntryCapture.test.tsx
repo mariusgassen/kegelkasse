@@ -578,5 +578,27 @@ describe('quick entry — receipts', () => {
         await page.rerender()
         expect(within(screen.getByTestId('capture-status')).queryByRole('button', {name: /capture\.remove/})).not.toBeInTheDocument()
     })
+
+    it('does not announce "taken back" when undoing an in-flight booking that the server rejects (#47)', async () => {
+        let rejectPenalty!: (reason: unknown) => void
+        vi.mocked(api.addPenalty).mockReturnValueOnce(new Promise((_, r) => { rejectPenalty = r }) as never)
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await wait(HOLD_MS + 10)
+        const undoPromise = undoReceipt()
+        await act(async () => { rejectPenalty(new Error('rejected')) })
+        await undoPromise
+        expect(events.some(e => e.kind === 'undo' && e.title === 'capture.undone')).toBe(false)
+
+        let rejectDrink!: (reason: unknown) => void
+        vi.mocked(api.addDrinkRound).mockReturnValueOnce(new Promise((_, r) => { rejectDrink = r }) as never)
+        await tap(board().getByRole('button', {name: /capture\.beerRound/}))
+        await tap(screen.getByRole('button', {name: 'capture.bookRound'}))
+        const drinkUndo = undoReceipt()
+        await act(async () => { rejectDrink(new Error('rejected drink')) })
+        await drinkUndo
+        expect(events.some(e => e.kind === 'undo' && e.title === 'capture.undone')).toBe(false)
+    })
 })
 

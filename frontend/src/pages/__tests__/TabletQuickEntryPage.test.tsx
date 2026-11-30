@@ -430,6 +430,18 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11], [11]])
     })
 
+    it('never reports "not booked" when a gateway error (502/504) reaches reportNotBooked (#44)', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { toastError } = await import('@/utils/error.ts')
+        vi.mocked(api.addPenalty).mockRejectedValueOnce(Object.assign(new Error('HTTP 504'), {status: 504}))
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        await act(async () => { fireEvent.click(screen.getByText(/⚠️ Strafe/)) })
+        const shown = vi.mocked(toastError).mock.calls[0][0] as Error
+        expect(shown.message).toContain('sync.unanswered')
+        expect(shown.message).not.toContain('capture.lost')
+    })
+
     it('calls api.addPenalty with multiple player ids when multiple selected', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
