@@ -38,7 +38,7 @@ export function PlayerTile({
             <span className="flex min-w-0 items-center gap-1">
                 {isKing && <span aria-hidden="true">👑</span>}
                 <span className="truncate text-sm font-extrabold">{name}</span>
-                {isMe && <MeBadge/>}
+                {isMe && <MeBadge inverted={pressed}/>}
             </span>
             {compact ? (
                 <span className="flex items-baseline justify-between gap-1">

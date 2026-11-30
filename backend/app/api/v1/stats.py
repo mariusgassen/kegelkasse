@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.database import get_db
-from models.evening import Evening, RegularMember
+from models.evening import Evening, EveningPlayer, RegularMember
 from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
@@ -56,6 +56,11 @@ def _penalty_euro(log) -> float:
     if log.unit_amount is not None:
         return float(log.amount) * float(log.unit_amount)
     return 0.0
+
+
+def _is_guest_player(p: EveningPlayer) -> bool:
+    """True for one-off evening guests (no regular_member_id) and saved guest roster entries."""
+    return p.regular_member_id is None or bool(p.regular_member and p.regular_member.is_guest)
 
 
 @router.get("/year/{year}")
@@ -836,7 +841,7 @@ def get_correlation_stats(year: int, db: Session = Depends(get_db), user: User =
         })
 
         for p in e.players:
-            if p.regular_member_id is None:
+            if _is_guest_player(p):
                 continue  # guest — skip from member rollup
             p_penalty = 0.0
             for log in e.penalty_log:
@@ -910,6 +915,8 @@ def get_evening_correlation(
 
     members_out: list[dict] = []
     for p in evening.players:
+        if _is_guest_player(p):
+            continue  # guest — exclude from member correlation
         # per-member events
         p_penalties = [(log.client_timestamp, _penalty_euro(log)) for log in penalties if log.player_id == p.id]
         p_drinks = [r.client_timestamp for r in drinks if p.id in (r.participant_ids or [])]
