@@ -353,7 +353,8 @@ function MemberEveningScatter({members, myMemberId, t}: {
                                 }}>
                             <span className="w-2 h-2 rounded-full flex-shrink-0"
                                   style={{background: color}}/>
-                            {m.nickname || m.name}{isMe && <> · <MeBadge/></>}
+                            <span>{m.nickname || m.name}</span>
+                            {isMe && <MeBadge/>}
                         </button>
                     )
                 })}
@@ -996,7 +997,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
         sortedMembers.forEach((m, i) => {
             map.set(
                 m.evening_player_id,
-                m.regular_member_id === myMemberId
+                m.regular_member_id != null && m.regular_member_id === myMemberId
                     ? 'var(--accent-fg)'
                     : playerColor(i),
             )
@@ -1061,7 +1062,8 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
                                         : (pickedMemberId != null ? {opacity: 0.4, transition: 'none'} : {transition: 'none'})}
                                     onClick={() => setPickedMemberId(m.evening_player_id)}>
                                 <span className="w-2 h-2 rounded-full flex-shrink-0" style={{background: color}}/>
-                                {m.nickname || m.name}{isMe && <> · <MeBadge/></>}
+                                <span>{m.nickname || m.name}</span>
+                                {isMe && <MeBadge/>}
                             </button>
                         )
                     })}

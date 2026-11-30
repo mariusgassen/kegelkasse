@@ -89,10 +89,10 @@ export function HeadToHead({players, myMemberId}: {
                     return (
                         <button key={id} type="button"
                                 data-testid={`h2h-pill-${id}`}
-                                className={`chip flex-shrink-0 ${isA || isB ? 'active' : ''}`}
+                                className={`chip flex-shrink-0 inline-flex items-center gap-1 ${isA || isB ? 'active' : ''}`}
                                 onClick={() => toggle(id)}>
-                            {isA ? '① ' : isB ? '② ' : ''}{displayName(p)}
-                            {id === myMemberId && <MeBadge/>}
+                            <span>{isA ? '① ' : isB ? '② ' : ''}{displayName(p)}</span>
+                            {id === myMemberId && <MeBadge inverted={isA || isB}/>}
                         </button>
                     )
                 })}

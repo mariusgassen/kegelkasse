@@ -282,15 +282,15 @@ export function TreasuryAnalysis() {
                         const isMe = m.regular_member_id === myRegularMemberId
                         return (
                             <button key={m.regular_member_id} type="button"
-                                    className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                    className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
                                     onClick={() => setBalanceFilterIds(prev => {
                                         const next = new Set(prev)
                                         if (next.has(m.regular_member_id)) next.delete(m.regular_member_id)
                                         else next.add(m.regular_member_id)
                                         return next
                                     })}>
-                                {m.nickname || m.name}
-                                {isMe && <MeBadge inverted={selected} className="ml-1"/>}
+                                <span>{m.nickname || m.name}</span>
+                                {isMe && <MeBadge inverted={selected}/>}
                             </button>
                         )
                     })}
@@ -420,10 +420,10 @@ export function TreasuryAnalysis() {
                             const isMe = m.regular_member_id === myRegularMemberId
                             return (
                                 <button key={m.regular_member_id} type="button"
-                                        className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${isActive ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                        className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${isActive ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
                                         onClick={() => setHistoryMemberId(m.regular_member_id)}>
-                                    {m.nickname || m.name}
-                                    {isMe && <MeBadge inverted={isActive} className="ml-1"/>}
+                                    <span>{m.nickname || m.name}</span>
+                                    {isMe && <MeBadge inverted={isActive}/>}
                                 </button>
                             )
                         })}

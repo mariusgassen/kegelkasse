@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {render, screen, fireEvent, waitFor} from '@testing-library/react'
+import {render, screen, fireEvent, waitFor, within} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {ClubRecordsResponse} from '@/types'
 
@@ -151,6 +151,24 @@ describe('HeadToHead', () => {
     it('explains when there are not enough members', () => {
         render(<HeadToHead players={[player()]}/>, {wrapper: wrapper()})
         expect(screen.getByText('stats.h2h.notEnough')).toBeTruthy()
+    })
+
+    it('renders the Ich badge separately with inverted contrast only while selected', () => {
+        render(<HeadToHead players={PLAYERS} myMemberId={1}/>, {wrapper: wrapper()})
+        const myPill = screen.getByTestId('h2h-pill-1')
+        const badge = within(myPill).getByText('common.me')
+        // Separated from the player name (own flex item), not concatenated onto it.
+        expect(within(myPill).getByText('① Hans')).toBeTruthy()
+        // Default anchor slot ① is active → inverted contrast.
+        expect(badge.className).toContain('text-on-accent')
+
+        // Pick opponent (slot ②), then swap ① -> ② -> unselect myMemberId so it becomes inactive.
+        fireEvent.click(screen.getByTestId('h2h-pill-2'))
+        fireEvent.click(myPill) // swaps: 2 becomes ①, 1 becomes ② (still active)
+        expect(within(myPill).getByText('common.me').className).toContain('text-on-accent')
+        fireEvent.click(myPill) // clears slot ② → 1 is now unselected
+        expect(within(myPill).getByText('Hans')).toBeTruthy()
+        expect(within(myPill).getByText('common.me').className).toContain('text-accent-fg')
     })
 })
 

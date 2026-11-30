@@ -903,6 +903,31 @@ class TestCorrelationStats:
         # Only present-player penalty counted, averaged over 1 player
         assert pt["penalty_euro"] == pytest.approx(2.0)
 
+    def test_guests_excluded_from_member_rollup(
+        self, client: TestClient, member_headers: dict, db: Session,
+        club: Club, evening_2025: Evening, player: EveningPlayer,
+    ):
+        """Both one-off guests (no regular_member_id) and saved guests (is_guest=True) are skipped."""
+        saved_guest_rm = RegularMember(club_id=club.id, name="Saved Guest", is_guest=True, is_active=True)
+        db.add(saved_guest_rm)
+        db.flush()
+        saved_guest = EveningPlayer(
+            evening_id=evening_2025.id, regular_member_id=saved_guest_rm.id, name=saved_guest_rm.name,
+        )
+        oneoff_guest = EveningPlayer(evening_id=evening_2025.id, regular_member_id=None, name="OneOff Guest")
+        db.add_all([saved_guest, oneoff_guest])
+        db.commit()
+
+        self._add_penalty(db, evening_2025, player, 2.0)
+        self._add_penalty(db, evening_2025, saved_guest, 5.0)
+        self._add_penalty(db, evening_2025, oneoff_guest, 3.0)
+        self._add_drink(db, evening_2025, [player.id, saved_guest.id, oneoff_guest.id])
+
+        r = client.get("/api/v1/stats/correlation/2025", headers=member_headers)
+        assert r.status_code == 200
+        member_ids = [m["regular_member_id"] for m in r.json()["members"]]
+        assert member_ids == [player.regular_member_id]
+
     def test_requires_auth(self, client: TestClient):
         r = client.get("/api/v1/stats/correlation/2025")
         assert r.status_code == 401
@@ -1064,6 +1089,30 @@ class TestEveningCorrelation:
         db.delete(e_other)
         db.delete(other)
         db.commit()
+
+    def test_guests_excluded(self, client: TestClient, member_headers: dict, db: Session,
+                             club: Club, evening_2025: Evening, player: EveningPlayer):
+        """Both one-off guests and saved guests (is_guest=True) must not appear in evening correlation."""
+        saved_guest_rm = RegularMember(club_id=club.id, name="Saved Guest", is_guest=True, is_active=True)
+        db.add(saved_guest_rm)
+        db.flush()
+        saved_guest = EveningPlayer(
+            evening_id=evening_2025.id, regular_member_id=saved_guest_rm.id, name=saved_guest_rm.name,
+        )
+        oneoff_guest = EveningPlayer(evening_id=evening_2025.id, regular_member_id=None, name="OneOff Guest")
+        db.add_all([saved_guest, oneoff_guest])
+        db.commit()
+
+        base = 1_700_000_000_000
+        self._add_penalty(db, evening_2025, player, 1.0, base)
+        self._add_penalty(db, evening_2025, saved_guest, 4.0, base + 60_000)
+        self._add_penalty(db, evening_2025, oneoff_guest, 2.0, base + 120_000)
+        self._add_drink(db, evening_2025, [player.id, saved_guest.id, oneoff_guest.id], base + 16 * 60_000)
+
+        r = client.get(f"/api/v1/stats/correlation/evening/{evening_2025.id}", headers=member_headers)
+        assert r.status_code == 200
+        returned_ids = [m["evening_player_id"] for m in r.json()["members"]]
+        assert returned_ids == [player.id]
 
     def test_requires_auth(self, client: TestClient, evening_2025: Evening):
         r = client.get(f"/api/v1/stats/correlation/evening/{evening_2025.id}")

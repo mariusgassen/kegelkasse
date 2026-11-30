@@ -89,7 +89,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                                     className={`relative flex min-h-11 min-w-0 items-center justify-center gap-1 overflow-hidden rounded-xl border-2 px-1 text-sm font-extrabold transition-transform active:scale-[.97] ${on ? 'border-accent bg-accent text-on-accent' : done ? 'border-accent bg-accent-tint' : collecting ? 'border-dashed border-accent' : 'border-line'}`}>
                                 <span className="truncate">{displayName(p)}</span>
                                 {done && <span aria-label={t('capture.delivered')}>✓</span>}
-                                {isMe(p) && <MeBadge/>}
+                                {isMe(p) && <MeBadge inverted={on}/>}
                             </button>
                         )
                     })}
