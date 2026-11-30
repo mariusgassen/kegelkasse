@@ -1,6 +1,35 @@
 {
   "releases": [
     {
+      "version": "1.84.1",
+      "date": "2026-11-30",
+      "sections": [
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "75617ac",
+              "pr": 715,
+              "sha": "75617ac",
+              "text": {
+                "en": "„Ich“-Markierung in Auswahl-Pills vereinheitlicht und Gäste aus Abend-Korrelation entfernt",
+                "de": "„Ich“-Markierung in den Auswahl-Pills vereinheitlicht und Gäste aus der Abend-Korrelation entfernt"
+              }
+            },
+            {
+              "key": "b650a50",
+              "pr": 717,
+              "sha": "b650a50",
+              "text": {
+                "en": "Offline-Warteschlange, Erfassung und Gästeliste stabilisiert",
+                "de": "Offline-Warteschlange, Erfassung und Gästeliste stabiler gemacht"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.84.0",
       "date": "2026-11-29",
       "sections": [
