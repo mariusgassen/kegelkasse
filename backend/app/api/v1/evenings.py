@@ -38,11 +38,16 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     return e
 
 
+def _as_utc(stored: datetime) -> datetime:
+    """Treat naive datetimes as UTC — SQLite drops the timezone of aware values on write."""
+    return stored if stored.tzinfo else stored.replace(tzinfo=UTC)
+
+
 def _same_moment(stored: Optional[datetime], client_ms: Optional[int]) -> bool:
     """Whether a stored time is the one a device sent: the sign that a request arrives a second time."""
     if stored is None or client_ms is None:
         return False
-    aware = stored if stored.tzinfo else stored.replace(tzinfo=UTC)  # SQLite hands back naive times
+    aware = _as_utc(stored)
     return abs(aware.timestamp() * 1000 - client_ms) < 1
 
 
@@ -614,7 +619,7 @@ def _do_calculate_absence_penalties(
         ~RegularMember.id.in_(present_regular_ids),
     ).all()
 
-    now_ts = (e.ended_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(e.ended_at or datetime.now(UTC)).timestamp() * 1000
     for member in absent_members:
         # Either: properly cancelled (RSVP absent) → base_fee (average of present players)
         # Or: no cancellation → no_cancel_fee only (not additive); fall back to base_fee if unset
@@ -958,7 +963,7 @@ def _apply_game_penalties(e: Evening, g: Game, winner_ref: str, db: Session, use
     losers = [p for p in e.players if
               ("p:" + str(p.id) != winner_ref) and
               (not p.team_id or "t:" + str(p.team_id) != winner_ref)]
-    now_ts = (g.finished_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(g.finished_at or datetime.now(UTC)).timestamp() * 1000
     for p in losers:
         if is_team_game and p.team_id:
             loser_ref = f"t:{p.team_id}"
@@ -995,7 +1000,7 @@ def _apply_player_penalties(e: Evening, g: Game, amounts: dict, db: Session, use
         PenaltyLog.is_deleted == False,
     ).update({"is_deleted": True})
     db.flush()
-    now_ts = (g.finished_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(g.finished_at or datetime.now(UTC)).timestamp() * 1000
     by_ref = {f"p:{p.id}": p for p in e.players}
     for ref, amount in amounts.items():
         p = by_ref.get(ref)
@@ -1147,7 +1152,7 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
         db.query(PenaltyLog).filter(
             PenaltyLog.game_id == g.id,
             PenaltyLog.is_deleted == False,
-        ).update({"client_timestamp": g.finished_at.timestamp() * 1000})
+        ).update({"client_timestamp": _as_utc(g.finished_at).timestamp() * 1000})
     db.commit()
     return {"ok": True}
 

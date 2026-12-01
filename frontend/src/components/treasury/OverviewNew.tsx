@@ -93,12 +93,29 @@ export function OverviewNew({
         ] : []),
     ]
 
+    // "My account": balance, pay-now actions and the unfoldable history
+    const mySection = mine && (
+        <>
+            <LedgerHeading title={t('treasury.position')}/>
+            <LedgerRow title={t('treasury.my.title')} subtitle={totals(mine)} expanded={myDetailsOpen}
+                       onClick={onToggleMyDetails}
+                       value={<span className={mine.balance < -0.01 ? 'text-danger-fg' : mine.balance > 0.01 ? 'text-positive-fg' : ''}>
+                           {mine.balance > 0.01 ? '+' : ''}{money(mine.balance)}
+                       </span>}/>
+            {myPayment}
+            {myDetailsOpen && <div className="py-2">{myDetails}</div>}
+        </>
+    )
+
     // Not yet a till of 0,00 € and nobody owing anything
     if (loading) return <div>{requests}<SkeletonRows rows={5}/></div>
 
     return (
         <div>
             {requests}
+
+            {/* Members see their own account first; the till and the club-wide picture follow. */}
+            {!admin && mySection}
 
             <section className="border-b border-line/70 pb-1">
                 <div className="flex items-start justify-between gap-3">
@@ -138,18 +155,7 @@ export function OverviewNew({
                 </dl>
             </section>
 
-            {mine && (
-                <>
-                    <LedgerHeading title={t('treasury.position')}/>
-                    <LedgerRow title={t('treasury.my.title')} subtitle={totals(mine)} expanded={myDetailsOpen}
-                               onClick={onToggleMyDetails}
-                               value={<span className={mine.balance < -0.01 ? 'text-danger-fg' : mine.balance > 0.01 ? 'text-positive-fg' : ''}>
-                                   {mine.balance > 0.01 ? '+' : ''}{money(mine.balance)}
-                               </span>}/>
-                    {myPayment}
-                    {myDetailsOpen && <div className="py-2">{myDetails}</div>}
-                </>
-            )}
+            {admin && mySection}
 
             {debtors.length === 0 && credits.length === 0 && (
                 <p className="mt-5 text-center font-bold text-positive-fg">{t('treasury.noOutstanding')} 🎉</p>

@@ -27,29 +27,22 @@ slug: /
 
 ## Rollen auf einen Blick
 
-Kegelkasse kennt drei Benutzerrollen mit unterschiedlichen Rechten:
+Rechte werden über **mehrere kombinierbare Rollen** vergeben, nicht über drei feste Stufen: Neben `Mitglied`, Vereins-`Admin` und dem `Betreiber` (Operator) gibt es zum Beispiel `Kassenwart`, `Kassenprüfer`, `IT-Admin`, `Vergnügungsausschuss` und `Zeugwart`. Ein Mitglied kann mehrere dieser Rollen gleichzeitig haben.
 
-<div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem'}}>
-  <div style={{flex: 1, minWidth: 200, padding: '1rem', borderRadius: 8, border: '1px solid var(--ifm-color-emphasis-300)', background: 'var(--ifm-card-background-color)'}}>
-    <strong>👤 Mitglied</strong><br/>
-    Kann an Abenden teilnehmen, Strafen einsehen und das eigene Profil verwalten.
-  </div>
-  <div style={{flex: 1, minWidth: 200, padding: '1rem', borderRadius: 8, border: '1px solid var(--ifm-color-emphasis-300)', background: 'var(--ifm-card-background-color)'}}>
-    <strong>🔑 Admin</strong><br/>
-    Zusätzlich: Vereinseinstellungen, Strafentypen, Vorlagen, Mitglieder einladen & verwalten.
-  </div>
-  <div style={{flex: 1, minWidth: 200, padding: '1rem', borderRadius: 8, border: '1px solid var(--ifm-color-emphasis-300)', background: 'var(--ifm-card-background-color)'}}>
-    <strong>⚡ Betreiber</strong><br/>
-    Vollzugriff auf alle Clubs und Systemfunktionen.
-  </div>
-</div>
+Die wichtigsten Grundrollen:
 
-Detaillierte Beschreibungen findest du unter [Benutzerrollen](/rollen/uebersicht).
+| Rolle | Was sie können |
+|-------|----------------|
+| **👤 Mitglied** | An Abenden teilnehmen, Strafen einsehen, das eigene Profil verwalten und den Spielbetrieb weitgehend selbst organisieren |
+| **🔑 Vereins-Admin** | Zusätzlich Vereinseinstellungen, Strafentypen, Spielvorlagen und Mitglieder verwalten |
+| **⚡ Betreiber** | Vollzugriff auf alle Vereine und Systemfunktionen (tieferliegende Bereiche unter **Profil → Einstellungen → Betreiber**) |
+
+Detaillierte Beschreibungen und die vollständige Rechte-Matrix findest du unter [Benutzerrollen](/rollen/uebersicht).
 
 ## Technische Highlights
 
 - **Offline-fähig** — Die App läuft auch ohne Internetverbindung (PWA mit Service Worker)
-- **Echtzeit** — Änderungen anderer Nutzer erscheinen automatisch (30-Sekunden-Polling)
+- **Echtzeit** — Änderungen anderer Nutzer kommen per Server-Sent Events (SSE) an; ein langsames Polling fängt nur noch Randfälle ab. Offline erfasste Buchungen bleiben erhalten und werden nach Wiederherstellung der Verbindung nachgespielt.
 - **Zweisprachig** — Deutsch und Englisch, pro Benutzer einstellbar
 - **Installierbar** — Kann auf dem Handy wie eine native App installiert werden
 

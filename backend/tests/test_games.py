@@ -12,6 +12,11 @@ from models.drink import DrinkRound
 from datetime import datetime, timedelta, UTC
 
 
+def _utc_ms(dt: datetime) -> float:
+    """Timestamp of a stored datetime: SQLite drops tzinfo, naive values are UTC."""
+    return (dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt).timestamp() * 1000
+
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -471,7 +476,7 @@ class TestUpdateGame:
             "client_timestamp": past_ts,
         }, headers=auth_headers)
         game = db.query(Game).filter(Game.id == gid).first()
-        finished_at_ms = game.finished_at.timestamp() * 1000
+        finished_at_ms = _utc_ms(game.finished_at)
 
         # Editing the penalty amount on a finished game re-applies (recalculates)
         # the loser penalties — the new PenaltyLog rows must keep the game's
@@ -522,7 +527,7 @@ class TestUpdateGame:
         assert resp.status_code == 200
 
         game = db.query(Game).filter(Game.id == gid).first()
-        expected_ms = game.finished_at.timestamp() * 1000
+        expected_ms = _utc_ms(game.finished_at)
         penalty_after = db.query(PenaltyLog).filter(
             PenaltyLog.game_id == gid,
             PenaltyLog.player_id == player2.id,

@@ -81,7 +81,7 @@ Admins können im **Einstellungen-Tab** automatische Erinnerungen konfigurieren.
 | Ausstehende Zahlungsanfragen | Push an Admins bei langer Bearbeitungszeit | Tage bis Erinnerung |
 
 :::info
-Erinnerungen laufen täglich um 09:00 Uhr (Server-Zeit) automatisch. Sie müssen nicht manuell ausgelöst werden.
+Erinnerungen laufen täglich um 09:00 Uhr (Server-Zeit) automatisch. Sie müssen nicht manuell ausgelöst werden. Gelöschte Spieltermine lösen keine Termin- oder RSVP-Erinnerung mehr aus, und stornierte Zahlungen zählen nicht mehr als bezahlt.
 :::
 
 Über den Button **Push senden** (unterhalb der Erinnerungseinstellungen) können Admins jederzeit eine freie Push-Nachricht an alle Mitglieder senden.

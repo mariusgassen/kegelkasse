@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_treasurer
 from core.database import get_db
-from models.evening import Evening, EveningPlayer, RegularMember
+from models.evening import Evening
 from models.payment import MemberPayment
-from models.penalty import PenaltyLog, PenaltyMode
+from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
+from services.treasury import compute_member_balances
 
 logger = logging.getLogger(__name__)
 
@@ -29,92 +30,9 @@ def _season_close_transfer_group_id(club_id: int, year: int) -> str:
     return f"season-close-{club_id}-{year}"
 
 
-def _penalty_euro(log: PenaltyLog) -> float:
-    if log.mode == "euro":
-        return log.amount
-    if log.unit_amount is not None:
-        return log.amount * log.unit_amount
-    return 0.0
-
-
 def _compute_balances(db: Session, club_id: int, year: Optional[int] = None) -> list[dict]:
     """Compute member balances, optionally filtered to a specific year."""
-    members = db.query(RegularMember).filter(
-        RegularMember.club_id == club_id,
-        RegularMember.is_active == True,
-        RegularMember.is_guest == False,
-    ).order_by(RegularMember.name).all()
-
-    start_date = datetime(year, 1, 1) if year else None
-    end_date = datetime(year + 1, 1, 1) if year else None
-
-    eq = (
-        db.query(EveningPlayer.id, EveningPlayer.regular_member_id)
-        .join(Evening, Evening.id == EveningPlayer.evening_id)
-        .filter(Evening.club_id == club_id, EveningPlayer.regular_member_id.isnot(None))
-    )
-    if year:
-        eq = eq.filter(Evening.date >= start_date, Evening.date < end_date)
-    player_rows = eq.all()
-
-    member_player_ids: dict[int, list[int]] = {}
-    for pid, mid in player_rows:
-        member_player_ids.setdefault(mid, []).append(pid)
-
-    all_player_ids = [pid for ids in member_player_ids.values() for pid in ids]
-    penalty_rows = (
-        db.query(PenaltyLog)
-        .filter(PenaltyLog.player_id.in_(all_player_ids), PenaltyLog.is_deleted == False)
-        .all()
-    ) if all_player_ids else []
-    penalty_by_player: dict[int, float] = {}
-    for log in penalty_rows:
-        penalty_by_player[log.player_id] = penalty_by_player.get(log.player_id, 0.0) + _penalty_euro(log)
-
-    aq = (
-        db.query(PenaltyLog)
-        .join(Evening, Evening.id == PenaltyLog.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            PenaltyLog.player_id.is_(None),
-            PenaltyLog.regular_member_id.isnot(None),
-            PenaltyLog.is_deleted == False,
-        )
-    )
-    if year:
-        aq = aq.filter(Evening.date >= start_date, Evening.date < end_date)
-    absence_rows = aq.all()
-
-    absence_by_member: dict[int, float] = {}
-    for log in absence_rows:
-        absence_by_member[log.regular_member_id] = absence_by_member.get(log.regular_member_id, 0.0) + _penalty_euro(log)
-
-    pq = db.query(MemberPayment).filter(MemberPayment.club_id == club_id, MemberPayment.is_deleted == False)
-    if year:
-        pq = pq.filter(
-            MemberPayment.created_at >= start_date,
-            MemberPayment.created_at < end_date,
-        )
-    payments = pq.all()
-    payments_by_member: dict[int, float] = {}
-    for p in payments:
-        payments_by_member[p.regular_member_id] = payments_by_member.get(p.regular_member_id, 0.0) + p.amount
-
-    result = []
-    for m in members:
-        player_ids = member_player_ids.get(m.id, [])
-        penalty_total = sum(penalty_by_player.get(pid, 0.0) for pid in player_ids)
-        penalty_total += absence_by_member.get(m.id, 0.0)
-        payments_total = payments_by_member.get(m.id, 0.0)
-        result.append({
-            "regular_member_id": m.id,
-            "name": m.name,
-            "nickname": m.nickname,
-            "penalty_total": round(penalty_total, 2),
-            "payments_total": round(payments_total, 2),
-            "balance": round(payments_total - penalty_total, 2),
-        })
-    return result
+    return compute_member_balances(db, club_id, year=year)
 
 
 def _compute_year_ranking(db: Session, club_id: int, year: int) -> list[dict]:

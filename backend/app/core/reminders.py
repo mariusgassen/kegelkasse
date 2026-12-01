@@ -8,11 +8,12 @@ from core.document_reviews import send_review_reminders
 from core.push import notify_user, push_to_club_admins, push_to_regular_member
 from models.club import Club
 from models.document import ClubDocumentReviewRequest
-from models.evening import Evening, EveningPlayer, RegularMember
-from models.payment import MemberPayment, PaymentRequest, PaymentRequestStatus
+from models.evening import RegularMember
+from models.payment import PaymentRequest, PaymentRequestStatus
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, ScheduledEvening
 from models.user import User
+from services.treasury import compute_member_balance_map, penalty_euro
 
 logger = logging.getLogger(__name__)
 
@@ -38,69 +39,12 @@ def get_reminder_settings(club: Club) -> dict:
 
 
 def _penalty_euro(log: PenaltyLog) -> float:
-    if log.mode == "euro":
-        return log.amount
-    if log.unit_amount is not None:
-        return log.amount * log.unit_amount
-    return 0.0
+    return penalty_euro(log)
 
 
 def _compute_balances(db: Session, club_id: int) -> dict[int, float]:
     """Return {regular_member_id: balance} for all active non-guest members."""
-    members = db.query(RegularMember).filter(
-        RegularMember.club_id == club_id,
-        RegularMember.is_active == True,
-        RegularMember.is_guest == False,
-    ).all()
-    if not members:
-        return {}
-
-    member_ids = {m.id for m in members}
-
-    player_rows = (
-        db.query(EveningPlayer.id, EveningPlayer.regular_member_id)
-        .join(Evening, Evening.id == EveningPlayer.evening_id)
-        .filter(Evening.club_id == club_id, EveningPlayer.regular_member_id.in_(member_ids))
-        .all()
-    )
-    member_player_ids: dict[int, list[int]] = {}
-    for pid, mid in player_rows:
-        member_player_ids.setdefault(mid, []).append(pid)
-
-    all_player_ids = [pid for ids in member_player_ids.values() for pid in ids]
-    penalty_by_player: dict[int, float] = {}
-    if all_player_ids:
-        for log in db.query(PenaltyLog).filter(
-            PenaltyLog.player_id.in_(all_player_ids), PenaltyLog.is_deleted == False
-        ).all():
-            penalty_by_player[log.player_id] = penalty_by_player.get(log.player_id, 0.0) + _penalty_euro(log)
-
-    absence_by_member: dict[int, float] = {}
-    for log in (
-        db.query(PenaltyLog)
-        .join(Evening, Evening.id == PenaltyLog.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            PenaltyLog.player_id.is_(None),
-            PenaltyLog.regular_member_id.in_(member_ids),
-            PenaltyLog.is_deleted == False,
-        )
-        .all()
-    ):
-        absence_by_member[log.regular_member_id] = absence_by_member.get(log.regular_member_id, 0.0) + _penalty_euro(log)
-
-    payments_by_member: dict[int, float] = {}
-    for p in db.query(MemberPayment).filter(MemberPayment.club_id == club_id).all():
-        payments_by_member[p.regular_member_id] = payments_by_member.get(p.regular_member_id, 0.0) + p.amount
-
-    balances: dict[int, float] = {}
-    for m in members:
-        pids = member_player_ids.get(m.id, [])
-        penalty_total = sum(penalty_by_player.get(pid, 0.0) for pid in pids)
-        penalty_total += absence_by_member.get(m.id, 0.0)
-        payments_total = payments_by_member.get(m.id, 0.0)
-        balances[m.id] = round(payments_total - penalty_total, 2)
-    return balances
+    return compute_member_balance_map(db, club_id)
 
 
 def _member_name(member: RegularMember) -> str:
@@ -108,10 +52,11 @@ def _member_name(member: RegularMember) -> str:
 
 
 def _upcoming_evenings(db: Session, club_id: int, today: date) -> list[tuple[date, str | None]]:
-    """Return [(event_date, venue)] for all scheduled evenings after today."""
+    """Return [(event_date, venue)] for all non-deleted scheduled evenings after today."""
     future = datetime.combine(today + timedelta(days=1), datetime.min.time()).replace(tzinfo=timezone.utc)
     rows = db.query(ScheduledEvening).filter(
         ScheduledEvening.club_id == club_id,
+        ScheduledEvening.is_deleted == False,  # noqa: E712
         ScheduledEvening.scheduled_at >= future,
     ).all()
     return [(r.scheduled_at.date(), r.venue) for r in rows]
@@ -209,6 +154,7 @@ def send_rsvp_reminders(db: Session, club: Club, settings: dict, today: date) ->
     future = datetime.combine(today + timedelta(days=1), datetime.min.time()).replace(tzinfo=timezone.utc)
     evenings = db.query(ScheduledEvening).filter(
         ScheduledEvening.club_id == club.id,
+        ScheduledEvening.is_deleted == False,  # noqa: E712
         ScheduledEvening.scheduled_at >= future,
     ).all()
     target_evening_ids = [e.id for e in evenings if e.scheduled_at.date() == target_date]
@@ -247,6 +193,7 @@ def send_debt_day_of_reminders(db: Session, club: Club, settings: dict, today: d
     today_end = today_start + timedelta(days=1)
     has_evening_today = db.query(ScheduledEvening).filter(
         ScheduledEvening.club_id == club.id,
+        ScheduledEvening.is_deleted == False,  # noqa: E712
         ScheduledEvening.scheduled_at >= today_start,
         ScheduledEvening.scheduled_at < today_end,
     ).first() is not None

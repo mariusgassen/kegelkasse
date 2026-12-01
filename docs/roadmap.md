@@ -29,21 +29,28 @@ Unter **`/roadmap`** können Mitglieder und Admins:
 
 ## Aktuelle Kern-Meilensteine
 
+Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur die wichtigsten Meilensteine und ihren Stand.
+
 | Meilenstein | Phase | Notiz |
 |---|---|---|
-| In-App Community-Roadmap & Feedback | In Arbeit | Live unter `/roadmap` mit Upvoting, Kommentaren & Tagging |
-| Desktop-Master-Detail | Geplant | Zweispaltige Ansicht für große Bildschirme (#75) |
-| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | Geplant | Geführter Einstieg und Schnellerfassung (#76) |
-| Königs-Tippspiel | Ideenpool | Vor dem Eröffnungsspiel auf den König tippen |
-| Geburtstage und Jubiläen | Ideenpool | Erinnerung, Banner, optionale Geburtstagsrunde |
-| Admin-Audit-Log | Ideenpool | Revisionssicheres Änderungsprotokoll für Kassenwarte |
-| Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen |
-| Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) |
-| Team-Schnellauswahl & „Am Zug"-Chip | Ideenpool | Ein-Tipp-Buttons pro Team sowie für den aktuell werfenden Spieler über dem Spieler-Raster |
-| Sofort-Rückgängig-Toast in der Schnellerfassung | Ideenpool | Kurzes 5-Sekunden-„Rückgängig“-Banner nach jeder Strafen-/Getränkebuchung |
-| Einklappbares Spiel-Cockpit auf dem Smartphone | Ideenpool | Auf `< lg` kompakt auf 1 Zeile („Spiel · Am Zug“) reduzierbar für mehr Buchungsfläche |
-| Sonderstrafe direkt in der Schnellerfassung | Ideenpool | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung |
-| Filter- & Einklapp-Chips im Live-Ticker | Ideenpool | Abgeschlossene Spiele im Live-Ticker einklappen oder nach Ereignisart filtern |
-| Sticker-Wand | Abgeschlossen | Vereins-Sticker auf der Weltkarte (#563) |
-| Zeugwart-Inventar | Abgeschlossen | Materialverwaltung mit Zu- und Abgängen (#548) |
-| KI-Suche & Schnellsuche | Abgeschlossen | Natürlichsprachige Fragen und Volltextsuche (#546) |
+| In-App Community-Roadmap & Feedback | Abgeschlossen | Live unter `/roadmap` mit Upvoting, Kommentaren & Tagging (#1, ab 1.74) |
+| Desktop-Master-Detail | Geplant | Zweispaltige Ansicht für große Bildschirme (#2) |
+| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | Geplant | Geführter Einstieg und Schnellerfassung (#3) |
+| Fehler: Erinnerungen mit stornierten Zahlungen/gelöschten Terminen | In Arbeit | In derselben Treasury-Logik für Salden und Termin-Filter (#57) |
+| Kassenansicht für Mitglieder vereinfachen | In Arbeit | Eigenes Konto zuerst, Analyse und Kassenwart-Werkzeuge dahinter (#70) |
+| Zentraler Treasury-Service & exakte Dezimalbeträge | In Arbeit | `services/treasury.py`, `Numeric(10, 2)` statt Float (#71) |
+| Große Kernmodule aufteilen | In Arbeit | `club.py` → Mitglieder-/Kassen-Router, Kasse in geteilte Komponenten (#72) |
+| E2E-Tests für Abend- und Kassen-Abläufe | In Arbeit | Playwright-Kernflows statt nur Push-Spec (#73) |
+| Dokumentation auf aktuellem Stand | In Arbeit | Rollenmodell, SSE, Kassenansicht und Roadmap-Status (#74) |
+| Königs-Tippspiel | Ideenpool | Vor dem Eröffnungsspiel auf den König tippen (#4) |
+| Geburtstage und Jubiläen | Ideenpool | Erinnerung, Banner, optionale Geburtstagsrunde (#5) |
+| Admin-Audit-Log | Ideenpool | Revisionssicheres Änderungsprotokoll für Kassenwarte (#6) |
+| Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen (#7) |
+| Klassisches Design entfernen | Ideenpool | Erst nach der Live-Erprobung des neuen Designs angehen (#69) |
+| Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) (#65) |
+| Team-Schnellauswahl & einklappbares Spiel-Cockpit | Ideenpool | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (#67) |
+| Sofort-Rückgängig-Toast in der Schnellerfassung | Geplant | Kurzes „Rückgängig“-Banner nach jeder Strafen-/Getränkebuchung (#46) |
+| Sonderstrafe direkt in der Schnellerfassung | Ideenpool | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung (#66) |
+| Sticker-Wand | Abgeschlossen | Vereins-Sticker auf der Weltkarte (#8) |
+| Zeugwart-Inventar | Abgeschlossen | Materialverwaltung mit Zu- und Abgängen (#9) |
+| KI-Suche & Schnellsuche | Abgeschlossen | Natürlichsprachige Fragen und Volltextsuche (#10) |

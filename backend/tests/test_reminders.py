@@ -264,6 +264,61 @@ class TestComputeBalances:
         result = _compute_balances(db, club.id)
         assert result[member.id] == 0.0
 
+    def test_soft_deleted_payment_ignored(self, db: Session, club: Club, user: User):
+        member = _make_member(db, club, "Frank")
+        evening = _make_evening(db, club, user)
+        player = EveningPlayer(evening_id=evening.id, regular_member_id=member.id, name="Frank")
+        db.add(player)
+        db.commit()
+        db.refresh(player)
+        _make_penalty_log(db, evening, player, 10.0)
+        payment = MemberPayment(
+            club_id=club.id,
+            regular_member_id=member.id,
+            amount=10.0,
+            created_by=user.id,
+            is_deleted=True,
+        )
+        db.add(payment)
+        db.commit()
+        result = _compute_balances(db, club.id)
+        assert result[member.id] == -10.0
+
+    def test_soft_deleted_scheduled_evening_ignored(self, db: Session, club: Club, user: User):
+        today = date(2026, 6, 1)
+        deleted_se = ScheduledEvening(
+            club_id=club.id,
+            scheduled_at=datetime(2026, 6, 4, 19, 0, tzinfo=timezone.utc),
+            venue="Alte Bahn",
+            is_deleted=True,
+            created_by=user.id,
+        )
+        deleted_today = ScheduledEvening(
+            club_id=club.id,
+            scheduled_at=datetime(2026, 6, 1, 19, 0, tzinfo=timezone.utc),
+            venue="Heute Gelöscht",
+            is_deleted=True,
+            created_by=user.id,
+        )
+        db.add_all([deleted_se, deleted_today])
+        db.commit()
+
+        from core.reminders import _upcoming_evenings
+        assert _upcoming_evenings(db, club.id, today) == []
+
+        member = _make_member(db, club, "Debtor")
+        evening = _make_evening(db, club, user)
+        player = EveningPlayer(evening_id=evening.id, regular_member_id=member.id, name="Debtor")
+        db.add(player)
+        db.commit()
+        db.refresh(player)
+        _make_penalty_log(db, evening, player, 12.0)
+
+        with patch("core.reminders.push_to_regular_member") as mock_push:
+            assert send_rsvp_reminders(db, club, {"rsvp_reminder": {"enabled": True, "days_before": 3}}, today) == 0
+            assert send_debt_day_of_reminders(db, club, {"debt_day_of": {"enabled": True}}, today) == 0
+        mock_push.assert_not_called()
+
 
 # ---------------------------------------------------------------------------
 # send_debt_reminders

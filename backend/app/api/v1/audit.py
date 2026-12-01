@@ -166,7 +166,7 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
 
     # Open balances are a "now" figure — penalties are not dated bookings, so the honest label
     # is "as of the audit", which is what the frontend shows.
-    from api.v1.club import get_guest_balances, get_member_balances
+    from api.v1.club_treasury import get_guest_balances, get_member_balances
     proxy = type("_ClubScope", (), {"club_id": club_id})()
     balances = []
     for row in get_member_balances(db=db, user=proxy):
