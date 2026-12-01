@@ -1,6 +1,33 @@
 {
   "releases": [
     {
+      "version": "1.84.2",
+      "date": "2026-11-30",
+      "sections": [
+        {
+          "type": "deps",
+          "items": [
+            {
+              "key": "8e61d39",
+              "pr": 720,
+              "sha": "8e61d39",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 4 updates"
+              }
+            },
+            {
+              "key": "032254e",
+              "pr": 719,
+              "sha": "032254e",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 5 updates"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.84.1",
       "date": "2026-11-30",
       "sections": [
