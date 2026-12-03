@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.85.0](https://github.com/mariusgassen/kegelkasse/compare/v1.84.2...v1.85.0) (2026-12-03)
+
+
+### Features
+
+* Kasse vereinfachen und Beträge zentgenau berechnen ([#722](https://github.com/mariusgassen/kegelkasse/issues/722)) ([365976c](https://github.com/mariusgassen/kegelkasse/commit/365976c482e36c3ee948054f2f5d19cf987e4436))
+* ruhigeres, einheitliches Design auf allen Seiten ([#723](https://github.com/mariusgassen/kegelkasse/issues/723)) ([6d921dd](https://github.com/mariusgassen/kegelkasse/commit/6d921dddee88cc7004de8a7dce55708739822639))
+
 ## [1.84.2](https://github.com/mariusgassen/kegelkasse/compare/v1.84.1...v1.84.2) (2026-11-30)
 
 
