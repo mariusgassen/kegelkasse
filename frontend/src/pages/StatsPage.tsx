@@ -31,7 +31,6 @@ import {useUiDesign} from '@/lib/design'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
-import {euro} from '@/lib/format.ts'
 
 
 // ── Cumulative chart ────────────────────────────────────────────────────────
@@ -203,7 +202,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
                 {anyPenaltyTotal && (
                     <>
                         <CumulativeChart
-                            series={penaltySeries} yFormat={compactEuro} title="Strafen €"
+                            series={penaltySeries} yFormat={compactEuro} title="Strafen"
                             selected={selectedPoint}
                             onSelect={setSelectedPoint}
                         />
@@ -986,7 +985,7 @@ function PlayerDetailSheet({player, year, rank, isMe, t, onClose}: {
             {/* Year stats grid */}
             <div className="grid grid-cols-3 gap-2 mb-4">
                 <StatTile tone="negative" label={t('member.totalPenalties')}
-                          value={euro(player.penalty_total)}/>
+                          value={fe(player.penalty_total)}/>
                 <StatTile tone="default" value={player.evenings} label={t('stats.evenings')}/>
                 <StatTile value={player.game_wins} label={t(player.game_wins === 1 ? 'stats.winSingular' : 'stats.wins')}/>
                 <StatTile tone="default" value={`🍺 ${player.beer_rounds}`} label={t('stats.beer')}/>

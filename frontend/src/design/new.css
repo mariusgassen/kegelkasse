@@ -386,11 +386,18 @@ html[data-design="new"] .app-main .flex.overflow-x-auto {
 /* ── One voice on every page ───────────────────────────────────────────────
    Two weights, even figures, quiet filters and no decorative emoji. */
 html[data-design="new"] {
-    /* Nunito ships 400 and 600 here; anything heavier reads as shouting on a flat list */
+    /* Regular and semibold only; anything heavier reads as shouting on a flat list */
     --font-weight-bold: 600;
     --font-weight-extrabold: 600;
     --font-weight-black: 600;
     --avatar-fill: var(--accent);
+
+    /* Kiosk screens are read from across the room and keep their own weights */
+    .kce-kiosk {
+        --font-weight-bold: 700;
+        --font-weight-extrabold: 800;
+        --font-weight-black: 900;
+    }
 
     body {
         font-variant-numeric: tabular-nums;
@@ -452,16 +459,17 @@ html[data-design="new"] {
         }
     }
 
-    /* A two-way switch nobody has answered yet must not look switched off */
-    .kce-segment:not(:has(> [aria-pressed="true"])) > button:not([class*="btn-"]) {
+    /* A two-way switch nobody has answered yet must not look switched off (channel toggles are
+       independent: nothing pressed there really is off) */
+    .kce-segment:not(.kce-channels, :has(> [aria-pressed="true"])) > button:not([class*="btn-"]) {
         color: var(--ink);
     }
 
-    .kce-segment:not(:has(> [aria-pressed="true"])) > button + button {
+    .kce-segment:not(.kce-channels, :has(> [aria-pressed="true"])) > button + button {
         position: relative;
     }
 
-    .kce-segment:not(:has(> [aria-pressed="true"])) > button + button::before {
+    .kce-segment:not(.kce-channels, :has(> [aria-pressed="true"])) > button + button::before {
         content: '';
         position: absolute;
         inset: 12px auto 12px -2px;

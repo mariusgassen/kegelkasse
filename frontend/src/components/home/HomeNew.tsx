@@ -92,13 +92,13 @@ export function HomeNew({
                            value={money(todayDue)}
                            onClick={() => { router.navigate({to: '/evening', search: {tab: 'penalties'}}).catch(() => {}) }}/>
             ) : memberId != null && lastPenalties && (
-                <LedgerRow title={t('home.recentPenalties')} onClick={toAccount}
+                <LedgerRow title={t('home.lastPenalties')} onClick={toAccount}
                            subtitle={[lastPenalties.date ? formatNewsDate(lastPenalties.date, locale) : t('home.penaltyUndated'),
                                countText(lastPenalties.count)].join(' · ')}
                            value={money(lastPenalties.total)}/>
             )}
             {seasonAverage != null && (
-                <LedgerRow title={t('home.mySeason')} subtitle={t('home.avgPins')}
+                <LedgerRow title={t('home.season')} subtitle={t('home.avgPins')}
                            value={seasonAverage.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1})}
                            onClick={() => { router.navigate({to: '/stats', search: {tab: 'year'}}).catch(() => {}) }}/>
             )}
@@ -113,7 +113,7 @@ export function HomeNew({
 
             {hasNews && (
                 <>
-                    <LedgerHeading title={t('home.community')} action={t('home.allNews')}
+                    <LedgerHeading title={t('home.community')} action={t('home.all')}
                                    onAction={() => openAllNews(newsFilter)}/>
                     <div className="kce-filters mb-1 flex flex-wrap gap-1.5" role="group" aria-label={t('home.community')}>
                         {NEWS_FILTERS.map(f => (

@@ -43,8 +43,7 @@ import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {euro as fe, MINUS} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
-import {useDeco} from '@/components/ui/Deco.tsx'
+import {Deco, useDeco} from '@/components/ui/Deco.tsx'
 import {ChevronDown} from 'lucide-react'
 
 function fDate(iso: string | null) {
@@ -1158,7 +1157,7 @@ export function TreasuryPage() {
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-muted"><Deco>⬇ </Deco>{t('treasury.flow.expenses')}</span>
-                                <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">-<CountUp value={summary.expensesGross} format={fe}/></span>
+                                <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">{MINUS}<CountUp value={summary.expensesGross} format={fe}/></span>
                             </div>
                             {summary.otherIncome > 0 && (
                                 <div className="flex items-center justify-between">

@@ -776,7 +776,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     }
 
     return (
-        <div style={{
+        <div className="kce-kiosk" style={{
             position: 'fixed',
             inset: 0,
             zIndex: 30,

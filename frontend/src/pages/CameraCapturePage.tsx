@@ -566,7 +566,7 @@ export function CameraCapturePage({onClose}: Props) {
     const fields: RoiField[] = ['displayLeft', 'displayMiddle', 'displayRight', 'pinArea', 'lampRed', 'lampGreen']
 
     return (
-        <div style={{
+        <div className="kce-kiosk" style={{
             position: 'fixed', inset: 0, zIndex: 100,
             background: 'var(--canvas)',
             display: 'flex', flexDirection: 'column',

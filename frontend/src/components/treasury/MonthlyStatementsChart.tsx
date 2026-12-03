@@ -3,6 +3,7 @@ import {useT} from '@/i18n'
 import {chartAnimation} from '@/lib/motion.ts'
 import type {MonthStatement} from '@/lib/balanceHistory.ts'
 import {euro as fe} from '@/lib/format.ts'
+import {axisLeftPad, compactEuro} from '@/lib/chartAxis.ts'
 
 // Tokens only (CLAUDE.md → Colors); `-fg` twins are the ones readable as chart marks.
 const C = {positive: 'var(--positive-fg)', danger: 'var(--danger-fg)', accent: 'var(--accent-fg)', ink: 'var(--ink)', muted: 'var(--muted)', line: 'var(--line)', surface: 'var(--surface-2)'}
@@ -15,10 +16,6 @@ const TIP = {
 
 /** How many months the chart covers — a year reads at a glance, older months stay in the list. */
 export const CHART_MONTHS = 12
-
-function feShort(v: number) {
-    return Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString('de-DE', {maximumFractionDigits: 1})}k` : String(Math.round(v))
-}
 
 /**
  * The month list as one picture: money in (up) and out (down) per month, with the closing balance
@@ -33,6 +30,7 @@ export function MonthlyStatementsChart({statements}: { statements: MonthStatemen
         closing: m.closing,
     }))
     if (data.length < 2) return null
+    const axisWidth = axisLeftPad(data.flatMap(d => [d.inflow, -d.outflow, d.closing]).map(v => compactEuro(v)), TICK.fontSize, {gap: 8, min: 40})
     const anim = chartAnimation()
     return (
         <div className="mb-3" data-testid="statements-chart" role="img" aria-label={t('treasury.statements.chart')}>
@@ -40,7 +38,7 @@ export function MonthlyStatementsChart({statements}: { statements: MonthStatemen
                 <ResponsiveContainer>
                     <ComposedChart data={data} stackOffset="sign" margin={{top: 8, right: 4, bottom: 0, left: 0}}>
                         <XAxis dataKey="label" tick={TICK} stroke={C.line} interval="preserveStartEnd"/>
-                        <YAxis tick={TICK} stroke={C.line} tickFormatter={feShort} width={40}/>
+                        <YAxis tick={TICK} stroke={C.line} tickFormatter={(v: number) => compactEuro(v)} width={axisWidth}/>
                         <ReferenceLine y={0} stroke={C.line}/>
                         <Tooltip {...TIP} formatter={(v) => fe(Number(v))} cursor={{fill: C.line, opacity: 0.3}}/>
                         <Bar dataKey="inflow" name={t('treasury.statements.inflow')} stackId="flow" fill={C.positive} radius={[3, 3, 0, 0]} {...anim}/>

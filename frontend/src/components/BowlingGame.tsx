@@ -499,6 +499,7 @@ export function BowlingGame({onClose}: {onClose: () => void}) {
 
     return (
         <div
+            className="kce-kiosk"
             role="dialog"
             aria-modal="true"
             aria-label={t('bowling.title')}

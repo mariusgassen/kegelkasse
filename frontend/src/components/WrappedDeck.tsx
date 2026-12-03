@@ -101,7 +101,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                     >
                         <div className="h-1 rounded-full overflow-hidden bg-line">
                             <div
-                                className="h-full bg-ink transition-[width,height]"
+                                className="h-full bg-ink transition-[width,opacity]"
                                 style={{width: i <= idx ? '100%' : '0%', opacity: i <= idx ? 1 : 0.3}}
                             />
                         </div>
