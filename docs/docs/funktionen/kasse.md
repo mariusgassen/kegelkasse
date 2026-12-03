@@ -6,7 +6,7 @@ sidebar_label: Kasse
 
 # Kasse
 
-Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonten und Buchungen — mit Ranking, Gesamtsumme und Exportfunktion. Beträge werden zentgenau berechnet (z. B. 0,10 € + 0,20 € = 0,30 €); dieselbe Berechnungslogik verwenden auch Berichte, Erinnerungen und Kassenprüfung.
+Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonten und Buchungen — mit Ranking, Gesamtsumme und Exportfunktion. Beträge werden zentgenau berechnet (z. B. 0,10 € + 0,20 € = 0,30 €); dieselbe Berechnungslogik verwenden auch Berichte, Erinnerungen und Kassenprüfung. Ältere Einträge mit Bruchteilen eines Cents (z. B. aus früheren Abwesenheitsstrafen wie 10 € ÷ 3) wurden bei der Umstellung einmalig auf volle Cent gerundet; Kontostände können sich dadurch um wenige Cent verschieben.
 
 Navigiere zu **Kasse** (💰) in der Navigation.
 

@@ -16,7 +16,7 @@ from models.payment import MemberPayment
 from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
-from services.treasury import compute_member_balances
+from services.treasury import ZERO, compute_member_balances, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 
@@ -221,8 +221,8 @@ def close_season(
 
     # Step A — Compute year-specific member balances
     balances = _compute_balances(db, user.club_id, year=data.year)
-    total_penalties = sum(b["penalty_total"] for b in balances)
-    total_payments = sum(b["payments_total"] for b in balances)
+    total_penalties = round_money(sum((to_decimal(b["penalty_total"]) for b in balances), ZERO))
+    total_payments = round_money(sum((to_decimal(b["payments_total"]) for b in balances), ZERO))
 
     # Step B — Book carry-over payments for selected members only
     settle_set = set(data.settle_member_ids) if data.settle_member_ids is not None else None
@@ -243,8 +243,8 @@ def close_season(
             carry_over_count += 1
 
     # Step C — Bulk-close open evenings in the year
-    start = datetime(data.year, 1, 1)
-    end = datetime(data.year + 1, 1, 1)
+    start = datetime(data.year, 1, 1, tzinfo=UTC)
+    end = datetime(data.year + 1, 1, 1, tzinfo=UTC)
     open_evenings = (
         db.query(Evening)
         .filter(

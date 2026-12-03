@@ -29,28 +29,28 @@ Unter **`/roadmap`** können Mitglieder und Admins:
 
 ## Aktuelle Kern-Meilensteine
 
-Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur die wichtigsten Meilensteine und ihren Stand.
+Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur die wichtigsten Meilensteine und ihren Stand. „R-Nummern“ (z. B. R57) sind die IDs der Einträge in der App-Roadmap, keine GitHub-Issues oder Pull Requests.
 
 | Meilenstein | Phase | Notiz |
 |---|---|---|
-| In-App Community-Roadmap & Feedback | Abgeschlossen | Live unter `/roadmap` mit Upvoting, Kommentaren & Tagging (#1, ab 1.74) |
-| Desktop-Master-Detail | Geplant | Zweispaltige Ansicht für große Bildschirme (#2) |
-| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | Geplant | Geführter Einstieg und Schnellerfassung (#3) |
-| Fehler: Erinnerungen mit stornierten Zahlungen/gelöschten Terminen | In Arbeit | In derselben Treasury-Logik für Salden und Termin-Filter (#57) |
-| Kassenansicht für Mitglieder vereinfachen | In Arbeit | Eigenes Konto zuerst, Analyse und Kassenwart-Werkzeuge dahinter (#70) |
-| Zentraler Treasury-Service & exakte Dezimalbeträge | In Arbeit | `services/treasury.py`, `Numeric(10, 2)` statt Float (#71) |
-| Große Kernmodule aufteilen | In Arbeit | `club.py` → Mitglieder-/Kassen-Router, Kasse in geteilte Komponenten (#72) |
-| E2E-Tests für Abend- und Kassen-Abläufe | In Arbeit | Playwright-Kernflows statt nur Push-Spec (#73) |
-| Dokumentation auf aktuellem Stand | In Arbeit | Rollenmodell, SSE, Kassenansicht und Roadmap-Status (#74) |
-| Königs-Tippspiel | Ideenpool | Vor dem Eröffnungsspiel auf den König tippen (#4) |
-| Geburtstage und Jubiläen | Ideenpool | Erinnerung, Banner, optionale Geburtstagsrunde (#5) |
-| Admin-Audit-Log | Ideenpool | Revisionssicheres Änderungsprotokoll für Kassenwarte (#6) |
-| Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen (#7) |
-| Klassisches Design entfernen | Ideenpool | Erst nach der Live-Erprobung des neuen Designs angehen (#69) |
-| Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) (#65) |
-| Team-Schnellauswahl & einklappbares Spiel-Cockpit | Ideenpool | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (#67) |
-| Sofort-Rückgängig-Toast in der Schnellerfassung | Geplant | Kurzes „Rückgängig“-Banner nach jeder Strafen-/Getränkebuchung (#46) |
-| Sonderstrafe direkt in der Schnellerfassung | Ideenpool | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung (#66) |
-| Sticker-Wand | Abgeschlossen | Vereins-Sticker auf der Weltkarte (#8) |
-| Zeugwart-Inventar | Abgeschlossen | Materialverwaltung mit Zu- und Abgängen (#9) |
-| KI-Suche & Schnellsuche | Abgeschlossen | Natürlichsprachige Fragen und Volltextsuche (#10) |
+| In-App Community-Roadmap & Feedback | Abgeschlossen | Live unter `/roadmap` mit Upvoting, Kommentaren & Tagging (R1, ab 1.74) |
+| Desktop-Master-Detail | Geplant | Zweispaltige Ansicht für große Bildschirme (R2) |
+| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | Geplant | Geführter Einstieg und Schnellerfassung (R3) |
+| Fehler: Erinnerungen mit stornierten Zahlungen/gelöschten Terminen | Abgeschlossen | In derselben Treasury-Logik für Salden und Termin-Filter (R57) |
+| Kassenansicht für Mitglieder vereinfachen | Abgeschlossen | Eigenes Konto zuerst, Analyse und Kassenwart-Werkzeuge dahinter (R70) |
+| Zentraler Treasury-Service & exakte Dezimalbeträge | Abgeschlossen | `services/treasury.py`, `Numeric(10, 2)` statt Float (R71) |
+| Große Kernmodule aufteilen | Abgeschlossen | `club.py` → Mitglieder-/Kassen-Router, Kasse in geteilte Komponenten (R72) |
+| E2E-Tests für Abend- und Kassen-Abläufe | Abgeschlossen | Playwright-Kernflows statt nur Push-Spec (R73) |
+| Dokumentation auf aktuellem Stand | Abgeschlossen | Rollenmodell, SSE, Kassenansicht und Roadmap-Status (R74) |
+| Königs-Tippspiel | Ideenpool | Vor dem Eröffnungsspiel auf den König tippen (R4) |
+| Geburtstage und Jubiläen | Ideenpool | Erinnerung, Banner, optionale Geburtstagsrunde (R5) |
+| Admin-Audit-Log | Ideenpool | Revisionssicheres Änderungsprotokoll für Kassenwarte (R6) |
+| Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen (R7) |
+| Klassisches Design entfernen | Ideenpool | Erst nach der Live-Erprobung des neuen Designs angehen (R69) |
+| Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) (R65) |
+| Team-Schnellauswahl & einklappbares Spiel-Cockpit | Ideenpool | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (R67) |
+| Sofort-Rückgängig-Toast in der Schnellerfassung | Geplant | Kurzes „Rückgängig“-Banner nach jeder Strafen-/Getränkebuchung (R46) |
+| Sonderstrafe direkt in der Schnellerfassung | Ideenpool | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung (R66) |
+| Sticker-Wand | Abgeschlossen | Vereins-Sticker auf der Weltkarte (R8) |
+| Zeugwart-Inventar | Abgeschlossen | Materialverwaltung mit Zu- und Abgängen (R9) |
+| KI-Suche & Schnellsuche | Abgeschlossen | Natürlichsprachige Fragen und Volltextsuche (R10) |

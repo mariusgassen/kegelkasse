@@ -3,7 +3,7 @@ Tests for app/core/reminders.py
 
 Covers:
 - get_reminder_settings
-- _penalty_euro
+- penalty_euro (services.treasury)
 - _compute_balances
 - send_debt_reminders
 - send_upcoming_evening_reminders
@@ -27,10 +27,10 @@ from models.penalty import PenaltyLog, PenaltyMode
 from models.push import PushSubscription
 from models.schedule import MemberRsvp, ScheduledEvening
 from models.user import User
+from services.treasury import penalty_euro as _penalty_euro
 
 from core.reminders import (
     get_reminder_settings,
-    _penalty_euro,
     _compute_balances,
     send_debt_reminders,
     send_upcoming_evening_reminders,
@@ -318,6 +318,19 @@ class TestComputeBalances:
             assert send_rsvp_reminders(db, club, {"rsvp_reminder": {"enabled": True, "days_before": 3}}, today) == 0
             assert send_debt_day_of_reminders(db, club, {"debt_day_of": {"enabled": True}}, today) == 0
         mock_push.assert_not_called()
+
+        # Positive control: the same setup with a live evening today does fire, so the zero above
+        # really comes from the is_deleted filter and not from some other precondition.
+        db.add(ScheduledEvening(
+            club_id=club.id,
+            scheduled_at=datetime(2026, 6, 1, 20, 0, tzinfo=timezone.utc),
+            venue="Heute Live",
+            created_by=user.id,
+        ))
+        db.commit()
+        with patch("core.reminders.push_to_regular_member") as mock_push:
+            assert send_debt_day_of_reminders(db, club, {"debt_day_of": {"enabled": True}}, today) == 1
+        mock_push.assert_called_once()
 
 
 # ---------------------------------------------------------------------------

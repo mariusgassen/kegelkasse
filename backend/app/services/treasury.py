@@ -70,27 +70,37 @@ def before_leave(evening_date: Optional[datetime], left_at: Optional[datetime]) 
     """
     if left_at is None or evening_date is None:
         return False
-    a = evening_date.replace(tzinfo=None) if evening_date.tzinfo else evening_date
-    b = left_at.replace(tzinfo=None) if left_at.tzinfo else left_at
-    return a < b
+    return _naive_utc(evening_date) < _naive_utc(left_at)
 
 
-def writeoff_by_member(db: Session, club_id: int) -> dict[int, Decimal]:
+def _naive_utc(value: datetime) -> datetime:
+    """Normalize an aware datetime to naive UTC; naive values are assumed to be UTC already."""
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def writeoff_by_member(
+    db: Session,
+    club_id: int,
+    *,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+) -> dict[int, Decimal]:
     """Sum of non-deleted write-off bookings per member.
 
     Write-offs count in ``payments_total`` (they settle the member's balance) but are not cash,
-    so cash-on-hand math subtracts them.
+    so cash-on-hand math subtracts them. ``start_date``/``end_date`` restrict by ``created_at``
+    exactly like the year-filtered payments sum, so both stay consistent.
     """
-    rows = (
-        db.query(MemberPayment.regular_member_id, func.sum(MemberPayment.amount))
-        .filter(
-            MemberPayment.club_id == club_id,
-            MemberPayment.is_deleted == False,  # noqa: E712
-            MemberPayment.is_writeoff == True,  # noqa: E712
-        )
-        .group_by(MemberPayment.regular_member_id)
-        .all()
+    q = db.query(MemberPayment.regular_member_id, func.sum(MemberPayment.amount)).filter(
+        MemberPayment.club_id == club_id,
+        MemberPayment.is_deleted == False,  # noqa: E712
+        MemberPayment.is_writeoff == True,  # noqa: E712
     )
+    if start_date is not None and end_date is not None:
+        q = q.filter(MemberPayment.created_at >= start_date, MemberPayment.created_at < end_date)
+    rows = q.group_by(MemberPayment.regular_member_id).all()
     return {mid: to_decimal(total) for mid, total in rows}
 
 
@@ -172,9 +182,9 @@ def compute_member_balances(
         for mid, total in payments_q.group_by(MemberPayment.regular_member_id).all()
     }
 
-    # Year-filtered snapshots keep the historical season report behaviour: write-offs were never
-    # part of that view. Only the all-time treasury balance includes them as settled amounts.
-    writeoffs = writeoff_by_member(db, club_id) if year is None else {}
+    # Write-offs are part of payments_total (they settle the balance); report them over the same
+    # window so writeoff_total always explains its share of payments_total.
+    writeoffs = writeoff_by_member(db, club_id, start_date=start_date, end_date=end_date)
 
     result: list[dict] = []
     for m in members:
@@ -201,7 +211,29 @@ def compute_member_balance_map(db: Session, club_id: int) -> dict[int, float]:
 
 
 def compute_single_member_balance(db: Session, club_id: int, member_id: int) -> dict:
-    """Compute canonical balance summary for one regular member."""
+    """Compute canonical balance summary for one regular member.
+
+    Guests go through :func:`compute_guest_balances` so the per-evening cap and the absence rule
+    match ``/guest-balances`` exactly (digest, ``/my-balance`` and treasury list agree).
+    """
+    member = (
+        db.query(RegularMember)
+        .filter(RegularMember.id == member_id, RegularMember.club_id == club_id)
+        .first()
+    )
+    if member is not None and member.is_guest and member.is_active:
+        for row in compute_guest_balances(db, club_id):
+            if row["regular_member_id"] == member_id:
+                return {k: row[k] for k in (
+                    "regular_member_id", "penalty_total", "payments_total", "writeoff_total", "balance")}
+        return {
+            "regular_member_id": member_id,
+            "penalty_total": 0.0,
+            "payments_total": 0.0,
+            "writeoff_total": 0.0,
+            "balance": 0.0,
+        }
+
     player_penalty = (
         db.query(func.sum(PENALTY_EURO_SQL))
         .select_from(PenaltyLog)

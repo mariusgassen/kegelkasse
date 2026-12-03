@@ -275,6 +275,37 @@ class TestUpdateEvening:
         expected_ms = datetime(2025, 6, 15, 23, 30, 0, tzinfo=UTC).timestamp() * 1000
         assert penalty.client_timestamp == pytest.approx(expected_ms, abs=1000)
 
+    def test_absence_fee_is_rounded_half_up_to_cents(
+            self, client: TestClient, admin_headers: dict, db: Session, club: Club, evening: Evening):
+        # 2.01 € / 2 present players = 1.005 €. In float math that is 1.00499999… and rounds to
+        # 1.00; the treasury rounds the exact decimal half-up to 1.01, and stores/returns that.
+        player_ids = []
+        for name in ("Anwesend A", "Anwesend B"):
+            r = client.post(f"/api/v1/evening/{evening.id}/players", headers=admin_headers, json={"name": name})
+            assert r.status_code in (200, 201)
+            player_ids.append(r.json()["id"])
+        for i, (pid, amount) in enumerate(zip(player_ids, (1.00, 1.01))):
+            r = client.post(f"/api/v1/evening/{evening.id}/penalties", headers=admin_headers, json={
+                "player_ids": [pid], "penalty_type_name": f"Cent {i}", "icon": "⚠️",
+                "amount": amount, "mode": "euro", "client_timestamp": 1000.0 + i,
+            })
+            assert r.status_code in (200, 201)
+        member = RegularMember(club_id=club.id, name="Abwesend Cent")
+        db.add(member)
+        db.commit()
+        db.refresh(member)
+
+        resp = client.post(f"/api/v1/evening/{evening.id}/absence-penalties", headers=admin_headers)
+        assert resp.status_code == 200
+        assert resp.json()["avg"] == 1.01
+
+        penalty = db.query(PenaltyLog).filter(
+            PenaltyLog.evening_id == evening.id,
+            PenaltyLog.regular_member_id == member.id,
+            PenaltyLog.penalty_type_name == "Abwesenheit",
+        ).one()
+        assert penalty.amount == 1.01
+
     def test_cannot_reopen_when_another_is_open(
             self, client: TestClient, admin_headers: dict, auth_headers: dict,
             db: Session, club: Club, admin_user: User):

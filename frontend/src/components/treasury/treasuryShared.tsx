@@ -3,6 +3,7 @@ import {Deco} from '@/components/ui/Deco.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {useT} from '@/i18n'
+import {euro as fe} from '@/lib/format.ts'
 import {fill, penaltySegments} from '@/lib/treasuryBars.ts'
 import {paidShare} from '@/lib/treasurySummary.ts'
 import type {ClubTrip} from '@/types.ts'
@@ -10,7 +11,7 @@ import type {ClubTrip} from '@/types.ts'
 // Shared pieces of the treasury page (formatters, row types, small bars) — split out of
 // TreasuryPage.tsx so the page file only holds the page itself.
 
-export {euro as fe} from '@/lib/format.ts'
+export {fe}
 
 export function fDate(iso: string | null) {
     if (!iso) return ''

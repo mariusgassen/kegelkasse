@@ -74,6 +74,8 @@ const CLIENT_TS = Date.now()
 
 test.beforeAll(async () => {
     jwt = await login()
+    // Starting an evening needs a free lane: leftovers from an aborted run would block it. The E2E
+    // database is dedicated to this suite, so closing stray open evenings here is safe.
     await closeOpenEvenings()
 
     const member = await api<{ id: number }>('POST', '/club/regular-members', { name: MEMBER_NAME })
@@ -92,7 +94,9 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
     if (!jwt) return
-    await closeOpenEvenings().catch(() => {})
+    // Clean up only what this suite created: its own evening and its test member.
+    if (eveningId) await api('PATCH', `/evening/${eveningId}`, { is_closed: true }).catch(() => {})
+    if (memberId) await api('DELETE', `/club/regular-members/${memberId}`).catch(() => {})
 })
 
 test('a booked penalty lands on the member account and shows in the treasury', async ({ page }) => {
@@ -107,9 +111,10 @@ test('a booked penalty lands on the member account and shows in the treasury', a
     expect(await balanceOf(memberId)).toBe(-2.5)
 
     await openAs(page, '/treasury?tab=accounts')
-    const row = page.getByText(MEMBER_NAME).first()
-    await expect(row).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText(/2,50/).first()).toBeVisible()
+    await expect(page.getByText(MEMBER_NAME).first()).toBeVisible({ timeout: 15_000 })
+    // The amount must sit in this member's own row, not anywhere on the page.
+    const row = page.locator('div').filter({ hasText: MEMBER_NAME }).filter({ hasText: /2,50/ }).last()
+    await expect(row).toBeVisible()
 })
 
 test('a retried booking (lost response / replayed offline queue) is charged only once', async () => {
@@ -142,8 +147,9 @@ test('a payment settles the account and appears in the ledger; deleting it re-op
     expect(await balanceOf(memberId)).toBe(-2.5)
 })
 
-test('cent amounts add up exactly (no floating point drift)', async () => {
-    // 0.10 + 0.20 are the classic float trap; with exact decimals the balance is a clean -2.80
+test('cent amounts are stored and summed exactly (no floating point drift)', async () => {
+    // Money columns are NUMERIC(…, 2): the stored amounts must come back as exactly 0.1 / 0.2 and
+    // the balance as exactly -2.8 (a float column/sum would leak 0.30000000000000004-style values).
     for (const [i, amount] of [0.1, 0.2].entries()) {
         await api('POST', `/evening/${eveningId}/penalties`, {
             player_ids: [playerId],
@@ -154,5 +160,12 @@ test('cent amounts add up exactly (no floating point drift)', async () => {
             client_timestamp: CLIENT_TS + 1000 + i,
         })
     }
+    const evening = await api<{ penalty_log: { penalty_type_name: string; amount: number }[] }>(
+        'GET', `/evening/${eveningId}`)
+    const stored = evening.penalty_log
+        .filter((l) => l.penalty_type_name.startsWith('E2E Cent'))
+        .map((l) => l.amount)
+        .sort()
+    expect(stored).toEqual([0.1, 0.2])
     expect(await balanceOf(memberId)).toBe(-2.8)
 })

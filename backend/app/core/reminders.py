@@ -10,10 +10,9 @@ from models.club import Club
 from models.document import ClubDocumentReviewRequest
 from models.evening import RegularMember
 from models.payment import PaymentRequest, PaymentRequestStatus
-from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, ScheduledEvening
 from models.user import User
-from services.treasury import compute_member_balance_map, penalty_euro
+from services.treasury import compute_member_balance_map
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +35,6 @@ def get_reminder_settings(club: Club) -> dict:
         merged.update(saved.get(key, {}))
         result[key] = merged
     return result
-
-
-def _penalty_euro(log: PenaltyLog) -> float:
-    return penalty_euro(log)
 
 
 def _compute_balances(db: Session, club_id: int) -> dict[int, float]:

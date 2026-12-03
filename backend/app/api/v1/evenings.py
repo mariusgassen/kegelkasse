@@ -25,6 +25,8 @@ from models.penalty import PenaltyLog, PenaltyMode
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
 from models.season import SeasonSnapshot
 from models.user import User, UserRole
+from decimal import ROUND_HALF_UP
+from services.treasury import CENT, ZERO, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/evening", tags=["evening"])
@@ -575,7 +577,8 @@ def _do_calculate_absence_penalties(
 
     # Look up no_cancel_fee from club settings
     settings = db.query(ClubSettings).filter(ClubSettings.club_id == e.club_id).first()
-    no_cancel_fee: float = ((settings.extra or {}).get("no_cancel_fee") or 0.0) if settings else 0.0
+    no_cancel_fee = to_decimal(((settings.extra or {}).get("no_cancel_fee") or 0) if settings else 0).quantize(
+        CENT, rounding=ROUND_HALF_UP)
 
     # Base fee = average of present players' penalties
     if present_players:
@@ -585,14 +588,11 @@ def _do_calculate_absence_penalties(
             PenaltyLog.is_deleted == False,
             PenaltyLog.player_id.in_(present_player_ids),
         ).all()
-        total = sum(
-            pl.amount if pl.mode == PenaltyMode.euro
-            else (pl.amount * pl.unit_amount if pl.unit_amount else 0)
-            for pl in penalties
-        )
-        base_fee = total / len(present_players)
+        total = sum((penalty_euro_decimal(pl) for pl in penalties), ZERO)
+        # Round once to whole cents so the stored fee, the push text and the returned avg match.
+        base_fee = (total / len(present_players)).quantize(CENT, rounding=ROUND_HALF_UP)
     else:
-        base_fee = 0.0
+        base_fee = ZERO
 
     # Find ScheduledEvening for RSVP lookup — prefer direct FK, fall back to date match
     scheduled = None
@@ -640,7 +640,7 @@ def _do_calculate_absence_penalties(
             player_name=member.nickname or member.name,
             penalty_type_name="Abwesenheit",
             icon="🏠",
-            amount=total_fee,
+            amount=float(total_fee),
             mode=PenaltyMode.euro,
             unit_amount=None,
             client_timestamp=now_ts,
@@ -664,7 +664,7 @@ def _do_calculate_absence_penalties(
                f"{fee_str}€ für {e.date.strftime('%d.%m.%Y')} — du warst nicht dabei.",
                "/#evening:penalties", category="penalties"
             )
-    return {"avg": base_fee, "absent_count": len(absent_members)}
+    return {"avg": round_money(base_fee), "absent_count": len(absent_members)}
 
 
 @router.post("/{eid}/absence-penalties")

@@ -67,6 +67,9 @@ gefehlt hat** und deshalb nichts eingetragen wurde. Das gilt auch beim *Neuberec
 im Protokoll selbst oft nichts sichtbar ändert. Die Mitglieder- und Gästekonten werden
 anschließend automatisch neu geladen.
 
+Die Ø-Strafe wird auf **volle Cent kaufmännisch gerundet** (z. B. 2,01 € ÷ 2 Anwesende = 1,01 €).
+Eingetragener Betrag, Push-Nachricht und Hinweis zeigen immer denselben Wert.
+
 ## Schnellerfassung am Tablet ⚡
 
 :::tip Klassische Ansicht

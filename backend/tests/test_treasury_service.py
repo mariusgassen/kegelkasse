@@ -1,5 +1,5 @@
 """Unit tests for backend/app/services/treasury.py — Decimal precision and canonical balances."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -39,9 +39,12 @@ def cleanup(db: Session, club: Club):
 
 class TestMoneyPrecision:
     def test_decimal_avoids_float_drift(self):
-        total = to_decimal(0.1) + to_decimal(0.2)
-        assert total == Decimal("0.3")
-        assert round_money(total) == 0.3
+        # Float math gets half-cent cases wrong: 2.01 / 2 is 1.00499999… as a float.
+        assert round(2.01 / 2, 2) == 1.0
+        assert round_money(to_decimal(2.01) / 2) == 1.01
+        # …and leaks representation error into sums.
+        assert sum([0.1] * 3) != 0.3
+        assert sum((to_decimal(0.1) for _ in range(3)), Decimal("0")) == Decimal("0.3")
 
     def test_half_up_rounding_and_negative_zero(self):
         assert round_money(Decimal("1.005")) == 1.01
@@ -66,6 +69,13 @@ class TestMoneyPrecision:
         assert before_leave(naive, aware) is True
         assert before_leave(aware, naive) is False
         assert before_leave(naive, None) is False
+
+    def test_before_leave_converts_other_timezones_to_utc(self):
+        cest = timezone(timedelta(hours=2))
+        # 01:00 CEST on 1 June is still 31 May 23:00 UTC — i.e. before a 1 June 00:00 UTC exit.
+        evening = datetime(2025, 6, 1, 1, 0, tzinfo=cest)
+        left_at = datetime(2025, 6, 1, 0, 0)
+        assert before_leave(evening, left_at) is True
 
 
 class TestCanonicalBalances:
@@ -211,3 +221,51 @@ class TestCanonicalBalances:
         assert len(rows) == 1
         assert rows[0]["penalty_total"] == pytest.approx(13.0)
         assert rows[0]["balance"] == pytest.approx(-13.0)
+
+
+class TestYearModeAndGuests:
+    def test_year_mode_reports_writeoffs_of_that_year(self, db: Session, club: Club, user: User):
+        member = RegularMember(club_id=club.id, name="Year Writeoff")
+        db.add(member)
+        db.commit()
+        db.refresh(member)
+        db.add_all([
+            MemberPayment(club_id=club.id, regular_member_id=member.id, amount=3.0, is_writeoff=True,
+                          created_by=user.id, created_at=datetime(2025, 6, 1, tzinfo=timezone.utc)),
+            MemberPayment(club_id=club.id, regular_member_id=member.id, amount=7.0, is_writeoff=True,
+                          created_by=user.id, created_at=datetime(2024, 6, 1, tzinfo=timezone.utc)),
+        ])
+        db.commit()
+
+        row = {r["regular_member_id"]: r for r in compute_member_balances(db, club.id, year=2025)}[member.id]
+        assert row["payments_total"] == 3.0
+        assert row["writeoff_total"] == 3.0
+
+    def test_single_balance_of_guest_matches_guest_list(self, db: Session, club: Club, user: User):
+        settings = db.query(ClubSettings).filter(ClubSettings.club_id == club.id).first()
+        if not settings:
+            db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        else:
+            settings.extra = {**(settings.extra or {}), "guest_penalty_cap": 5.0}
+        guest = RegularMember(club_id=club.id, name="Capped Guest", is_guest=True)
+        db.add(guest)
+        db.commit()
+        db.refresh(guest)
+        ev = Evening(club_id=club.id, date=datetime(2026, 4, 1, 19, 0, tzinfo=timezone.utc), created_by=user.id)
+        db.add(ev)
+        db.commit()
+        db.refresh(ev)
+        p = EveningPlayer(evening_id=ev.id, regular_member_id=guest.id, name="Capped Guest")
+        db.add(p)
+        db.commit()
+        db.refresh(p)
+        db.add(PenaltyLog(
+            evening_id=ev.id, player_id=p.id, player_name="Capped Guest", penalty_type_name="X",
+            amount=9.0, mode=PenaltyMode.euro, client_timestamp=1.0, created_by=user.id,
+        ))
+        db.commit()
+
+        single = compute_single_member_balance(db, club.id, guest.id)
+        listed = {r["regular_member_id"]: r for r in compute_guest_balances(db, club.id)}[guest.id]
+        assert single["penalty_total"] == listed["penalty_total"] == 5.0
+        assert single["balance"] == listed["balance"] == -5.0
