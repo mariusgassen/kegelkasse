@@ -1,6 +1,35 @@
 {
   "releases": [
     {
+      "version": "1.85.0",
+      "date": "2026-12-03",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "365976c",
+              "pr": 722,
+              "sha": "365976c",
+              "text": {
+                "en": "Kasse vereinfachen und Beträge zentgenau berechnen",
+                "de": "Kasse vereinfachen und Beträge zentgenau berechnen"
+              }
+            },
+            {
+              "key": "6d921dd",
+              "pr": 723,
+              "sha": "6d921dd",
+              "text": {
+                "en": "ruhigeres, einheitliches Design auf allen Seiten",
+                "de": "ruhigeres, einheitliches Design auf allen Seiten"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.84.2",
       "date": "2026-11-30",
       "sections": [
