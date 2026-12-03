@@ -15,10 +15,8 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {SkeletonCard} from '@/components/ui/Skeleton.tsx'
 import type {EveningThrowSummary, WrappedStats} from '@/types'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {ChevronRight} from 'lucide-react'
 
 function ThrowTrendMini({evenings}: { evenings: EveningThrowSummary[] }) {
     const avgs = evenings.map(e => e.avg_pins)
@@ -277,7 +275,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
                         <span className="block text-sm font-bold text-ink">{t('wrapped.title')} {year}</span>
                         <span className="block text-sm text-muted">{t('wrapped.launchHint')}</span>
                     </span>
-                    <span className="text-accent-fg text-lg">›</span>
+                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-accent-fg flex-shrink-0"/>
                 </button>
             )}
 

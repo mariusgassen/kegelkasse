@@ -14,11 +14,13 @@ import {
 import type {ScheduledEvening} from '@/types.ts'
 import {LiveEveningHero} from './LiveEveningHero.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from './community.ts'
+import {euro as money} from '@/lib/format.ts'
 
-const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
+/** The page is named after the day it looks at. */
+const dateTitle = (locale: string) => new Date().toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE',
+    {weekday: 'long', day: 'numeric', month: 'long'})
 
 interface HomeNewProps {
-    greeting: string
     locale: string
     activeEveningId: number | null
     /** The signed-in user's club member; without one there is nothing personal to show. */
@@ -42,7 +44,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
             <p className="text-base font-bold">{date}</p>
             {se.venue && <p className="text-sm text-muted">{se.venue}</p>}
             {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
-            <AttendanceCounts se={se}/>
+            <AttendanceCounts se={se} className="mt-1"/>
             <RsvpSegment se={se} onChanged={onChanged} withPrompt/>
         </div>
     )
@@ -50,7 +52,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
 
 /** The new design's start page: the running evening, then flat lists of what concerns you. */
 export function HomeNew({
-    greeting, locale, activeEveningId, memberId, balance, lastPenalties, seasonAverage,
+    locale, activeEveningId, memberId, balance, lastPenalties, seasonAverage,
     appointment, appointmentLoading, onRsvpChanged, hasNews, news, newsFilter, onNewsFilter, formatDate,
 }: HomeNewProps) {
     const t = useT()
@@ -69,14 +71,14 @@ export function HomeNew({
     const state = balanceState(balance ?? undefined)
 
     return (
-        <div className="page-scroll px-4 py-3 pb-24">
+        <div className="kce-home page-scroll px-4 py-3 pb-24">
             {activeEveningId
                 ? <LiveEveningHero eveningId={activeEveningId}/>
-                : <h1 className="pt-1 font-display text-2xl font-bold">{greeting}</h1>}
+                : <h1 className="pt-1 font-display text-2xl font-bold">{dateTitle(locale)}</h1>}
 
             {(memberId != null || seasonAverage != null) && <LedgerHeading title={t('home.forYou')}/>}
             {memberId != null && (
-                <LedgerRow title={t('profile.myBalance')} onClick={toAccount}
+                <LedgerRow title={t('home.account')} onClick={toAccount}
                            subtitle={t(state === 'owed' ? 'treasury.my.owe'
                                : state === 'credit' ? 'home.balance.credit' : 'home.balance.settled')}
                            value={balance == null ? undefined : (
@@ -125,12 +127,16 @@ export function HomeNew({
                     {news.map(item => (
                         <LedgerRow key={`${item.kind}-${item.id}`} lead={COMMUNITY_ICON[item.kind]}
                                    title={<span className="truncate">{item.title}</span>}
-                                   subtitle={<>
-                                       {[formatNewsDate(item.date, locale),
-                                           item.reactionCount > 0 && `❤️ ${item.reactionCount}`,
-                                           item.commentCount > 0 && `💬 ${item.commentCount}`].filter(Boolean).join(' · ')}
-                                       {item.subtitle && <> · <InlineMarkdown text={item.subtitle}/></>}
-                                   </>}
+                                   subtitle={item.subtitle && <InlineMarkdown text={item.subtitle}/>}
+                                   value={<span className="flex flex-col items-end gap-0.5 text-xs font-normal text-muted">
+                                       <span>{formatNewsDate(item.date, locale)}</span>
+                                       {(item.reactionCount > 0 || item.commentCount > 0) && (
+                                           <span className="flex gap-2">
+                                               {item.reactionCount > 0 && <span>❤️ {item.reactionCount}</span>}
+                                               {item.commentCount > 0 && <span>💬 {item.commentCount}</span>}
+                                           </span>
+                                       )}
+                                   </span>}
                                    onClick={() => openCommunityItem(item)}/>
                     ))}
                     {news.length === 0 && <p className="py-1.5 text-sm text-muted">{t('home.newsEmpty')}</p>}

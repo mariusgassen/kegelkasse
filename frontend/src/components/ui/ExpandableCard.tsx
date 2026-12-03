@@ -1,4 +1,5 @@
 import {type ReactNode, useState} from 'react'
+import {ChevronDown} from 'lucide-react'
 
 interface ExpandableCardProps {
     /** Header content — usually an emoji plus a short label. */
@@ -44,7 +45,8 @@ export function ExpandableCard({
                     aria-expanded={isOpen}
                     onClick={toggle}>
                 <span className="min-w-0">{title}</span>
-                <span className="text-muted flex-shrink-0" aria-hidden="true">{isOpen ? '▲' : '▼'}</span>
+                <ChevronDown size={16} strokeWidth={2} aria-hidden="true"
+                             className={`text-muted flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}/>
             </button>
             {isOpen && <div className={`${bare ? '' : 'px-3 pb-3'} ${bodyClassName}`}>{children}</div>}
         </div>

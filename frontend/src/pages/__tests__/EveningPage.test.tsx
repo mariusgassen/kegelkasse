@@ -1172,9 +1172,7 @@ describe('EveningPage — highlight add via button', () => {
         await renderEveningPage()
         const input = screen.getByPlaceholderText('highlight.placeholder')
         fireEvent.change(input, { target: { value: 'Amazing game' } })
-        // Click the + button in the highlight add section (last + on page)
-        const plusBtns = screen.getAllByText('+')
-        fireEvent.click(plusBtns[plusBtns.length - 1])
+        fireEvent.click(screen.getByRole('button', {name: 'highlight.add'}))
         await waitFor(() => {
             expect(api.addHighlight).toHaveBeenCalledWith(42, expect.objectContaining({ text: 'Amazing game' }))
         })

@@ -776,7 +776,7 @@ describe('StatsPage — evening stats with player data', () => {
         await setupWithPlayerEvening()
         await renderStatsPage()
         await waitFor(() => {
-            expect(screen.getByText('🃏 Spieler-Karten')).toBeInTheDocument()
+            expect(screen.getByText('Spieler-Karten', {exact: false})).toBeInTheDocument()
         })
     })
 
@@ -802,7 +802,7 @@ describe('StatsPage — evening stats with player data', () => {
         await setupWithPlayerEvening()
         await renderStatsPage()
         await waitFor(() => {
-            expect(screen.getByText(/📈 Verlauf/)).toBeInTheDocument()
+            expect(screen.getAllByText(/Verlauf/)[0]).toBeInTheDocument()
         })
     })
 
@@ -918,7 +918,7 @@ describe('StatsPage — cumulative chart axis labels', () => {
     /** Y-axis tick labels of the first Recharts chart (the cumulative penalty chart). */
     function yTicks(): string[] {
         return Array.from(document.querySelectorAll('.recharts-cartesian-axis-tick-value'))
-            .map(el => el.textContent ?? '').filter(t => t.startsWith('€'))
+            .map(el => el.textContent ?? '').filter(t => t.endsWith('€'))
     }
 
     async function renderWithPenalties(amounts: number[]) {
@@ -937,14 +937,14 @@ describe('StatsPage — cumulative chart axis labels', () => {
 
     it('abbreviates large euro ticks instead of spelling them out', async () => {
         await renderWithPenalties([900, 850, 700])
-        expect(yTicks().some(t => /k$/.test(t))).toBe(true)
+        expect(yTicks().some(t => /k\u00a0€$/.test(t))).toBe(true)
     })
 
     it('shows small euro ticks in full', async () => {
         await renderWithPenalties([3, 1.5])
         const ticks = yTicks()
         expect(ticks.length).toBeGreaterThan(0)
-        expect(ticks.some(t => /k$/.test(t))).toBe(false)
+        expect(ticks.some(t => /k\u00a0€$/.test(t))).toBe(false)
     })
 })
 

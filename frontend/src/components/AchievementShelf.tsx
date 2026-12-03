@@ -34,7 +34,7 @@ function BadgeCell({a, selected, onSelect}: {
             style={{background: selected ? 'var(--surface-2)' : 'transparent'}}
         >
             <div
-                className="w-12 h-12 rounded-full flex items-center justify-center text-2xl border-2 transition-all"
+                className="w-12 h-12 rounded-full flex items-center justify-center text-2xl border-2 transition"
                 style={{
                     borderColor: ringColor,
                     background: a.earned ? 'var(--surface-2)' : 'transparent',

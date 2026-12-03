@@ -29,7 +29,7 @@ import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {readFileExif} from '@/lib/exifGps.ts'
 import {reverseGeocode} from '@/lib/geocode.ts'
-import {placeCount, matchesSticker, posterNames} from '@/lib/stickers.ts'
+import {placeCount, matchesSticker, posterNames, stickerCountKey} from '@/lib/stickers.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useClub} from '@/hooks/useClub.ts'
@@ -45,7 +45,7 @@ const StickerMap = lazy(() => import('@/components/stickers/StickerMap.tsx'))
 
 function fDay(day: string, locale: string) {
     return new Date(`${day}T00:00:00`).toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE',
-        {day: '2-digit', month: 'long', year: 'numeric'})
+        {day: 'numeric', month: 'long', year: 'numeric'})
 }
 
 function MapBox({online, className, children}: { online: boolean; className?: string; children: React.ReactNode }) {
@@ -456,7 +456,8 @@ export function StickersPage() {
                 <div className={`page-scroll flex-1 ${px} pt-2 pb-24`}>
                     {stickers.length > 0 && (
                         <p className="text-xs text-muted mb-2">
-                            {t('stickers.count').replace('{n}', String(shown.length))
+                            {t(stickerCountKey(shown.length, placeCount(shown)))
+                                .replace('{n}', String(shown.length))
                                 .replace('{p}', String(placeCount(shown)))}
                         </p>
                     )}

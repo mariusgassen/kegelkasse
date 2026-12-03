@@ -4,8 +4,7 @@ import {Button} from '@/components/ui/Button.tsx'
 import {currentGameState, eveningTotals} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {useEveningSnapshot} from '@/hooks/useEvening.ts'
-
-const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
+import {euro as money} from '@/lib/format.ts'
 
 /** The new design's start page opens on the running evening: what it adds up to and who is throwing. */
 export function LiveEveningHero({eveningId}: { eveningId: number }) {

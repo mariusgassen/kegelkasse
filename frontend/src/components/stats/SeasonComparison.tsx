@@ -12,10 +12,8 @@ import {useT} from '@/i18n'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {mergeSeasons, seasonPenaltyPerEvening} from '@/lib/statsLab.ts'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 export function SeasonComparison({selectedYear, onSelectYear}: {
     selectedYear?: number
@@ -51,7 +49,7 @@ export function SeasonComparison({selectedYear, onSelectYear}: {
                         <span className="font-display font-bold text-base flex-shrink-0">{s.year}</span>
                         {s.season_closed && (
                             <span className="text-xs text-muted font-bold">
-                                ✅ {t('stats.seasons.closed')}
+                                <Deco>✅ </Deco>{t('stats.seasons.closed')}
                             </span>
                         )}
                         <div className="flex-1"/>
@@ -64,7 +62,7 @@ export function SeasonComparison({selectedYear, onSelectYear}: {
                         {' · '}🍻 {s.drink_count} · ⌀ {fe(seasonPenaltyPerEvening(s))}/{t('stats.seasons.perEvening')}
                     </div>
                     <div className="h-1 rounded-full overflow-hidden" style={{background: 'var(--surface-2)'}}>
-                        <div className="h-full rounded-full transition-all"
+                        <div className="h-full rounded-full transition-[width,height]"
                              style={{
                                  width: `${(s.penalty_total / maxPenalty) * 100}%`,
                                  background: s.year === selectedYear ? 'var(--accent)' : 'var(--muted)',

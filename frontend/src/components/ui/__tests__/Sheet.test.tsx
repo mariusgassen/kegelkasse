@@ -38,9 +38,9 @@ describe('Sheet — rendering', () => {
         expect(screen.queryByText('Test Sheet')).not.toBeInTheDocument()
     })
 
-    it('renders ✕ close button', () => {
+    it('renders a close button', () => {
         renderSheet({ open: true })
-        const closeButtons = screen.getAllByText('✕')
+        const closeButtons = screen.getAllByRole('button', {name: /action\.close|schlie|close/i})
         expect(closeButtons.length).toBeGreaterThan(0)
     })
 
@@ -62,10 +62,10 @@ describe('Sheet — close interactions', () => {
         vi.clearAllMocks()
     })
 
-    it('calls onClose when ✕ button is clicked', () => {
+    it('calls onClose when the close button is clicked', () => {
         const onClose = vi.fn()
         renderSheet({ open: true, onClose })
-        const closeButtons = screen.getAllByText('✕')
+        const closeButtons = screen.getAllByRole('button', {name: /action\.close|schlie|close/i})
         fireEvent.click(closeButtons[0])
         expect(onClose).toHaveBeenCalledTimes(1)
     })

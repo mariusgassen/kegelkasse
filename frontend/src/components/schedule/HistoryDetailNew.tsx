@@ -12,8 +12,7 @@ import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
 import {finishedGames, penaltyTotals} from '@/lib/historyTotals.ts'
 import {buildEventFeed} from '@/lib/liveEvening.ts'
 import type {Evening} from '@/types.ts'
-
-const money = (v: number) => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
+import {euro as money} from '@/lib/format.ts'
 
 function Line({name, value}: {name: ReactNode; value: ReactNode}) {
     return (

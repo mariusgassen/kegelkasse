@@ -24,10 +24,8 @@ import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {CountUp} from '@/components/ui/CountUp.tsx'
 import {EventTicker} from './EventTicker.tsx'
 import {LiveRanking} from './LiveRanking.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 interface Props {
     evening: Evening
@@ -174,7 +172,7 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                         className="w-full rounded-xl p-4 text-left border border-danger/40 bg-danger-tint active:scale-[0.99] transition-transform flex items-center justify-between gap-3">
                     <div className="min-w-0">
                         <div className="text-sm font-bold text-danger-tint-fg flex items-center gap-1.5">
-                            <span aria-hidden="true">⚠️</span>
+                            <Deco>⚠️</Deco>
                             <span>{t('live.noGame')}</span>
                         </div>
                         <div className="text-sm text-muted mt-0.5">{t('live.noGameSub')}</div>
@@ -197,7 +195,7 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xs font-extrabold text-ink uppercase tracking-wider">
-                                🤝 {t('team.setup')}
+                                <Deco>🤝 </Deco>{t('team.setup')}
                             </span>
                             {evening.teams.length > 0 && unassignedPlayers.length > 0 && (
                                 <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-danger/20 text-danger-fg">
@@ -213,7 +211,7 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                                     disabled={teamBusy}
                                     onClick={shuffleTeams}
                                 >
-                                    🎲 {t('team.shuffle')}
+                                    <Deco>🎲 </Deco>{t('team.shuffle')}
                                 </Button>
                             )}
                             {onGoManage && (
@@ -246,7 +244,7 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                                     disabled={teamBusy}
                                     onClick={() => applyTemplates(true)}
                                 >
-                                    🎲 {t('team.randomizeShort')}
+                                    <Deco>🎲 </Deco>{t('team.randomizeShort')}
                                 </Button>
                             </div>
                         </div>
@@ -318,7 +316,7 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                     disabled={!onQuickEntry}
                     className="w-full rounded-xl px-4 py-3 bg-accent text-on-accent font-display font-extrabold text-sm flex items-center justify-between active:scale-[0.99] transition-transform disabled:opacity-40">
                 <span className="flex items-center gap-2">
-                    <span className="text-lg leading-none" aria-hidden="true">⚡</span>
+                    <Deco><span className="text-lg leading-none">⚡</span></Deco>
                     <span>{t('quickEntry.open')}</span>
                 </span>
                 <span className="text-base leading-none" aria-hidden="true">→</span>
@@ -363,7 +361,7 @@ function QuickAction({emoji, label, onClick}: {emoji: string; label: string; onC
     return (
         <button onClick={onClick} disabled={disabled}
                 className="kce-card p-3 flex flex-col items-center gap-1 active:scale-95 transition-transform disabled:opacity-40">
-            <span className="text-xl leading-none">{emoji}</span>
+            <Deco><span className="text-xl leading-none">{emoji}</span></Deco>
             <span className="text-sm font-bold text-ink text-center leading-tight">{label}</span>
         </button>
     )

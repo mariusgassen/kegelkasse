@@ -2,6 +2,7 @@ import {Bar, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, X
 import {useT} from '@/i18n'
 import {chartAnimation} from '@/lib/motion.ts'
 import type {MonthStatement} from '@/lib/balanceHistory.ts'
+import {euro as fe} from '@/lib/format.ts'
 
 // Tokens only (CLAUDE.md → Colors); `-fg` twins are the ones readable as chart marks.
 const C = {positive: 'var(--positive-fg)', danger: 'var(--danger-fg)', accent: 'var(--accent-fg)', ink: 'var(--ink)', muted: 'var(--muted)', line: 'var(--line)', surface: 'var(--surface-2)'}
@@ -15,9 +16,6 @@ const TIP = {
 /** How many months the chart covers — a year reads at a glance, older months stay in the list. */
 export const CHART_MONTHS = 12
 
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
 function feShort(v: number) {
     return Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString('de-DE', {maximumFractionDigits: 1})}k` : String(Math.round(v))
 }

@@ -382,3 +382,90 @@ html[data-design="new"] .app-main .overflow-x-auto > button::after {
 html[data-design="new"] .app-main .flex.overflow-x-auto {
     overflow-y: hidden;
 }
+
+/* ── One voice on every page ───────────────────────────────────────────────
+   Two weights, even figures, quiet filters and no decorative emoji. */
+html[data-design="new"] {
+    /* Nunito ships 400 and 600 here; anything heavier reads as shouting on a flat list */
+    --font-weight-bold: 600;
+    --font-weight-extrabold: 600;
+    --font-weight-black: 600;
+    --avatar-fill: var(--accent);
+
+    body {
+        font-variant-numeric: tabular-nums;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
+    .font-display {
+        font-variant-numeric: proportional-nums;
+    }
+
+    button,
+    a {
+        touch-action: manipulation;
+    }
+
+    .kce-deco {
+        display: none;
+    }
+
+    .tracking-wide,
+    .tracking-wider,
+    .tracking-widest {
+        letter-spacing: normal;
+    }
+
+    /* The same heading as `LedgerHeading`, wherever a page still uses the classic class */
+    .sec-heading {
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    /* A filter is a word until it is chosen. 10px keeps the next one peeking on a phone */
+    .kce-filters {
+        gap: 0;
+
+        .chip:not(.active) {
+            border-color: transparent;
+            color: var(--muted);
+        }
+
+        .chip {
+            padding-inline: 10px;
+        }
+
+        .chip.active {
+            background: var(--surface-2);
+            border-color: var(--hairline);
+            box-shadow: none;
+            color: var(--ink);
+
+            .text-on-accent {
+                color: var(--ink);
+            }
+        }
+    }
+
+    /* A two-way switch nobody has answered yet must not look switched off */
+    .kce-segment:not(:has(> [aria-pressed="true"])) > button:not([class*="btn-"]) {
+        color: var(--ink);
+    }
+
+    .kce-segment:not(:has(> [aria-pressed="true"])) > button + button {
+        position: relative;
+    }
+
+    .kce-segment:not(:has(> [aria-pressed="true"])) > button + button::before {
+        content: '';
+        position: absolute;
+        inset: 12px auto 12px -2px;
+        width: 1px;
+        background: var(--line);
+    }
+}

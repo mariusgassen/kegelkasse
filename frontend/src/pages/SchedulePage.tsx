@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useState} from 'react'
 import {AiRecapButton} from '@/components/ai/AiRecapButton.tsx'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {CalendarPlus, X} from 'lucide-react'
+import {CalendarPlus, Plus, X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {isAdmin, useAppStore} from '@/store/app.ts'
@@ -45,11 +45,9 @@ import {HistoryTimeline} from '@/components/schedule/HistoryTimeline.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {penaltyTotals} from '@/lib/historyTotals.ts'
 import {useUiDesign} from '@/lib/design'
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
 
 function fDateLong(date: string) {
     return new Date(date + 'T00:00:00').toLocaleDateString('de-DE', {
@@ -105,7 +103,7 @@ function RsvpChips({se, onUpdate}: { se: ScheduledEvening; onUpdate: () => void 
     return (
         <div className="mt-2.5">
             <button disabled={busy} onClick={() => toggle('absent')}
-                    className={['w-full text-xs py-1.5 px-3 rounded-full border font-bold transition-all active:scale-95 select-none',
+                    className={['w-full text-xs py-1.5 px-3 rounded-full border font-bold transition active:scale-95 select-none',
                         isAbsent
                             ? 'bg-danger/20 text-danger-fg border-danger/40'
                             : 'bg-surface-2 text-muted border-line',
@@ -319,7 +317,7 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                         {/* Attendance checklist */}
                         <div>
                             <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                                👥 {t('schedule.attendance')} ({checkedIds.size}/{activeMembers.length})
+                                <Deco>👥 </Deco>{t('schedule.attendance')} ({checkedIds.size}/{activeMembers.length})
                             </div>
                             <div className="max-h-60 overflow-y-auto space-y-0.5 pr-1">
                                 {sortedMembers.map((m: RegularMember) => {
@@ -373,11 +371,11 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                         <div className="pt-2 border-t border-surface-2">
                             <div className="flex items-center justify-between mb-1.5">
                                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                                    🧑‍🤝‍🧑 {t('schedule.guests')}{guests.length > 0 ? ` (${guests.length})` : ''}
+                                    <Deco>🧑‍🤝‍🧑 </Deco>{t('schedule.guests')}{guests.length > 0 ? ` (${guests.length})` : ''}
                                 </div>
                                 {!addingGuest && (
                                     <Button variant="secondary" size="xs" onClick={() => setAddingGuest(true)}>
-                                        + {t('schedule.addGuest')}
+                                        <Plus size={14} aria-hidden="true"/> {t('schedule.addGuest')}
                                     </Button>
                                 )}
                             </div>
@@ -421,7 +419,7 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                         {pins.some(p => p.holder_regular_member_id && checkedIds.has(p.holder_regular_member_id)) && (
                             <div className="pt-2 border-t border-surface-2">
                                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                                    📌 {t('pin.title')}
+                                    <Deco>📌 </Deco>{t('pin.title')}
                                 </div>
                                 {pins.filter((p: ClubPin) => p.holder_regular_member_id && checkedIds.has(p.holder_regular_member_id)).map((pin: ClubPin) => {
                                     const brought = !missingPinIds.has(pin.id)
@@ -453,10 +451,10 @@ export function StartEveningSheet({se, onClose, onStarted}: {
                             <div className="pt-2 border-t border-surface-2" data-testid="start-evening-teams">
                                 <div className="flex items-center justify-between gap-2 mb-2">
                                     <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                                        🤝 {t('team.setup')}
+                                        <Deco>🤝 </Deco>{t('team.setup')}
                                     </div>
                                     <Button variant="secondary" size="xs" onClick={shuffleSelectedTeams}>
-                                        🎲 {t('team.shuffle')}
+                                        <Deco>🎲 </Deco>{t('team.shuffle')}
                                     </Button>
                                 </div>
                                 <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
@@ -544,7 +542,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
             <div className="flex items-start gap-2">
                 <div className="flex-1 min-w-0">
                     <div className="text-sm font-bold text-ink">{fDateTimeLong(se.scheduled_at)}</div>
-                    {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
+                    {se.venue && <div className="text-xs text-muted mt-0.5 truncate"><Deco>🏠 </Deco>{se.venue}</div>}
                     {se.note && <InlineMarkdown text={se.note} className="block text-xs text-muted mt-0.5 italic truncate"/>}
                     <AttendanceCounts se={se} className="mt-1"/>
                 </div>
@@ -564,7 +562,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                     <button
                         onClick={() => setShowGuests(v => !v)}
                         className="text-xs font-extrabold text-muted uppercase tracking-wider flex items-center gap-1">
-                        🧑‍🤝‍🧑 {t('schedule.guests')}
+                        <Deco>🧑‍🤝‍🧑 </Deco>{t('schedule.guests')}
                         {se.guests.length > 0 && (
                             <span className="px-1.5 py-0.5 rounded-full bg-surface-2 font-bold">
                                 {se.guests.length}
@@ -577,7 +575,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                             setShowGuests(true)
                             setAddingGuest(true)
                         }}>
-                            + {t('schedule.addGuest')}
+                            <Plus size={14} aria-hidden="true"/> {t('schedule.addGuest')}
                         </Button>
                     )}
                 </div>
@@ -622,7 +620,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                         <Button
                             variant="primary" block className="text-sm"
                             onClick={() => onNavigate?.()}>
-                            🎳 {t('evening.active')}
+                            <Deco>🎳 </Deco>{t('evening.active')}
                         </Button>
                     ) : activeEveningId !== null ? (
                         <p className="text-xs text-muted text-center">{t('evening.alreadyActive')}</p>
@@ -808,7 +806,7 @@ function RsvpQuickSheet({se, onClose, onUpdate}: { se: ScheduledEvening; onClose
             <div className="space-y-3">
                 <div className="kce-card p-3">
                     <div className="text-sm font-bold text-ink">{fDateTimeLong(se.scheduled_at)}</div>
-                    {se.venue && <div className="text-xs text-muted mt-0.5">🏠 {se.venue}</div>}
+                    {se.venue && <div className="text-xs text-muted mt-0.5"><Deco>🏠 </Deco>{se.venue}</div>}
                     {se.note && <Markdown text={se.note} className="text-xs text-muted mt-0.5 italic"/>}
                 </div>
                 <p className="text-sm text-muted text-center">{t('schedule.rsvpQuickHint')}</p>
@@ -816,22 +814,22 @@ function RsvpQuickSheet({se, onClose, onUpdate}: { se: ScheduledEvening; onClose
                     <button
                         disabled={busy}
                         onClick={() => toggle('attending')}
-                        className={['flex-1 py-3 rounded-xl text-sm font-bold border transition-all active:scale-95',
+                        className={['flex-1 py-3 rounded-xl text-sm font-bold border transition active:scale-95',
                             se.my_rsvp === 'attending'
                                 ? 'bg-positive/20 text-positive-fg border-positive/40'
                                 : 'bg-surface-2 text-muted border-line',
                         ].join(' ')}>
-                        ✅ {t('rsvp.attending.short')}
+                        <Deco>✅ </Deco>{t('rsvp.attending.short')}
                     </button>
                     <button
                         disabled={busy}
                         onClick={() => toggle('absent')}
-                        className={['flex-1 py-3 rounded-xl text-sm font-bold border transition-all active:scale-95',
+                        className={['flex-1 py-3 rounded-xl text-sm font-bold border transition active:scale-95',
                             se.my_rsvp === 'absent'
                                 ? 'bg-danger/20 text-danger-fg border-danger/40'
                                 : 'bg-surface-2 text-muted border-line',
                         ].join(' ')}>
-                        ❌ {t('rsvp.absent.short')}
+                        <Deco>❌ </Deco>{t('rsvp.absent.short')}
                     </button>
                 </div>
             </div>
@@ -871,7 +869,7 @@ function RsvpSheet({se, onClose}: { se: ScheduledEvening; onClose: () => void })
                         {attending.length > 0 && (
                             <div>
                                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                                    ✅ {t('schedule.attending')} ({attending.length})
+                                    <Deco>✅ </Deco>{t('schedule.attending')} ({attending.length})
                                 </div>
                                 {attending.map(r => (
                                     <div key={r.regular_member_id} className="kce-card p-2.5 mb-1.5 flex items-center gap-2">
@@ -888,7 +886,7 @@ function RsvpSheet({se, onClose}: { se: ScheduledEvening; onClose: () => void })
                         {absent.length > 0 && (
                             <div>
                                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                                    ❌ {t('schedule.absent')} ({absent.length})
+                                    <Deco>❌ </Deco>{t('schedule.absent')} ({absent.length})
                                 </div>
                                 {absent.map(r => (
                                     <div key={r.regular_member_id} className="kce-card p-2.5 mb-1.5 flex items-center gap-2">
@@ -1114,7 +1112,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
 
     const classicList = () => (
         <>
-            <div className="sec-heading mt-5">📚 {t('nav.history')}</div>
+            <div className="sec-heading mt-5"><Deco>📚 </Deco>{t('nav.history')}</div>
 
             <div className="flex gap-2 mb-3">
                 <input className="kce-input flex-1" value={search} onChange={e => setSearch(e.target.value)}
@@ -1197,7 +1195,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 {detail.players.length > 0 && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                            👤 {t('history.players')}
+                                                            <Deco>👤 </Deco>{t('history.players')}
                                                         </div>
                                                         <div className="flex flex-wrap gap-1">
                                                             {detail.players.map(p => (
@@ -1212,7 +1210,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 {detail.games.filter(g => g.status === 'finished').length > 0 && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                            🏆 {t('nav.games')}
+                                                            <Deco>🏆 </Deco>{t('nav.games')}
                                                         </div>
                                                         {detail.games.filter(g => g.status === 'finished').sort((a, b) => (a.started_at ?? '').localeCompare(b.started_at ?? '') || a.sort_order - b.sort_order).map(g => (
                                                             <div key={g.id}
@@ -1226,7 +1224,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at)) && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                            ⚠️ {t('nav.penalties')}
+                                                            <Deco>⚠️ </Deco>{t('nav.penalties')}
                                                         </div>
                                                         {/* Compact per-player totals — always visible so the card doesn't need
                                                             the full timeline open just to see who paid what. */}
@@ -1241,7 +1239,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                             </div>
                                                         )}
                                                         <ExpandableCard bare headerClassName="py-1"
-                                                                        title={<span className="text-xs font-bold text-accent-fg">📜 {t('history.fullTimeline')}</span>}>
+                                                                        title={<span className="text-xs font-bold text-accent-fg"><Deco>📜 </Deco>{t('history.fullTimeline')}</span>}>
                                                             {timeline(detail)}
                                                         </ExpandableCard>
                                                     </div>
@@ -1249,7 +1247,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 {detail.drink_rounds.length > 0 && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                            🍺 {t('drinks.title')}
+                                                            <Deco>🍺 </Deco>{t('drinks.title')}
                                                         </div>
                                                         <div className="text-xs text-muted mb-1.5">
                                                             {detail.drink_rounds.filter(r => r.drink_type === 'beer').length}× {t('drinks.beer')}
@@ -1258,7 +1256,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                             )}
                                                         </div>
                                                         <ExpandableCard bare headerClassName="py-1"
-                                                                        title={<span className="text-xs font-bold text-accent-fg">📜 {t('history.allRounds')}</span>}>
+                                                                        title={<span className="text-xs font-bold text-accent-fg"><Deco>📜 </Deco>{t('history.allRounds')}</span>}>
                                                             <EventTicker
                                                                 events={buildEventFeed(detail, {limit: Infinity, t})
                                                                     .filter(e => e.kind === 'drink')}/>
@@ -1268,7 +1266,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 {detail.highlights.length > 0 && (
                                                     <div className="mb-3">
                                                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                                                            ✨ {t('highlight.title')}
+                                                            <Deco>✨ </Deco>{t('highlight.title')}
                                                         </div>
                                                         <div className="flex flex-col gap-2">
                                                             {detail.highlights.map(h => (
@@ -1289,7 +1287,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                 <div className="flex gap-2 mt-3 pt-3 border-t border-surface-2">
                                                     {ev.season_closed ? (
                                                         <span className="btn-secondary btn-sm flex-1 opacity-50 cursor-default justify-center">
-                                                            📦 {t('history.archived')}
+                                                            <Deco>📦 </Deco>{t('history.archived')}
                                                         </span>
                                                     ) : (
                                                         <Button variant="secondary" size="sm" className="flex-1"
@@ -1311,7 +1309,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                                     ) : (
                                                         <Button variant="danger" size="sm" className="flex-1"
                                                                 onClick={() => setConfirmDeleteId(ev.id)}>
-                                                            🗑 {t('action.delete')}
+                                                            <Deco>🗑 </Deco>{t('action.delete')}
                                                         </Button>
                                                     ))}
                                                 </div>
@@ -1520,13 +1518,13 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                         {isNewDesign && hiddenCount > 0 && (
                             <LedgerRow expanded={showAllUpcoming} onClick={() => setShowAllUpcoming(v => !v)}
                                        title={showAllUpcoming ? t('schedule.showLess')
-                                           : `${hiddenCount} ${t('schedule.moreUpcoming')}`}/>
+                                           : `${hiddenCount} ${t(hiddenCount === 1 ? 'schedule.moreUpcomingSingular' : 'schedule.moreUpcoming')}`}/>
                         )}
                         {!isNewDesign && hiddenCount > 0 && !showAllUpcoming && (
                             <button
                                 className="w-full text-xs text-muted py-2 mb-1 border border-dashed border-line rounded-lg hover:text-ink hover:border-ink transition-colors"
                                 onClick={() => setShowAllUpcoming(true)}>
-                                + {hiddenCount} {t('schedule.moreUpcoming')}
+                                + {hiddenCount} {t(hiddenCount === 1 ? 'schedule.moreUpcomingSingular' : 'schedule.moreUpcoming')}
                             </button>
                         )}
                         {!isNewDesign && showAllUpcoming && hiddenCount > 0 && (

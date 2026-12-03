@@ -1335,7 +1335,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         data-testid="quick-entry-tab-book"
                         aria-pressed={mobilePane === 'book'}
                         onClick={() => setMobilePane('book')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 border"
+                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 border"
                         style={{
                             background: mobilePane === 'book' ? 'var(--accent-tint)' : 'transparent',
                             borderColor: mobilePane === 'book' ? 'var(--accent)' : 'transparent',
@@ -1357,7 +1357,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         data-testid="quick-entry-tab-overview"
                         aria-pressed={mobilePane === 'overview'}
                         onClick={() => setMobilePane('overview')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 border"
+                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 border"
                         style={{
                             background: mobilePane === 'overview' ? 'var(--accent-tint)' : 'transparent',
                             borderColor: mobilePane === 'overview' ? 'var(--accent)' : 'transparent',
@@ -1432,7 +1432,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                     key={p.id}
                                     type="button"
                                     className={`w-full text-left px-2.5 py-2 rounded-xl border font-bold text-xs
-                                        transition-all active:scale-95 flex items-center gap-1
+                                        transition active:scale-95 flex items-center gap-1
                                         ${isSelected
                                             ? 'border-accent text-accent-fg'
                                             : isCurrent
@@ -1474,7 +1474,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                         type="button"
                                         disabled={noSelection}
                                         className={`px-4 py-3 rounded-xl border font-bold text-sm
-                                            transition-all active:scale-95
+                                            transition active:scale-95
                                             disabled:opacity-40 disabled:cursor-not-allowed
                                         `}
                                         style={penaltyBtnStyle(isFlashing)}
@@ -1532,7 +1532,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                             type={pt}
                                             disabled={noSelection}
                                             className={`px-4 py-3 rounded-xl border font-bold text-sm
-                                                transition-all active:scale-95
+                                                transition active:scale-95
                                                 disabled:opacity-40 disabled:cursor-not-allowed
                                             `}
                                             style={penaltyBtnStyle(isFlashing)}
@@ -1667,7 +1667,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                     type="button"
                                     data-recent-event={ev.key}
                                     disabled={isDeleting}
-                                    className="flex-shrink-0 flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-lg transition-all active:scale-95 disabled:opacity-40"
+                                    className="flex-shrink-0 flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-lg transition active:scale-95 disabled:opacity-40"
                                     style={{
                                         background: isConfirming ? 'var(--danger-tint)' : 'var(--surface-2)',
                                         border: `1px solid ${isConfirming ? 'var(--danger)' : isPendingItem ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--line)'}`,

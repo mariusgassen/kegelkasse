@@ -26,10 +26,10 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
+import {ChevronRight} from 'lucide-react'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 
 function fDate(iso: string | null | undefined) {
     if (!iso) return ''
@@ -203,7 +203,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                         <BookingReviewCard initialStart={audit.period_start} initialEnd={audit.period_end}/>
                     )}
 
-                    <ExpandableCard title={<span className="text-sm font-bold">📒 {t('audit.bookings')} ({snap.bookings.length})</span>}
+                    <ExpandableCard title={<span className="text-sm font-bold"><Deco>📒 </Deco>{t('audit.bookings')} ({snap.bookings.length})</span>}
                                     data-testid="audit-bookings">
                         <div className="px-3 pb-3 max-h-80 overflow-y-auto">
                             {snap.bookings.length === 0
@@ -213,7 +213,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                     </ExpandableCard>
 
                     {snap.edited.length > 0 && (
-                        <ExpandableCard title={<span className="text-sm font-bold">✏️ {t('audit.edited')} ({snap.edited.length})</span>}
+                        <ExpandableCard title={<span className="text-sm font-bold"><Deco>✏️ </Deco>{t('audit.edited')} ({snap.edited.length})</span>}
                                         data-testid="audit-edited">
                             <div className="px-3 pb-3">
                                 {snap.edited.map(b => (
@@ -225,7 +225,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                     )}
 
                     {snap.cancelled.length > 0 && (
-                        <ExpandableCard title={<span className="text-sm font-bold">🗑️ {t('audit.cancelled')} ({snap.cancelled.length})</span>}
+                        <ExpandableCard title={<span className="text-sm font-bold"><Deco>🗑️ </Deco>{t('audit.cancelled')} ({snap.cancelled.length})</span>}
                                         data-testid="audit-cancelled">
                             <div className="px-3 pb-3">
                                 {snap.cancelled.map(b => (
@@ -236,7 +236,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                         </ExpandableCard>
                     )}
 
-                    <ExpandableCard title={<span className="text-sm font-bold">👤 {t('audit.memberBalances')} ({snap.balances.length})</span>}>
+                    <ExpandableCard title={<span className="text-sm font-bold"><Deco>👤 </Deco>{t('audit.memberBalances')} ({snap.balances.length})</span>}>
                         <div className="px-3 pb-3 max-h-80 overflow-y-auto">
                             {snap.balances.map((b, i) => (
                                 <div key={`${b.is_guest ? 'g' : 'm'}-${b.regular_member_id ?? i}`}
@@ -253,7 +253,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                     </ExpandableCard>
 
                     <div className="kce-card p-3" data-testid="audit-signatures">
-                        <div className="field-label mb-2">✍️ {t('audit.signatures')}</div>
+                        <div className="field-label mb-2"><Deco>✍️ </Deco>{t('audit.signatures')}</div>
                         {audit.signatures.length === 0
                             ? <p className="text-xs text-muted">{t('audit.noSignatures')}</p>
                             : audit.signatures.map(s => (
@@ -274,11 +274,11 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                              <div className="flex gap-2">
                                  <button className={verdict === 'approve' ? 'btn-primary btn-sm flex-1' : 'btn-secondary btn-sm flex-1'}
                                          onClick={() => setVerdict('approve')}>
-                                     ✅ {t('audit.approve')}
+                                     <Deco>✅ </Deco>{t('audit.approve')}
                                  </button>
                                  <button className={verdict === 'object' ? 'btn-danger btn-sm flex-1' : 'btn-secondary btn-sm flex-1'}
                                          onClick={() => setVerdict('object')}>
-                                     ⚠️ {t('audit.object')}
+                                     <Deco>⚠️ </Deco>{t('audit.object')}
                                  </button>
                              </div>
                              {verdict && (
@@ -405,7 +405,7 @@ function AuditorManager({auditorIds}: {auditorIds: Set<number>}) {
     }
 
     return (
-        <ExpandableCard title={<span className="text-sm font-bold">🛠️ {t('audit.manageAuditors')}</span>}
+        <ExpandableCard title={<span className="text-sm font-bold"><Deco>🛠️ </Deco>{t('audit.manageAuditors')}</span>}
                         data-testid="audit-manage">
             <div className="px-3 pb-3">
                 <p className="text-xs text-muted mb-2">{t('audit.manageHint')}</p>
@@ -462,7 +462,7 @@ export function TreasuryAudit() {
     return (
         <div className="space-y-3" data-testid="treasury-audit">
             <div className="kce-card p-3">
-                <div className="sec-heading mb-1">🔍 {t('audit.title')}</div>
+                <div className="sec-heading mb-1"><Deco>🔍 </Deco>{t('audit.title')}</div>
                 <p className="text-xs text-muted mb-2">{t('audit.hint')}</p>
                 <div className="field-label mb-1">{t('audit.auditors')}</div>
                 {auditors.length === 0
@@ -481,9 +481,7 @@ export function TreasuryAudit() {
             {admin && <AuditorManager auditorIds={auditorIds}/>}
 
             {data?.can_create && (
-                <Button variant="primary" block onClick={() => setCreating(true)} data-testid="audit-new">
-                    + {t('audit.new')}
-                </Button>
+                <AddButton label={t('audit.new')} onClick={() => setCreating(true)} className="w-full" data-testid="audit-new"/>
             )}
 
             {data?.can_create && <BookingReviewCard/>}
@@ -502,7 +500,7 @@ export function TreasuryAudit() {
                             </div>
                         </div>
                         <StatusBadge status={a.status}/>
-                        <span className="text-muted" aria-hidden="true">›</span>
+                        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
                     </button>
                 ))
             )}

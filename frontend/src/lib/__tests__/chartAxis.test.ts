@@ -21,12 +21,12 @@ describe('estimateTextWidth', () => {
 
 describe('axisLeftPad', () => {
     it('leaves room for the widest label plus the gap', () => {
-        const pad = axisLeftPad(['€0', '€1.234,56'], 15, {gap: 5})
-        expect(pad).toBeGreaterThanOrEqual(estimateTextWidth('€1.234,56', 15) + 5)
+        const pad = axisLeftPad(['0 €', '1.234,56 €'], 15, {gap: 5})
+        expect(pad).toBeGreaterThanOrEqual(estimateTextWidth('1.234,56 €', 15) + 5)
     })
 
     it('is driven by the widest label regardless of its position', () => {
-        const labels = ['€0', '€500', '€1.234,56']
+        const labels = ['0 €', '500 €', '1.234,56 €']
         expect(axisLeftPad(labels, 15)).toBe(axisLeftPad([...labels].reverse(), 15))
     })
 
@@ -77,15 +77,16 @@ describe('compactNumber', () => {
 })
 
 describe('compactEuro', () => {
-    it('prefixes the compact number with a euro sign', () => {
-        expect(compactEuro(1234)).toBe('€1,2k')
-        expect(compactEuro(0)).toBe('€0')
+    it('writes the euro sign behind the number, with a real minus', () => {
+        expect(compactEuro(1234)).toBe('1,2k\u00a0€')
+        expect(compactEuro(0)).toBe('0\u00a0€')
+        expect(compactEuro(-500)).toBe('\u2212500\u00a0€')
     })
 
-    it('stays inside a 46-unit gutter at the charts\' 15-unit axis font', () => {
-        // The old fixed gutter; every realistic club balance has to fit it.
+    it('stays short enough for a narrow gutter at the charts\' 15-unit axis font', () => {
+        // The gutter is measured from the labels; this keeps it from eating the plot.
         for (const v of [0, 12.5, 480, 5300, 128_000]) {
-            expect(estimateTextWidth(compactEuro(v), 15)).toBeLessThan(46)
+            expect(estimateTextWidth(compactEuro(v), 15)).toBeLessThan(56)
         }
     })
 })

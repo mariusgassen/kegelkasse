@@ -16,10 +16,8 @@ import {
     mergeDualSeries,
     windowBounds,
 } from '@/lib/balanceHistory.ts'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 const BH_AXIS_FONT = 12
 const BH_VH = 180
@@ -259,7 +257,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
                 <div className="kce-segment flex gap-1">
                     {(['month', 'year', 'all'] as const).map(g => (
                         <button key={g} type="button" aria-pressed={granularity === g}
-                                className={`px-2.5 py-1 rounded-lg text-sm font-bold transition-all ${granularity === g ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                className={`px-2.5 py-1 rounded-lg text-sm font-bold transition ${granularity === g ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                 onClick={() => changeGranularity(g)}>
                             {t(`treasury.history.${g}` as 'treasury.history.month' | 'treasury.history.year' | 'treasury.history.all')}
                         </button>
@@ -326,7 +324,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
                     </div>
                 </>
             ) : (
-                <div className="text-xs text-muted/60 italic mt-2 px-1.5">☝️ {t('treasury.history.tapHint')}</div>
+                <div className="text-xs text-muted mt-2 px-1.5"><Deco>☝️ </Deco>{t('treasury.history.tapHint')}</div>
             ))}
 
             {hasData && (

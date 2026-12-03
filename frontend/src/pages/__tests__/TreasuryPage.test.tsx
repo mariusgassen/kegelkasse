@@ -1085,9 +1085,9 @@ describe('TreasuryPage — member payment delete', () => {
         const rows = screen.getAllByTestId('statement-evening')
         // newest first: absence evening (19.01.), then the played evening (05.01.)
         expect(rows[0].textContent).toContain('treasury.statement.absence')
-        expect(rows[0].textContent).toContain('-2,00')
+        expect(rows[0].textContent).toContain('−2,00')
         expect(rows[1].textContent).toContain('treasury.statement.evening')
-        expect(rows[1].textContent).toContain('-3,50')
+        expect(rows[1].textContent).toContain('−3,50')
         expect(screen.queryByText('Pudel')).not.toBeInTheDocument()
         expect(screen.getByText('Bareinzahlung')).toBeInTheDocument()
     })
@@ -1223,7 +1223,7 @@ describe('TreasuryPage — glance vs. analysis split', () => {
         await renderTreasuryPage()
         await waitFor(() => {
             expect(screen.getByText(/treasury\.whoOwes/)).toBeInTheDocument()
-            expect(screen.getByText('-5,50 €')).toBeInTheDocument()
+            expect(screen.getByText('−5,50 €')).toBeInTheDocument()
         })
     })
 })
@@ -1260,7 +1260,7 @@ describe('TreasuryPage — analysis tab', () => {
     it('shows the club cash figure the flow rows add up to', async () => {
         await renderTreasuryPage()
         // paid-in 10,00 − expenses 20,00 = −10,00 €
-        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('-10,00 €'))
+        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−10,00 €'))
     })
 })
 
@@ -1404,7 +1404,7 @@ describe('TreasuryPage — balance filter by players (analysis tab)', () => {
         fireEvent.click(scope.getByTestId('balance-opt-share'))
 
         // A positive share is a payout — the row shows it leaving the till.
-        await waitFor(() => expect(screen.getByTestId('flow-amount-share')).toHaveTextContent('-6,00 €'))
+        await waitFor(() => expect(screen.getByTestId('flow-amount-share')).toHaveTextContent('−6,00 €'))
     })
 })
 
@@ -2661,7 +2661,7 @@ describe('TreasuryPage — new design', () => {
         expect(screen.getByText('treasury.booking.club')).toBeInTheDocument()
         // In the line, not only in the month's heading
         const line = (title: string) => screen.getByText(title, {selector: 'span.truncate'}).closest('.border-b')!.textContent
-        expect(line('Getränke')).toMatch(/-20,00/)
+        expect(line('Getränke')).toMatch(/−20,00/)
         expect(line('Admin')).toMatch(/\+15,00/)
         const months = screen.getAllByTestId('booking-month-sep')
         expect(months.map(m => m.getAttribute('aria-expanded'))).toEqual(['true', 'false'])

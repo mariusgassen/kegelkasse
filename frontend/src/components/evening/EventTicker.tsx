@@ -10,10 +10,7 @@ import {InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {useT} from '@/i18n'
 import type {LiveEvent} from '@/lib/liveEvening.ts'
 import {gameBandColor} from '@/lib/protocolTimeline.ts'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
 
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})

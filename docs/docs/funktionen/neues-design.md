@@ -129,6 +129,7 @@ funktioniert trotzdem.
 
 ## Start
 
+- Als Überschrift steht das heutige Datum
 - Läuft ein Abend, beginnt die Seite mit Summe, Anzahl, laufendem Spiel und dem Knopf **Zum Abend**
 - Unter **Für dich** stehen dein Konto, deine Strafen von heute (ohne laufenden Abend die vom letzten
   Abend) und dein Saisonschnitt als Zeilen; ein Tipp führt zu den Einzelheiten
@@ -200,6 +201,11 @@ funktioniert trotzdem.
 - Reiterleisten, die sich seitlich schieben lassen, zeigen keinen Scrollbalken
 - Filter stehen immer in einer Zeile; was nicht passt, schiebst du seitlich herein
 - Die ⋮-Aktionsmenüs zeigen einheitliche Symbole und flache Zeilen mit Trennlinien
+- Emoji stehen nur dort, wo sie etwas bedeuten (Strafen, Getränke, Auszeichnungen, Neuigkeiten,
+  Reaktionen), nicht als Schmuck vor Überschriften und Knöpfen
+- Leere Listen zeigen nur einen kurzen Satz
+- Geldbeträge sehen überall gleich aus, mit Euro-Zeichen hinten und echtem Minus (`−7,50 €`)
+- Schließen, Aufklappen und Weiter haben überall dasselbe Symbol
 
 ## Vereinsverwaltung
 

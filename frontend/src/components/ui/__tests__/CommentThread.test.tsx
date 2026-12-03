@@ -139,7 +139,7 @@ describe('CommentThread — uncontrolled toggle', () => {
 
     it('renders toggle button with comment count', async () => {
         await renderThread()
-        expect(screen.getByText('💬')).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: /comment\.show/})).toBeInTheDocument()
         expect(screen.getByText('(0)')).toBeInTheDocument()
     })
 
@@ -150,15 +150,15 @@ describe('CommentThread — uncontrolled toggle', () => {
 
     it('opens thread when toggle button clicked', async () => {
         await renderThread()
-        fireEvent.click(screen.getByText('💬'))
+        fireEvent.click(screen.getByText('(0)'))
         expect(screen.getByPlaceholderText('comment.placeholder')).toBeInTheDocument()
     })
 
     it('closes thread on second toggle click', async () => {
         await renderThread()
-        fireEvent.click(screen.getByText('💬'))
+        fireEvent.click(screen.getByText('(0)'))
         expect(screen.getByPlaceholderText('comment.placeholder')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('💬'))
+        fireEvent.click(screen.getByText('(0)'))
         expect(screen.queryByPlaceholderText('comment.placeholder')).not.toBeInTheDocument()
     })
 })
@@ -182,7 +182,7 @@ describe('CommentThread — controlled mode', () => {
 
     it('does not render toggle button in controlled mode', async () => {
         await renderControlled(false)
-        expect(screen.queryByText('💬')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: /comment\.show/})).not.toBeInTheDocument()
     })
 
     it('shows content when controlled open=true', async () => {

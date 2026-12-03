@@ -20,6 +20,7 @@ import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 function fDateTime(iso: string | null) {
     if (!iso) return ''
@@ -291,7 +292,7 @@ export function ZeugwartPage() {
         <div className={`page-scroll ${isNew ? 'px-4 py-3 pb-24' : 'p-4 pb-24'} space-y-3`}>
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h1 className="sec-heading kce-tab-title">📦 {t('zeugwart.title')}</h1>
+                    <h1 className="sec-heading kce-tab-title"><Deco>📦 </Deco>{t('zeugwart.title')}</h1>
                 </div>
                 {canEdit && (
                     <AddButton label={t('zeugwart.add')} disabled={!isOnline} onClick={() => setAdding(true)}/>
@@ -321,7 +322,7 @@ export function ZeugwartPage() {
                                         <span className={`${isNew ? 'text-base' : 'text-sm'} font-bold flex-1 min-w-0 truncate`}>{item.name}</span>
                                         {isNew
                                             ? <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
-                                            : <span className="text-muted" aria-hidden="true">›</span>}
+                                            : <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>}
                                     </div>
                                     <StockStatus item={item}/>
                                 </button>

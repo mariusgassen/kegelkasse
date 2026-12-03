@@ -9,8 +9,8 @@ import {SkeletonRows} from '@/components/ui/Skeleton'
 import type {MonthStatement} from '@/lib/balanceHistory.ts'
 import {groupByMonth} from '@/lib/monthGroups.ts'
 import {MonthHeader} from './MonthHeader.tsx'
+import {euro as money} from '@/lib/format.ts'
 
-const money = (v: number) => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 const day = (iso: string | null) => iso
     ? new Date(iso).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''
 

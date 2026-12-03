@@ -199,7 +199,7 @@ function Header({data}: {data: ScoreboardData}) {
     const t = useT()
     const evening = data.evening
     const date = evening?.date
-        ? new Date(evening.date).toLocaleDateString('de-DE', {day: '2-digit', month: 'long', year: 'numeric'})
+        ? new Date(evening.date).toLocaleDateString('de-DE', {day: 'numeric', month: 'long', year: 'numeric'})
         : null
 
     return (

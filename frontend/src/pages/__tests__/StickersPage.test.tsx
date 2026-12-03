@@ -5,7 +5,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {Sticker} from '@/types.ts'
 
 vi.mock('@/i18n', () => ({
-    useT: () => (key: string) => key === 'stickers.count' ? 'stickers.count {n} {p}' : key,
+    useT: () => (key: string) => key.startsWith('stickers.count') ? `${key} {n} {p}` : key,
     useI18n: (sel: any) => sel({locale: 'de'}),
 }))
 
@@ -312,13 +312,13 @@ describe('StickersPage', () => {
         fireEvent.click(screen.getByRole('button', {name: 'Hasi'}))
         expect(screen.queryByText('Lisbon')).not.toBeInTheDocument()
         expect(screen.getByText('Rome')).toBeInTheDocument()
-        expect(screen.getByText('stickers.count 1 1')).toBeInTheDocument()
+        expect(screen.getByText('stickers.countSingle 1 1')).toBeInTheDocument()
 
         // Searching by a member's real name also matches their Kegelname poster
         fireEvent.change(screen.getByPlaceholderText('stickers.search'), {target: {value: 'marius'}})
         expect(screen.getByText('Lisbon')).toBeInTheDocument()
         expect(screen.queryByText('Rome')).not.toBeInTheDocument()
-        expect(screen.getByText('stickers.count 1 1')).toBeInTheDocument()
+        expect(screen.getByText('stickers.countSingle 1 1')).toBeInTheDocument()
 
         fireEvent.change(screen.getByPlaceholderText('stickers.search'), {target: {value: 'zzz'}})
         expect(screen.getByText('stickers.search.empty')).toBeInTheDocument()

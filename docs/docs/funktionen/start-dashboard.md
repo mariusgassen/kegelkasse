@@ -19,19 +19,19 @@ Dashboard jederzeit wieder.
 
 | Bereich | Inhalt |
 |---------|--------|
-| **Begrüßung** | Persönliche Anrede mit deinem Kegelnamen. |
+| **Überschrift** | Im neuen Design das heutige Datum, im klassischen eine persönliche Anrede mit deinem Kegelnamen. |
 | **Kegelabend läuft** | Erscheint nur, wenn gerade ein Abend aktiv ist — ein Tipp springt zum aktiven Abend. Im [neuen Design](./neues-design#start) ist die ganze Startseite als Liste aufgebaut; an dieser Stelle stehen Straf-Summe, Anzahl, laufendes Spiel und der Knopf **Zum Abend**. |
 | **📅 Nächster Termin** | Der nächste geplante Spielabend mit Datum, Uhrzeit und Lokal. Darunter steht, wie viele **insgesamt** kommen, wie viele Mitglieder **dabei** sind, wie viele **Gäste** mitkommen und wie viele **abgesagt** haben (wer nicht abgesagt hat, zählt mit). Hast du noch nicht geantwortet, fragt dich die Karte **„Bist du dabei?"** mit den Optionen **Zusagen**/**Abmelden**. Sobald du geantwortet hast, zeigt die Karte deinen **aktuellen Status** („✅ Du bist dabei" / „❌ Du hast abgesagt") und bietet nur noch die eine gegenteilige Aktion an — kein verwirrendes Doppel-Button-Layout mehr. Über **Alle Termine** gelangst du zur vollständigen Terminliste. |
 | **💳 Mein Konto** | Dein aktueller Kontostand (offener Betrag, Guthaben oder „Alles bezahlt"). **Zur Kasse** öffnet dein Konto in der Kasse. |
 | **📣 Neuigkeiten** | Ein gemeinsamer Feed mit den neuesten Ankündigungen, Kegelfahrten, Stickern und Dokumenten (von jedem Dokument nur die aktuelle Fassung) (lange Texte und Beschreibungen werden einzeilig als formatierte Markdown-Vorschau dargestellt). Jeder Eintrag zeigt das passende Datum sowie ggf. Reaktionen (❤️) und Kommentare (💬): Sticker sortieren nach dem Klebedatum (EXIF-Aufnahmedatum), Ankündigungen und Fahrten nach letzter Änderung bzw. Erstellung; neuere Kommentare oder Reaktionen schieben aktive Beiträge nach oben. Über die Filter **Alle / Ankündigungen / Kegelfahrten / Sticker / Dokumente** zeigst du nur eine Art von Beiträgen. Ein Tipp öffnet den jeweiligen Eintrag im passenden Bereich (Neuigkeiten bzw. Sticker-Tab, der unverändert bleibt). |
-| **🎳 Meine Saison** | Dein Wurfschnitt der Saison samt kleiner Trendkurve. **Statistik** öffnet die ausführliche Auswertung. |
-| **🎯 Meine letzten Strafen** | Deine zuletzt erfassten Strafen — **nach Kegelabend gruppiert**: pro Abend das Datum und die **Gesamtsumme** aller Strafen dieses Abends, darunter einige Einzelstrafen. Fallen mehr Strafen an als angezeigt werden, fasst eine Zeile **„und N weitere"** den Rest zusammen. **Zur Kasse** öffnet dein Konto mit allen Buchungen. |
+| **🎳 Saison** | Dein Wurfschnitt der Saison samt kleiner Trendkurve. **Statistik** öffnet die ausführliche Auswertung. |
+| **🎯 Letzte Strafen** | Deine zuletzt erfassten Strafen — **nach Kegelabend gruppiert**: pro Abend das Datum und die **Gesamtsumme** aller Strafen dieses Abends, darunter einige Einzelstrafen. Fallen mehr Strafen an als angezeigt werden, fasst eine Zeile **„und N weitere"** den Rest zusammen. **Zur Kasse** öffnet dein Konto mit allen Buchungen. |
 
 ## Hinweise
 
-- Das **Mein Konto**- und **Meine letzten Strafen**-Feld erscheinen nur, wenn dein Benutzerkonto
+- Das **Mein Konto**- (im neuen Design **Konto**) und **Letzte Strafen**-Feld erscheinen nur, wenn dein Benutzerkonto
   mit einem Vereinsmitglied verknüpft ist.
-- Die **Neuigkeiten**-, **Meine Saison**- und **Meine letzten Strafen**-Bereiche werden
+- Die **Neuigkeiten**-, **Saison**- und **Letzte Strafen**-Bereiche werden
   ausgeblendet, wenn es (noch) keine Inhalte, keine erfassten Würfe bzw. keine Strafen gibt.
 - Das Dashboard verzichtet bewusst auf zusätzliche Schnellzugriff-Kacheln zu Termine/Kasse/… — dafür
   gibt es die dauerhaft sichtbare Navigationsleiste am unteren Rand (bzw. die Seitenleiste am Desktop).

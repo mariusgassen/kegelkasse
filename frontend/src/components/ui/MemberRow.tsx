@@ -2,6 +2,7 @@ import {type ReactNode, useRef} from 'react'
 import {Avatar} from './Avatar'
 import {MemberBadges} from './MemberBadges'
 import type {ClubPin} from '@/types'
+import {ChevronRight} from 'lucide-react'
 
 interface MemberRowProps {
     /** Kegelname — always pass `nickname || name`. */
@@ -69,7 +70,7 @@ export function MemberRow({
                 {meta && <div className="text-xs text-muted truncate">{meta}</div>}
             </div>
             {trailing}
-            {interactive && <span className="text-muted text-lg flex-shrink-0" aria-hidden="true">›</span>}
+            {interactive && <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>}
         </div>
     )
 }

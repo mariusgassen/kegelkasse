@@ -94,14 +94,14 @@ describe('MemberRow', () => {
     it('stays inert without an onClick — no button role, no chevron', () => {
         render(<MemberRow name="Muckel"/>)
         expect(screen.queryByRole('button')).not.toBeInTheDocument()
-        expect(screen.queryByText('›')).not.toBeInTheDocument()
+        expect(document.querySelector('.lucide-chevron-right')).toBeNull()
     })
 
     it('becomes a labelled button with a visible chevron when tappable', () => {
         const onClick = vi.fn()
         render(<MemberRow name="Muckel" actionLabel="Aktionen für Muckel" onClick={onClick}/>)
         const row = screen.getByRole('button', {name: 'Aktionen für Muckel'})
-        expect(row).toHaveTextContent('›')
+        expect(row.querySelector('.lucide-chevron-right')).not.toBeNull()
         fireEvent.click(row)
         expect(onClick).toHaveBeenCalledTimes(1)
     })

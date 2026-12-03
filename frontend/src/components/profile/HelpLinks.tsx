@@ -1,6 +1,6 @@
 declare const __APP_VERSION__: string
 
-import {Book, BookOpen, Code, Download, ExternalLink, Map, Sparkles, Wrench, type LucideIcon} from 'lucide-react'
+import {Book, BookOpen, Code, Download, ExternalLink, Map, Sparkles, Wrench, type LucideIcon, ChevronRight} from 'lucide-react'
 import {isSuperadmin, useAppStore} from '@/store/app'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
@@ -14,6 +14,7 @@ import {router} from '@/router'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {SettingRow} from '@/components/profile/SettingRow.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 const icon = (Icon: LucideIcon) => <Icon size={20} strokeWidth={2} className="text-muted"/>
 
@@ -48,7 +49,7 @@ export function InstallRow({onShowHowTo}: { onShowHowTo: () => void }) {
             <Caption as="span">{t('install.profile.button')}</Caption>
             <button type="button" onClick={install}
                     className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-accent text-on-accent">
-                📲 {t('install.banner.button')}
+                <Deco>📲 </Deco>{t('install.banner.button')}
             </button>
         </div>
     )
@@ -97,8 +98,8 @@ export function OperatorLink({onLeave}: { onLeave?: () => void }) {
     )
     return (
         <button type="button" onClick={go} className={CLASSIC_ROW}>
-            <span><span aria-hidden="true">🛠️</span> <span>{t('operator.title')}</span></span>
-            <span className="text-muted text-xs">›</span>
+            <span><Deco>🛠️</Deco> <span>{t('operator.title')}</span></span>
+            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
         </button>
     )
 }
@@ -128,7 +129,7 @@ export function HelpLinks({onWhatsNew, onLeave}: HelpLinksProps) {
     ) : (
         <button type="button" onClick={() => go(to)} className={CLASSIC_ROW}>
             <span><span aria-hidden="true">{emoji}</span> <span>{label}</span></span>
-            <span className="text-muted text-xs">›</span>
+            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
         </button>
     )
 
@@ -139,7 +140,7 @@ export function HelpLinks({onWhatsNew, onLeave}: HelpLinksProps) {
                            onClick={onWhatsNew}/>
             ) : (
                 <button type="button" onClick={onWhatsNew} className={CLASSIC_ROW}>
-                    <span>🆕 {t('profile.whatsNew')}</span>
+                    <span><Deco>🆕 </Deco>{t('profile.whatsNew')}</span>
                     {badge}
                 </button>
             )}

@@ -15,6 +15,7 @@ import {nowDateTimeInput} from '@/lib/datetime.ts'
 import type {GuestRequest} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 export const GUEST_REQUESTS_ANCHOR = 'guest-requests'
 
@@ -38,7 +39,7 @@ function PendingCard({req, onDecide}: {req: GuestRequest; onDecide: (d: Decision
                 <div className="flex-1 min-w-0">
                     <div className="text-sm font-bold text-ink">{req.name}</div>
                     <div className="text-xs text-muted mt-0.5">
-                        📅 {formatEvening(req.scheduled_at)}{req.venue ? ` · ${req.venue}` : ''}
+                        <Deco>📅 </Deco>{formatEvening(req.scheduled_at)}{req.venue ? ` · ${req.venue}` : ''}
                     </div>
                     <a href={`mailto:${req.email}`}
                        className="text-xs text-accent-fg mt-0.5 inline-flex items-center gap-1 break-all">
@@ -62,7 +63,7 @@ function PendingCard({req, onDecide}: {req: GuestRequest; onDecide: (d: Decision
                 {!req.evening_cancelled && (
                     <Button variant="primary" size="sm" className="flex-1" disabled={!isOnline}
                             onClick={() => onDecide({request: req, action: 'approve'})}>
-                        ✓ {t('guestRequests.approve')}
+                        <Deco>✓ </Deco>{t('guestRequests.approve')}
                     </Button>
                 )}
             </div>
@@ -138,7 +139,7 @@ export function GuestRequestsSection() {
     return (
         <div id={GUEST_REQUESTS_ANCHOR} className="mb-4">
             <div className="sec-heading flex items-center gap-2">
-                🙋 {t('guestRequests.title')}
+                <Deco>🙋 </Deco>{t('guestRequests.title')}
                 {pending.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full bg-accent text-on-accent text-xs font-bold"
                           aria-label={t('guestRequests.pendingCount').replace('{n}', String(pending.length))}>

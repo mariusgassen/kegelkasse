@@ -20,6 +20,12 @@ export function groupByPlace(stickers: Sticker[]): PlaceGroup[] {
     return [...groups.values()]
 }
 
+/** The count line's i18n key — one sticker or one place must not read as a plural. */
+export function stickerCountKey(stickers: number, places: number) {
+    if (places !== 1) return 'stickers.count' as const
+    return stickers === 1 ? 'stickers.countSingle' as const : 'stickers.countOnePlace' as const
+}
+
 export function placeCount(stickers: Sticker[]): number {
     return groupByPlace(stickers).length
 }

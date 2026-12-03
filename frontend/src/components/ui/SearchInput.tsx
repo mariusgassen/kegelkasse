@@ -1,4 +1,5 @@
 import {useT} from '@/i18n'
+import {X} from 'lucide-react'
 
 interface SearchInputProps {
     value: string
@@ -24,9 +25,8 @@ export function SearchInput({value, onChange, placeholder, className}: SearchInp
                     onClick={() => onChange('')}
                     aria-label={t('action.clear')}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center bg-surface-2 text-muted active:opacity-60"
-                    style={{fontSize: 12, lineHeight: 1}}
                 >
-                    ✕
+                    <X size={14} strokeWidth={2} aria-hidden="true"/>
                 </button>
             )}
         </div>

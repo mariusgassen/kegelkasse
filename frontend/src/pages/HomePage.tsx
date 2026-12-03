@@ -34,10 +34,7 @@ import {
     type CommunityKind,
     type PenaltyEveningSummary,
 } from '@/lib/dashboard.ts'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
 
 function todayKey(): string {
     // Local YYYY-MM-DD (matches how scheduled_at dates are displayed).
@@ -48,7 +45,7 @@ function todayKey(): string {
 function fDateTime(scheduledAt: string, locale: string): string {
     const date = new Date(scheduledAt.slice(0, 10) + 'T00:00:00')
     const day = date.toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE', {
-        weekday: 'long', day: '2-digit', month: 'long',
+        weekday: 'long', day: 'numeric', month: 'long',
     })
     const time = scheduledAt.slice(11, 16)
     return time ? `${day} · ${time}` : day
@@ -126,7 +123,7 @@ function NextAppointment({se, locale, onChanged}: {
                         {attending ? <><span aria-hidden="true">✅</span> <span>{t('home.rsvp.attendingState')}</span></> : <><span aria-hidden="true">❌</span> <span>{t('home.rsvp.absentState')}</span></>}
                     </span>
                     <button disabled={busy} onClick={() => setStatus(attending ? 'absent' : 'attending')}
-                            className="text-xs font-bold py-1.5 px-3 rounded-full border border-line bg-surface-2 text-muted transition-all active:scale-95 select-none">
+                            className="text-xs font-bold py-1.5 px-3 rounded-full border border-line bg-surface-2 text-muted transition active:scale-95 select-none">
                         {attending ? t('home.rsvp.decline') : t('home.rsvp.accept')}
                     </button>
                 </div>
@@ -136,11 +133,11 @@ function NextAppointment({se, locale, onChanged}: {
                     <div className="text-sm text-muted mb-1.5">{t('home.rsvp.prompt')}</div>
                     <div className="flex gap-2">
                         <button disabled={busy} onClick={() => setStatus('attending')}
-                                className="flex-1 text-xs py-2 px-3 rounded-full border border-positive/40 bg-positive/15 text-positive-fg font-bold transition-all active:scale-95 select-none">
+                                className="flex-1 text-xs py-2 px-3 rounded-full border border-positive/40 bg-positive/15 text-positive-fg font-bold transition active:scale-95 select-none">
                             {t('home.rsvp.accept')}
                         </button>
                         <button disabled={busy} onClick={() => setStatus('absent')}
-                                className="flex-1 text-xs py-2 px-3 rounded-full border border-line bg-surface-2 text-muted font-bold transition-all active:scale-95 select-none">
+                                className="flex-1 text-xs py-2 px-3 rounded-full border border-line bg-surface-2 text-muted font-bold transition active:scale-95 select-none">
                             {t('home.rsvp.decline')}
                         </button>
                     </div>
@@ -190,7 +187,7 @@ function fShortDate(iso: string | null, locale: string): string {
     if (!iso) return ''
     const d = new Date(iso.slice(0, 10) + 'T00:00:00')
     if (Number.isNaN(d.getTime())) return ''
-    return d.toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE', {day: '2-digit', month: 'short'})
+    return d.toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE', {day: 'numeric', month: 'short'})
 }
 
 function PenaltyEveningGroup({g, locale}: {g: PenaltyEveningSummary; locale: string}) {
@@ -299,7 +296,7 @@ export function HomePage() {
 
     if (isNewDesign) {
         return (
-            <HomeNew greeting={greeting} locale={locale} activeEveningId={activeEveningId} memberId={rmid}
+            <HomeNew locale={locale} activeEveningId={activeEveningId} memberId={rmid}
                      balance={myBalance?.balance} lastPenalties={penaltyEvenings[0]}
                      seasonAverage={throwTracking && throwStats && throwStats.throw_count > 0 ? throwStats.avg_pins : null}
                      appointment={upcoming} appointmentLoading={schedLoading} onRsvpChanged={refreshSchedule}

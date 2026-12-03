@@ -66,8 +66,8 @@ export function formatNewsDate(iso: string | null, locale: string, currentYear?:
     if (Number.isNaN(d.getTime())) return ''
     const year = currentYear ?? new Date().getFullYear()
     const opts: Intl.DateTimeFormatOptions = d.getFullYear() === year
-        ? {day: '2-digit', month: 'short'}
-        : {day: '2-digit', month: 'short', year: 'numeric'}
+        ? {day: 'numeric', month: 'short'}
+        : {day: 'numeric', month: 'short', year: 'numeric'}
     return d.toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE', opts)
 }
 

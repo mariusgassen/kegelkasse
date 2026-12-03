@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {clusterByZoom, groupByPlace, groupPhotos, matchesSticker, placeCount, posterNames} from '../stickers'
+import {clusterByZoom, groupByPlace, groupPhotos, matchesSticker, placeCount, posterNames, stickerCountKey} from '../stickers'
 import {TILES, tileUrl} from '@/components/stickers/StickerMap.tsx'
 import type {Sticker} from '@/types.ts'
 
@@ -81,5 +81,14 @@ describe('matchesSticker & posterNames', () => {
         expect(tileUrl('voyager')).toBe('/api/v1/stickers/tiles/{z}/{x}/{y}.png?r={r}')
         expect(tileUrl('dark_all')).toBe('/api/v1/stickers/tiles/{z}/{x}/{y}.png?r={r}&style=dark_all')
         expect(tileUrl('club_dark')).toBe('/api/v1/stickers/tiles/{z}/{x}/{y}.png?r={r}&style=club_dark')
+    })
+})
+
+describe('stickerCountKey', () => {
+    it('picks a singular wording for one sticker and for one place', () => {
+        expect(stickerCountKey(1, 1)).toBe('stickers.countSingle')
+        expect(stickerCountKey(3, 1)).toBe('stickers.countOnePlace')
+        expect(stickerCountKey(3, 2)).toBe('stickers.count')
+        expect(stickerCountKey(0, 0)).toBe('stickers.count')
     })
 })

@@ -209,7 +209,7 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
 
             {/* Add sheet */}
             {addOpen && (
-                <Sheet open onClose={() => setAddOpen(false)} title={`📣 ${t('committee.announcement.new')}`}
+                <Sheet open onClose={() => setAddOpen(false)} icon="📣" title={`${t('committee.announcement.new')}`}
                        onSubmit={handleCreate}>
                     <div className="flex flex-col gap-3">
                         <Field label={t('committee.announcement.title')}>
@@ -703,7 +703,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                             type="button"
                                             disabled={poll.is_closed || voted}
                                             onClick={() => toggleOption(poll, opt.id)}
-                                            className={`kce-option relative w-full text-left rounded-lg px-3 py-2 text-sm transition-all overflow-hidden border ${
+                                            className={`kce-option relative w-full text-left rounded-lg px-3 py-2 text-sm transition overflow-hidden border ${
                                                 isMyVote
                                                     ? 'border-accent bg-accent/10 text-ink'
                                                     : isSelected
@@ -714,7 +714,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                             {/* Progress bar */}
                                             {showResult && (
                                                 <div
-                                                    className="absolute inset-0 rounded-lg opacity-20 transition-all"
+                                                    className="absolute inset-0 rounded-lg opacity-20 transition-[width,height]"
                                                     style={{
                                                         width: `${pct}%`,
                                                         background: isMyVote ? 'var(--accent)' : 'var(--accent-2)',
@@ -764,7 +764,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
 
             {/* Create sheet */}
             {addOpen && (
-                <Sheet open onClose={resetForm} title={`🗳️ ${t('committee.poll.new')}`} onSubmit={handleCreate}>
+                <Sheet open onClose={resetForm} icon="🗳️" title={`${t('committee.poll.new')}`} onSubmit={handleCreate}>
                     <div className="flex flex-col gap-3">
                         <Field label={t('committee.poll.title')}>
                             <input
@@ -789,7 +789,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                                     <button
                                         key={m}
                                         type="button"
-                                        className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all ${
+                                        className={`flex-1 py-2 rounded-lg text-xs font-bold border transition ${
                                             newMode === m
                                                 ? 'bg-accent text-on-accent border-accent'
                                                 : 'bg-surface-2 text-muted border-line/40'

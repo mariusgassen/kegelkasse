@@ -10,6 +10,7 @@
  * So the gutter is measured from the labels instead of guessed, and the labels themselves are
  * shortened to what an axis actually needs to convey (`1,2k`, not `1.234,56`).
  */
+import {MINUS} from '@/lib/format.ts'
 
 // Per-character advance as a fraction of the font size. There is no text metrics API inside an
 // SVG viewBox, so this approximates the app's sans stack: digits and letters sit near 0.6 em,
@@ -70,7 +71,8 @@ export function compactNumber(v: number, locale = 'de-DE'): string {
     return v.toLocaleString(locale, {maximumFractionDigits: 2})
 }
 
-/** {@link compactNumber} with a euro sign in front, for money axes. */
+/** {@link compactNumber} written like every other amount (`−1,2k €`), for money axes. */
 export function compactEuro(v: number, locale = 'de-DE'): string {
-    return `€${compactNumber(v, locale)}`
+    // Non-breaking space, as Intl writes it — a plain one would let a tick wrap.
+    return `${compactNumber(v, locale).replace('-', MINUS)}\u00a0€`
 }

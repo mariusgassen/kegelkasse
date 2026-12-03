@@ -4,10 +4,7 @@ import {useT} from '@/i18n'
 import type {WrappedStats} from '@/types'
 import {buildWrappedCards, type WrappedAccent} from '@/lib/wrapped'
 import {useThrowTracking} from '@/hooks/useClub.ts'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
 
 const ACCENT_CLASS: Record<WrappedAccent, string> = {
     primary: 'text-accent-fg',
@@ -104,7 +101,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                     >
                         <div className="h-1 rounded-full overflow-hidden bg-line">
                             <div
-                                className="h-full bg-ink transition-all"
+                                className="h-full bg-ink transition-[width,height]"
                                 style={{width: i <= idx ? '100%' : '0%', opacity: i <= idx ? 1 : 0.3}}
                             />
                         </div>

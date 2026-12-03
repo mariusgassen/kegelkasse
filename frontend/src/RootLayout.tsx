@@ -328,7 +328,7 @@ export function RootLayout() {
                                 <span
                                     className="w-full h-full rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-sm"
                                     style={{
-                                        background: user?.avatar ? 'transparent' : 'linear-gradient(135deg,var(--accent-shade),var(--accent))',
+                                        background: user?.avatar ? 'transparent' : 'var(--avatar-fill)',
                                         color: 'var(--canvas)'
                                     }}>
                                     {user?.avatar
@@ -355,7 +355,7 @@ export function RootLayout() {
                         {VEREIN_SECTIONS.filter(s => !s.adminOnly || canManageClub).map(s => (
                             <button key={s.id} type="button" aria-current={page === s.id ? 'page' : undefined}
                                     onClick={() => setPage(s.id)}
-                                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${page === s.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
+                                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${page === s.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
                                 <s.Icon size={14} strokeWidth={page === s.id ? 2.5 : 2}/>
                                 {t(s.labelKey as never)}
                             </button>

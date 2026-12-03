@@ -112,7 +112,7 @@ describe('TreasuryAudit', () => {
 
     it('lets an admin appoint auditors (guests excluded)', async () => {
         const api = await setup(ADMIN, { can_create: true })
-        fireEvent.click(await screen.findByText('🛠️ audit.manageAuditors'))
+        fireEvent.click(await screen.findByText('audit.manageAuditors', {exact: false}))
         const manage = screen.getByTestId('audit-manage')
         expect(within(manage).queryByText('Gast')).not.toBeInTheDocument()
         fireEvent.click(within(manage).getByText('Anna'))
@@ -146,7 +146,7 @@ describe('TreasuryAudit', () => {
         vi.mocked(api.signTreasuryAudit).mockResolvedValue(audit() as any)
         fireEvent.click(await screen.findByTestId('audit-row'))
         expect(await screen.findByTestId('audit-detail')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('✅ audit.approve'))
+        fireEvent.click(screen.getByText('audit.approve', {exact: false}))
         fireEvent.click(screen.getByText('audit.submit'))
         await waitFor(() => expect(api.signTreasuryAudit).toHaveBeenCalledWith(7, { approved: true, note: undefined }))
     })
@@ -155,7 +155,7 @@ describe('TreasuryAudit', () => {
         const api = await setup(AUDITOR, { can_sign: true, audits: [audit()] })
         fireEvent.click(await screen.findByTestId('audit-row'))
         await screen.findByTestId('audit-detail')
-        fireEvent.click(screen.getByText('⚠️ audit.object'))
+        fireEvent.click(screen.getByText('audit.object', {exact: false}))
         expect(screen.getByText('audit.submit')).toBeDisabled()
         fireEvent.change(screen.getByLabelText('audit.noteRequired'), { target: { value: 'Beleg fehlt' } })
         fireEvent.click(screen.getByText('audit.submit'))
