@@ -6,7 +6,7 @@ sidebar_label: Kasse
 
 # Kasse
 
-Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonten und Buchungen — mit Ranking, Gesamtsumme und Exportfunktion.
+Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonten und Buchungen — mit Ranking, Gesamtsumme und Exportfunktion. Beträge werden zentgenau berechnet (z. B. 0,10 € + 0,20 € = 0,30 €); dieselbe Berechnungslogik verwenden auch Berichte, Erinnerungen und Kassenprüfung. Ältere Einträge mit Bruchteilen eines Cents (z. B. aus früheren Abwesenheitsstrafen wie 10 € ÷ 3) wurden bei der Umstellung einmalig auf volle Cent gerundet; Kontostände können sich dadurch um wenige Cent verschieben.
 
 Navigiere zu **Kasse** (💰) in der Navigation.
 
@@ -31,8 +31,7 @@ Die Übersicht beantwortet auf einen Blick drei Fragen — je eine Karte pro Fra
 Die Übersicht zeigt dabei **immer die echten Vereinszahlen** — der Spieler-Filter der Analyse wirkt sich nie auf sie aus.
 
 Im [neuen Design](./neues-design#kasse) gibt es vier Reiter (die Auswertungen liegen unter **Mehr**)
-und die Übersicht ist anders aufgebaut: Zahlungsanfragen, Kassenstand, dein Konto, dann wer noch
-schuldet.
+und die Übersicht ist anders aufgebaut: Für Mitglieder steht **dein Konto** mit Kontostand, Zahlungsaktion und aufklappbarer Historie ganz vorn; danach folgen Zahlungsanfragen, Kassenstand und wer noch schuldet. Kassenwarte sehen denselben Aufbau, bei ihnen steht das eigene Konto etwas weiter unten.
 
 ### Mein Konto
 

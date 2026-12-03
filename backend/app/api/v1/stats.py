@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from api.deps import require_club_member
 from core.database import get_db
 from models.evening import Evening, EveningPlayer, RegularMember
-from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
+from services.treasury import penalty_euro as _penalty_euro
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -46,16 +46,6 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
     if denom == 0:
         return None
     return round(cov / denom, 3)
-
-
-def _penalty_euro(log) -> float:
-    """Total € value of a penalty log entry, matching the convention used everywhere else
-    in the app (euro mode → amount; count mode → count × unit_amount)."""
-    if log.mode == PenaltyMode.euro:
-        return float(log.amount)
-    if log.unit_amount is not None:
-        return float(log.amount) * float(log.unit_amount)
-    return 0.0
 
 
 def _is_guest_player(p: EveningPlayer) -> bool:
@@ -937,7 +927,8 @@ def get_evening_correlation(
             t0 = min(all_ts)
             t_end = max(all_ts)
         else:
-            t0 = (evening.created_at.replace(tzinfo=timezone.utc).timestamp() * 1000
+            t0 = ((evening.created_at if evening.created_at.tzinfo
+                   else evening.created_at.replace(tzinfo=timezone.utc)).timestamp() * 1000
                   if evening.created_at else 0.0)
             t_end = t0
 

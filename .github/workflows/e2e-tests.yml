@@ -1,5 +1,5 @@
 ---
-name: E2E Tests (Push)
+name: E2E Tests
 
 on:
   pull_request:
@@ -123,9 +123,9 @@ jobs:
         working-directory: e2e
         run: npx playwright install-deps chromium
 
-      - name: Run E2E push tests
+      - name: Run E2E tests
         working-directory: e2e
-        run: npx playwright test push.spec.ts
+        run: npx playwright test
         env:
           CI: "true"
           BASE_URL: http://localhost:5173

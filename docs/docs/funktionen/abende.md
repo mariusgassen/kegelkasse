@@ -144,7 +144,7 @@ Der gespeicherte Endzeitpunkt bleibt beim Wiedereröffnen erhalten — beim erne
 
 ## Echtzeit-Updates
 
-Alle geöffneten Abende werden alle **30 Sekunden** automatisch aktualisiert. Änderungen anderer Benutzer erscheinen ohne manuellen Reload.
+Geöffnete Abende erhalten Änderungen anderer Benutzer per Server-Sent Events direkt in die App; ein langsamer Polling-Zyklus fängt zusätzlich Randfälle wie Start und Ende eines Abends ab. Ein manueller Reload ist nicht nötig.
 
 ## Abend löschen
 

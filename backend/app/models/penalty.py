@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Enum, Boolean
+from sqlalchemy import Column, Integer, String, Float, Numeric, DateTime, ForeignKey, Enum, Boolean
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -34,7 +34,7 @@ class PenaltyType(Base):
     club_id = Column(Integer, ForeignKey("club.id"), nullable=False)
     icon = Column(String, default="⚠️")
     name = Column(String, nullable=False)
-    default_amount = Column(Float, default=0.5)
+    default_amount = Column(Numeric(10, 2, asdecimal=False), default=0.5)
     is_active = Column(Boolean, default=True)
     sound_key = Column(String, nullable=True)  # optional preset audio call-out, played when logged
     club = relationship("Club", back_populates="penalty_types")
@@ -50,9 +50,9 @@ class PenaltyLog(Base):
     player_name = Column(String, nullable=False)  # denormalized
     penalty_type_name = Column(String, nullable=False)
     icon = Column(String, default="⚠️")
-    amount = Column(Float, nullable=False)
+    amount = Column(Numeric(10, 2, asdecimal=False), nullable=False)
     mode = Column(Enum(PenaltyMode), default=PenaltyMode.euro)
-    unit_amount = Column(Float, nullable=True)  # default_amount at log time (count mode only)
+    unit_amount = Column(Numeric(10, 2, asdecimal=False), nullable=True)  # default_amount at log time (count mode only)
     regular_member_id = Column(Integer, ForeignKey("regular_member.id"), nullable=True)  # set for absence entries
     game_id = Column(Integer, ForeignKey("game.id", ondelete="SET NULL"), nullable=True)  # set for auto loser penalties
     is_deleted = Column(Boolean, default=False)  # soft delete

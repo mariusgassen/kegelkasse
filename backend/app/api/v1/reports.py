@@ -26,6 +26,7 @@ from models.game import Game
 from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog
 from models.user import User
+from services.treasury import before_leave as _before_leave, penalty_euro as _penalty_euro
 
 logger = logging.getLogger(__name__)
 
@@ -67,14 +68,6 @@ def _fmt_date(dt: Optional[datetime]) -> str:
 
 def _fmt_euro(v: float) -> str:
     return f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
-def _penalty_euro(log: PenaltyLog) -> float:
-    if log.mode == "euro":
-        return log.amount
-    if log.unit_amount is not None:
-        return log.amount * log.unit_amount
-    return 0.0
 
 
 _REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months'}
@@ -176,7 +169,6 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
 
     # The cap only applies from a former member's exit on; earlier evenings were played as a regular
     # member (uncapped, absence penalties included).
-    from app.api.v1.club import _before_leave
 
     def _as_guest(mid: Optional[int], log: PenaltyLog) -> bool:
         if mid not in guest_ids:

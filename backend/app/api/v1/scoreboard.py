@@ -25,7 +25,7 @@ from core.events import event_bus
 from models.club import Club, ClubSettings
 from models.evening import Evening, EveningPlayer
 from models.game import Game
-from models.penalty import PenaltyLog, PenaltyMode
+from services.treasury import penalty_euro as _penalty_euro
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/scoreboard", tags=["scoreboard"])
@@ -67,15 +67,6 @@ def _display_name(p: EveningPlayer) -> str:
     if rm and rm.nickname:
         return rm.nickname
     return p.name
-
-
-def _penalty_euro(log: PenaltyLog) -> float:
-    """€ value of a penalty entry (euro mode → amount; count mode → count × unit_amount)."""
-    if log.mode == PenaltyMode.euro:
-        return float(log.amount)
-    if log.unit_amount is not None:
-        return float(log.amount) * float(log.unit_amount)
-    return 0.0
 
 
 def _turn_order(evening: Evening, game: Game) -> list[EveningPlayer]:

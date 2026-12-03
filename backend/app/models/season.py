@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Float, Text, DateTime, JSON, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, Numeric, Text, DateTime, JSON, ForeignKey, UniqueConstraint
 from sqlalchemy.sql import func
 
 from core.database import Base
@@ -16,8 +16,8 @@ class SeasonSnapshot(Base):
     member_count = Column(Integer, default=0)
     evening_count = Column(Integer, default=0)
     carry_over_count = Column(Integer, default=0)
-    total_penalties = Column(Float, default=0.0)
-    total_payments = Column(Float, default=0.0)
+    total_penalties = Column(Numeric(10, 2, asdecimal=False), default=0.0)
+    total_payments = Column(Numeric(10, 2, asdecimal=False), default=0.0)
     notes = Column(Text, nullable=True)
 
     __table_args__ = (UniqueConstraint("club_id", "year", name="uq_season_snapshot_club_year"),)

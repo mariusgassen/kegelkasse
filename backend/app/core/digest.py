@@ -25,6 +25,7 @@ from models.evening import Evening, EveningPlayer, RegularMember
 from models.payment import MemberPayment
 from models.penalty import PenaltyLog
 from models.user import User
+from services.treasury import compute_single_member_balance, penalty_euro as _penalty_euro
 
 logger = logging.getLogger(__name__)
 
@@ -38,14 +39,6 @@ FREQUENCY_INTERVALS = {
 FIRST_DIGEST_LOOKBACK = timedelta(days=30)
 # Cap per section so a long-idle recipient never gets an unwieldy email.
 MAX_ROWS = 15
-
-
-def _penalty_euro(log: PenaltyLog) -> float:
-    if log.mode == "euro":
-        return log.amount
-    if log.unit_amount is not None:
-        return log.amount * log.unit_amount
-    return 0.0
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -92,36 +85,11 @@ def _member_player_ids(db: Session, club_id: int, member_id: int) -> list[int]:
 
 def _member_account(db: Session, club_id: int, member_id: int) -> dict:
     """Return {balance, penalty_total, paid_total} (euros) for one member."""
-    player_ids = _member_player_ids(db, club_id, member_id)
-    penalty_total = 0.0
-    if player_ids:
-        for log in db.query(PenaltyLog).filter(
-            PenaltyLog.player_id.in_(player_ids), PenaltyLog.is_deleted == False  # noqa: E712
-        ).all():
-            penalty_total += _penalty_euro(log)
-    for log in (
-        db.query(PenaltyLog)
-        .join(Evening, Evening.id == PenaltyLog.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            PenaltyLog.player_id.is_(None),
-            PenaltyLog.regular_member_id == member_id,
-            PenaltyLog.is_deleted == False,  # noqa: E712
-        )
-        .all()
-    ):
-        penalty_total += _penalty_euro(log)
-    paid_total = 0.0
-    for p in db.query(MemberPayment).filter(
-        MemberPayment.club_id == club_id,
-        MemberPayment.regular_member_id == member_id,
-        MemberPayment.is_deleted == False,  # noqa: E712
-    ).all():
-        paid_total += p.amount
+    summary = compute_single_member_balance(db, club_id, member_id)
     return {
-        "penalty_total": round(penalty_total, 2),
-        "paid_total": round(paid_total, 2),
-        "balance": round(paid_total - penalty_total, 2),
+        "penalty_total": summary["penalty_total"],
+        "paid_total": summary["payments_total"],
+        "balance": summary["balance"],
     }
 
 

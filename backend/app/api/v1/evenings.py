@@ -25,6 +25,8 @@ from models.penalty import PenaltyLog, PenaltyMode
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
 from models.season import SeasonSnapshot
 from models.user import User, UserRole
+from decimal import ROUND_HALF_UP
+from services.treasury import CENT, ZERO, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/evening", tags=["evening"])
@@ -38,11 +40,16 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     return e
 
 
+def _as_utc(stored: datetime) -> datetime:
+    """Treat naive datetimes as UTC — SQLite drops the timezone of aware values on write."""
+    return stored if stored.tzinfo else stored.replace(tzinfo=UTC)
+
+
 def _same_moment(stored: Optional[datetime], client_ms: Optional[int]) -> bool:
     """Whether a stored time is the one a device sent: the sign that a request arrives a second time."""
     if stored is None or client_ms is None:
         return False
-    aware = stored if stored.tzinfo else stored.replace(tzinfo=UTC)  # SQLite hands back naive times
+    aware = _as_utc(stored)
     return abs(aware.timestamp() * 1000 - client_ms) < 1
 
 
@@ -570,7 +577,8 @@ def _do_calculate_absence_penalties(
 
     # Look up no_cancel_fee from club settings
     settings = db.query(ClubSettings).filter(ClubSettings.club_id == e.club_id).first()
-    no_cancel_fee: float = ((settings.extra or {}).get("no_cancel_fee") or 0.0) if settings else 0.0
+    no_cancel_fee = to_decimal(((settings.extra or {}).get("no_cancel_fee") or 0) if settings else 0).quantize(
+        CENT, rounding=ROUND_HALF_UP)
 
     # Base fee = average of present players' penalties
     if present_players:
@@ -580,14 +588,11 @@ def _do_calculate_absence_penalties(
             PenaltyLog.is_deleted == False,
             PenaltyLog.player_id.in_(present_player_ids),
         ).all()
-        total = sum(
-            pl.amount if pl.mode == PenaltyMode.euro
-            else (pl.amount * pl.unit_amount if pl.unit_amount else 0)
-            for pl in penalties
-        )
-        base_fee = total / len(present_players)
+        total = sum((penalty_euro_decimal(pl) for pl in penalties), ZERO)
+        # Round once to whole cents so the stored fee, the push text and the returned avg match.
+        base_fee = (total / len(present_players)).quantize(CENT, rounding=ROUND_HALF_UP)
     else:
-        base_fee = 0.0
+        base_fee = ZERO
 
     # Find ScheduledEvening for RSVP lookup — prefer direct FK, fall back to date match
     scheduled = None
@@ -614,7 +619,7 @@ def _do_calculate_absence_penalties(
         ~RegularMember.id.in_(present_regular_ids),
     ).all()
 
-    now_ts = (e.ended_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(e.ended_at or datetime.now(UTC)).timestamp() * 1000
     for member in absent_members:
         # Either: properly cancelled (RSVP absent) → base_fee (average of present players)
         # Or: no cancellation → no_cancel_fee only (not additive); fall back to base_fee if unset
@@ -635,7 +640,7 @@ def _do_calculate_absence_penalties(
             player_name=member.nickname or member.name,
             penalty_type_name="Abwesenheit",
             icon="🏠",
-            amount=total_fee,
+            amount=float(total_fee),
             mode=PenaltyMode.euro,
             unit_amount=None,
             client_timestamp=now_ts,
@@ -659,7 +664,7 @@ def _do_calculate_absence_penalties(
                f"{fee_str}€ für {e.date.strftime('%d.%m.%Y')} — du warst nicht dabei.",
                "/#evening:penalties", category="penalties"
             )
-    return {"avg": base_fee, "absent_count": len(absent_members)}
+    return {"avg": round_money(base_fee), "absent_count": len(absent_members)}
 
 
 @router.post("/{eid}/absence-penalties")
@@ -958,7 +963,7 @@ def _apply_game_penalties(e: Evening, g: Game, winner_ref: str, db: Session, use
     losers = [p for p in e.players if
               ("p:" + str(p.id) != winner_ref) and
               (not p.team_id or "t:" + str(p.team_id) != winner_ref)]
-    now_ts = (g.finished_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(g.finished_at or datetime.now(UTC)).timestamp() * 1000
     for p in losers:
         if is_team_game and p.team_id:
             loser_ref = f"t:{p.team_id}"
@@ -995,7 +1000,7 @@ def _apply_player_penalties(e: Evening, g: Game, amounts: dict, db: Session, use
         PenaltyLog.is_deleted == False,
     ).update({"is_deleted": True})
     db.flush()
-    now_ts = (g.finished_at or datetime.now(UTC)).timestamp() * 1000
+    now_ts = _as_utc(g.finished_at or datetime.now(UTC)).timestamp() * 1000
     by_ref = {f"p:{p.id}": p for p in e.players}
     for ref, amount in amounts.items():
         p = by_ref.get(ref)
@@ -1147,7 +1152,7 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
         db.query(PenaltyLog).filter(
             PenaltyLog.game_id == g.id,
             PenaltyLog.is_deleted == False,
-        ).update({"client_timestamp": g.finished_at.timestamp() * 1000})
+        ).update({"client_timestamp": _as_utc(g.finished_at).timestamp() * 1000})
     db.commit()
     return {"ok": True}
 
