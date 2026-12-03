@@ -437,6 +437,10 @@ html[data-design="new"] {
     /* A filter is a word until it is chosen. 10px keeps the next one peeking on a phone */
     .kce-filters {
         gap: 0;
+        /* A strip that runs on fades out instead of being cut mid-letter; the padding keeps the
+           last filter clear of the fade once scrolled to the end */
+        padding-inline-end: 24px;
+        mask-image: linear-gradient(to right, var(--ink) calc(100% - 24px), transparent);
 
         .chip:not(.active) {
             border-color: transparent;
