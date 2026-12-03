@@ -246,7 +246,7 @@ describe('EveningHubPage — with active evening', () => {
         const highlights = [{ id: 10, text: 'To be deleted', media_url: null, created_at: '' }]
         await setup(makeEvening({ highlights }))
 
-        fireEvent.click(screen.getByText('✕'))
+        fireEvent.click(screen.getByLabelText('highlight.delete'))
         await waitFor(() => {
             expect(api.deleteHighlight).toHaveBeenCalledWith(1, 10)
         })
@@ -486,7 +486,7 @@ describe('EveningHubPage — highlight interactions', () => {
         vi.mocked(api.deleteHighlight).mockRejectedValueOnce(new Error('delete failed'))
         const highlights = [{ id: 55, text: 'Delete me', media_url: null, created_at: '' }]
         await setupHighlightsTab(makeEvening({ highlights }))
-        fireEvent.click(screen.getByText('✕'))
+        fireEvent.click(screen.getByLabelText('highlight.delete'))
         await waitFor(() => {
             expect(toastError).toHaveBeenCalled()
         })
@@ -497,7 +497,7 @@ describe('EveningHubPage — highlight interactions', () => {
         vi.mocked(api.deleteHighlight).mockResolvedValueOnce(undefined as any)
         const highlights = [{ id: 77, text: 'Bye', media_url: null, created_at: '' }]
         const { invalidate } = await setupHighlightsTab(makeEvening({ highlights }))
-        fireEvent.click(screen.getByText('✕'))
+        fireEvent.click(screen.getByLabelText('highlight.delete'))
         await waitFor(() => {
             expect(invalidate).toHaveBeenCalled()
         })
@@ -543,7 +543,7 @@ describe('EveningHubPage — highlight interactions', () => {
     it('does not show delete button when evening is closed', async () => {
         const highlights = [{ id: 10, text: 'Keep', media_url: null, created_at: '' }]
         await setupHighlightsTab(makeEvening({ is_closed: true, highlights }))
-        expect(screen.queryByText('✕')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('highlight.delete')).not.toBeInTheDocument()
     })
 })
 
@@ -720,7 +720,7 @@ describe('EveningHubPage — highlights tab with closed evening', () => {
         vi.mocked(useHashTab).mockReturnValue(['highlights', vi.fn()] as any)
         await renderHubPage()
         expect(screen.getByText('Read-only highlight')).toBeInTheDocument()
-        expect(screen.queryByText('✕')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('highlight.delete')).not.toBeInTheDocument()
     })
 
     it('shows no input form on closed evening', async () => {

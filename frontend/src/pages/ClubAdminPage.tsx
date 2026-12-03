@@ -44,10 +44,8 @@ import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 /** Areas that moved to the operator's page. */
 const OPERATOR_TABS: string[] = ['clubs', 'roles', 'backups']
@@ -452,14 +450,14 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                         </Button>
                         <Button variant="secondary" className="text-xs px-3 py-2"
                                 onClick={handleRandomPalette}>
-                            ✨ {t('club.palette.random')}
+                            <Deco>✨ </Deco>{t('club.palette.random')}
                         </Button>
                     </div>
                     {suggestions.length > 0 && (
                         <div className="grid grid-cols-2 gap-2 mt-3">
                             {suggestions.map((p, i) => (
                                 <button key={i} onClick={() => applyPalette(p)}
-                                        className="flex items-center gap-2 p-2.5 rounded-lg border border-line hover:border-accent active:scale-95 transition-all text-left">
+                                        className="flex items-center gap-2 p-2.5 rounded-lg border border-line hover:border-accent active:scale-95 transition text-left">
                                     <div className="flex gap-0.5 flex-shrink-0">
                                         <div className="w-5 h-5 rounded-full border border-white/10"
                                              style={{background: p.bg}}/>
@@ -490,7 +488,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                                     type="button"
                                     onClick={() => handleMapStyleChange(ms.key)}
                                     disabled={!isOnline}
-                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition-all ${
+                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-left transition ${
                                         active
                                             ? 'border-accent bg-accent/10 shadow-sm font-semibold'
                                             : 'border-line hover:border-line-strong'
@@ -645,7 +643,7 @@ function AppIconCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3">📱 {t('appIcon.title')}</div>
+            <div className="sec-heading mb-3"><Deco>📱 </Deco>{t('appIcon.title')}</div>
             <Switch checked={enabled} onChange={next => mutation.mutate({enabled: next})} label={t('appIcon.enable')} hint={t('appIcon.hint')} disabled={busy}/>
 
             {data && (
@@ -658,7 +656,7 @@ function AppIconCard() {
                                 <button key={v.variant} type="button" role="radio" aria-checked={active}
                                         disabled={busy}
                                         onClick={() => !active && mutation.mutate({variant: v.variant})}
-                                        className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition-all ${active ? 'border-accent bg-accent-tint' : 'border-line'}`}>
+                                        className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition ${active ? 'border-accent bg-accent-tint' : 'border-line'}`}>
                                     <img src={v.preview} alt="" width={56} height={56}
                                          className="w-14 h-14 rounded-[22%] shadow"/>
                                     <span className={`text-xs ${active ? 'font-bold text-ink' : 'text-muted'}`}>
@@ -719,7 +717,7 @@ function ScoreboardLinkCard({token, canRegenerate = false}: {token: string | nul
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3">📺 {t('scoreboard.title')}</div>
+            <div className="sec-heading mb-3"><Deco>📺 </Deco>{t('scoreboard.title')}</div>
             <p className="text-xs text-muted mb-3">{t('scoreboard.hint')}</p>
             {url ? (
                 <>
@@ -845,7 +843,7 @@ function ClubConfigCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3"><span aria-hidden="true">📤</span> <span>{t('club.config.title')}</span></div>
+            <div className="sec-heading mb-3"><Deco>📤</Deco> <span>{t('club.config.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('club.config.hint')}</p>
             <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={exportConfig} disabled={!isOnline}>
@@ -1093,7 +1091,7 @@ function TelegramSettingsCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-2"><span aria-hidden="true">📨</span> <span>{t('telegram.title')}</span></div>
+            <div className="sec-heading mb-2"><Deco>📨</Deco> <span>{t('telegram.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('telegram.hint')}</p>
 
             <div className="flex items-center justify-between py-1 mb-2">
@@ -1193,7 +1191,7 @@ function AiSettingsCard() {
 
     return (
         <div className="kce-card p-4" data-testid="ai-settings">
-            <div className="sec-heading mb-2">✨ {t('ai.settings.title')}</div>
+            <div className="sec-heading mb-2"><Deco>✨ </Deco>{t('ai.settings.title')}</div>
             <p className="text-xs text-muted mb-3">{t('ai.settings.hint')}</p>
             {!form.key_configured && (
                 <p className="text-sm text-danger-fg mb-3" data-testid="ai-settings-no-key">{t('ai.settings.noKey')}</p>
@@ -1420,7 +1418,7 @@ function ReminderSettingsCard() {
             {/* auto_report */}
             <div className="mb-4 border-t border-surface-2 pt-4">
                 <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink"><span aria-hidden="true">📊</span> <span>{t('reminders.auto_report')}</span></span>
+                    <span className="text-sm font-bold text-ink"><Deco>📊</Deco> <span>{t('reminders.auto_report')}</span></span>
                     <ReminderToggle value={!!autoReport.enabled} onChange={v => setAutoReport(s => ({...s, enabled: v}))} />
                 </div>
                 <p className="text-xs text-muted mb-2">{t('reminders.auto_report.hint')}</p>

@@ -42,10 +42,9 @@ import {monthKey as monthKeyOf} from '@/lib/monthGroups.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe, MINUS} from '@/lib/format.ts'
+import {Deco, useDeco} from '@/components/ui/Deco.tsx'
+import {ChevronDown} from 'lucide-react'
 
 function fDate(iso: string | null) {
     if (!iso) return ''
@@ -95,7 +94,7 @@ function TripPicker({trips, value, onChange}: {
         return (
             <button type="button" className="text-xs text-muted underline self-start" data-testid="booking-trip-link"
                     onClick={() => setOpen(true)}>
-                🚌 {t('treasury.booking.assignTrip')}
+                <Deco>🚌 </Deco>{t('treasury.booking.assignTrip')}
             </button>
         )
     }
@@ -146,6 +145,7 @@ function PaidShareBar({b}: { b: Pick<Balance, 'payments_total' | 'penalty_total'
 
 
 export function TreasuryPage() {
+    const deco = useDeco()
     const t = useT()
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
@@ -668,7 +668,10 @@ export function TreasuryPage() {
                  className="w-full flex flex-wrap justify-between items-baseline gap-x-2 text-left text-xs font-bold text-muted mt-3 mb-2 pb-1 border-b border-line"
                  data-testid="booking-month-sep"
                  onClick={() => toggleMonth('book', key, open)}>
-                <span>{open ? '▾' : '▸'} {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}</span>
+                <span className="flex items-center gap-1">
+                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={open ? '' : '-rotate-90'}/>
+                    {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}
+                </span>
                 {m && (
                     <span className="text-right">
                         <span className="text-positive-fg">{fe(m.inflow)}</span>
@@ -712,7 +715,10 @@ export function TreasuryPage() {
                  className="w-full flex flex-wrap justify-between items-baseline gap-x-2 text-left text-xs font-bold text-muted mt-3 mb-2 pb-1 border-b border-line"
                  data-testid="statement-month-sep"
                  onClick={() => toggleMonth(`acct${expandedMember}`, key, open)}>
-                <span>{open ? '▾' : '▸'} {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}</span>
+                <span className="flex items-center gap-1">
+                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={open ? '' : '-rotate-90'}/>
+                    {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}
+                </span>
                 {m && (
                     <span className="text-right">
                         <span className="text-positive-fg">{fe(m.paid)}</span>
@@ -869,7 +875,7 @@ export function TreasuryPage() {
                 )
             ) : (
                 <div className="text-xs text-accent-fg text-center py-1">
-                    ⏳ {t('paymentRequest.pending')}
+                    <Deco>⏳ </Deco>{t('paymentRequest.pending')}
                 </div>
             )}
         </div>
@@ -915,7 +921,7 @@ export function TreasuryPage() {
             </div>
         ) : (
             <div className="mb-4">
-                <div className="sec-heading"><span aria-hidden="true">⏳</span> <span>{t('paymentRequest.pendingTitle')}</span></div>
+                <div className="sec-heading"><Deco>⏳</Deco> <span>{t('paymentRequest.pendingTitle')}</span></div>
                 {paymentRequests.map(r => (
                     <div key={r.id} className={`kce-card p-3 mb-2 flex items-center gap-3 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
                         <div className="flex-1 min-w-0">
@@ -981,7 +987,7 @@ export function TreasuryPage() {
                         headerClassName={isNewDesign ? '!min-h-11' : ''}
                         title={isNewDesign
                             ? <span className="text-sm font-bold text-accent-fg">{t('treasury.accounts.shareChart')}</span>
-                            : <span className="text-xs font-bold text-muted">📊 {t('treasury.accounts.shareChart')}</span>}>
+                            : <span className="text-xs font-bold text-muted"><Deco>📊 </Deco>{t('treasury.accounts.shareChart')}</span>}>
                 <div>
                     <div className="flex items-center justify-end gap-3 text-xs text-muted mb-2">
                         <span className="flex items-center gap-1">
@@ -1025,7 +1031,7 @@ export function TreasuryPage() {
     /** Chips in the sheets that pick a person; the new design's are full-sized. */
     const pickClass = (selected: boolean) => isNewDesign
         ? `chip ${selected ? 'active' : ''}`
-        : `flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`
+        : `flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`
 
     const isClubBooking = bookingTarget === 'club'
     const showAsExpense = !isClubBooking && bookingDirection === 'in'
@@ -1037,13 +1043,13 @@ export function TreasuryPage() {
         <div className="page-scroll px-3 py-3 pb-24">
             {/* New design: the tabs say where you are, and the export sits beside the cash figure */}
             {!isNewDesign && <div className="flex items-center justify-between mb-3">
-                <div className="sec-heading mb-0">💰 {t('nav.treasury')}</div>
+                <div className="sec-heading mb-0"><Deco>💰 </Deco>{t('nav.treasury')}</div>
                 {admin && (
                     <button
                         type="button"
                         onClick={() => setShowExportSheet(true)}
-                        className="kce-hit flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-surface-2 text-muted hover:bg-surface transition-all">
-                        <span aria-hidden="true">📊</span> <span>{t('report.export')}</span>
+                        className="kce-hit flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-surface-2 text-muted hover:bg-surface transition">
+                        <Deco>📊</Deco> <span>{t('report.export')}</span>
                     </button>
                 )}
             </div>}
@@ -1097,7 +1103,7 @@ export function TreasuryPage() {
                     {myBalanceEntry && (
                         <div className="kce-card p-4 mb-3">
                             <Caption className="mb-1">
-                                👤 {t('treasury.my.title')}
+                                <Deco>👤 </Deco>{t('treasury.my.title')}
                             </Caption>
                             <div className="flex items-end justify-between gap-3">
                                 <div>
@@ -1146,23 +1152,23 @@ export function TreasuryPage() {
                         </div>
                         <div className="mt-3 pt-2 border-t border-line flex flex-col gap-1 text-xs">
                             <div className="flex items-center justify-between">
-                                <span className="text-muted">⬆ {t('treasury.flow.paidIn')}</span>
+                                <span className="text-muted"><Deco>⬆ </Deco>{t('treasury.flow.paidIn')}</span>
                                 <span className="font-bold text-positive-fg" data-testid="glance-amount-paidIn">+<CountUp value={summary.paidIn} format={fe}/></span>
                             </div>
                             <div className="flex items-center justify-between">
-                                <span className="text-muted">⬇ {t('treasury.flow.expenses')}</span>
-                                <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">-<CountUp value={summary.expensesGross} format={fe}/></span>
+                                <span className="text-muted"><Deco>⬇ </Deco>{t('treasury.flow.expenses')}</span>
+                                <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">{MINUS}<CountUp value={summary.expensesGross} format={fe}/></span>
                             </div>
                             {summary.otherIncome > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-muted">⬆ {t('treasury.flow.otherIncome')}</span>
+                                    <span className="text-muted"><Deco>⬆ </Deco>{t('treasury.flow.otherIncome')}</span>
                                     <span className="font-bold text-positive-fg" data-testid="glance-amount-otherIncome">+<CountUp value={summary.otherIncome} format={fe}/></span>
                                 </div>
                             )}
                             {summary.outstanding > 0 && (
                                 <>
                                     <div className="flex items-center justify-between">
-                                        <span className="text-muted">🔴 {t('treasury.flow.outstanding')}</span>
+                                        <span className="text-muted"><Deco>🔴 </Deco>{t('treasury.flow.outstanding')}</span>
                                         <span className="font-bold text-danger-fg" data-testid="glance-amount-outstanding"><CountUp value={summary.outstanding} format={fe}/></span>
                                     </div>
                                     <div className="flex items-center justify-between pt-1 border-t border-line">
@@ -1199,13 +1205,13 @@ export function TreasuryPage() {
                     <div className="sec-heading">{t('treasury.whoOwes')}</div>
                     <div className="grid grid-cols-2 gap-2 mb-4">
                         <div className="kce-card p-4 flex flex-col gap-1">
-                            <span className="text-xs text-muted"><span aria-hidden="true">🔴</span> <span>{t('treasury.openLabel')}</span></span>
+                            <span className="text-xs text-muted"><Deco>🔴</Deco> <span>{t('treasury.openLabel')}</span></span>
                             <span className="font-display font-bold text-danger-fg text-xl">{fe(totalOutstanding)}</span>
                             <span
                                 className="text-xs text-muted">{debtors.length} {t('treasury.membersCount')}</span>
                         </div>
                         <div className="kce-card p-4 flex flex-col gap-1">
-                            <span className="text-xs text-muted"><span aria-hidden="true">🟢</span> <span>{t('treasury.creditLabel')}</span></span>
+                            <span className="text-xs text-muted"><Deco>🟢</Deco> <span>{t('treasury.creditLabel')}</span></span>
                             <span className="font-display font-bold text-positive-fg text-xl">{fe(totalSurplus)}</span>
                             <span
                                 className="text-xs text-muted">{credits.length} {t('treasury.membersCount')}</span>
@@ -1240,12 +1246,12 @@ export function TreasuryPage() {
                     {debtors.length > 0 && (
                         <>
                             <div className="sec-heading flex items-center justify-between">
-                                <span><span aria-hidden="true">🔴</span> <span>{t('treasury.openLabel')}</span></span>
+                                <span><Deco>🔴</Deco> <span>{t('treasury.openLabel')}</span></span>
                                 {admin && (
                                     <button
                                         disabled={remindingDebtors}
                                         onClick={remindDebtors}
-                                        className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-surface-2 text-muted transition-all">
+                                        className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-surface-2 text-muted transition">
                                         {remindingDebtors ? '…' : t('treasury.remindDebtors')}
                                     </button>
                                 )}
@@ -1286,7 +1292,7 @@ export function TreasuryPage() {
 
                     {credits.length > 0 && (
                         <>
-                            <div className="sec-heading mt-2"><span aria-hidden="true">🟢</span> <span>{t('treasury.creditLabel')}</span></div>
+                            <div className="sec-heading mt-2"><Deco>🟢</Deco> <span>{t('treasury.creditLabel')}</span></div>
                             <p className="text-xs text-muted mb-2">{t('treasury.creditHint')}</p>
                             {[...credits].sort((a, b) => {
                         if (a.regular_member_id === myRegularMemberId) return -1
@@ -1336,7 +1342,7 @@ export function TreasuryPage() {
                     {/* ── Gäste ausstehend ── */}
                     {guestDebtors.length > 0 && (
                         <>
-                            <div className="sec-heading mt-3">👤 {t('treasury.guestsLabel')}</div>
+                            <div className="sec-heading mt-3"><Deco>👤 </Deco>{t('treasury.guestsLabel')}</div>
                             <p className="text-xs text-muted mb-2">{t('treasury.guestsHint')}</p>
                             {guestDebtors.map(b => (
                                 <div key={b.regular_member_id}
@@ -1547,7 +1553,7 @@ export function TreasuryPage() {
                                                         )
                                                     ) : (
                                                         <div className="text-xs text-accent-fg text-center py-1">
-                                                            ⏳ {t('paymentRequest.pending')}
+                                                            <Deco>⏳ </Deco>{t('paymentRequest.pending')}
                                                         </div>
                                                     )}
                                                 </div>
@@ -1557,7 +1563,7 @@ export function TreasuryPage() {
                                                     {hasDebt && (
                                                         <Button variant="primary" size="sm" className="flex-1"
                                                                 onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                            💸 {t('treasury.payment.settle')}
+                                                            <Deco>💸 </Deco>{t('treasury.payment.settle')}
                                                         </Button>
                                                     )}
                                                     <button
@@ -1577,7 +1583,7 @@ export function TreasuryPage() {
                     {/* Guest accounts section */}
                     {(guestBalances as Balance[]).length > 0 && (
                         <>
-                            <div className="sec-heading mt-3">👤 {t('treasury.guestsLabel')}</div>
+                            <div className="sec-heading mt-3"><Deco>👤 </Deco>{t('treasury.guestsLabel')}</div>
                             {sortedGuests.map(b => {
                                 const hasDebt = b.balance < -0.01
                                 const isExpanded = expandedMember === b.regular_member_id
@@ -1719,7 +1725,7 @@ export function TreasuryPage() {
                                         </div>
                                         <div className="text-right flex-shrink-0">
                                             <div className={`font-bold text-sm ${e.amount < 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                                                {e.amount < 0 ? '+' : '-'}{fe(Math.abs(e.amount))}
+                                                {e.amount < 0 ? '+' : MINUS}{fe(Math.abs(e.amount))}
                                             </div>
                                             <div className="text-xs text-muted">{e.updated_at && <span role="img" aria-label={t('treasury.booking.edited')}>✏️ </span>}{fDate(e.date ?? e.created_at)}</div>
                                         </div>
@@ -1764,7 +1770,7 @@ export function TreasuryPage() {
 
             {/* Edit booking sheet */}
             <Sheet open={!!editTarget} onClose={() => setEditTarget(null)}
-                   title={`✏️ ${t('treasury.booking.edit')}`} onSubmit={submitEdit}>
+                   icon="✏️" title={`${t('treasury.booking.edit')}`} onSubmit={submitEdit}>
                 <div className="flex flex-col gap-3">
                     {editTarget?.kind === 'payment' && (
                         <div><label className="field-label">{t('treasury.booking.for')}: <span className="font-bold text-ink">{editTarget.label}</span></label></div>
@@ -1774,12 +1780,12 @@ export function TreasuryPage() {
                     <ModeToggle
                         options={editTarget?.kind === 'expense'
                             ? [
-                                {value: 'in', label: `⬆ ${t('treasury.booking.income')}`},
-                                {value: 'out', label: `⬇ ${t('treasury.booking.expense')}`},
+                                {value: 'in', label: `${deco('⬆')}${t('treasury.booking.income')}`},
+                                {value: 'out', label: `${deco('⬇')}${t('treasury.booking.expense')}`},
                             ]
                             : [
-                                {value: 'in', label: `⬆ ${t('treasury.payment.deposit')}`},
-                                {value: 'out', label: `⬇ ${t('treasury.payment.withdrawal')}`},
+                                {value: 'in', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
+                                {value: 'out', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
                             ]
                         }
                         value={editDirection}
@@ -1832,7 +1838,7 @@ export function TreasuryPage() {
 
             {/* Guest cost transfer sheet */}
             <Sheet open={!!transferGuest} onClose={() => setTransferGuest(null)}
-                   title={`↪️ ${t('treasury.transfer.title')}`} onSubmit={submitTransfer}>
+                   icon="↪️" title={`${t('treasury.transfer.title')}`} onSubmit={submitTransfer}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('treasury.transfer.hint')}
@@ -1875,12 +1881,12 @@ export function TreasuryPage() {
 
             {/* Payment sheet */}
             <Sheet open={!!paymentTarget} onClose={() => setPaymentTarget(null)}
-                   title={`💰 ${paymentTarget?.name ?? ''}`} onSubmit={submitPayment}>
+                   icon="💰" title={`${paymentTarget?.name ?? ''}`} onSubmit={submitPayment}>
                 <div className="flex flex-col gap-3">
                     <ModeToggle
                         options={[
-                            {value: 'deposit', label: `⬆ ${t('treasury.payment.deposit')}`},
-                            {value: 'withdrawal', label: `⬇ ${t('treasury.payment.withdrawal')}`},
+                            {value: 'deposit', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
+                            {value: 'withdrawal', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
                         ]}
                         value={paymentMode}
                         onChange={v => setPaymentMode(v as 'deposit' | 'withdrawal')}/>
@@ -1907,7 +1913,7 @@ export function TreasuryPage() {
 
             {/* New booking sheet */}
             <Sheet open={bookingSheet} onClose={() => setBookingSheet(false)}
-                   title={`📋 ${t('treasury.booking.add')}`} onSubmit={submitBooking}>
+                   icon="📋" title={`${t('treasury.booking.add')}`} onSubmit={submitBooking}>
                 <div className="flex flex-col gap-3">
                     {/* Target: Club or member */}
                     <Field label={t('treasury.booking.for')}>
@@ -1915,7 +1921,7 @@ export function TreasuryPage() {
                             <button type="button"
                                     className={pickClass(bookingTarget === 'club')}
                                     onClick={() => { setBookingTarget('club'); setBookingDirection('out') }}>
-                                🏛️ {t('treasury.booking.club')}
+                                <Deco>🏛️ </Deco>{t('treasury.booking.club')}
                             </button>
                             {memberPickerList.map(m => (
                                 <button key={m.regular_member_id} type="button"
@@ -1931,12 +1937,12 @@ export function TreasuryPage() {
                     <ModeToggle
                         options={isClubBooking
                             ? [
-                                {value: 'in', label: `⬆ ${t('treasury.booking.income')}`},
-                                {value: 'out', label: `⬇ ${t('treasury.booking.expense')}`},
+                                {value: 'in', label: `${deco('⬆')}${t('treasury.booking.income')}`},
+                                {value: 'out', label: `${deco('⬇')}${t('treasury.booking.expense')}`},
                             ]
                             : [
-                                {value: 'in', label: `⬆ ${t('treasury.payment.deposit')}`},
-                                {value: 'out', label: `⬇ ${t('treasury.payment.withdrawal')}`},
+                                {value: 'in', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
+                                {value: 'out', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
                             ]
                         }
                         value={bookingDirection}
@@ -1990,7 +1996,7 @@ export function TreasuryPage() {
 
             {/* Export sheet — admin only */}
             <Sheet open={showExportSheet} onClose={() => setShowExportSheet(false)}
-                   title={`📊 ${t('report.export')}`} onSubmit={downloadReport}>
+                   icon="📊" title={`${t('report.export')}`} onSubmit={downloadReport}>
                 <div className="flex flex-col gap-3">
                     <Field label={t('report.year')}>
                         <select

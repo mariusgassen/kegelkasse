@@ -13,8 +13,7 @@ import {PenaltyPad} from './PenaltyPad.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
-
-const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
+import {euro as money} from '@/lib/format.ts'
 
 interface CaptureSheetProps {
     evening: Evening

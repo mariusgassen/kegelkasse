@@ -1,3 +1,4 @@
+import {Plus} from 'lucide-react'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useState} from 'react'
 import {NicknameSuggestions} from '@/components/ai/AiSuggestions.tsx'
@@ -27,6 +28,7 @@ import type {RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 type MemberAction = SheetAction
 
@@ -514,17 +516,17 @@ export function MembersPage() {
                     {admin && (
                         <Button variant="secondary" size="xs" data-testid="members-roles-menu-btn"
                                 onClick={() => setRolesMenuOpen(true)}>
-                            🛡️ {t('member.roles.menu')}
+                            <Deco>🛡️ </Deco>{t('member.roles.menu')}
                         </Button>
                     )}
                     {admin && (
                         <Button variant="secondary" size="xs" disabled={!isOnline} onClick={openGeneralInvite}>
-                            📨 {t('club.tab.invites')}
+                            <Deco>📨 </Deco>{t('club.tab.invites')}
                         </Button>
                     )}
                     {admin && inactiveUsers.length > 0 && (
                         <button
-                            className={`text-xs font-bold px-2 py-1 rounded-lg transition-all ${showInactive ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                            className={`text-xs font-bold px-2 py-1 rounded-lg transition ${showInactive ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                             onClick={() => setShowInactive(v => !v)}>
                             {showInactive ? t('member.hideInactive') : `+ ${inactiveUsers.length} ${t('member.showInactive')}`}
                         </button>
@@ -824,7 +826,7 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1"
                                 onClick={() => promoteConfirm && promote(promoteConfirm)}>
-                            ⬆️ {t('member.reactivateRoster')}
+                            <Deco>⬆️ </Deco>{t('member.reactivateRoster')}
                         </Button>
                     </div>
                 </div>
@@ -857,7 +859,7 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1"
                                 onClick={() => deactivateConfirm && deactivate(deactivateConfirm)}>
-                            ⏸️ {t('member.action.deactivateRoster')}
+                            <Deco>⏸️ </Deco>{t('member.action.deactivateRoster')}
                         </Button>
                     </div>
                 </div>
@@ -880,7 +882,7 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1" disabled={purging}
                                 onClick={() => purgeConfirm && purgePenalties(purgeConfirm)}>
-                            🧹 {t('member.action.purgePenalties')}
+                            <Deco>🧹 </Deco>{t('member.action.purgePenalties')}
                         </Button>
                     </div>
                 </div>
@@ -888,7 +890,7 @@ export function MembersPage() {
 
             {/* Link to roster sheet */}
             <Sheet open={linkSheet} onClose={() => setLinkSheet(false)}
-                   title={`🔗 ${linkUserName} ${t('member.linkWith')}`}>
+                   icon="🔗" title={`${linkUserName} ${t('member.linkWith')}`}>
                 <div className="flex flex-col gap-2">
                     <p className="text-xs text-muted mb-1">
                         {t('member.linkHint')}
@@ -911,14 +913,14 @@ export function MembersPage() {
                                 await handleAutoCreateRoster(linkUserId!, linkUserName);
                                 setLinkSheet(false)
                             }}>
-                        + {t('member.createRosterEntry')} „{linkUserName}"
+                        <Plus size={14} aria-hidden="true"/> {t('member.createRosterEntry')} „{linkUserName}"
                     </Button>
                 </div>
             </Sheet>
 
             {/* Merge roster sheet */}
             <Sheet open={mergeSheet} onClose={() => setMergeSheet(false)}
-                   title={`⇄ "${mergeDiscard?.nickname || mergeDiscard?.name}" (${formatEveningCount(mergeDiscard?.evening_count)}) ${t('member.mergeWith')}`}>
+                   icon="⇄" title={`"${mergeDiscard?.nickname || mergeDiscard?.name}" (${formatEveningCount(mergeDiscard?.evening_count)}) ${t('member.mergeWith')}`}>
                 <div className="flex flex-col gap-2">
                     <p className="text-xs text-muted mb-1">
                         {t('member.mergeHint')}
@@ -945,7 +947,7 @@ export function MembersPage() {
             </Sheet>
 
             <Sheet open={inviteSheet} onClose={() => setInviteSheet(false)}
-                   title={`📨 Einladung für ${inviteName}`}>
+                   icon="📨" title={`Einladung für ${inviteName}`}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('member.inviteHint')}
@@ -963,7 +965,7 @@ export function MembersPage() {
                                 }}>{copied ? `✓ ${t('auth.invite.copied')}` : <><span aria-hidden="true">📋</span> <span>{t('club.invite.copy')}</span></>}</Button>
                                 <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
                                     await shareOrCopy(inviteUrl, `Kegelkasse Einladung für ${inviteName}`)
-                                }}>📤 {t('share.button')}</Button>
+                                }}><Deco>📤 </Deco>{t('share.button')}</Button>
                             </div>
                         </>
                     )}
@@ -972,7 +974,7 @@ export function MembersPage() {
 
             {/* Reset password sheet */}
             <Sheet open={resetSheet} onClose={() => setResetSheet(false)}
-                   title={`🔑 ${resetUserName}`}>
+                   icon="🔑" title={`${resetUserName}`}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('auth.reset.createLink')} — gültig 7 Tage, einmalig verwendbar.
@@ -995,7 +997,7 @@ export function MembersPage() {
                                 }}>{resetCopied ? `✓ ${t('auth.invite.copied')}` : <><span aria-hidden="true">📋</span> <span>{t('club.invite.copy')}</span></>}</Button>
                                 <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
                                     await shareOrCopy(resetUrl, `${resetUserName} — Passwort zurücksetzen`)
-                                }}>📤 {t('share.button')}</Button>
+                                }}><Deco>📤 </Deco>{t('share.button')}</Button>
                             </div>
                         </>
                     )}
@@ -1022,7 +1024,7 @@ export function MembersPage() {
 
             {/* Manage club roles sheet (per member) */}
             <Sheet open={!!rolesUser} onClose={() => setRolesUser(null)}
-                   title={`🛡️ ${rolesUser?.name ?? ''} — ${t('member.action.manageRoles')}`}>
+                   icon="🛡️" title={`${rolesUser?.name ?? ''} — ${t('member.action.manageRoles')}`}>
                 {rolesUser && (() => {
                     const activeAdminCount = appUsers.filter(au => au.is_active && getUserRoles(au).includes('admin')).length
                     const currentRoles = getUserRoles(rolesUser)
@@ -1038,7 +1040,7 @@ export function MembersPage() {
                                         type="button"
                                         disabled={updatingRoles || isLastAdminGuard}
                                         onClick={() => handleToggleUserRole(rolesUser, role)}
-                                        className={`kce-card p-3 flex items-center justify-between gap-3 text-left transition-all ${
+                                        className={`kce-card p-3 flex items-center justify-between gap-3 text-left transition ${
                                             isActive ? 'border-accent bg-accent-tint' : 'border-line'
                                         } ${updatingRoles || isLastAdminGuard ? 'opacity-50 cursor-not-allowed' : ''}`}
                                     >
@@ -1068,7 +1070,7 @@ export function MembersPage() {
 
             {/* Club Role Assignment Menu Sheet (by role across all active members) */}
             <Sheet open={rolesMenuOpen} onClose={() => setRolesMenuOpen(false)}
-                   title={`🛡️ ${t('member.roles.menuTitle')}`}>
+                   icon="🛡️" title={`${t('member.roles.menuTitle')}`}>
                 {(() => {
                     const allActiveUsers = appUsers.filter(u => u.is_active)
                     const activeAdminCount = allActiveUsers.filter(u => getUserRoles(u).includes('admin')).length
@@ -1125,7 +1127,7 @@ export function MembersPage() {
                                                 type="button"
                                                 disabled={disabled}
                                                 onClick={() => handleToggleUserRole(u, selectedMenuRole)}
-                                                className={`kce-card p-3 flex items-center justify-between gap-3 text-left transition-all ${
+                                                className={`kce-card p-3 flex items-center justify-between gap-3 text-left transition ${
                                                     isActive ? 'border-accent bg-accent-tint' : 'border-line'
                                                 } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                                             >

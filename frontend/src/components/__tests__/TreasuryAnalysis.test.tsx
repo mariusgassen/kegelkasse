@@ -99,9 +99,9 @@ describe('TreasuryAnalysis', () => {
         await renderAnalysis()
         await waitFor(() => {
             expect(screen.getByTestId('flow-amount-paidIn')).toHaveTextContent('+10,00 €')
-            expect(screen.getByTestId('flow-amount-expenses')).toHaveTextContent('-20,00 €')
+            expect(screen.getByTestId('flow-amount-expenses')).toHaveTextContent('−20,00 €')
             expect(screen.getByTestId('flow-amount-outstanding')).toHaveTextContent('5,50 €')
-            expect(screen.getByTestId('analysis-cash')).toHaveTextContent('-10,00 €')
+            expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−10,00 €')
         })
     })
 

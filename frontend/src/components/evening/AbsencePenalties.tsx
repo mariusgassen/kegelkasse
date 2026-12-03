@@ -5,8 +5,8 @@ import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import type {Evening} from '@/types.ts'
-
-const fe = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 /** Books (or re-books) the penalty for everyone who is not at the table this evening. */
 export function AbsencePenalties({evening, onDone}: { evening: Evening; onDone: () => void }) {
@@ -43,10 +43,10 @@ export function AbsencePenalties({evening, onDone}: { evening: Evening; onDone: 
         <div>
             <button
                 type="button"
-                className={`w-full min-h-8 py-1.5 px-3 rounded-lg text-xs font-bold transition-all border flex items-center justify-center gap-2 ${booked ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
+                className={`w-full min-h-8 py-1.5 px-3 rounded-lg text-xs font-bold transition border flex items-center justify-center gap-2 ${booked ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
                 onClick={calculate}
                 disabled={loading}>
-                🏠 {loading
+                <Deco>🏠 </Deco>{loading
                     ? t('action.loading')
                     : booked ? t('penalty.absence.recalculate') : t('penalty.absence.calculate')}
             </button>

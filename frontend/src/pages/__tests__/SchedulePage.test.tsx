@@ -2459,7 +2459,7 @@ describe('SchedulePage — HistorySection error handlers', () => {
         await renderSchedulePage()
         await waitFor(() => screen.getByText(/Stammlokal/))
         fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => screen.getByText(/🗑|action\.delete/))
+        await waitFor(() => screen.getAllByText(/action\.delete/))
         const deleteBtns = screen.getAllByText(/action\.delete/)
         fireEvent.click(deleteBtns[0])
         await waitFor(() => screen.getByRole('button', { name: /✓.*action\.delete/ }))
@@ -2811,7 +2811,7 @@ describe('SchedulePage — new design', () => {
     it('unfolds further dates and folds them again', async () => {
         await open({ upcoming: [1, 2, 3].map(id => ({ ...DATE, id })) })
         await waitFor(() => expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(2))
-        fireEvent.click(button('1 schedule.moreUpcoming'))
+        fireEvent.click(button('1 schedule.moreUpcomingSingular'))
         expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(3)
         fireEvent.click(button('schedule.showLess'))
         expect(screen.getAllByText('schedule.attendingCount')).toHaveLength(2)

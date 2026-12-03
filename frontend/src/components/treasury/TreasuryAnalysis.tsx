@@ -19,10 +19,8 @@ import {
 } from '@/lib/balanceHistory.ts'
 import {cashPaidIn, refundPaidIn, shareSettlement, treasurySummary, writeOffOutstandingDebt} from '@/lib/treasurySummary.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe, MINUS} from '@/lib/format.ts'
+import {Deco, useDeco} from '@/components/ui/Deco.tsx'
 
 function fDate(iso: string | null) {
     if (!iso) return ''
@@ -67,7 +65,7 @@ function FlowRow({icon, label, amountLabel, colorClass, open, onToggle, items, m
     return (
         <div>
             <button type="button" className="flex items-center justify-between w-full text-left" onClick={onToggle}>
-                <span className="text-muted">{icon} {label}</span>
+                <span className="text-muted"><Deco>{icon} </Deco>{label}</span>
                 <span className={`font-bold ${colorClass}`} data-testid={testId}>{amountLabel}</span>
             </button>
             {open && (
@@ -108,6 +106,7 @@ function FlowRow({icon, label, amountLabel, colorClass, open, onToggle, items, m
 const MONTHS_SHOWN = 6
 
 export function TreasuryAnalysis() {
+    const deco = useDeco()
     const t = useT()
     const user = useAppStore(s => s.user)
     const myRegularMemberId = user?.regular_member_id
@@ -257,7 +256,7 @@ export function TreasuryAnalysis() {
             <div className="kce-card p-3 mb-3" data-testid="balance-filter">
                 <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-xs font-bold text-muted truncate">
-                        🔍 {t('treasury.balanceFilter.title')}
+                        <Deco>🔍 </Deco>{t('treasury.balanceFilter.title')}
                         {balanceFilterActive && (
                             <span className="ml-1.5 px-1.5 py-0.5 rounded bg-accent text-on-accent text-xs font-bold"
                                   data-testid="balance-filter-active">{balanceFilterIds.size}</span>
@@ -282,7 +281,7 @@ export function TreasuryAnalysis() {
                         const isMe = m.regular_member_id === myRegularMemberId
                         return (
                             <button key={m.regular_member_id} type="button"
-                                    className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                    className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
                                     onClick={() => setBalanceFilterIds(prev => {
                                         const next = new Set(prev)
                                         if (next.has(m.regular_member_id)) next.delete(m.regular_member_id)
@@ -346,7 +345,7 @@ export function TreasuryAnalysis() {
                         <div className={`font-display font-bold text-2xl ${kassenstand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}
                              data-testid="analysis-cash">{fe(kassenstand)}</div>
                     </div>
-                    <span className="text-3xl opacity-20">📊</span>
+                    <Deco><span className="text-3xl opacity-20">📊</span></Deco>
                 </div>
                 <div className="pt-2 border-t border-line flex flex-col gap-1 text-xs">
                     <FlowRow
@@ -358,7 +357,7 @@ export function TreasuryAnalysis() {
                     />
                     <FlowRow
                         icon="⬇" label={t('treasury.flow.expenses')}
-                        amountLabel={`-${fe(summary.expensesGross)}`} colorClass="text-danger-fg"
+                        amountLabel={`${MINUS}${fe(summary.expensesGross)}`} colorClass="text-danger-fg"
                         open={flowDetail === 'expenses'} onToggle={() => setFlowDetail(flowDetail === 'expenses' ? null : 'expenses')}
                         items={expensesBreakdown} noEntriesLabel={t('treasury.flow.noEntries')}
                         testId="flow-amount-expenses"
@@ -374,10 +373,10 @@ export function TreasuryAnalysis() {
                     )}
                     {Math.abs(shareOut) >= 0.005 && (
                         <div className="flex items-center justify-between">
-                            <span className="text-muted">⚖️ {t('treasury.flow.shareSettlement')}</span>
+                            <span className="text-muted"><Deco>⚖️ </Deco>{t('treasury.flow.shareSettlement')}</span>
                             <span className={`font-bold ${shareOut > 0 ? 'text-danger-fg' : 'text-positive-fg'}`}
                                   data-testid="flow-amount-share">
-                                {shareOut > 0 ? `-${fe(shareOut)}` : `+${fe(-shareOut)}`}
+                                {shareOut > 0 ? `${MINUS}${fe(shareOut)}` : `+${fe(-shareOut)}`}
                             </span>
                         </div>
                     )}
@@ -401,11 +400,11 @@ export function TreasuryAnalysis() {
 
             {/* ── Saldo-Verlauf ── */}
             <div className="kce-card p-3 mb-3">
-                <div className="sec-heading mb-2">📈 {t('treasury.history.heading')}</div>
+                <div className="sec-heading mb-2"><Deco>📈 </Deco>{t('treasury.history.heading')}</div>
                 <ModeToggle
                     options={[
-                        {value: 'club', label: `🏛️ ${t('treasury.history.scopeClub')}`},
-                        {value: 'member', label: `👤 ${t('treasury.history.scopeMember')}`},
+                        {value: 'club', label: `${deco('🏛️')}${t('treasury.history.scopeClub')}`},
+                        {value: 'member', label: `${deco('👤')}${t('treasury.history.scopeMember')}`},
                     ]}
                     value={historyScope}
                     onChange={v => setHistoryScope(v as 'club' | 'member')}/>
@@ -420,7 +419,7 @@ export function TreasuryAnalysis() {
                             const isMe = m.regular_member_id === myRegularMemberId
                             return (
                                 <button key={m.regular_member_id} type="button"
-                                        className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${isActive ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
+                                        className={`flex-shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${isActive ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`}
                                         onClick={() => setHistoryMemberId(m.regular_member_id)}>
                                     <span>{m.nickname || m.name}</span>
                                     {isMe && <MeBadge inverted={isActive}/>}
@@ -444,7 +443,7 @@ export function TreasuryAnalysis() {
 
             {/* ── Stichtag & Monatsstände ── */}
             <div className="kce-card p-3 mt-3" data-testid="statements-card">
-                <div className="sec-heading mb-2">🗓️ {t('treasury.statements.heading')}</div>
+                <div className="sec-heading mb-2"><Deco>🗓️ </Deco>{t('treasury.statements.heading')}</div>
                 <label className="field-label" htmlFor="statements-asof">{t('treasury.statements.asOf')}</label>
                 <input id="statements-asof" type="date" className="kce-input mb-2" value={asOf}
                        onChange={e => setAsOf(e.target.value)}/>

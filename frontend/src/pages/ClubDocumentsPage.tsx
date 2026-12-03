@@ -36,6 +36,7 @@ import {AddButton} from '@/components/ui/AddButton.tsx'
 import type {
     ClubDocument, ClubDocumentResponse, ClubDocumentType, DocumentReviewRequest,
 } from '@/types.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 const TYPE_ICON: Record<ClubDocumentType, string> = {
     satzung: '📜', geschaeftsordnung: '📋', protokoll: '🗓️', sonstiges: '📄',
@@ -721,7 +722,7 @@ export function ClubDocumentsPage() {
         <div className={`page-scroll ${isNew ? 'px-4 py-3 pb-24' : 'p-4 pb-24'} space-y-3`}>
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h1 className="sec-heading kce-tab-title">📄 {t('document.title')}</h1>
+                    <h1 className="sec-heading kce-tab-title"><Deco>📄 </Deco>{t('document.title')}</h1>
                 </div>
                 {(data?.can_upload ?? Boolean(user)) && (
                     <AddButton label={t('document.upload')} data-testid="document-add-button"

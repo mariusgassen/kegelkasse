@@ -19,6 +19,7 @@ import {
     sankeyGraph, timeAxisTicks, waterfallAxisTicks, waterfallSteps, zeroSplitOffset,
     type DebtTile as DebtTileItem, type EveningBar, type SankeyGraph, type TrendPoint, type WaterfallStep,
 } from '@/lib/treasuryCharts.ts'
+import {euro as fe} from '@/lib/format.ts'
 
 // Colours are semantic tokens only (CLAUDE.md): `-fg` twins are the ones readable as chart marks on
 // the themed page background. Recharts passes the strings straight into SVG presentation attributes,
@@ -54,9 +55,6 @@ function waterfallBarShape(p: any) {
     return <Rectangle {...p} radius={isNeg ? [4, 0, 0, 4] : [0, 4, 4, 0]}/>
 }
 
-function fe(v: number | null | undefined) {
-    return (v ?? 0).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
 const TIP = {
     contentStyle: {background: C.surface, border: `1px solid ${C.line}`, borderRadius: 8, fontSize: 12, color: C.ink},
     labelStyle: {color: C.ink},
@@ -514,7 +512,7 @@ export function TreasuryCharts() {
 
     return (
         <div data-testid="treasury-charts">
-            <div className="flex gap-1.5 mb-3" role="group" aria-label={t('treasury.charts.period')}>
+            <div className="kce-filters flex gap-1.5 mb-3" role="group" aria-label={t('treasury.charts.period')}>
                 {([[thisYear, String(thisYear)], [thisYear - 1, String(thisYear - 1)], [null, t('treasury.charts.periodAll')]] as [number | null, string][]).map(([v, label]) => (
                     <button key={label} type="button" className={`chip ${period === v ? 'active' : ''}`} aria-pressed={period === v}
                             onClick={() => handlePeriodChange(v)} data-testid={`period-${v ?? 'all'}`}>{label}</button>

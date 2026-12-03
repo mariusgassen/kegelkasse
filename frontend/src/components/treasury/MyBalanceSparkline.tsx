@@ -7,6 +7,7 @@ import {chartAnimation} from '@/lib/motion.ts'
 import {memberPaymentEvents, memberPenaltyEvents} from '@/lib/balanceHistory.ts'
 import {runningBalance} from '@/lib/treasuryBars.ts'
 import {formatTimeAxisTick, resolveTimeClickIndex, timeAxisTicks, zeroSplitOffset} from '@/lib/treasuryCharts.ts'
+import {euro as fe} from '@/lib/format.ts'
 
 const ZERO_DOMAIN = [(m: number) => Math.min(0, m), (m: number) => Math.max(0, m)] as const
 const TIME_DOMAIN = ['dataMin', 'dataMax'] as const
@@ -20,10 +21,6 @@ const TIP_STYLE = {
     borderRadius: 8,
     fontSize: 12,
     color: 'var(--ink)',
-}
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 }
 
 function dayLabel(ts: number) {

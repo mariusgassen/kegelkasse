@@ -15,6 +15,7 @@ import {HeadToHead} from '@/components/stats/HeadToHead.tsx'
 import {SeasonComparison} from '@/components/stats/SeasonComparison.tsx'
 import {CorrelationSection, EveningCorrelationPanel} from '@/components/stats/CorrelationSection.tsx'
 import type {H2HPlayer} from '@/lib/statsLab.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 type EveningOption = { id: number; date: string; venue: string | null }
 
@@ -26,7 +27,7 @@ function Section({icon, titleKey, children}: {
     const t = useT()
     return (
         <div className="mb-2">
-            <div className="sec-heading text-sm mt-4">{icon} {t(titleKey)}</div>
+            <div className="sec-heading text-sm mt-4"><Deco>{icon} </Deco>{t(titleKey)}</div>
             {children}
         </div>
     )

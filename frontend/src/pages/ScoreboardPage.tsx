@@ -145,7 +145,7 @@ export function ScoreboardPage({token}: {token: string}) {
 
     if (error === 'invalid') {
         return (
-            <div style={{...shell, alignItems: 'center', justifyContent: 'center', gap: '2vh'}}>
+            <div className="kce-kiosk" style={{...shell, alignItems: 'center', justifyContent: 'center', gap: '2vh'}}>
                 <div style={{fontSize: 'clamp(48px, 8vw, 140px)'}}>📺</div>
                 <div style={{fontSize: 'clamp(18px, 2.5vw, 40px)', fontWeight: 800}}>
                     {t('scoreboard.invalidToken')}
@@ -159,7 +159,7 @@ export function ScoreboardPage({token}: {token: string}) {
 
     if (!data) {
         return (
-            <div style={{...shell, alignItems: 'center', justifyContent: 'center', gap: '3vh'}}>
+            <div className="kce-kiosk" style={{...shell, alignItems: 'center', justifyContent: 'center', gap: '3vh'}}>
                 <AppLogoAnimated size={96}/>
                 <div style={{fontSize: 'clamp(14px, 1.6vw, 28px)', color: 'var(--muted)', fontWeight: 700}}>
                     {error === 'network' ? t('error.network') : t('error.connecting')}
@@ -171,7 +171,7 @@ export function ScoreboardPage({token}: {token: string}) {
     const evening = data.evening
 
     return (
-        <div style={shell} data-testid="scoreboard">
+        <div className="kce-kiosk" style={shell} data-testid="scoreboard">
             <Header data={data}/>
 
             {!evening ? (
@@ -199,7 +199,7 @@ function Header({data}: {data: ScoreboardData}) {
     const t = useT()
     const evening = data.evening
     const date = evening?.date
-        ? new Date(evening.date).toLocaleDateString('de-DE', {day: '2-digit', month: 'long', year: 'numeric'})
+        ? new Date(evening.date).toLocaleDateString('de-DE', {day: 'numeric', month: 'long', year: 'numeric'})
         : null
 
     return (
@@ -493,7 +493,7 @@ function CelebrationOverlay({celebration}: {celebration: Celebration}) {
     const t = useT()
     const isKing = celebration.kind === 'king'
     return (
-        <div data-testid="scoreboard-celebration" style={{
+        <div className="kce-kiosk" data-testid="scoreboard-celebration" style={{
             position: 'fixed', inset: 0, zIndex: 200,
             background: 'var(--accent)', color: 'var(--on-accent)',
             display: 'flex', flexDirection: 'column',

@@ -116,7 +116,7 @@ describe('TreasuryCharts', () => {
             .map(el => el.textContent)
         expect(wfTicks.length).toBeGreaterThanOrEqual(2)
         expect(wfTicks.length).toBeLessThanOrEqual(3)
-        expect(wfTicks).toContain('€0')
+        expect(wfTicks).toContain('0\u00a0€')
 
         const rectPaths = Array.from(barChartEl.querySelectorAll('.recharts-bar-rectangle path'))
         expect(rectPaths.length).toBeGreaterThanOrEqual(2)

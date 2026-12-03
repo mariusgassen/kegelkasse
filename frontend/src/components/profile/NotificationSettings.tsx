@@ -12,6 +12,7 @@ import {Switch} from '@/components/ui/Switch.tsx'
 import type {NotificationSettingsState} from '@/components/profile/useNotificationSettings.ts'
 import {SettingRow} from '@/components/profile/SettingRow.tsx'
 import type {ChannelPref, DigestFrequency, NotificationChannel, PushPreferences} from '@/types'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 const EVENT_KEYS: (keyof PushPreferences)[] = ['penalties', 'evenings', 'schedule', 'payments', 'games', 'members',
     'comments', 'guest_requests', 'documents', 'stickers', 'roadmap', 'app_updates']
@@ -140,7 +141,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                             <button
                                 onClick={togglePush}
                                 disabled={pushLoading}
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${pushSubscribed ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
+                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${pushSubscribed ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
                                 {pushLoading ? '…' : pushSubscribed ? t('push.deactivate') : t('push.activate')}
                             </button>
                         </div>
@@ -170,7 +171,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
             ) : (
                 <div className="kce-card p-4 flex items-center justify-between">
                     <div>
-                        <Caption as="span"><span aria-hidden="true">📨</span> <span>{t('telegram.title')}</span></Caption>
+                        <Caption as="span"><Deco>📨</Deco> <span>{t('telegram.title')}</span></Caption>
                         {telegramLinked ? (
                             <div className="text-xs text-positive-fg mt-0.5"><span aria-hidden="true">✅</span> <span>{t('telegram.connected')}</span></div>
                         ) : telegramConnecting ? (
@@ -180,7 +181,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                     <button
                         onClick={telegramLinked ? disconnectTelegram : connectTelegram}
                         disabled={telegramConnecting}
-                        className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${telegramLinked ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
+                        className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${telegramLinked ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
                         {telegramConnecting ? t('telegram.connecting') : telegramLinked ? t('telegram.disconnect') : t('telegram.connect')}
                     </button>
                 </div>
@@ -260,7 +261,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => setDigestFrequency(freq)}
-                                    className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${isNew ? 'flex-auto !px-1.5' : ''} ${
+                                    className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${isNew ? 'flex-auto !px-1.5' : ''} ${
                                         active ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'
                                     }`}>
                                     {t(`digest.freq.${freq}` as Parameters<typeof t>[0])}

@@ -10,15 +10,12 @@ import {toastError} from '@/utils/error.ts'
 import {aiErrorKey} from '@/lib/aiErrors.ts'
 import type {AiNicknameSuggestion, AiPenaltySuggestion} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
+import {euro as fe} from '@/lib/format.ts'
 
 function reportAiError(e: unknown, t: ReturnType<typeof useT>) {
     const key = aiErrorKey(e)
     if (key) showToast(t(key), 'error')
     else toastError(e)
-}
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 }
 
 /**

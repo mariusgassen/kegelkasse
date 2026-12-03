@@ -3,7 +3,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import EmojiPicker, {EmojiClickData, Theme} from 'emoji-picker-react'
 import {createPortal} from 'react-dom'
 import {useEffect} from 'react'
-import {Pencil, SendHorizontal, SmilePlus, Trash2, X} from 'lucide-react'
+import {Pencil, SendHorizontal, SmilePlus, Trash2, X, MessageCircle, ChevronDown} from 'lucide-react'
 import {flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {api} from '@/api/client'
 import {isAdmin, useAppStore} from '@/store/app'
@@ -460,9 +460,9 @@ export function CommentThread({parentType, parentId, open: controlledOpen, onOpe
                     aria-expanded={open}
                     aria-label={`${open ? t('comment.collapse') : t('comment.show')} (${totalCount})`}
                 >
-                    <span>💬</span>
+                    <MessageCircle size={16} strokeWidth={2} aria-hidden="true"/>
                     <span>({totalCount})</span>
-                    <span className="text-xs">{open ? '▲' : '▼'}</span>
+                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={open ? 'rotate-180' : ''}/>
                 </button>
             )}
 

@@ -10,8 +10,7 @@ import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {fill} from '@/lib/treasuryBars.ts'
 import type {OverviewBalance} from './OverviewNew.tsx'
-
-const money = (v: number) => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
+import {euro as money} from '@/lib/format.ts'
 
 export interface AccountTotals {
     open: number

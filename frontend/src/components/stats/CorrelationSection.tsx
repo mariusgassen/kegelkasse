@@ -24,10 +24,8 @@ import {interpretR, linearRegression, pearson} from '@/lib/stats'
 import {playerColor, withAlpha} from '@/lib/chartColors.ts'
 import {axisLeftPad, compactNumber} from '@/lib/chartAxis.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 type CorrTab = 'evening' | 'member' | 'strength'
 
@@ -248,7 +246,7 @@ function DrinkRateBadge({
         <div className="rounded-lg mt-2" style={{background: 'var(--surface-2)'}}>
             <div className="flex items-center justify-between gap-3 px-3 py-2">
                 <div className="flex flex-col min-w-0">
-                    <div className="text-xs text-muted uppercase font-bold"><span aria-hidden="true">💸</span> {label}</div>
+                    <div className="text-xs text-muted uppercase font-bold"><Deco>💸</Deco> {label}</div>
                     <div className="text-xs text-ink truncate">
                         🍻 {drinks} · {fe(penalty)}
                     </div>
@@ -573,7 +571,7 @@ export function CorrelationSection({year, myMemberId, t}: {
     return (
         <div className="kce-card p-3 mb-4">
             <div className="flex items-baseline justify-between mb-1">
-                <div className="text-sm font-extrabold"><span aria-hidden="true">🍻</span> <span>{t('stats.correlation.title')}</span></div>
+                <div className="text-sm font-extrabold"><Deco>🍻</Deco> <span>{t('stats.correlation.title')}</span></div>
             </div>
             <div className="text-xs text-muted mb-2">{t('stats.correlation.subtitle')}</div>
 
@@ -581,7 +579,7 @@ export function CorrelationSection({year, myMemberId, t}: {
                 {tabs.map(({key, labelKey}) => (
                     <button
                         key={key} type="button" aria-current={tab === key ? 'page' : undefined}
-                        className={`flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg transition-all ${tab === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                        className={`flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg transition ${tab === key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                         onClick={() => setTab(key)}
                     >
                         {t(labelKey)}
@@ -893,7 +891,7 @@ function MemberHeatLane({
         </svg>
     )
 
-    const className = `block w-full rounded-lg overflow-hidden mb-1 transition-all ${onFocus ? 'active:opacity-70' : ''} ${isMe ? 'ring-1 ring-accent/40' : ''}`
+    const className = `block w-full rounded-lg overflow-hidden mb-1 transition ${onFocus ? 'active:opacity-70' : ''} ${isMe ? 'ring-1 ring-accent/40' : ''}`
     const style = {background: 'var(--surface-2)'}
     if (onFocus) {
         return (
@@ -1037,7 +1035,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
         <div className="kce-card p-3 mb-4 mt-6">
             {/* Titled "within one evening" rather than reusing the year-wide section title —
                 in the Statistik-Labor both panels sit next to each other (#68). */}
-            <div className="sec-heading text-sm mb-1">🎲 {t('stats.correlation.tab.timeline')}</div>
+            <div className="sec-heading text-sm mb-1"><Deco>🎲 </Deco>{t('stats.correlation.tab.timeline')}</div>
             <div className="text-xs text-muted mb-2">
                 {pickedMemberId == null ? t('stats.correlation.compareAllHint') : t('stats.correlation.subtitle')}
             </div>

@@ -50,7 +50,7 @@ export function AppearanceSettings() {
                 {options.map(o => (
                     <button key={String(o.value)} type="button" aria-pressed={value === o.value}
                             onClick={() => onChange(o.value)}
-                            className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${value === o.value ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
+                            className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${value === o.value ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
                         {o.label}
                     </button>
                 ))}

@@ -31,10 +31,8 @@ import {useUiDesign} from '@/lib/design'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
@@ -146,7 +144,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading kce-tab-title">📋 {t('evening.tab.log')}</div>
+                <div className="sec-heading kce-tab-title"><Deco>📋 </Deco>{t('evening.tab.log')}</div>
                 <Empty icon="⚠️" text={t('evening.noActive')}/>
             </div>
         )
@@ -558,16 +556,16 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                         </div>
                         <div className="flex gap-2">
                             <Button variant="primary" className="flex-1" onClick={() => openSheet()}>
-                                ⚠️ + Strafe
+                                <Deco>⚠️ </Deco>+ Strafe
                             </Button>
                             {players.length > 0 && (
                                 <Button variant="secondary" className="flex-1" onClick={openDrinkSheet}>
-                                    🍺 + Getränk
+                                    <Deco>🍺 </Deco>+ Getränk
                                 </Button>
                             )}
                             {onQuickEntry && players.length > 0 && (
                                 <Button variant="secondary" className="flex-shrink-0" onClick={onQuickEntry}>
-                                    ⚡ {t('quickEntry.open')}
+                                    <Deco>⚡ </Deco>{t('quickEntry.open')}
                                 </Button>
                             )}
                         </div>
@@ -589,7 +587,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                     </Button>
                 )) : (
                     <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                        ⚠️ {t('nav.penalties')} ({log.length})
+                        <Deco>⚠️ </Deco>{t('nav.penalties')} ({log.length})
                     </div>
                 )}
                 {isFiltered && (
@@ -651,7 +649,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
 
             {/* ── GETRÄNKE section ── */}
             <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2 mt-5">
-                🍺 {t('drinks.title')} ({drinkRounds.length})
+                <Deco>🍺 </Deco>{t('drinks.title')} ({drinkRounds.length})
             </div>
             {drinkRounds.length === 0
                 ? <Empty icon="🍺" text={t('drinks.noRounds')}/>
@@ -734,7 +732,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                 <div className="kce-segment flex gap-1 mb-3">
                     {([['quick', '⚡', t('penalty.quick')], ['custom', '✏️', t('penalty.custom')]] as const).map(([id, icon, label]) => (
                         <button key={id} type="button" aria-pressed={tab === id}
-                                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${tab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${tab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                 onClick={() => setTab(id)}><span aria-hidden="true">{icon}</span> <span>{label}</span>
                         </button>
                     ))}
@@ -848,7 +846,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                         {/* 4 — Save as template (admin only) */}
                         {isAdmin(user) && (
                             <button type="button"
-                                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all border ${saveAsTemplate ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
+                                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${saveAsTemplate ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
                                     onClick={() => setSaveAsTemplate(v => !v)}>
                                 <span>{saveAsTemplate ? '✓' : '+'}</span>
                                 {t('penalty.saveAsTemplate')}
@@ -869,7 +867,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                     <div className="kce-segment flex gap-1">
                         {(['beer', 'shots'] as const).map(dt => (
                             <button key={dt} type="button" aria-pressed={drinkType === dt}
-                                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${drinkType === dt ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${drinkType === dt ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                     onClick={() => setDrinkType(dt)}>
                                 {dt === 'beer' ? `🍺 ${t('drinks.beer')}` : `🥃 ${t('drinks.shots')}`}
                             </button>
@@ -911,7 +909,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                     <div className="kce-segment flex gap-1">
                         {([['quick', '⚡', t('penalty.quick')], ['custom', '✏️', t('penalty.custom')]] as const).map(([id, icon, label]) => (
                             <button key={id} type="button" aria-pressed={editTab === id}
-                                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${editTab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${editTab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                     onClick={() => setEditTab(id)}><span aria-hidden="true">{icon}</span> <span>{label}</span>
                             </button>
                         ))}

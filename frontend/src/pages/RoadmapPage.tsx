@@ -39,6 +39,7 @@ import {Markdown} from '@/components/ui/Markdown'
 import {MarkdownField} from '@/components/ui/MarkdownField'
 import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import type {RoadmapItem, RoadmapStatus} from '@/types'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 type FilterTab = 'all' | 'planned' | 'in_progress' | 'idea' | 'completed' | 'duplicate'
 
@@ -355,7 +356,7 @@ export function RoadmapPage() {
             <button
                 type="button"
                 onClick={() => setSelectedCategory('all')}
-                className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                className={`px-2.5 py-1 rounded-lg font-bold border transition flex-shrink-0 ${
                     selectedCategory === 'all'
                         ? 'bg-ink text-canvas border-ink'
                         : 'bg-surface-2 text-muted border-line hover:text-ink'
@@ -368,7 +369,7 @@ export function RoadmapPage() {
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(selectedCategory === cat ? 'all' : cat)}
-                    className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex-shrink-0 ${
                         selectedCategory === cat
                             ? 'bg-accent text-on-accent border-accent'
                             : 'bg-surface-2 text-muted border-line hover:text-ink'
@@ -398,7 +399,7 @@ export function RoadmapPage() {
                         type="button"
                         aria-pressed={selectedVersion === v}
                         onClick={() => setSelectedVersion(selectedVersion === v ? null : v)}
-                        className={`px-2.5 py-1 rounded-lg font-bold border transition-all flex-shrink-0 ${
+                        className={`px-2.5 py-1 rounded-lg font-bold border transition flex-shrink-0 ${
                             selectedVersion === v
                                 ? 'bg-accent text-on-accent border-accent'
                                 : 'bg-surface-2 text-muted border-line hover:text-ink'
@@ -418,7 +419,7 @@ export function RoadmapPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div>
                     <h1 className="text-2xl font-extrabold text-ink flex items-center gap-2">
-                        <span>🗺️</span>
+                        <Deco>🗺️</Deco>
                         <span>{t('roadmap.title')}</span>
                     </h1>
                 </div>
@@ -430,7 +431,7 @@ export function RoadmapPage() {
                                 haptic('selection')
                                 setRolesSheetOpen(true)
                             }}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface-2 text-ink border border-line hover:border-accent active:scale-95 transition-all shadow-sm"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface-2 text-ink border border-line hover:border-accent active:scale-95 transition shadow-sm"
                         >
                             <Shield className="w-3.5 h-3.5 text-accent" />
                             <span>{t('roadmap.manageRoles')}</span>
@@ -442,7 +443,7 @@ export function RoadmapPage() {
                             haptic('selection')
                             setProposeOpen(true)
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-accent text-on-accent active:scale-95 transition-all shadow-sm"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-accent text-on-accent active:scale-95 transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
                         <span>{t('roadmap.propose')}</span>
@@ -549,7 +550,7 @@ export function RoadmapPage() {
                         return (
                             <div
                                 key={item.id}
-                                className={`kce-card p-4 border rounded-2xl transition-all ${
+                                className={`kce-card p-4 border rounded-2xl transition ${
                                     item.is_pinned
                                         ? 'border-accent/40 bg-accent/5'
                                         : 'border-line hover:border-accent/40'
@@ -621,7 +622,7 @@ export function RoadmapPage() {
                                                 key={tag}
                                                 type="button"
                                                 onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-all ${
+                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border transition ${
                                                     selectedTag === tag
                                                         ? 'bg-accent text-on-accent border-accent'
                                                         : 'bg-surface-2 text-muted border-line hover:text-ink'
@@ -656,7 +657,7 @@ export function RoadmapPage() {
                                             type="button"
                                             onClick={() => handleVote(item.id)}
                                             aria-label={`${t('roadmap.vote.upvote')}: ${item.title}`}
-                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition active:scale-95 ${
                                                 item.has_voted
                                                     ? 'bg-accent text-on-accent border-accent shadow-sm'
                                                     : 'bg-surface-2 text-ink border-line hover:border-accent/40'
@@ -671,7 +672,7 @@ export function RoadmapPage() {
                                             type="button"
                                             onClick={() => setOpenCommentId(openCommentId === item.id ? null : item.id)}
                                             aria-label={`${t('roadmap.comments')}: ${item.title}`}
-                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 ${
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition active:scale-95 ${
                                                 openCommentId === item.id
                                                     ? 'bg-accent-tint text-accent-tint-fg border-accent/40'
                                                     : 'bg-surface-2 text-muted hover:text-ink border-line hover:border-accent/40'
@@ -766,14 +767,14 @@ export function RoadmapPage() {
                         <button
                             type="button"
                             onClick={() => setProposeOpen(false)}
-                            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-surface-2 text-muted active:scale-95 transition-all"
+                            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-surface-2 text-muted active:scale-95 transition"
                         >
                             {t('action.cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={submitting || !newTitle.trim()}
-                            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-accent text-on-accent disabled:opacity-50 active:scale-95 transition-all shadow-sm"
+                            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-accent text-on-accent disabled:opacity-50 active:scale-95 transition shadow-sm"
                         >
                             {submitting ? t('action.loading') : t('roadmap.propose.submit')}
                         </button>
@@ -930,14 +931,14 @@ export function RoadmapPage() {
                             <button
                                 type="button"
                                 onClick={() => setEditingItem(null)}
-                                className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-surface-2 text-muted active:scale-95 transition-all"
+                                className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-surface-2 text-muted active:scale-95 transition"
                             >
                                 {t('action.cancel')}
                             </button>
                             <button
                                 type="submit"
                                 disabled={editSaving || !editTitle.trim()}
-                                className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-accent text-on-accent disabled:opacity-50 active:scale-95 transition-all shadow-sm"
+                                className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-accent text-on-accent disabled:opacity-50 active:scale-95 transition shadow-sm"
                             >
                                 {editSaving ? t('action.loading') : t('action.save')}
                             </button>

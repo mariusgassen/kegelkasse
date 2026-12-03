@@ -25,10 +25,8 @@ import {Button} from '@/components/ui/Button.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 function fTime(iso: string) {
     return new Date(iso).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
@@ -98,7 +96,7 @@ export function GamesPage() {
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading kce-tab-title">🏆 {t('nav.games')}</div>
+                <div className="sec-heading kce-tab-title"><Deco>🏆 </Deco>{t('nav.games')}</div>
                 <Empty icon="🏆" text={t('evening.noActive')}/>
             </div>
         )
@@ -344,14 +342,14 @@ export function GamesPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            <div className="sec-heading kce-tab-title">🏆 {t('nav.games')}</div>
+            <div className="sec-heading kce-tab-title"><Deco>🏆 </Deco>{t('nav.games')}</div>
 
             {/* ── Unassigned-players warning (teams exist but not all players assigned) ── */}
             {unassignedPlayers.length > 0 && (
                 <div className="rounded-lg px-3 py-2 mb-3 flex items-center gap-2"
                      style={{background: 'var(--accent-tint)', border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)'}}>
                     <span className="text-xs text-accent-fg flex-1">
-                        ⚠️ {unassignedPlayers.length} {t('team.playersUnassigned')}
+                        <Deco>⚠️ </Deco>{unassignedPlayers.length} {t('team.playersUnassigned')}
                     </span>
                     <Button variant="secondary" size="xs" className="flex-shrink-0"
                             onClick={() => { router.navigate({to: '/evening', search: {tab: 'manage'}}).catch(() => {}) }}>
@@ -388,7 +386,7 @@ export function GamesPage() {
                             )}
                             {game.status === 'running' && game.started_at && (
                                 <span
-                                    className="text-xs text-positive-fg font-mono flex-shrink-0">⏱ {fTime(game.started_at)}</span>
+                                    className="text-xs text-positive-fg font-mono flex-shrink-0"><Deco>⏱ </Deco>{fTime(game.started_at)}</span>
                             )}
                             {game.status === 'finished' && game.finished_at && (
                                 <span className="text-xs text-muted flex-shrink-0">{fTime(game.finished_at)}</span>
@@ -402,7 +400,7 @@ export function GamesPage() {
                                 <div className="flex items-center gap-1.5 mb-2">
                                     <span className="text-xs font-bold px-1.5 py-0.5 rounded"
                                           style={{background: 'color-mix(in srgb, var(--accent) 15%, transparent)', color: 'var(--accent-fg)'}}>
-                                        📷
+                                        <Camera size={12} aria-hidden="true"/>
                                     </span>
                                     <span className="text-xs text-muted">
                                         {t('camera.throw')} #{last.throw_num} &nbsp;·&nbsp;
@@ -444,12 +442,12 @@ export function GamesPage() {
                             )}
                             {game.status === 'running' && (
                                 <Button variant="primary" size="sm" onClick={() => openFinishSheet(game)}>
-                                    🏁 {t('game.finish')}
+                                    <Deco>🏁 </Deco>{t('game.finish')}
                                 </Button>
                             )}
                             {game.status === 'finished' && (
                                 <Button variant="secondary" size="sm" onClick={() => openFinishSheet(game)}>
-                                    ✏️ {t('game.editResult')}
+                                    <Deco>✏️ </Deco>{t('game.editResult')}
                                 </Button>
                             )}
                             <CardActionMenu
@@ -511,7 +509,7 @@ export function GamesPage() {
                         </div>
                     ) : (
                         <button type="button"
-                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all border ${isOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
+                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${isOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
                                 onClick={() => {
                                     setIsOpener(v => {
                                         const next = !v
@@ -777,7 +775,7 @@ export function GamesPage() {
                     {/* Opener toggle — only show if this game IS the opener, or no opener exists yet */}
                     {(editIsOpener || !hasOpener || editTarget?.is_opener) && (
                         <button type="button"
-                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition-all border ${editIsOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
+                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${editIsOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
                                 onClick={() => {
                                     setEditIsOpener(v => {
                                         const next = !v

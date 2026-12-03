@@ -29,10 +29,8 @@ import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
 import {Markdown} from '@/components/ui/Markdown.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 
 // ── Cumulative chart ────────────────────────────────────────────────────────
@@ -171,7 +169,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
     if (!anyPenaltyTotal && !anyDrinkTotal) {
         return (
             <div>
-                <div className="sec-heading text-sm mt-4">📈 Verlauf</div>
+                <div className="sec-heading text-sm mt-4"><Deco>📈 </Deco>Verlauf</div>
                 <Empty icon="📈" text="Noch keine Daten"/>
             </div>
         )
@@ -179,7 +177,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
 
     return (
         <div>
-            <div className="sec-heading text-sm mt-4">📈 Verlauf</div>
+            <div className="sec-heading text-sm mt-4"><Deco>📈 </Deco>Verlauf</div>
 
             {/* Player filter */}
             <div className="kce-filters flex flex-wrap gap-1.5 mb-3">
@@ -204,7 +202,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
                 {anyPenaltyTotal && (
                     <>
                         <CumulativeChart
-                            series={penaltySeries} yFormat={compactEuro} title="Strafen €"
+                            series={penaltySeries} yFormat={compactEuro} title="Strafen"
                             selected={selectedPoint}
                             onSelect={setSelectedPoint}
                         />
@@ -219,8 +217,8 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
                                 <span className="text-danger-fg font-bold flex-shrink-0">{fe(selectedDetail.amount)}</span>
                             </div>
                         ) : (
-                            <div className="text-xs text-muted/60 italic mb-2 px-1.5">
-                                ☝️ {t('stats.tapPenaltyDot')}
+                            <div className="text-xs text-muted mb-2 px-1.5">
+                                <Deco>☝️ </Deco>{t('stats.tapPenaltyDot')}
                             </div>
                         )}
                     </>
@@ -479,13 +477,13 @@ function EveningDonutChart({evening, totalEuro, penaltyCount, beerRounds, shotRo
                                     className="chip"
                                     style={showAbsent ? {borderColor: 'var(--accent-fg)', color: 'var(--accent-fg)', background: 'color-mix(in srgb, var(--accent) 15%, transparent)'} : {borderColor: 'var(--line)', color: 'var(--muted)', opacity: 0.6}}
                                     onClick={() => { setShowAbsent(v => !v); setSelectedId(null) }}>
-                                🏠 {t('stats.toggleAbsent')}
+                                <Deco>🏠 </Deco>{t('stats.toggleAbsent')}
                             </button>
                         )}
                         <button type="button"
                                 className="chip"
                                 onClick={() => setTimelineOpen(true)}>
-                            📋 {t('stats.penaltyTimeline')}
+                            <Deco>📋 </Deco>{t('stats.penaltyTimeline')}
                         </button>
                     </div>
                 </div>
@@ -760,8 +758,8 @@ function YearEveningsBarChart({evenings, t}: {
                         </span>
                     </div>
                 ) : (
-                    <span className="text-xs text-muted/50 italic">
-                        ☝️ antippen
+                    <span className="text-xs text-muted/50">
+                        <Deco>☝️ </Deco>antippen
                     </span>
                 )}
             </div>
@@ -869,7 +867,7 @@ function HallOfShame({players, t, onSelect}: {
             case 'rate':
                 return `${fe(e.rawValue)}/Abend`
             case 'thirst':
-                return `${e.rawValue} ${t('stats.rounds')}`
+                return `${e.rawValue} ${t(e.rawValue === 1 ? 'stats.roundSingular' : 'stats.rounds')}`
             case 'worstThrow':
                 return `Ø ${e.rawValue}`
             case 'bridesmaid':
@@ -879,7 +877,7 @@ function HallOfShame({players, t, onSelect}: {
 
     return (
         <div className="mb-4">
-            <div className="text-xs font-extrabold text-muted uppercase mb-2"><span aria-hidden="true">🙈</span> <span>{t('stats.hos')}</span></div>
+            <div className="text-xs font-extrabold text-muted uppercase mb-2"><Deco>🙈</Deco> <span>{t('stats.hos')}</span></div>
             {entries.map(e => (
                 <button key={e.key} type="button"
                         className="kce-card p-3 mb-2 flex items-center gap-3 w-full text-left active:opacity-70 transition-opacity"
@@ -908,7 +906,7 @@ function PlayerThrowDetail({memberId, year, t}: { memberId: number; year: number
     if (!data || data.throw_count === 0) return <Empty text={t('stats.noThrowData')}/>
     return (
         <div className="mt-2 pt-2" style={{borderTop: '1px solid var(--line)'}}>
-            <Caption className="mb-1">🎳 {t('stats.throwStats')}</Caption>
+            <Caption className="mb-1"><Deco>🎳 </Deco>{t('stats.throwStats')}</Caption>
             <div className="grid grid-cols-3 gap-2 mb-2">
                 <div className="text-center">
                     <div className="font-bold text-ink text-sm">{data.avg_pins ?? '—'}</div>
@@ -987,9 +985,9 @@ function PlayerDetailSheet({player, year, rank, isMe, t, onClose}: {
             {/* Year stats grid */}
             <div className="grid grid-cols-3 gap-2 mb-4">
                 <StatTile tone="negative" label={t('member.totalPenalties')}
-                          value={player.penalty_total.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}/>
+                          value={fe(player.penalty_total)}/>
                 <StatTile tone="default" value={player.evenings} label={t('stats.evenings')}/>
-                <StatTile value={player.game_wins} label={t('stats.wins')}/>
+                <StatTile value={player.game_wins} label={t(player.game_wins === 1 ? 'stats.winSingular' : 'stats.wins')}/>
                 <StatTile tone="default" value={`🍺 ${player.beer_rounds}`} label={t('stats.beer')}/>
                 <StatTile tone="default" value={`🥃 ${player.shot_rounds}`} label={t('stats.shotRounds')}/>
                 <StatTile tone="muted" value={player.penalty_count} label={t('stats.penalties')}/>
@@ -1073,7 +1071,7 @@ function EveningPlayerDetailSheet({player, evening, pins, t, onClose}: {
             {/* Summary */}
             <div className="grid grid-cols-3 gap-2 mb-4">
                 <StatTile tone="negative" value={fe(penaltyTotal)} label={t('stats.penalties')}/>
-                <StatTile value={wins} label={t('stats.wins')}/>
+                <StatTile value={wins} label={t(wins === 1 ? 'stats.winSingular' : 'stats.wins')}/>
                 <StatTile size="sm" tone="default" label={t('drinks.title')}
                           value={`🍺${beerRoundsPlayer.length} · 🥃${shotRoundsPlayer.length}`}/>
             </div>
@@ -1149,7 +1147,7 @@ function EveningPlayerDetailSheet({player, evening, pins, t, onClose}: {
             {/* Throw stats + heatmap */}
             {throwCount > 0 && (
                 <div className="kce-card p-3">
-                    <Caption className="mb-2">🎳 {t('stats.throwStats')}</Caption>
+                    <Caption className="mb-2"><Deco>🎳 </Deco>{t('stats.throwStats')}</Caption>
                     <div className="flex justify-around text-center mb-3">
                         <div>
                             <div className="font-bold text-ink text-sm">{totalPins}</div>
@@ -1234,12 +1232,12 @@ function DrinkRoundsDetailSheet({evening, initialTab, t, onClose}: {
         <Sheet open onClose={onClose} title={t('stats.drinkRoundsDetail')}>
             <div className="flex gap-2 mb-4">
                 <button
-                    className={`flex-1 py-2 rounded-xl text-sm font-bold border transition-all ${tab === 'beer' ? 'bg-accent/20 text-accent-fg border-accent/40' : 'bg-surface-2 text-muted border-line'}`}
+                    className={`flex-1 py-2 rounded-xl text-sm font-bold border transition ${tab === 'beer' ? 'bg-accent/20 text-accent-fg border-accent/40' : 'bg-surface-2 text-muted border-line'}`}
                     onClick={() => setTab('beer')}>
                     🍺 {t('drinks.beer')} ({beerRounds.length})
                 </button>
                 <button
-                    className={`flex-1 py-2 rounded-xl text-sm font-bold border transition-all ${tab === 'shots' ? 'bg-accent/20 text-accent-fg border-accent/40' : 'bg-surface-2 text-muted border-line'}`}
+                    className={`flex-1 py-2 rounded-xl text-sm font-bold border transition ${tab === 'shots' ? 'bg-accent/20 text-accent-fg border-accent/40' : 'bg-surface-2 text-muted border-line'}`}
                     onClick={() => setTab('shots')}>
                     🥃 {t('drinks.shots')} ({shotRounds.length})
                 </button>
@@ -1367,7 +1365,7 @@ export function StatsPage() {
                             const isSelected = e.id === effectiveId
                             return (
                                 <button key={e.id} type="button" aria-pressed={isSelected}
-                                        className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isSelected ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                        className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition ${isSelected ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                         onClick={() => setPickedId(e.id)}>
                                     {isActive ? '🎳 ' : ''}{fDate(e.date)}{e.venue ? ` · ${e.venue}` : ''}
                                 </button>
@@ -1389,7 +1387,7 @@ export function StatsPage() {
 
                             {eveningStats.hallOfFame.length > 0 && (
                                 <>
-                                    <div className="text-xs font-extrabold text-muted uppercase mb-2"><span aria-hidden="true">🏆</span> <span>{t('stats.hof')}</span></div>
+                                    <div className="text-xs font-extrabold text-muted uppercase mb-2"><Deco>🏆</Deco> <span>{t('stats.hof')}</span></div>
                                     {eveningStats.hallOfFame.map((h, i) => (
                                         <div key={i} className="kce-card p-3 mb-2 flex items-center gap-3">
                                             <span className="text-2xl">{h.icon}</span>
@@ -1407,7 +1405,7 @@ export function StatsPage() {
 
                             {evening.highlights.length > 0 && (
                                 <>
-                                    <div className="sec-heading text-sm mt-4">✨ {t('highlight.title')}</div>
+                                    <div className="sec-heading text-sm mt-4"><Deco>✨ </Deco>{t('highlight.title')}</div>
                                     <div className="flex flex-col gap-2 mb-2">
                                         {[...evening.highlights].reverse().map(h => (
                                             <div key={h.id} id={`item-${h.id}`} className="kce-card p-3">
@@ -1439,7 +1437,7 @@ export function StatsPage() {
 
                             {evening.players.length > 0 && (
                                 <>
-                                    <div className="sec-heading text-sm mt-4">🃏 Spieler-Karten</div>
+                                    <div className="sec-heading text-sm mt-4"><Deco>🃏 </Deco>Spieler-Karten</div>
                                     <div className="grid grid-cols-2 gap-2">
                                         {[...evening.players].sort((a, b) => {
                                             if (a.regular_member_id === user?.regular_member_id) return -1
@@ -1471,7 +1469,7 @@ export function StatsPage() {
                                             return (
                                                 <button key={p.id} type="button" className="kce-card p-3 w-full text-left active:opacity-70 transition-opacity" onClick={() => setEveningPlayerDetail(p)}>
                                                     <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center font-display font-bold text-on-accent text-sm mb-2"
-                                                         style={{background: 'linear-gradient(135deg,var(--accent-shade),var(--accent))', margin: '0 auto'}}>
+                                                         style={{background: 'var(--avatar-fill)', margin: '0 auto'}}>
                                                         {rm?.avatar
                                                             ? <img src={rm.avatar} alt="" className="w-full h-full object-cover"/>
                                                             : p.name[0].toUpperCase()
@@ -1581,7 +1579,7 @@ export function StatsPage() {
                 <div className="kce-segment flex gap-1">
                     {yearsWithEvenings.map(y => (
                         <button key={y} type="button" aria-pressed={year === y}
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition-all ${year === y ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${year === y ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                                 onClick={() => setYear(y)}>
                             {y}
                         </button>
@@ -1646,7 +1644,7 @@ export function StatsPage() {
                                             <MemberBadges isMe={isMe} pins={pins} memberId={p.regular_member_id}/>
                                         </div>
                                         <div className="text-xs text-muted">
-                                            {p.evenings} {t('stats.evenings')} · {p.game_wins} {t('stats.wins')} · 🍺{p.beer_rounds}
+                                            {p.evenings} {t('stats.evenings')} · {p.game_wins} {t(p.game_wins === 1 ? 'stats.winSingular' : 'stats.wins')} · 🍺{p.beer_rounds}
                                         </div>
                                         {p.throw_count > 0 && (
                                             <div className="text-xs text-muted">
@@ -1658,7 +1656,7 @@ export function StatsPage() {
                                 </div>
                                 <div className="h-1 rounded-full overflow-hidden"
                                      style={{background: 'var(--surface-2)'}}>
-                                    <div className="h-full rounded-full transition-all"
+                                    <div className="h-full rounded-full transition-[width,height]"
                                          style={{
                                              width: `${barWidth}%`,
                                              background: isMe ? 'var(--accent)'
@@ -1772,21 +1770,21 @@ function computeEveningStats(evening: Evening, myMemberId: number | null | undef
             icon: '🚫',
             label: t('stats.nullKing'),
             name: topNull.name,
-            value: nullCount(topNull.id) + ' ' + t('stats.nulls')
+            value: nullCount(topNull.id) + ' ' + t(nullCount(topNull.id) === 1 ? 'stats.nullSingular' : 'stats.nulls')
         },
         topBeer && beerCount(topBeer.id) > 0 && {
             icon: '🍺',
             label: t('stats.beerChamp'),
             name: topBeer.name,
-            value: beerCount(topBeer.id) + ' ' + t('stats.rounds')
+            value: beerCount(topBeer.id) + ' ' + t(beerCount(topBeer.id) === 1 ? 'stats.roundSingular' : 'stats.rounds')
         },
         topShots && shotCount(topShots.id) > 0 && {
             icon: '🥃',
             label: t('stats.shotNose'),
             name: topShots.name,
-            value: shotCount(topShots.id) + ' ' + t('stats.rounds')
+            value: shotCount(topShots.id) + ' ' + t(shotCount(topShots.id) === 1 ? 'stats.roundSingular' : 'stats.rounds')
         },
-        topWinner && {icon: '🏆', label: t('stats.gameKing'), name: topWinner[0], value: topWinner[1] + ' ' + t('stats.wins')},
+        topWinner && {icon: '🏆', label: t('stats.gameKing'), name: topWinner[0], value: topWinner[1] + ' ' + t(topWinner[1] === 1 ? 'stats.winSingular' : 'stats.wins')},
         cleanest && strafenTotal(cleanest.id) === 0 && {
             icon: '😇',
             label: t('stats.cleanest'),

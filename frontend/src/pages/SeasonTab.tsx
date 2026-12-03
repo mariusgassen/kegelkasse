@@ -12,6 +12,7 @@ import {SkeletonRows} from '@/components/ui/Skeleton'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
+import {euro as fe} from '@/lib/format.ts'
 
 type Balance = {
     regular_member_id: number
@@ -23,10 +24,6 @@ type Balance = {
 }
 
 type WizardStep = 'landing' | 'preview' | 'confirm' | 'done'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
 
 function fDate(iso: string | null) {
     if (!iso) return ''

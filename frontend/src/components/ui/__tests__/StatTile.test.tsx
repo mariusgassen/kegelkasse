@@ -72,8 +72,8 @@ describe('ExpandableCard', () => {
     it('flips the chevron direction', () => {
         render(<ExpandableCard title="Details"><p>x</p></ExpandableCard>)
         const btn = screen.getByRole('button', {name: /Details/})
-        expect(btn).toHaveTextContent('▼')
+        expect(btn.querySelector('svg')?.getAttribute('class')).not.toContain('rotate-180')
         fireEvent.click(btn)
-        expect(btn).toHaveTextContent('▲')
+        expect(btn.querySelector('svg')?.getAttribute('class')).toContain('rotate-180')
     })
 })

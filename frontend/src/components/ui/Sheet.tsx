@@ -2,6 +2,8 @@ import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {MORPH_NAME} from '@/lib/viewTransition'
 import {DURATION, EASING} from '@/lib/motion'
+import {Deco} from '@/components/ui/Deco.tsx'
+import {X} from 'lucide-react'
 
 interface SheetProps {
     open: boolean
@@ -166,15 +168,14 @@ export function Sheet({open, onClose, title, icon, header, children, onSubmit, o
                     />
                     {/* Title row with close button */}
                     <div className="flex items-center justify-between gap-2">
-                        {header ?? <div className="sheet-title mb-0">{icon && <><span aria-hidden="true">{icon}</span>{' '}</>}<span>{title}</span></div>}
+                        {header ?? <div className="sheet-title mb-0">{icon && <Deco>{icon}{' '}</Deco>}<span>{title}</span></div>}
                         <button
                             type="button"
                             onClick={onClose}
                             aria-label={t('action.close')}
                             className="w-11 h-11 rounded-full flex items-center justify-center bg-surface-2 text-muted active:opacity-60 flex-shrink-0"
-                            style={{fontSize: 16, lineHeight: 1}}
                         >
-                            ✕
+                            <X size={18} strokeWidth={2} aria-hidden="true"/>
                         </button>
                     </div>
                 </div>

@@ -12,10 +12,7 @@ import {useThrowTracking} from '@/hooks/useClub.ts'
 import {headToHeadRows, type H2HPlayer, type H2HRow} from '@/lib/statsLab.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
 
 function formatCell(value: number | null, format: H2HRow['format']): string {
     if (value === null) return '–'

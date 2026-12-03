@@ -3,11 +3,11 @@ import {ChevronDown} from 'lucide-react'
 import {useT} from '@/i18n'
 import type {ProtocolSection} from '@/lib/protocolTimeline.ts'
 import type {PenaltyLogEntry} from '@/types.ts'
+import {euro as money} from '@/lib/format.ts'
 
 /** How many entries of a section show before the older ones fold away. */
 export const FOLD_AFTER = 4
 
-const money = (v: number) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(v)
 const time = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
 
 interface ProtocolSectionsProps {

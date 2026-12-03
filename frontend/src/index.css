@@ -98,6 +98,11 @@
     }
 }
 
+/* Members without a picture: the club gradient; the new design flattens it */
+html {
+    --avatar-fill: linear-gradient(135deg, var(--accent-shade), var(--accent));
+}
+
 /* Default dark theme — the pre-JS paint, before lib/tokens.ts recomputes the set for the club's
    branding and the member's dark/light preference. Values match deriveTokens() with no input, so
    the first frame never differs from the hydrated one. Do not hand-tune these: they are the output
@@ -560,7 +565,7 @@
     }
 
     .btn-primary {
-        @apply bg-accent text-on-accent font-bold rounded-lg px-4 py-2.5 text-sm transition-all active:scale-95 flex items-center gap-1.5 justify-center;
+        @apply bg-accent text-on-accent font-bold rounded-lg px-4 py-2.5 text-sm transition active:scale-95 flex items-center gap-1.5 justify-center;
 
         &:disabled {
             @apply opacity-35 cursor-not-allowed active:scale-100;
@@ -568,7 +573,7 @@
     }
 
     .btn-secondary {
-        @apply bg-surface-2 text-muted border border-line font-bold rounded-lg px-4 py-2.5 text-sm transition-all active:scale-95 flex items-center gap-1.5;
+        @apply bg-surface-2 text-muted border border-line font-bold rounded-lg px-4 py-2.5 text-sm transition active:scale-95 flex items-center gap-1.5;
 
         &:disabled {
             @apply opacity-35 cursor-not-allowed active:scale-100;
@@ -576,11 +581,11 @@
     }
 
     .btn-danger {
-        @apply bg-danger-tint text-danger-tint-fg border border-danger/40 font-bold rounded-lg px-3 py-2 text-xs transition-all active:scale-95 flex items-center gap-1;
+        @apply bg-danger-tint text-danger-tint-fg border border-danger/40 font-bold rounded-lg px-3 py-2 text-xs transition active:scale-95 flex items-center gap-1;
     }
 
     .btn-ghost {
-        @apply text-muted font-bold text-xs transition-all active:opacity-60;
+        @apply text-muted font-bold text-xs transition active:opacity-60;
     }
 
     .btn-sm {
@@ -592,7 +597,7 @@
     }
 
     .chip {
-        @apply px-3 py-1.5 rounded-full border border-line bg-surface-2 text-muted text-xs font-bold cursor-pointer transition-all select-none;
+        @apply px-3 py-1.5 rounded-full border border-line bg-surface-2 text-muted text-xs font-bold cursor-pointer transition select-none;
     }
 
     .chip.active {

@@ -6,7 +6,7 @@
  * to a separate top-level page.
  */
 import {useEffect, useState} from 'react'
-import {Plus, Settings} from 'lucide-react'
+import {Plus, Settings, X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useUiDesign} from '@/lib/design'
@@ -30,6 +30,7 @@ import {useCloseReopenEvening} from '@/hooks/useCloseReopenEvening.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
 
 type SubTab = 'live' | 'penalties' | 'games' | 'highlights' | 'manage'
 
@@ -129,7 +130,7 @@ export function EveningHubPage() {
                     variant="primary" size="xs" className="flex-shrink-0 ml-auto"
                     data-testid="hub-quick-entry-btn"
                     onClick={() => setQuickEntryOpen(true)}>
-                    ⚡ {t('quickEntry.open')}
+                    <Deco>⚡ </Deco>{t('quickEntry.open')}
                 </Button>
             )}
 
@@ -159,7 +160,7 @@ export function EveningHubPage() {
                 {TABS.map(tb => (
                     <button key={tb.id} type="button" aria-current={effectiveTab === tb.id ? 'page' : undefined}
                             aria-label={design === 'new' && tb.id === 'manage' ? tb.label : undefined}
-                            className={`flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${effectiveTab === tb.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
+                            className={`flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition ${effectiveTab === tb.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                             onClick={() => setSubTab(tb.id)}>
                         {design === 'new' && tb.id === 'manage'
                             ? <Settings size={18} aria-hidden="true"/>
@@ -293,7 +294,7 @@ export function EveningHubPage() {
                                                                     await api.deleteHighlight(evening.id, h.id)
                                                                     invalidate()
                                                                 } catch (e) { toastError(e) }
-                                                            }}>✕</Button>
+                                                            }}><X size={14} strokeWidth={2} aria-hidden="true"/></Button>
                                                 )}
                                             </div>
                                             <ItemReactionBar

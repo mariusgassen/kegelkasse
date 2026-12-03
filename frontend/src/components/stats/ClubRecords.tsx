@@ -15,10 +15,7 @@ import {useThrowTracking} from '@/hooks/useClub.ts'
 import {visibleRecords} from '@/lib/statsLab.ts'
 import type {ClubRecord} from '@/types'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
-
-function fe(v: number) {
-    return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
-}
+import {euro as fe} from '@/lib/format.ts'
 
 function fDate(iso: string | null) {
     if (!iso) return ''

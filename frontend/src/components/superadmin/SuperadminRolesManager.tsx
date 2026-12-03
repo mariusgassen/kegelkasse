@@ -176,7 +176,7 @@ export function SuperadminRolesManager() {
                                                 type="button"
                                                 disabled={isDisabled}
                                                 onClick={() => handleToggleRole(u.id, uRoles, role)}
-                                                className={`inline-flex min-h-11 items-center gap-1 px-3 text-xs font-bold rounded-lg border transition-all ${
+                                                className={`inline-flex min-h-11 items-center gap-1 px-3 text-xs font-bold rounded-lg border transition ${
                                                     isActive
                                                         ? `${activeClass} shadow-xs`
                                                         : `bg-surface-2 ${inactiveClass}`

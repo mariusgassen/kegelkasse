@@ -2,6 +2,7 @@ import {useRef, useState} from 'react'
 import {useT} from '../i18n'
 import type {PenaltyType} from '../types'
 import {Button} from '@/components/ui/Button.tsx'
+import {euro} from '@/lib/format.ts'
 
 interface SpinWheelProps {
     penaltyTypes: PenaltyType[]
@@ -90,7 +91,7 @@ export function SpinWheel({penaltyTypes, onResult}: SpinWheelProps) {
                 <div className="text-center animate-fade-in">
                     <div className="text-2xl mb-1">{result.icon}</div>
                     <div className="font-bold text-accent-fg">{result.name}</div>
-                    <div className="text-muted text-xs">{result.default_amount.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}</div>
+                    <div className="text-muted text-xs">{euro(result.default_amount)}</div>
                 </div>
             )}
         </div>

@@ -48,7 +48,7 @@ export function AccountActions() {
         <>
             <button
                 type="button"
-                className="w-full py-2.5 text-sm font-bold text-muted bg-surface-2 border border-line rounded-lg transition-all active:scale-95"
+                className="w-full py-2.5 text-sm font-bold text-muted bg-surface-2 border border-line rounded-lg transition active:scale-95"
                 onClick={logout}>
                 {t('auth.logout')}
             </button>

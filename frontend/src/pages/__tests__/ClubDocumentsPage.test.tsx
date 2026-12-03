@@ -67,7 +67,7 @@ const OLD = {...DOC, id: 5, version: '1.0', is_current: false, acknowledged_coun
 const REQUEST = {
     id: 11, document_id: 7, document_title: 'Satzung', document_version: '2.0',
     document_url: '/#documents?item=7', title: 'Satzung prüfen', message: 'Bitte lesen',
-    deadline: '2026-12-01', reminder_days_before: 2, auto_reminders: true, status: 'open',
+    deadline: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10), reminder_days_before: 2, auto_reminders: true, status: 'open',
     created_at: '2026-11-20T10:00:00Z', closed_at: null, created_by_name: 'Admin',
     recipient_count: 3, responded_count: 1, pending_count: 2, my_response: null,
     is_recipient: true,

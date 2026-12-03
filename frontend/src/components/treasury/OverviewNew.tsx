@@ -12,6 +12,7 @@ import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {cashFlowSegments, fill} from '@/lib/treasuryBars.ts'
 import type {TreasurySummary} from '@/lib/treasurySummary.ts'
+import {euro as money} from '@/lib/format.ts'
 
 export interface OverviewBalance {
     regular_member_id: number
@@ -21,8 +22,6 @@ export interface OverviewBalance {
     payments_total: number
     balance: number
 }
-
-const money = (v: number) => v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
 
 function Key({color}: { color: string }) {
     return <span aria-hidden="true" className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-sm" style={{background: color}}/>

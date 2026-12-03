@@ -303,7 +303,7 @@ describe('HomePage — new design', () => {
         await renderHome()
         expect(await screen.findByText('+23,80 €')).toBeInTheDocument()
         expect(screen.getByText('home.balance.credit')).toBeInTheDocument()
-        const latest = screen.getByRole('button', {name: /home\.recentPenalties/})
+        const latest = screen.getByRole('button', {name: /home\.lastPenalties/})
         expect(latest.textContent).toMatch(/0,30\s€/)
         fireEvent.click(latest)
         expect(mockNavigate).toHaveBeenCalledWith({to: '/treasury', search: {tab: 'accounts', member: 7}})
