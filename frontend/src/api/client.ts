@@ -649,6 +649,14 @@ export const api = {
         club_name?: string | null;
         is_active: boolean;
     }[]>('GET', '/superadmin/users'),
+    superadminListGuests: () => request<{
+        id: number;
+        name: string;
+        nickname: string | null;
+        email: string | null;
+        club_id: number | null;
+        club_name: string | null;
+    }[]>('GET', '/superadmin/guests'),
     superadminSetUserRole: (userId: number, role: UserRole) => request<{
         id: number;
         name: string;
@@ -675,9 +683,9 @@ export const api = {
         }>('POST', `/club/regular-members/${mid}/invite`),
     listRegularMembers: (includeInactive = false) =>
         request<RegularMember[]>('GET', includeInactive ? '/club/regular-members?include_inactive=true' : '/club/regular-members'),
-    createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean }) =>
+    createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean; email?: string }) =>
         request<RegularMember>('POST', '/club/regular-members', d),
-    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean }) =>
+    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string }) =>
         request<RegularMember>('PUT', `/club/regular-members/${id}`, d),
     deleteRegularMember: (id: number) => request<void>('DELETE', `/club/regular-members/${id}`),
     reactivateRegularMember: (id: number) => request<void>('PATCH', `/club/regular-members/${id}/reactivate`),

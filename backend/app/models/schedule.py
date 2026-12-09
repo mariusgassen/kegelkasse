@@ -56,6 +56,8 @@ class ScheduledEveningGuest(Base):
     regular_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="SET NULL"), nullable=True)
     name = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Set once the reminder mail went out, so nobody is reminded twice (migration 085).
+    reminded_at = Column(DateTime(timezone=True), nullable=True)
     scheduled_evening = relationship("ScheduledEvening", back_populates="guests")
 
 
@@ -77,6 +79,4 @@ class GuestRequest(Base):
     decided_at = Column(DateTime(timezone=True), nullable=True)
     decided_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     guest_id = Column(Integer, ForeignKey("scheduled_evening_guest.id", ondelete="SET NULL"), nullable=True)
-    # Set once the reminder mail went out, so nobody is reminded twice (migration 085).
-    reminded_at = Column(DateTime(timezone=True), nullable=True)
     scheduled_evening = relationship("ScheduledEvening")

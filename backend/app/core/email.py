@@ -22,6 +22,7 @@ Config shape (all optional except host / from_address when enabled)::
     }
 """
 import logging
+import re
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -38,6 +39,31 @@ EMAIL_CONFIG_FIELDS = ("enabled", "host", "port", "username", "from_address",
                        "from_name", "use_tls", "use_ssl", "base_url", "landing_url")
 
 DEFAULT_PRIMARY = "#e8a020"
+
+
+PLACEHOLDER_DOMAIN = "@kegelkasse.internal"
+_ADDRESS_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def is_placeholder_email(address: str | None) -> bool:
+    """Accounts without an own address get a generated ``…@kegelkasse.internal`` one."""
+    return bool(address) and address.lower().endswith(PLACEHOLDER_DOMAIN)
+
+
+def real_email(address: str | None) -> str | None:
+    """The address when it is deliverable, else None (empty or a placeholder)."""
+    address = (address or "").strip()
+    return None if not address or is_placeholder_email(address) else address
+
+
+def normalize_contact_email(raw: str | None) -> str | None:
+    """Clean an address typed by an admin: None for empty, ValueError for an invalid or placeholder one."""
+    address = (raw or "").strip().lower()
+    if not address:
+        return None
+    if not _ADDRESS_RE.match(address) or is_placeholder_email(address):
+        raise ValueError("Invalid email address")
+    return address
 
 
 def get_club_email_config(club) -> dict | None:
@@ -233,7 +259,7 @@ def send_notification_email(cfg: dict, to_address: str, title: str, body: str, u
                             theme: dict | None = None, locale: str | None = None) -> bool:
     """Send a notification email; absorb and log any failure. Returns True on success."""
     # Placeholder accounts (members without an own login) have no deliverable address.
-    if not to_address or to_address.endswith("@kegelkasse.internal"):
+    if not real_email(to_address):
         return False
     try:
         text, html = build_email_bodies(title, body, url, theme=theme, locale=locale)

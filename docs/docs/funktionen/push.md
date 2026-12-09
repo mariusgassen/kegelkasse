@@ -79,7 +79,7 @@ Admins können im **Einstellungen-Tab** automatische Erinnerungen konfigurieren.
 | RSVP-Erinnerung | Push an Mitglieder ohne Rückmeldung | Tage vor dem Termin |
 | Schulden am Kegeltag | Push an Schuldner am Tag des Kegelns | — |
 | Ausstehende Zahlungsanfragen | Push an Admins bei langer Bearbeitungszeit | Tage bis Erinnerung |
-| Erinnerung für angemeldete Gäste | E-Mail an angenommene Gäste ([Gastanfragen](termine.md#gastanfragen)) | Tage vor dem Termin (0 = am Tag selbst) |
+| Erinnerung für Gäste | E-Mail an Gäste auf der Terminliste mit hinterlegter Adresse ([Gastanfragen](termine.md#gastanfragen)) | Tage vor dem Termin (0 = am Tag selbst) |
 
 :::info
 Erinnerungen laufen täglich um 09:00 Uhr (Server-Zeit) automatisch. Sie müssen nicht manuell ausgelöst werden. Gelöschte Spieltermine lösen keine Termin- oder RSVP-Erinnerung mehr aus, und stornierte Zahlungen zählen nicht mehr als bezahlt.

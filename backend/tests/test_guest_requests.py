@@ -433,7 +433,7 @@ class TestBackfillMigration:
 # ── Reminder mail before the evening ──
 
 class TestGuestReminders:
-    """send_guest_reminders: approved guests get one mail N days before their evening."""
+    """send_guest_reminders: planned guests with a contact address get one mail N days before."""
 
     @pytest.fixture()
     def mail_club(self, db: Session, club: Club) -> Club:
@@ -444,54 +444,88 @@ class TestGuestReminders:
 
     CFG = {"guest_reminder": {"enabled": True, "days_before": 1}}
 
+    def _guest(self, db, club, se, email="anna@example.com", name="Anna Gast", **member_kw):
+        m = RegularMember(club_id=club.id, name=name, is_guest=True, is_active=True, email=email, **member_kw)
+        db.add(m)
+        db.flush()
+        g = ScheduledEveningGuest(scheduled_evening_id=se.id, regular_member_id=m.id, name=name)
+        db.add(g)
+        db.commit()
+        db.refresh(g)
+        return g
+
     def _run(self, db, club, cfg=None):
         from api.v1.guest_requests import send_guest_reminders
         with patch("api.v1.guest_requests.send_club_email") as send:
             n = send_guest_reminders(db, club, cfg or self.CFG, date.today())
         return n, send
 
-    def test_mails_approved_guest_once(self, db: Session, mail_club: Club):
-        req = _request(db, mail_club, _evening(db, mail_club, days=1), status="approved")
+    def test_mails_guest_once(self, db: Session, mail_club: Club):
+        g = self._guest(db, mail_club, _evening(db, mail_club, days=1))
         n, send = self._run(db, mail_club)
         assert n == 1
         assert send.call_args.args[1] == "anna@example.com"
         assert "Erinnerung" in send.call_args.args[2]
-        db.refresh(req)
-        assert req.reminded_at is not None
+        db.refresh(g)
+        assert g.reminded_at is not None
         # a second run (daily job + manual trigger) never mails again
         n, send = self._run(db, mail_club)
         assert n == 0
         send.assert_not_called()
 
+    def test_reaches_hand_added_guest_with_address(self, db: Session, mail_club: Club):
+        """Not only accepted requests: any guest on the list with a contact address."""
+        self._guest(db, mail_club, _evening(db, mail_club, days=1), email="hand@example.com", name="Hans Hand")
+        n, send = self._run(db, mail_club)
+        assert n == 1
+        assert send.call_args.args[1] == "hand@example.com"
+
+    def test_skips_guest_without_or_with_placeholder_address(self, db: Session, mail_club: Club):
+        se = _evening(db, mail_club, days=1)
+        self._guest(db, mail_club, se, email=None, name="Ohne Adresse")
+        self._guest(db, mail_club, se, email="member_ab12@kegelkasse.internal", name="Platzhalter")
+        n, send = self._run(db, mail_club)
+        assert n == 0
+        send.assert_not_called()
+
     def test_disabled_sends_nothing(self, db: Session, mail_club: Club):
-        _request(db, mail_club, _evening(db, mail_club, days=1), status="approved")
+        self._guest(db, mail_club, _evening(db, mail_club, days=1))
         n, send = self._run(db, mail_club, {"guest_reminder": {"enabled": False}})
         assert n == 0
         send.assert_not_called()
 
-    def test_wrong_day_pending_rejected_and_cancelled_are_skipped(self, db: Session, mail_club: Club):
-        _request(db, mail_club, _evening(db, mail_club, days=3), status="approved")   # other day
-        _request(db, mail_club, _evening(db, mail_club, days=1), status="pending")
-        _request(db, mail_club, _evening(db, mail_club, days=1), status="rejected")
-        _request(db, mail_club, _evening(db, mail_club, days=1, is_deleted=True), status="approved")
+    def test_wrong_day_and_cancelled_evening_are_skipped(self, db: Session, mail_club: Club):
+        self._guest(db, mail_club, _evening(db, mail_club, days=3))
+        self._guest(db, mail_club, _evening(db, mail_club, days=1, is_deleted=True), name="Abgesagt")
         n, send = self._run(db, mail_club)
         assert n == 0
         send.assert_not_called()
 
     def test_no_mail_server_sends_nothing_and_keeps_guest_unreminded(self, db: Session, club: Club):
-        req = _request(db, club, _evening(db, club, days=1), status="approved")
+        g = self._guest(db, club, _evening(db, club, days=1))
         n, send = self._run(db, club)
         assert n == 0
         send.assert_not_called()
-        db.refresh(req)
-        assert req.reminded_at is None
+        db.refresh(g)
+        assert g.reminded_at is None
 
     def test_failed_mail_is_retried_next_run(self, db: Session, mail_club: Club):
         from api.v1.guest_requests import send_guest_reminders
-        req = _request(db, mail_club, _evening(db, mail_club, days=1), status="approved")
+        g = self._guest(db, mail_club, _evening(db, mail_club, days=1))
         with patch("api.v1.guest_requests.send_club_email", side_effect=OSError("smtp down")):
             assert send_guest_reminders(db, mail_club, self.CFG, date.today()) == 0
-        db.refresh(req)
-        assert req.reminded_at is None
+        db.refresh(g)
+        assert g.reminded_at is None
         n, _ = self._run(db, mail_club)
         assert n == 1
+
+    def test_approving_a_request_keeps_the_form_address_for_the_reminder(
+            self, client: TestClient, db: Session, mail_club: Club, user: User, auth_headers):
+        req = _request(db, mail_club, _evening(db, mail_club, days=1))
+        with patch("api.v1.guest_requests.send_club_email"):
+            assert client.post(f"/api/v1/guest-requests/{req.id}/approve", headers=auth_headers).status_code == 200
+        member = db.query(RegularMember).filter(RegularMember.club_id == mail_club.id).one()
+        assert member.email == "anna@example.com"
+        n, send = self._run(db, mail_club)
+        assert n == 1
+        assert send.call_args.args[1] == "anna@example.com"

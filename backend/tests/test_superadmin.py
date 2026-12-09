@@ -385,3 +385,40 @@ class TestUserRoleManagement:
 
 
 
+
+
+# ---------------------------------------------------------------------------
+# GET /superadmin/guests
+# ---------------------------------------------------------------------------
+
+class TestListGuests:
+    @pytest.fixture(autouse=True)
+    def cleanup_guests(self, db, club):
+        yield
+        from models.evening import RegularMember
+        db.rollback()
+        db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
+        db.commit()
+
+    def test_lists_guests_with_club_and_hides_placeholder_address(self, client, db, club, superadmin_headers):
+        from models.evening import RegularMember
+        db.add_all([
+            RegularMember(club_id=club.id, name="Anna Gast", is_guest=True, is_active=True, email="anna@example.com"),
+            RegularMember(club_id=club.id, name="Ben Platz", is_guest=True, is_active=True,
+                          email="member_1@kegelkasse.internal"),
+            RegularMember(club_id=club.id, name="Kein Gast", is_guest=False, is_active=True),
+            RegularMember(club_id=club.id, name="Inaktiv", is_guest=True, is_active=False),
+        ])
+        db.commit()
+        rows = client.get("/api/v1/superadmin/guests", headers=superadmin_headers).json()
+        by_name = {r["name"]: r for r in rows if r["club_id"] == club.id}
+        assert set(by_name) == {"Anna Gast", "Ben Platz"}
+        assert by_name["Anna Gast"]["email"] == "anna@example.com"
+        assert by_name["Anna Gast"]["club_name"] == club.name
+        assert by_name["Ben Platz"]["email"] is None
+
+    def test_requires_superadmin(self, client, member_headers):
+        assert client.get("/api/v1/superadmin/guests", headers=member_headers).status_code == 403
+
+    def test_unauthenticated_is_401(self, client):
+        assert client.get("/api/v1/superadmin/guests").status_code == 401

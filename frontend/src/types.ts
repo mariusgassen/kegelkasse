@@ -250,6 +250,10 @@ export interface RegularMember {
     avatar: string | null
     deactivated_at: string | null
     evening_count?: number
+    /** Contact address; only sent to club admins */
+    email?: string | null
+    /** Login address of the linked account (read-only, never a placeholder); admins only */
+    account_email?: string | null
 }
 
 export interface ClubAnnouncement {
