@@ -32,6 +32,7 @@ API docs: http://localhost:8000/api/docs. Env: copy `.env.example` to `.env`.
 
 **Releases & PRs**
 - Never bump versions by hand (release-please). PRs are squash-merged, so the **PR title must be a Conventional Commit** written for club members (`feat:` minor; `fix:`/`perf:`/`deps:` patch; `feat!:` major; `docs`/`refactor`/`test`/`ci`/`build`/`chore` no release).
+- Workflows trigger on `pull_request`, never `pull_request_target`: GitHub no longer allows `pull_request_target` by default, so such runs end in `startup_failure`.
 
 **Backend**
 - Migrations: one file per DB change, numbered `NNN_description.py`; never modify existing ones.
