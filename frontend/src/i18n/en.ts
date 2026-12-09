@@ -2038,7 +2038,7 @@ export const en = {
     "superadmin.roles.noClub": "No club",
     "superadmin.roles.noEmail": "No email",
     "member.email": "Email",
-    "member.email.hint": "With an account this is the login address. Used for notifications and guest reminders.",
+    "member.email.hint": "The person's email address, also shown in their profile. Used for notifications and guest reminders.",
     "profile.area.operator": "Operator",
     "superadmin.roles.empty": "Nobody found.",
 

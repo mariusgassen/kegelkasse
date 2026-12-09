@@ -921,7 +921,7 @@ describe('ProfileSheet — save profile', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockReturnValue({
-            user: { ...MEMBER_USER, email: 'member@kegelkasse.internal' },
+            user: { ...MEMBER_USER, email: null },
             setUser: vi.fn(),
             regularMembers: [],
         } as any)

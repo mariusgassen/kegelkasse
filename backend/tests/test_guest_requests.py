@@ -20,7 +20,7 @@ from core.push import _user_channels
 from models.club import Club, ClubSettings
 from models.evening import RegularMember
 from models.schedule import GuestRequest, ScheduledEvening, ScheduledEveningGuest
-from models.user import User, UserRole
+from models.user import User
 
 BASE = "/api/v1/public/clubs/test-club/schedule"
 SMTP = {"host": "smtp.example.com", "port": 587, "from_address": "kasse@example.com"}
@@ -480,24 +480,8 @@ class TestGuestReminders:
         assert n == 1
         assert send.call_args.args[1] == "hand@example.com"
 
-    def test_guest_with_account_is_reached_at_the_login_address(self, db: Session, mail_club: Club):
-        g = self._guest(db, mail_club, _evening(db, mail_club, days=1), email=None, name="Konto Gast")
-        acct = User(email="konto@example.com", name="Konto Gast", hashed_password="x", role=UserRole.member,
-                    club_id=mail_club.id, is_active=True, regular_member_id=g.regular_member_id)
-        db.add(acct)
-        db.commit()
-        try:
-            n, send = self._run(db, mail_club)
-            assert n == 1
-            assert send.call_args.args[1] == "konto@example.com"
-        finally:
-            db.delete(acct)
-            db.commit()
-
-    def test_skips_guest_without_or_with_placeholder_address(self, db: Session, mail_club: Club):
-        se = _evening(db, mail_club, days=1)
-        self._guest(db, mail_club, se, email=None, name="Ohne Adresse")
-        self._guest(db, mail_club, se, email="member_ab12@kegelkasse.internal", name="Platzhalter")
+    def test_skips_guest_without_address(self, db: Session, mail_club: Club):
+        self._guest(db, mail_club, _evening(db, mail_club, days=1), email=None, name="Ohne Adresse")
         n, send = self._run(db, mail_club)
         assert n == 0
         send.assert_not_called()

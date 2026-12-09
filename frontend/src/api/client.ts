@@ -642,7 +642,7 @@ export const api = {
     superadminListUsers: () => request<{
         id: number;
         name: string;
-        email: string;
+        email: string | null;
         role: UserRole;
         roles?: UserRole[];
         club_id: number | null;

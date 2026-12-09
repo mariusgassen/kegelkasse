@@ -400,12 +400,11 @@ class TestListGuests:
         db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
         db.commit()
 
-    def test_lists_guests_with_club_and_hides_placeholder_address(self, client, db, club, superadmin_headers):
+    def test_lists_guests_with_club_and_lists_address(self, client, db, club, superadmin_headers):
         from models.evening import RegularMember
         db.add_all([
             RegularMember(club_id=club.id, name="Anna Gast", is_guest=True, is_active=True, email="anna@example.com"),
-            RegularMember(club_id=club.id, name="Ben Platz", is_guest=True, is_active=True,
-                          email="member_1@kegelkasse.internal"),
+            RegularMember(club_id=club.id, name="Ben Platz", is_guest=True, is_active=True),
             RegularMember(club_id=club.id, name="Kein Gast", is_guest=False, is_active=True),
             RegularMember(club_id=club.id, name="Inaktiv", is_guest=True, is_active=False),
         ])
