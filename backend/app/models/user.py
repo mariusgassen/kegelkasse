@@ -61,7 +61,8 @@ def normalize_roles(raw_roles: list | set | tuple | None) -> list[str]:
 class User(Base):
     __tablename__ = "user"
     id = Column(Integer, primary_key=True, index=True)
-    email = Column(String, unique=True, index=True, nullable=False)
+    # Legacy login field, mirrors RegularMember.email (core.email.set_person_email); optional — login is by username
+    email = Column(String, unique=True, index=True, nullable=True)
     username = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)

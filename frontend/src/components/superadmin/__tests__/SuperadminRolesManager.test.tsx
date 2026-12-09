@@ -76,10 +76,10 @@ describe('SuperadminRolesManager', () => {
         }
     })
 
-    it('groups people and guests by club, guests with their address, placeholder addresses hidden', async () => {
+    it('groups people and guests by club, guests with their address', async () => {
         listMock.mockResolvedValue([
             ...USERS,
-            {id: 3, name: 'Eva Zwei', email: 'member_ab12@kegelkasse.internal', club_id: 2, club_name: 'AC 2', role: 'member', roles: ['member'], is_active: true},
+            {id: 3, name: 'Eva Zwei', email: null, club_id: 2, club_name: 'AC 2', role: 'member', roles: ['member'], is_active: true},
         ])
         guestsMock.mockResolvedValue([
             {id: 10, name: 'Anna Gast', nickname: 'Anna', email: 'anna@example.com', club_id: 2, club_name: 'AC 2'},
@@ -95,7 +95,7 @@ describe('SuperadminRolesManager', () => {
         expect(sections[0]).toHaveTextContent('superadmin.roles.guest')
         expect(sections[1]).toHaveTextContent('Max Admin')
         expect(sections[1]).toHaveTextContent('Ben Gast')
-        expect(screen.queryByText(/kegelkasse\.internal/)).not.toBeInTheDocument()
+        expect(screen.getAllByText('superadmin.roles.noEmail').length).toBeGreaterThan(0)
     })
 
     it('finds guests by search and offers no role buttons for them', async () => {

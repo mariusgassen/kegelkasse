@@ -8,7 +8,6 @@ import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {SearchInput} from '@/components/ui/SearchInput'
-import {realEmail} from '@/lib/email'
 import type {UserRole} from '@/types'
 
 const ROLE_CONFIG: {
@@ -91,7 +90,7 @@ export function SuperadminRolesManager() {
         if (!q) return activeUsers
         return activeUsers.filter(u => (
             u.name.toLowerCase().includes(q) ||
-            u.email.toLowerCase().includes(q) ||
+            (u.email ?? '').toLowerCase().includes(q) ||
             (u.club_name && u.club_name.toLowerCase().includes(q)) ||
             getUserRoles(u).some(r => r.toLowerCase().includes(q))
         ))
@@ -166,7 +165,7 @@ export function SuperadminRolesManager() {
                                             )}
                                         </div>
                                         <div className="text-xs text-muted truncate">
-                                            {realEmail(u.email) || t('superadmin.roles.noEmail')}
+                                            {u.email || t('superadmin.roles.noEmail')}
                                         </div>
                                     </div>
                                 </div>

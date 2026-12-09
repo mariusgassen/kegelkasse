@@ -4,7 +4,6 @@ import {useAppStore} from '@/store/app'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
-import {isPlaceholderEmail, realEmail} from '@/lib/email'
 
 
 /**
@@ -16,7 +15,7 @@ export function useAccountForm(onSaved?: () => void) {
     const {user, setUser} = useAppStore()
     const [name, setName] = useState(user?.name || '')
     const [username, setUsername] = useState(user?.username || '')
-    const [email, setEmail] = useState(() => realEmail(user?.email))
+    const [email, setEmail] = useState(() => (user?.email ?? ''))
     const [currentPw, setCurrentPw] = useState('')
     const [newPw, setNewPw] = useState('')
     const [saving, setSaving] = useState(false)
@@ -24,7 +23,7 @@ export function useAccountForm(onSaved?: () => void) {
         id: user?.id,
         name: user?.name || '',
         username: user?.username || '',
-        email: realEmail(user?.email),
+        email: (user?.email ?? ''),
     })
 
     // Sync when another user signs in or server-side account details change while untouched
@@ -33,7 +32,7 @@ export function useAccountForm(onSaved?: () => void) {
             id: user?.id,
             name: user?.name || '',
             username: user?.username || '',
-            email: realEmail(user?.email),
+            email: (user?.email ?? ''),
         }
         const prev = syncedRef.current
         syncedRef.current = next
@@ -50,7 +49,7 @@ export function useAccountForm(onSaved?: () => void) {
         if (next.email !== prev.email && email === prev.email) setEmail(next.email)
     }, [user, name, username, email])
 
-    const isFakeEmail = isPlaceholderEmail(user?.email)
+    const noEmail = !user?.email
 
     async function save() {
         setSaving(true)
@@ -80,7 +79,7 @@ export function useAccountForm(onSaved?: () => void) {
 
     return {
         name, setName, username, setUsername, email, setEmail, currentPw, setCurrentPw, newPw, setNewPw,
-        saving, save, isFakeEmail,
+        saving, save, noEmail,
     }
 }
 

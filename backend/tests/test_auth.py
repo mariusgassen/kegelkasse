@@ -265,9 +265,24 @@ class TestUpdateProfile:
         )
         assert resp.status_code == 400
 
-    def test_change_password_with_internal_email(self, client: TestClient, db, user, auth_headers):
-        # Users with @kegelkasse.internal emails can change password without current_password
-        user.email = f"member_{user.id}@kegelkasse.internal"
+    def test_profile_email_is_the_persons_one_address(self, client: TestClient, db, user, auth_headers):
+        m = RegularMember(club_id=user.club_id, name="Mirror", is_active=True)
+        db.add(m)
+        db.flush()
+        user.regular_member_id = m.id
+        db.commit()
+        resp = client.patch("/api/v1/auth/profile", json={"email": " New@Example.com "}, headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(user)
+        db.refresh(m)
+        assert user.email == m.email == "new@example.com"
+        user.email = "member@test.de"
+        user.regular_member_id = None
+        db.commit()
+
+    def test_change_password_without_email(self, client: TestClient, db, user, auth_headers):
+        # Accounts without an address can change password without current_password
+        user.email = None
         db.commit()
         resp = client.patch(
             "/api/v1/auth/profile",
@@ -404,7 +419,7 @@ class TestRegister:
         return m
 
     def test_register_takes_over_the_stored_address(self, client: TestClient, db, admin_user, club):
-        """One address per person: what the club stored becomes the login address."""
+        """One address per person: what the club stored is the account's address too."""
         m = self._member_invite(db, admin_user, club, "takeover-token", "anna@example.com")
         resp = client.post("/api/v1/auth/register", json={
             "token": "takeover-token", "username": "anna_takeover", "password": "securepassword"})
@@ -412,14 +427,21 @@ class TestRegister:
         new_user = db.query(User).filter(User.username == "anna_takeover").one()
         assert new_user.email == "anna@example.com"
         db.refresh(m)
-        assert m.email is None
+        assert m.email == "anna@example.com"
 
-    def test_register_keeps_placeholder_when_address_is_taken(self, client: TestClient, db, admin_user, club):
+    def test_register_without_stored_address_leaves_it_empty(self, client: TestClient, db, admin_user, club):
+        self._member_invite(db, admin_user, club, "noaddr-token", None)
+        resp = client.post("/api/v1/auth/register", json={
+            "token": "noaddr-token", "username": "anna_noaddr", "password": "securepassword"})
+        assert resp.status_code == 200
+        assert db.query(User).filter(User.username == "anna_noaddr").one().email is None
+
+    def test_register_keeps_account_empty_when_address_is_taken(self, client: TestClient, db, admin_user, club):
         m = self._member_invite(db, admin_user, club, "taken-token", admin_user.email)
         resp = client.post("/api/v1/auth/register", json={
             "token": "taken-token", "username": "anna_taken", "password": "securepassword"})
         assert resp.status_code == 200
-        assert db.query(User).filter(User.username == "anna_taken").one().email.endswith("@kegelkasse.internal")
+        assert db.query(User).filter(User.username == "anna_taken").one().email is None
         db.refresh(m)
         assert m.email == admin_user.email
 
@@ -610,17 +632,16 @@ class TestRequestPasswordReset:
         assert token.token in sent["reset_url"]
         assert sent["reset_url"].startswith("/?reset=")
 
-    def test_internal_email_creates_no_token(self, client: TestClient, db, club):
+    def test_account_without_email_creates_no_token(self, client: TestClient, db, club):
         _configure_club_email(db, club=club)
-        internal = User(email="member_abc@kegelkasse.internal", name="Internal",
-                        hashed_password=get_password_hash("x"), role=UserRole.member,
-                        club_id=club.id, is_active=True)
-        db.add(internal)
+        nomail = User(email=None, name="No Mail", username="nomail_user",
+                      hashed_password=get_password_hash("x"), role=UserRole.member,
+                      club_id=club.id, is_active=True)
+        db.add(nomail)
         db.commit()
-        resp = client.post("/api/v1/auth/request-password-reset",
-                            json={"email": internal.email})
+        resp = client.post("/api/v1/auth/request-password-reset", json={"email": "nomail_user"})
         assert resp.status_code == 200
-        assert self._count_tokens(db, internal) == 0
+        assert self._count_tokens(db, nomail) == 0
 
     def test_deactivated_account_creates_no_token(self, client: TestClient, db, user):
         _configure_club_email(db, club=user.club)
