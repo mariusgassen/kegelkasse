@@ -34,27 +34,45 @@ DEFAULT_GAME_TEMPLATES = [
 ]
 
 
-def main():
-    db = SessionLocal()
-    try:
-        existing = db.query(User).filter(User.email == settings.FIRST_SUPERADMIN_EMAIL).first()
-        if existing:
-            print(f"Superadmin already exists: {settings.FIRST_SUPERADMIN_EMAIL}")
-            return
+def _restore_login(db, admin: User) -> None:
+    """Keep the bootstrapped operator able to sign in.
 
-        # Create club
+    Migration 087 cleared generated ``@kegelkasse.internal`` addresses, which also removed the
+    login of an operator created with such a FIRST_SUPERADMIN_EMAIL (it never had a username).
+    The configured address becomes their username, so the same login keeps working without a
+    fake email address coming back.
+    """
+    identifier = settings.FIRST_SUPERADMIN_EMAIL.strip().lower()
+    if admin.email or admin.username or not identifier:
+        return
+    if db.query(User.id).filter(User.username == identifier).first():
+        return
+    admin.username = identifier
+    db.commit()
+    print(f"✅ Restored operator login: {identifier}")
+
+
+def seed(db) -> None:
+    """Create the first operator and default club — once. Safe to run on every start."""
+    admins = sorted((u for u in db.query(User).all() if u.is_superadmin), key=lambda u: u.id)
+    if admins:
+        _restore_login(db, admins[0])
+        print("Superadmin already exists")
+        return
+
+    club = db.query(Club).filter(Club.slug == "kegelkasse").first()
+    if club is None:
         club = Club(name="Kegelkasse", slug="kegelkasse")
         db.add(club)
         db.flush()
 
         # Club settings with default brand colors
-        club_settings = ClubSettings(
+        db.add(ClubSettings(
             club_id=club.id,
             home_venue="Altes Schalthaus, Darmstadt",
             primary_color="#e8a020",
             secondary_color="#6b7c5a"
-        )
-        db.add(club_settings)
+        ))
 
         # Default penalty types
         for icon, name, amount in DEFAULT_PENALTY_TYPES:
@@ -67,21 +85,25 @@ def main():
                 winner_type=WinnerType(wtype), is_opener=is_opener,
                 default_loser_penalty=penalty, sort_order=order
             ))
+        print(f"✅ Created club: {club.name}, seeded {len(DEFAULT_PENALTY_TYPES)} penalty types, "
+              f"{len(DEFAULT_GAME_TEMPLATES)} game templates")
 
-        # Superadmin
-        admin = User(
-            email=settings.FIRST_SUPERADMIN_EMAIL,
-            name="Admin",
-            hashed_password=get_password_hash(settings.FIRST_SUPERADMIN_PASSWORD),
-            roles=[UserRole.superadmin.value],
-            club_id=club.id
-        )
-        db.add(admin)
-        db.commit()
+    # Superadmin
+    db.add(User(
+        email=settings.FIRST_SUPERADMIN_EMAIL.strip().lower(),
+        name="Admin",
+        hashed_password=get_password_hash(settings.FIRST_SUPERADMIN_PASSWORD),
+        roles=[UserRole.superadmin.value],
+        club_id=club.id
+    ))
+    db.commit()
+    print(f"✅ Created superadmin: {settings.FIRST_SUPERADMIN_EMAIL}")
 
-        print(f"✅ Created superadmin: {settings.FIRST_SUPERADMIN_EMAIL}")
-        print(f"✅ Created club: {club.name} (id={club.id})")
-        print(f"✅ Seeded {len(DEFAULT_PENALTY_TYPES)} penalty types, {len(DEFAULT_GAME_TEMPLATES)} game templates")
+
+def main():
+    db = SessionLocal()
+    try:
+        seed(db)
     finally:
         db.close()
 
