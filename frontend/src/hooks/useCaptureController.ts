@@ -517,6 +517,14 @@ export function useCaptureController(options: CaptureControllerOptions) {
         announceUndo([last])().finally(() => setUndoing(false))
     }
 
+    /** Confirms the current selection (or a handed-out tray) immediately without waiting for the hold timer. */
+    const finish = useCallback(() => {
+        if (!stateRef.current.selected.length && !(stateRef.current.tray.length && stateRef.current.applied.length)) return
+        summariseRef.current(optionsRef.current.receiptUndo !== false)
+        if (stateRef.current.selected.length) dispatch({type: 'release'})
+        else dispatch({type: 'discard'})
+    }, [dispatch])
+
     /** Cancels the standing selection: takes back its booked penalties (if any) and releases it. */
     const cancel = useCallback(async () => {
         if (!stateRef.current.selected.length || undoing) return
@@ -600,6 +608,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         tapPlayer: (playerId: number) => dispatch({type: 'player', playerId}),
         toggleMulti: () => dispatch({type: 'toggleMulti'}),
         release: () => dispatch({type: 'release'}),
+        finish,
         cancel,
         discard: () => dispatch({type: 'discard'}),
         untray: (index: number) => dispatch({type: 'untray', index}),

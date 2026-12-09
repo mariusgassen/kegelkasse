@@ -225,4 +225,33 @@ describe('CaptureSheet — undo last', () => {
         expect(removed()).toEqual([101])
         expect(footer().queryByRole('button', {name: 'capture.undoLast'})).not.toBeInTheDocument()
     })
+
+    it('confirms the active selection immediately with Done without waiting for the timer', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+
+        await tap(footer().getByRole('button', {name: 'action.done'}))
+
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+        expect(api.deletePenalty).not.toHaveBeenCalled()
+        expect(footer().getByText(/capture\.last: Hansi · Gosse/)).toBeInTheDocument()
+    })
+
+    it('finishes a handed-out tray in Several mode with Done while keeping booked entries', async () => {
+        open()
+        await tap(screen.getByRole('switch', {name: 'capture.several'}))
+        await tap(penalty('Gosse'))
+        expect(footer().getByRole('button', {name: 'capture.discard'})).toBeInTheDocument()
+
+        await tap(person('Hansi'))
+        expect(footer().queryByRole('button', {name: 'capture.discard'})).not.toBeInTheDocument()
+        await tap(footer().getByRole('button', {name: 'action.done'}))
+
+        expect(api.deletePenalty).not.toHaveBeenCalled()
+        expect(footer().queryByRole('button', {name: 'action.done'})).not.toBeInTheDocument()
+        expect(footer().getByText(/capture\.last: Hansi · Gosse/)).toBeInTheDocument()
+    })
 })

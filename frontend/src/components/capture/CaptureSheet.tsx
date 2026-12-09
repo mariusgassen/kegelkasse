@@ -113,11 +113,20 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                         </Button>
                     )}
                     {selected.length > 0 && (
-                        <Button type="button" disabled={capture.undoing} onClick={capture.cancel}>
-                            {t('action.cancel')}
-                        </Button>
+                        <>
+                            <Button type="button" disabled={capture.undoing} onClick={capture.cancel}>
+                                {t('action.cancel')}
+                            </Button>
+                            <Button type="button" variant="primary" onClick={capture.finish}>
+                                {t('action.done')}
+                            </Button>
+                        </>
                     )}
-                    {collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}
+                    {collecting && (
+                        applied.length > 0
+                            ? <Button type="button" variant="primary" onClick={capture.finish}>{t('action.done')}</Button>
+                            : <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>
+                    )}
                     </div>
                 </div>
             </Sheet>

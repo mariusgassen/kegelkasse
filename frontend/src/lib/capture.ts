@@ -1,9 +1,10 @@
 /**
  * The capture model of the new design (tablet quick entry and phone sheet). Two directions, no
- * confirm button:
+ * required confirm step:
  *
  *  - **person first** — with someone selected, every penalty tap books at once. The selection stays
- *    for the next tap and is released after a pause (`HOLD_MS`) or a second tap on the person.
+ *    for the next tap and is released after a pause (`HOLD_MS`), a second tap on the person, or an
+ *    explicit Done tap.
  *  - **penalties first** — with nobody selected, taps collect in a tray. Tapping a person books the
  *    whole tray. Nothing collected is saved before that.
  *
