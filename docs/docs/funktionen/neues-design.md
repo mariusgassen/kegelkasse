@@ -42,9 +42,9 @@ gemeint.
 ## Strafen erfassen (Schnellerfassung und Handy)
 
 Am Tablet ist das die **Schnellerfassung** (⚡), am Handy der Knopf **+ Strafe** im Protokoll.
-Beide funktionieren gleich, und es gibt keinen Bestätigen-Knopf. Auch am Handy lässt sich die
-Schnellerfassung nutzen: Dort stehen die Personen mit Name und Betrag und die Strafen mit Preis
-jeweils zu dritt nebeneinander.
+Beide funktionieren gleich, und jeder Tipp auf eine Strafe speichert sofort ohne Bestätigen-Schritt.
+Auch am Handy lässt sich die Schnellerfassung nutzen: Dort stehen die Personen mit Name und Betrag
+und die Strafen mit Preis jeweils zu dritt nebeneinander.
 
 ### Erst Person, dann Strafen
 
@@ -53,6 +53,7 @@ wird sofort gespeichert.** Die Auswahl bleibt stehen und löst sich
 
 - nach **4 Sekunden** (vereinsweit einstellbar von 2–15 s) ohne weiteren Tipp (ein Balken beim Namen läuft für alle Ausgewählten
   gemeinsam ab),
+- wenn du auf **Fertig** tippst (schließt die Auswahl sofort ab und zeigt die Summe in der Live-Insel, ohne auf den Timer zu warten),
 - wenn du die Person noch einmal antippst oder eine andere wählst.
 
 ### Erst Strafen, dann Person
@@ -68,7 +69,7 @@ Gerät beendet wurde —, nennt eine Meldung die gesammelten Strafen, die **nich
 
 Mit dem Schalter **Mehrere** wählst du mehrere Personen auf einmal: Jede angetippte Strafe geht an alle. Hast du
 schon Strafen gesammelt, bekommt jede danach angetippte Person die ganze Sammlung — jede nur
-einmal. Die nächste Strafe, die du danach antippst, beginnt eine neue Sammlung.
+einmal; über **Fertig** beendest du die Sammlung sofort. Die nächste Strafe, die du danach antippst, beginnt eine neue Sammlung.
 
 ### Wer dran ist
 
@@ -79,7 +80,7 @@ Auswahl auf; rückt die Kamera weiter, bleibt deine Auswahl stehen.
 ### Vertipper zurücknehmen
 
 - In der Schnellerfassung zeigt die **Live-Insel** bei jeder Buchung nur eine kleine Notiz mit dem
-  Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause (Standard: 4 Sekunden) öffnet sie sich
+  Zeichen der Strafe, damit nichts verdeckt wird. Erst nach der Pause (Standard: 4 Sekunden) oder beim Tipp auf **Fertig** öffnet sie sich
   mit der **Summe** seit der letzten Pause: **Rückgängig** nimmt alles davon zurück, **OK** schließt.
   Schließt du die Erfassung vorher, kommt die Summe sofort. Fehlgeschlagene Buchungen zählt
   sie nicht mit. Im Eingabefenster am Handy bietet sie kein Rückgängig, solange das Fenster offen ist

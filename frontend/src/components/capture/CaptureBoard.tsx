@@ -118,6 +118,23 @@ export function CaptureBoard({
         </section>
     )
 
+    const trayAction = collecting ? (
+        applied.length > 0
+            ? <Button type="button" variant="primary" className={wide ? 'mt-1' : undefined} onClick={capture.finish}>{t('action.done')}</Button>
+            : <Button type="button" className={wide ? 'mt-1' : undefined} onClick={capture.discard}>{t('capture.discard')}</Button>
+    ) : null
+
+    const selectionActions = selected.length > 0 ? (
+        <div className={wide ? 'mt-1 flex gap-2' : 'flex flex-shrink-0 gap-1.5'}>
+            <Button type="button" className={wide ? 'flex-1' : undefined} disabled={capture.undoing} onClick={capture.cancel}>
+                {t('action.cancel')}
+            </Button>
+            <Button type="button" variant="primary" className={wide ? 'flex-1' : undefined} onClick={capture.finish}>
+                {t('action.done')}
+            </Button>
+        </div>
+    ) : null
+
     /* What is selected or collected. On narrow screens it stays above the scrolling penalties
        with removable chips; wide screens show the full itemized list in the sidebar. */
     const statusPanel = (
@@ -131,11 +148,9 @@ export function CaptureBoard({
                 )}
             </p>
             <div className="flex items-center justify-between gap-3">
-                <h2 className={`truncate font-display font-bold ${wide ? 'text-2xl' : 'text-xl'}`} aria-live="polite">{status.title}</h2>
-                {!wide && collecting && <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>}
-                {!wide && selected.length > 0 && (
-                    <Button type="button" disabled={capture.undoing} onClick={capture.cancel}>{t('action.cancel')}</Button>
-                )}
+                <h2 className={`min-w-0 truncate font-display font-bold ${wide ? 'text-2xl' : 'text-xl'}`} aria-live="polite">{status.title}</h2>
+                {!wide && trayAction}
+                {!wide && selectionActions}
             </div>
             <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
             {!wide && <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="pt-1"/>}
@@ -172,14 +187,8 @@ export function CaptureBoard({
             ) : (
                 <p className="text-sm text-muted">{t(selected.length ? 'capture.hintSelected' : 'capture.hintIdle')}</p>
             ))}
-            {wide && collecting && (
-                <Button type="button" className="mt-1" onClick={capture.discard}>{t('capture.discard')}</Button>
-            )}
-            {wide && selected.length > 0 && (
-                <Button type="button" className="mt-1" disabled={capture.undoing} onClick={capture.cancel}>
-                    {t('action.cancel')}
-                </Button>
-            )}
+            {wide && trayAction}
+            {wide && selectionActions}
         </div>
     )
 

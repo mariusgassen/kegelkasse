@@ -579,6 +579,61 @@ describe('quick entry — receipts', () => {
         expect(within(screen.getByTestId('capture-status')).queryByRole('button', {name: /capture\.remove/})).not.toBeInTheDocument()
     })
 
+    it('confirms the active selection immediately with Done without waiting for the timer', async () => {
+        open()
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
+        await tap(person('Hansi'))
+        await tap(person('Admin'))
+        await tap(penalty('Gosse'))
+        await tap(penalty('Bande'))
+        expect(receipts()).toHaveLength(0)
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+
+        await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'action.done'}))
+
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(person('Admin')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+        expect(api.deletePenalty).not.toHaveBeenCalled()
+        expect(receipts()).toHaveLength(1)
+        expect(last()).toMatchObject({kind: 'penalty', title: '4 capture.penalties', subtitle: 'Hansi, Admin'})
+
+        const before = events.length
+        await wait(HOLD_MS * 2)
+        expect(events.slice(before).filter(e => e.undo)).toHaveLength(0)
+    })
+
+    it('releases an empty selection immediately with Done without emitting a receipt', async () => {
+        open()
+        await tap(person('Hansi'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+
+        await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'action.done'}))
+
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+        expect(events).toHaveLength(0)
+    })
+
+    it('switches from Discard to Done once a collected tray was handed out in Several mode', async () => {
+        open()
+        await tap(board().getByRole('switch', {name: 'capture.several'}))
+        await tap(penalty('Gosse'))
+        const status = within(screen.getByTestId('capture-status'))
+        expect(status.getByRole('button', {name: 'capture.discard'})).toBeInTheDocument()
+
+        await tap(person('Hansi'))
+        expect(status.queryByRole('button', {name: 'capture.discard'})).not.toBeInTheDocument()
+        await tap(status.getByRole('button', {name: 'action.done'}))
+
+        expect(receipts()).toHaveLength(1)
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse', subtitle: 'Hansi'})
+        // Next penalty starts a fresh collection rather than adding to the finished tray
+        await tap(penalty('Bande'))
+        expect(status.getByText('Bande')).toBeInTheDocument()
+        expect(status.queryByText('Gosse')).not.toBeInTheDocument()
+    })
+
     it('does not announce "taken back" when undoing an in-flight booking that the server rejects (#47)', async () => {
         let rejectPenalty!: (reason: unknown) => void
         vi.mocked(api.addPenalty).mockReturnValueOnce(new Promise((_, r) => { rejectPenalty = r }) as never)
