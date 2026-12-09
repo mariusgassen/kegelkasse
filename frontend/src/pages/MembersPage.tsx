@@ -233,6 +233,8 @@ export function MembersPage() {
                 name: name.trim(), nickname: nickname || undefined, ...(admin && email.trim() ? {email: email.trim()} : {}),
             })
             await refetchRoster()
+            // The operator's people overview shows guests and their addresses too
+            void qc.invalidateQueries({queryKey: ['superadmin-guests']})
             setSheet(false)
         } catch (e: unknown) {
             toastError(e)

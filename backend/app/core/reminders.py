@@ -16,7 +16,7 @@ from services.treasury import compute_member_balance_map
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_REMINDER_SETTINGS: dict = {
+DEFAULT_REMINDER_SETTINGS: dict = {
     "debt_weekly": {"enabled": False, "weekday": 1, "min_debt": 5.0},
     "upcoming_evening": {"enabled": False, "days_before": 5},
     "rsvp_reminder": {"enabled": False, "days_before": 3},
@@ -28,10 +28,14 @@ _DEFAULT_REMINDER_SETTINGS: dict = {
 
 
 def get_reminder_settings(club: Club) -> dict:
-    extra = (club.settings.extra or {}) if club.settings else {}
+    return merge_reminder_settings((club.settings.extra or {}) if club.settings else {})
+
+
+def merge_reminder_settings(extra: dict) -> dict:
+    """Saved reminder settings over the defaults, for every reminder type."""
     saved = extra.get("reminders", {})
     result = {}
-    for key, defaults in _DEFAULT_REMINDER_SETTINGS.items():
+    for key, defaults in DEFAULT_REMINDER_SETTINGS.items():
         merged = dict(defaults)
         merged.update(saved.get(key, {}))
         result[key] = merged

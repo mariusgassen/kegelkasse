@@ -2041,7 +2041,7 @@ export const de = {
     "member.email.hint": "Für Erinnerungen an Gäste. Leer lassen, wenn keine bekannt ist.",
     "member.email.account": "Konto-Adresse: {email}",
     "profile.area.operator": "Betreiber",
-    "superadmin.roles.empty": "Keine Benutzer gefunden.",
+    "superadmin.roles.empty": "Niemanden gefunden.",
 
     // Vereinsdokumente
     "nav.documents": "Dokumente",

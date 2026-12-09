@@ -2041,7 +2041,7 @@ export const en = {
     "member.email.hint": "Used for guest reminders. Leave empty if unknown.",
     "member.email.account": "Account address: {email}",
     "profile.area.operator": "Operator",
-    "superadmin.roles.empty": "No users found.",
+    "superadmin.roles.empty": "Nobody found.",
 
     // Club documents
     "nav.documents": "Documents",

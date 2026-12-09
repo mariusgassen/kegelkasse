@@ -8,6 +8,7 @@ import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {SearchInput} from '@/components/ui/SearchInput'
+import {realEmail} from '@/lib/email'
 import type {UserRole} from '@/types'
 
 const ROLE_CONFIG: {
@@ -165,7 +166,7 @@ export function SuperadminRolesManager() {
                                             )}
                                         </div>
                                         <div className="text-xs text-muted truncate">
-                                            {u.email.endsWith('@kegelkasse.internal') ? t('superadmin.roles.noEmail') : u.email}
+                                            {realEmail(u.email) || t('superadmin.roles.noEmail')}
                                         </div>
                                     </div>
                                 </div>

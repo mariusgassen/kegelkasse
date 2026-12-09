@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, get_current_user
 from core.database import get_db
+from core.email import PLACEHOLDER_DOMAIN, is_placeholder_email
 from core.push import push_to_club_admins
 from core.refresh import (
     issue_refresh_token,
@@ -217,7 +218,7 @@ def update_profile(req: UpdateProfileRequest, request: Request, db: Session = De
             current_user.email = email
 
     if req.new_password:
-        has_real_email = not current_user.email.endswith("@kegelkasse.internal")
+        has_real_email = not is_placeholder_email(current_user.email)
         if has_real_email:
             if not req.current_password or not verify_password(req.current_password, current_user.hashed_password):
                 raise HTTPException(status_code=400, detail="Aktuelles Passwort falsch")
@@ -358,7 +359,7 @@ def request_password_reset(req: RequestPasswordResetRequest, request: Request,
         return generic
 
     user = db.query(User).filter(User.email == email).first()
-    if not user or not user.is_active or user.email.endswith("@kegelkasse.internal"):
+    if not user or not user.is_active or is_placeholder_email(user.email):
         return generic
 
     from core.email import get_club_email_config, email_theme, send_password_reset_email
@@ -441,7 +442,7 @@ def register_with_invite(req: RegisterRequest,
     if db.query(User).filter(User.username == uname).first():
         raise HTTPException(status_code=400, detail="Username wird bereits verwendet")
     user = User(
-        email=f"member_{secrets.token_hex(6)}@kegelkasse.internal",
+        email=f"member_{secrets.token_hex(6)}{PLACEHOLDER_DOMAIN}",
         name=name,
         username=uname,
         hashed_password=get_password_hash(req.password),

@@ -4,8 +4,8 @@ import {useAppStore} from '@/store/app'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
+import {isPlaceholderEmail, realEmail} from '@/lib/email'
 
-const realEmail = (e?: string | null) => (e && !e.endsWith('@kegelkasse.internal') ? e : '')
 
 /**
  * The editable account fields. Called by the profile's shell (sheet or page), so switching between its
@@ -50,7 +50,7 @@ export function useAccountForm(onSaved?: () => void) {
         if (next.email !== prev.email && email === prev.email) setEmail(next.email)
     }, [user, name, username, email])
 
-    const isFakeEmail = user?.email?.endsWith('@kegelkasse.internal') ?? false
+    const isFakeEmail = isPlaceholderEmail(user?.email)
 
     async function save() {
         setSaving(true)

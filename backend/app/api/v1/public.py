@@ -16,7 +16,6 @@ duplicate detection; it never mails the submitted address itself (no mail relay)
 """
 import json
 import logging
-import re
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
@@ -26,6 +25,7 @@ from sqlalchemy.orm import Session
 from api.v1.guest_requests import find_open_duplicate, notify_members_of_request
 from core.clubtime import wall_now, wall_to_utc
 from core.database import get_db
+from core.email import ADDRESS_RE
 from core.ratelimit import SlidingWindowLimiter, client_ip
 from core.schemas import TrimmedModel
 from models.club import Club, ClubSettings
@@ -42,7 +42,6 @@ CACHE_SECONDS = 300
 _request_limiter = SlidingWindowLimiter(window_seconds=3600)
 _MAX_REQUESTS_PER_IP = 5
 _MAX_REQUESTS_PER_EMAIL = 3
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _resolve_public_club(slug: str, db: Session) -> Club:
@@ -172,7 +171,7 @@ def create_guest_request(slug: str, sid: int, data: GuestRequestCreate, request:
     if not se.guest_requests_enabled:
         raise HTTPException(404, "Guest requests are not enabled for this evening")
     email = data.email.lower()
-    if not _EMAIL_RE.match(email):
+    if not ADDRESS_RE.match(email):
         raise HTTPException(422, "Invalid email address")
     accepted = {"ok": True}
     if data.website:

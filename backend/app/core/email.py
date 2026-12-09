@@ -42,7 +42,7 @@ DEFAULT_PRIMARY = "#e8a020"
 
 
 PLACEHOLDER_DOMAIN = "@kegelkasse.internal"
-_ADDRESS_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ADDRESS_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def is_placeholder_email(address: str | None) -> bool:
@@ -61,7 +61,7 @@ def normalize_contact_email(raw: str | None) -> str | None:
     address = (raw or "").strip().lower()
     if not address:
         return None
-    if not _ADDRESS_RE.match(address) or is_placeholder_email(address):
+    if not ADDRESS_RE.match(address) or is_placeholder_email(address):
         raise ValueError("Invalid email address")
     return address
 

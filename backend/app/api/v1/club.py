@@ -21,6 +21,7 @@ from api.deps import (
 from api.v1.app_icon import serialize_app_icon
 from api.v1.stickers import CARTO_STYLES, DEFAULT_MAP_STYLE
 from core.database import get_db
+from core.reminders import DEFAULT_REMINDER_SETTINGS, merge_reminder_settings
 from core.storage import get_storage, key_from_url, url_for_key
 from models.club import Club, ClubSettings, ClubPin
 from models.evening import RegularMember, ClubTeam
@@ -456,29 +457,11 @@ def delete_club_team(tid: int, db: Session = Depends(get_db),
     return {"ok": True}
 
 
-_DEFAULT_REMINDER_SETTINGS: dict = {
-    "debt_weekly": {"enabled": False, "weekday": 1, "min_debt": 5.0},
-    "upcoming_evening": {"enabled": False, "days_before": 5},
-    "rsvp_reminder": {"enabled": False, "days_before": 3},
-    "debt_day_of": {"enabled": False},
-    "payment_request_nudge": {"enabled": False, "days_pending": 3},
-    "auto_report": {"enabled": False, "days_before": 1},
-    "guest_reminder": {"enabled": False, "days_before": 1},
-}
-
-
 @router.get("/reminder-settings")
 def get_reminder_settings(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     """Get club-level reminder configuration."""
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
-    extra = (s.extra or {}) if s else {}
-    saved = extra.get("reminders", {})
-    result: dict = {}
-    for key, defaults in _DEFAULT_REMINDER_SETTINGS.items():
-        merged = dict(defaults)
-        merged.update(saved.get(key, {}))
-        result[key] = merged
-    return result
+    return merge_reminder_settings((s.extra or {}) if s else {})
 
 
 class ReminderSettingsUpdate(TrimmedModel):
@@ -503,8 +486,8 @@ def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends
     saved = dict(extra.get("reminders", {}))
     payload = data.model_dump(exclude_none=True)
     for key, value in payload.items():
-        if key in _DEFAULT_REMINDER_SETTINGS:
-            existing = dict(_DEFAULT_REMINDER_SETTINGS[key])
+        if key in DEFAULT_REMINDER_SETTINGS:
+            existing = dict(DEFAULT_REMINDER_SETTINGS[key])
             existing.update(saved.get(key, {}))
             existing.update(value)
             saved[key] = existing

@@ -81,10 +81,13 @@ def notify_members_of_request(db: Session, request_id: int) -> None:
     )
 
 
-def _send_mail(db: Session, club_id: int, to: str, subject: str, body: str) -> bool:
+def _venue_line(se: ScheduledEvening) -> str:
+    return t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
+
+
+def _send_mail(club: Club | None, to: str, subject: str, body: str) -> bool:
     """Mail a person without an account in the club's look. Returns False when nothing was sent."""
-    club = db.query(Club).filter(Club.id == club_id).first()
-    cfg = get_club_email_config(club) if club else None
+    cfg = get_club_email_config(club)
     if not cfg or not real_email(to):
         return False
     try:
@@ -105,10 +108,9 @@ def _mail_requester(db: Session, req: GuestRequest) -> bool:
     se = req.scheduled_evening
     kind = "approved" if req.status == GuestRequestStatus.approved else "rejected"
     subject = t(GUEST_LOCALE, f"guest_request.{kind}.subject", date=_date_short(se))
-    venue = t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
     body = t(GUEST_LOCALE, f"guest_request.{kind}.body", name=req.name, when=_when_long(se),
-             venue=venue, club=club.name if club else "")
-    return _send_mail(db, req.club_id, req.email, subject, body)
+             venue=_venue_line(se), club=club.name if club else "")
+    return _send_mail(club, req.email, subject, body)
 
 
 def send_guest_reminders(db: Session, club: Club, settings: dict, today: date) -> int:
@@ -143,11 +145,10 @@ def send_guest_reminders(db: Session, club: Club, settings: dict, today: date) -
     sent = 0
     for guest, member in rows:
         se = guest.scheduled_evening
-        venue = t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
         subject = t(GUEST_LOCALE, "guest_request.reminder.subject", date=_date_short(se))
         body = t(GUEST_LOCALE, "guest_request.reminder.body", name=guest.name, when=_when_long(se),
-                 venue=venue, club=club.name)
-        if _send_mail(db, club.id, member.email, subject, body):
+                 venue=_venue_line(se), club=club.name)
+        if _send_mail(club, member.email, subject, body):
             guest.reminded_at = datetime.now(UTC)
             db.commit()
             sent += 1
