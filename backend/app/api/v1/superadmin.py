@@ -8,6 +8,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, require_superadmin, get_db
+from core.email import real_email
 from core.security import create_access_token
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
@@ -238,6 +239,33 @@ def list_users(
             "is_active": u.is_active,
         }
         for u in active_users
+    ]
+
+
+@router.get("/guests")
+def list_guests(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_superadmin),
+):
+    """All saved guests (roster entries without an account) with their club, for the people overview."""
+    clubs = {c.id: c.name for c in db.query(Club).all()}
+    guests = (
+        db.query(RegularMember)
+        .filter(RegularMember.is_guest == True, RegularMember.is_active == True,  # noqa: E712
+                RegularMember.deactivated_at.is_(None))
+        .order_by(RegularMember.name)
+        .all()
+    )
+    return [
+        {
+            "id": g.id,
+            "name": g.name,
+            "nickname": g.nickname,
+            "email": real_email(g.email),
+            "club_id": g.club_id,
+            "club_name": clubs.get(g.club_id),
+        }
+        for g in guests
     ]
 
 

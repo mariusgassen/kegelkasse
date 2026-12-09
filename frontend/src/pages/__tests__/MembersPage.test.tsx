@@ -405,6 +405,42 @@ describe('MembersPage — edit member from app user row', () => {
     })
 })
 
+describe('MembersPage — contact email', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+    })
+
+    it('lets an admin see, change and clear the address', async () => {
+        await setupAdmin([{...REGULAR_MEMBERS[0], email: 'hans@example.com', account_email: 'login@example.com'}, ...REGULAR_MEMBERS.slice(1)] as typeof REGULAR_MEMBERS)
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateRegularMember).mockResolvedValueOnce({ id: 1, name: 'Hans Müller' } as any)
+        await renderMembersPage()
+        fireEvent.click(within(await openRowActions('Hansi')).getByText('action.edit'))
+        await waitFor(() => screen.getByTestId('sheet'))
+        const input = screen.getByPlaceholderText('name@example.com') as HTMLInputElement
+        expect(input.value).toBe('hans@example.com')
+        expect(screen.getByText('member.email.account')).toBeInTheDocument()
+        fireEvent.change(input, { target: { value: '' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => {
+            expect(api.updateRegularMember).toHaveBeenCalledWith(1, expect.objectContaining({ email: '' }))
+        })
+    })
+
+    it('does not offer the field to members and never sends an address', async () => {
+        await setupMember()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateRegularMember).mockResolvedValueOnce({ id: 1, name: 'Hans Müller' } as any)
+        await renderMembersPage()
+        fireEvent.click(within(await openRowActions('Hansi')).getByText('action.edit'))
+        await waitFor(() => screen.getByTestId('sheet'))
+        expect(screen.queryByPlaceholderText('name@example.com')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updateRegularMember).toHaveBeenCalled())
+        expect(vi.mocked(api.updateRegularMember).mock.calls[0][1]).not.toHaveProperty('email')
+    })
+})
+
 describe('MembersPage — unlinked roster member', () => {
     beforeEach(() => {
         vi.clearAllMocks()

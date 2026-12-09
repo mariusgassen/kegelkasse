@@ -10,9 +10,11 @@ vi.mock('@/utils/error', () => ({toastError: vi.fn()}))
 
 const listMock = vi.fn()
 const setRolesMock = vi.fn()
+const guestsMock = vi.fn()
 vi.mock('@/api/client', () => ({
     api: {
         superadminListUsers: (...a: unknown[]) => listMock(...a),
+        superadminListGuests: (...a: unknown[]) => guestsMock(...a),
         superadminSetUserRoles: (...a: unknown[]) => setRolesMock(...a),
     },
 }))
@@ -36,6 +38,7 @@ describe('SuperadminRolesManager', () => {
         vi.clearAllMocks()
         useAppStore.setState({user: null})
         listMock.mockResolvedValue(USERS)
+        guestsMock.mockResolvedValue([])
         setRolesMock.mockResolvedValue({role: 'admin', roles: ['admin', 'treasurer', 'committee']})
     })
 
@@ -71,5 +74,37 @@ describe('SuperadminRolesManager', () => {
             unmount()
             useAppStore.setState({user: null})
         }
+    })
+
+    it('groups people and guests by club, guests with their address, placeholder addresses hidden', async () => {
+        listMock.mockResolvedValue([
+            ...USERS,
+            {id: 3, name: 'Eva Zwei', email: 'member_ab12@kegelkasse.internal', club_id: 2, club_name: 'AC 2', role: 'member', roles: ['member'], is_active: true},
+        ])
+        guestsMock.mockResolvedValue([
+            {id: 10, name: 'Anna Gast', nickname: 'Anna', email: 'anna@example.com', club_id: 2, club_name: 'AC 2'},
+            {id: 11, name: 'Ben Gast', nickname: null, email: null, club_id: 1, club_name: 'KC 1'},
+        ])
+        renderMgr()
+        const sections = await screen.findAllByRole('region')
+        // clubs alphabetically: AC 2 before KC 1
+        expect(sections.map(sec => sec.getAttribute('aria-label'))).toEqual(['AC 2', 'KC 1'])
+        expect(sections[0]).toHaveTextContent('Eva Zwei')
+        expect(sections[0]).toHaveTextContent('Anna')
+        expect(sections[0]).toHaveTextContent('anna@example.com')
+        expect(sections[0]).toHaveTextContent('superadmin.roles.guest')
+        expect(sections[1]).toHaveTextContent('Max Admin')
+        expect(sections[1]).toHaveTextContent('Ben Gast')
+        expect(screen.queryByText(/kegelkasse\.internal/)).not.toBeInTheDocument()
+    })
+
+    it('finds guests by search and offers no role buttons for them', async () => {
+        guestsMock.mockResolvedValue([{id: 10, name: 'Anna Gast', nickname: null, email: 'anna@example.com', club_id: 1, club_name: 'KC 1'}])
+        renderMgr()
+        await screen.findByText('Anna Gast')
+        fireEvent.change(screen.getByPlaceholderText('superadmin.roles.search'), {target: {value: 'anna@'}})
+        expect(screen.getByText('Anna Gast')).toBeInTheDocument()
+        expect(screen.queryByText('Max Admin')).not.toBeInTheDocument()
+        expect(screen.queryAllByRole('button', {name: 'role.admin'})).toHaveLength(0)
     })
 })

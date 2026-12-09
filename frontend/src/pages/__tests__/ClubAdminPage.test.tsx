@@ -1570,6 +1570,28 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
         })
     })
 
+    it('enabling the guest reminder shows days_before and saves it', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateReminderSettings).mockResolvedValueOnce({} as any)
+        await renderClubAdminPage('integrations')
+        await waitFor(() => screen.getByText('reminders.guest_reminder'))
+        const toggle = screen.getByText('reminders.guest_reminder').parentElement!.querySelector('[aria-pressed]')!
+        fireEvent.click(toggle)
+        const days = await waitFor(() => {
+            const input = screen.getByText('reminders.guest_reminder').closest('div')!.parentElement!
+                .querySelector('input[type="number"]') as HTMLInputElement
+            expect(input).toBeTruthy()
+            return input
+        })
+        fireEvent.change(days, { target: { value: '2' } })
+        const remindersRow = screen.getByText('reminders.triggerNow').closest('div')!
+        fireEvent.click(Array.from(remindersRow.querySelectorAll('button')).find(b => b.textContent === 'action.save')!)
+        await waitFor(() => {
+            expect(api.updateReminderSettings).toHaveBeenCalledWith(
+                expect.objectContaining({ guest_reminder: { enabled: true, days_before: 2 } }))
+        })
+    })
+
     it('clicking auto_report toggle shows label', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.auto_report'))

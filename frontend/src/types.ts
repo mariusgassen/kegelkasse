@@ -195,7 +195,7 @@ export interface ReminderTypeSettings {
     enabled: boolean
     weekday?: number      // debt_weekly: 0=Mon … 6=Sun
     min_debt?: number     // debt_weekly: minimum debt € to trigger
-    days_before?: number  // upcoming_evening / rsvp_reminder
+    days_before?: number  // upcoming_evening / rsvp_reminder / auto_report / guest_reminder
     days_pending?: number // payment_request_nudge
 }
 
@@ -206,6 +206,7 @@ export interface ReminderSettings {
     debt_day_of: ReminderTypeSettings
     payment_request_nudge: ReminderTypeSettings
     auto_report: ReminderTypeSettings
+    guest_reminder: ReminderTypeSettings
 }
 
 export interface RsvpEntry {
@@ -249,6 +250,10 @@ export interface RegularMember {
     avatar: string | null
     deactivated_at: string | null
     evening_count?: number
+    /** Contact address; only sent to club admins */
+    email?: string | null
+    /** Login address of the linked account (read-only, never a placeholder); admins only */
+    account_email?: string | null
 }
 
 export interface ClubAnnouncement {

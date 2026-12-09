@@ -33,8 +33,8 @@ stehen dein Bild (antippen, um es zu ändern) und dein Name. Darunter wählst du
 | **Benachrichtigungen** | Push auf diesem Gerät, Telegram, je Ereignis ein Schalter (sind E-Mail oder Telegram eingerichtet, stattdessen je Kanal ein Symbol: Glocke, Brief, Papierflieger), Erinnerungen, E-Mail-Zusammenfassung |
 | **App und Hilfe** | App installieren, Was ist neu, Roadmap, Komponenten-Buch, Dokumentation |
 
-Sprache, Darstellung und Benachrichtigungen gelten sofort. **Betreiber** finden darunter zusätzlich
-den Weg zum [Betreiber-Bereich](../rollen/superadmin).
+Sprache, Darstellung und Benachrichtigungen gelten sofort. **Betreiber** haben im Auswahlmenü zusätzlich
+den Punkt **Betreiber**, der in den [Betreiber-Bereich](../rollen/superadmin) führt.
 
 Wo diese Doku **Profil → Einstellungen** nennt, ist im neuen Design der passende Bereich dieser Seite
 gemeint.

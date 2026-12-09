@@ -34,8 +34,9 @@ FIRST_SUPERADMIN_PASSWORD=sicheres-passwort
 ## Der Betreiber-Bereich
 
 Alles, was die ganze Installation betrifft, liegt getrennt von der Vereinsverwaltung: Tippe oben
-rechts auf dein **Profilbild**, öffne **Einstellungen** und wähle **Betreiber**. Dort gibt es die
-Reiter **Vereine**, **Rollen** und **Backups**. Den Eintrag sehen nur Betreiber.
+rechts auf dein **Profilbild** und wähle im Auswahlmenü oben auf der Seite (dort, wo auch *Meine Saison*
+und *Benachrichtigungen* stehen) den eigenen Punkt **Betreiber**. Dort gibt es die
+Reiter **Vereine**, **Personen & Rollen** und **Backups**. Den Eintrag sehen nur Betreiber.
 
 ---
 
@@ -45,7 +46,7 @@ Ein Betreiber kann mehrere Kegelvereine auf einer Instanz betreiben und alle Ben
 
 ### Vereine einsehen & anlegen
 
-1. Öffne **Profil → Einstellungen → Betreiber** (neues Design: Profilsymbol, dann **Betreiber** unten auf der Seite)
+1. Öffne das Profil und wähle im Menü oben **Betreiber** (klassisches Design: Profil → Einstellungen → Betreiber)
 2. Unter **Vereine** werden alle Vereine aufgelistet
 3. Mit **+ Neuer Verein** legst du einen an; Umbenennen und Löschen liegen im ⋮-Menü. Der Verein, in
    dem du gerade arbeitest, lässt sich nicht löschen
@@ -56,9 +57,9 @@ Ein Betreiber kann mehrere Kegelvereine auf einer Instanz betreiben und alle Ben
 2. Der Kontext wechselt zu diesem Verein
 3. Alle weiteren Aktionen (Abende, Einstellungen) beziehen sich nun auf diesen Verein
 
-### Globale Benutzerrollen (Alle Benutzer aller Vereine)
+### Personen und Rollen (alle Vereine)
 
-Unter **Betreiber → Rollen** sieht der Betreiber sämtliche Benutzerkonten aller Vereine (inkl. Vereinszugehörigkeit und E-Mail-Adresse) und kann per Klick beliebige Rollen zuweisen oder entziehen:
+Unter **Betreiber → Personen & Rollen** sieht der Betreiber sämtliche Benutzerkonten **und gespeicherten Gäste** aller Vereine, **nach Verein gruppiert** (Vereine alphabetisch). Gäste sind mit „Gast“ gekennzeichnet und zeigen ihre hinterlegte E-Mail-Adresse; generierte Platzhalter-Adressen werden nicht angezeigt („Keine E-Mail“). Die Suche findet Personen, Gäste, Adressen und Vereine. Bei Benutzerkonten kann der Betreiber per Klick beliebige Rollen zuweisen oder entziehen:
 
 - **Betreiber** (Voller Systemzugriff, Backups, globale Roadmap)
 - **IT-Admin** (Technische Einstellungen & Integrationen)

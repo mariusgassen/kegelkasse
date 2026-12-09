@@ -82,6 +82,7 @@ export function MembersPage() {
     const [editing, setEditing] = useState<RegularMember | null>(null)
     const [name, setName] = useState('')
     const [nickname, setNickname] = useState('')
+    const [email, setEmail] = useState('')
     const [saving, setSaving] = useState(false)
 
     const [inviteSheet, setInviteSheet] = useState(false)
@@ -205,6 +206,7 @@ export function MembersPage() {
         setEditing(null);
         setName('');
         setNickname('');
+        setEmail('');
         setSheet(true)
     }
 
@@ -212,6 +214,7 @@ export function MembersPage() {
         setEditing(m);
         setName(m.name);
         setNickname(m.nickname ?? '');
+        setEmail(m.email ?? '');
         setSheet(true)
     }
 
@@ -222,10 +225,16 @@ export function MembersPage() {
             if (editing) await api.updateRegularMember(editing.id, {
                 name: name.trim(),
                 nickname: nickname || undefined,
-                is_guest: editing.is_guest
+                is_guest: editing.is_guest,
+                // Only admins see the field; an empty one removes the address
+                ...(admin ? {email: email.trim()} : {}),
             })
-            else await api.createRegularMember({name: name.trim(), nickname: nickname || undefined})
+            else await api.createRegularMember({
+                name: name.trim(), nickname: nickname || undefined, ...(admin && email.trim() ? {email: email.trim()} : {}),
+            })
             await refetchRoster()
+            // The operator's people overview shows guests and their addresses too
+            void qc.invalidateQueries({queryKey: ['superadmin-guests']})
             setSheet(false)
         } catch (e: unknown) {
             toastError(e)
@@ -1016,6 +1025,18 @@ export function MembersPage() {
                                placeholder="z.B. Kapitän, Aufschläger…"/>
                         {editing && <NicknameSuggestions memberId={editing.id} onPick={setNickname}/>}
                     </Field>
+                    {admin && (
+                        <Field label={t('member.email')} hint={t('member.email.hint')}>
+                            <input className="kce-input" type="email" inputMode="email" autoComplete="off"
+                                   value={email} onChange={e => setEmail(e.target.value)}
+                                   placeholder="name@example.com"/>
+                            {editing?.account_email && (
+                                <p className="mt-1 text-xs text-muted">
+                                    {t('member.email.account').replace('{email}', editing.account_email)}
+                                </p>
+                            )}
+                        </Field>
+                    )}
                     <Button type="submit" variant="primary" block disabled={saving || !name.trim()}>
                         {t('action.save')}
                     </Button>

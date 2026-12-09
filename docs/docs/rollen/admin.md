@@ -64,6 +64,10 @@ unberührt. Vor dem Import erscheint ein Bestätigungs-Dialog mit der Anzahl der
 Der Link ist ein Einmaltoken. Nach der Registrierung ist er ungültig.
 :::
 
+### E-Mail-Adressen ansehen und bearbeiten
+
+Unter **Verein → Mitglieder** zeigt der Bearbeiten-Dialog jedes Eintrags (Mitglieder **und** Gäste) das Feld **E-Mail** — nur für Vereins-Admins sichtbar. Sie dient als Kontaktadresse, z. B. für die [Gäste-Erinnerung](../funktionen/termine#gastanfragen); leer lassen löscht sie. Hat die Person ein Konto, steht darunter die **Konto-Adresse** (nur lesend; Platzhalter-Adressen werden nicht angezeigt). Generierte Adressen der Form `…@kegelkasse.internal` sind keine echten Adressen und können nicht eingetragen werden.
+
 ### Mitglied mit Stammspieler verknüpfen
 
 Wenn ein Benutzeraccount zu einem bestehenden Stammspieler gehört:

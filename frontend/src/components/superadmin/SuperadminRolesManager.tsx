@@ -8,6 +8,7 @@ import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {SearchInput} from '@/components/ui/SearchInput'
+import {realEmail} from '@/lib/email'
 import type {UserRole} from '@/types'
 
 const ROLE_CONFIG: {
@@ -72,6 +73,11 @@ export function SuperadminRolesManager() {
         queryFn: api.superadminListUsers,
     })
 
+    const {data: guests = []} = useQuery({
+        queryKey: ['superadmin-guests'],
+        queryFn: api.superadminListGuests,
+    })
+
     const getUserRoles = (u: {role: UserRole; roles?: UserRole[]}): UserRole[] => {
         if (u.roles && Array.isArray(u.roles) && u.roles.length > 0) {
             return u.roles
@@ -79,20 +85,38 @@ export function SuperadminRolesManager() {
         return u.role ? [u.role] : ['member']
     }
 
+    const q = search.toLowerCase().trim()
     const filteredUsers = useMemo(() => {
         const activeUsers = users.filter(u => u.is_active !== false)
-        if (!search.trim()) return activeUsers
-        const q = search.toLowerCase().trim()
-        return activeUsers.filter(u => {
-            const uRoles = getUserRoles(u)
-            return (
-                u.name.toLowerCase().includes(q) ||
-                u.email.toLowerCase().includes(q) ||
-                (u.club_name && u.club_name.toLowerCase().includes(q)) ||
-                uRoles.some(r => r.toLowerCase().includes(q))
-            )
-        })
-    }, [users, search])
+        if (!q) return activeUsers
+        return activeUsers.filter(u => (
+            u.name.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            (u.club_name && u.club_name.toLowerCase().includes(q)) ||
+            getUserRoles(u).some(r => r.toLowerCase().includes(q))
+        ))
+    }, [users, q])
+    const filteredGuests = useMemo(() => guests.filter(g => !q
+        || g.name.toLowerCase().includes(q)
+        || (g.nickname ?? '').toLowerCase().includes(q)
+        || (g.email ?? '').toLowerCase().includes(q)
+        || (g.club_name ?? '').toLowerCase().includes(q)
+        || t('superadmin.roles.guest').toLowerCase().includes(q)), [guests, q, t])
+
+    // People and guests grouped by club (clubs alphabetically, people without a club last)
+    const groups = useMemo(() => {
+        const byClub = new Map<number | null, {
+            clubId: number | null; name: string; users: typeof users; guests: typeof guests
+        }>()
+        const entry = (clubId: number | null, name: string | null | undefined) => {
+            if (!byClub.has(clubId)) byClub.set(clubId, {clubId, name: name ?? '', users: [], guests: []})
+            return byClub.get(clubId)!
+        }
+        filteredUsers.forEach(u => entry(u.club_id, u.club_name).users.push(u))
+        filteredGuests.forEach(g => entry(g.club_id, g.club_name).guests.push(g))
+        return [...byClub.values()].sort((x, y) =>
+            (x.clubId === null ? 1 : 0) - (y.clubId === null ? 1 : 0) || x.name.localeCompare(y.name))
+    }, [filteredUsers, filteredGuests])
 
     const handleToggleRole = async (userId: number, currentRoles: UserRole[], roleToToggle: UserRole) => {
         setUpdatingId(userId)
@@ -120,19 +144,7 @@ export function SuperadminRolesManager() {
         }
     }
 
-    return (
-        <div className="space-y-4">
-            <SearchInput value={search} onChange={setSearch} placeholder={t('superadmin.roles.search')}/>
-
-            {isLoading ? (
-                <SkeletonRows rows={4} />
-            ) : error && users.length === 0 ? (
-                <p className="text-sm text-danger-fg" role="alert">{(error as Error).message}</p>
-            ) : filteredUsers.length === 0 ? (
-                <p className="text-sm text-muted">{t('superadmin.roles.empty')}</p>
-            ) : (
-                <div className={isNew ? '' : 'space-y-2'}>
-                    {filteredUsers.map(u => {
+    const renderUser = (u: typeof users[number]) => {
                         const uRoles = getUserRoles(u)
                         const isPlainMember = !ROLE_CONFIG.some(rc => uRoles.includes(rc.role))
 
@@ -154,7 +166,7 @@ export function SuperadminRolesManager() {
                                             )}
                                         </div>
                                         <div className="text-xs text-muted truncate">
-                                            {u.email} {u.club_name ? `· ${u.club_name}` : ''}
+                                            {realEmail(u.email) || t('superadmin.roles.noEmail')}
                                         </div>
                                     </div>
                                 </div>
@@ -198,10 +210,51 @@ export function SuperadminRolesManager() {
                                 </div>
                             </div>
                         )
-                    })}
+    }
+
+    return (
+        <div className="space-y-4">
+            <SearchInput value={search} onChange={setSearch} placeholder={t('superadmin.roles.search')}/>
+
+            {isLoading ? (
+                <SkeletonRows rows={4} />
+            ) : error && users.length === 0 ? (
+                <p className="text-sm text-danger-fg" role="alert">{(error as Error).message}</p>
+            ) : groups.length === 0 ? (
+                <p className="text-sm text-muted">{t('superadmin.roles.empty')}</p>
+            ) : (
+                <div className="space-y-5">
+                    {groups.map(g => (
+                        <section key={g.clubId ?? 'none'} aria-label={g.name || t('superadmin.roles.noClub')}>
+                            <h3 className="mb-1 text-sm font-bold text-ink">
+                                {g.name || t('superadmin.roles.noClub')}
+                                <span className="ml-2 font-normal">{g.users.length + g.guests.length}</span>
+                            </h3>
+                            <div className={isNew ? '' : 'space-y-2'}>
+                                {g.users.map(u => renderUser(u))}
+                                {g.guests.map(guest => (
+                                    <div key={`guest-${guest.id}`}
+                                         className={isNew
+                                             ? 'border-b border-line/70 py-3'
+                                             : 'kce-card p-3 border border-line rounded-xl'}>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-sm font-bold text-ink truncate">
+                                                {guest.nickname || guest.name}
+                                            </span>
+                                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-surface-2 text-muted border border-line">
+                                                {t('superadmin.roles.guest')}
+                                            </span>
+                                        </div>
+                                        <div className="text-xs text-muted truncate">
+                                            {guest.nickname ? `${guest.name} · ` : ''}{guest.email ?? t('superadmin.roles.noEmail')}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    ))}
                 </div>
             )}
         </div>
     )
 }
-

@@ -17,6 +17,7 @@ from api.deps import (
     require_club_admin,
 )
 from core.database import get_db
+from core.email import normalize_contact_email, real_email
 from models.bowling import BowlingScore
 from models.club import ClubPin
 from models.evening import RegularMember, EveningPlayer, Evening
@@ -177,11 +178,18 @@ def _member_dict(
     avatar: str | None = None,
     evening_count: int = 0,
     linked_user: User | None = None,
+    include_email: bool = False,
 ) -> dict:
     is_active_member = bool(m.is_active) and m.deactivated_at is None
     u_roles = linked_user.all_roles if (linked_user and linked_user.is_active and is_active_member) else set()
     resolved_avatar = avatar if avatar is not None else (linked_user.avatar if linked_user else None)
+    contact = {
+        # Contact data is for club admins only; account_email is the (read-only) login address.
+        "email": m.email,
+        "account_email": real_email(linked_user.email) if linked_user else None,
+    } if include_email else {}
     return {
+        **contact,
         "id": m.id, "name": m.name, "nickname": m.nickname,
         "is_guest": m.is_guest, "is_active": m.is_active,
         "is_committee": UserRole.committee.value in u_roles,
@@ -224,6 +232,7 @@ def list_regular_members(include_inactive: bool = False, db: Session = Depends(g
             avatar,
             int(count or 0),
             linked_user=by_rm.get(m.id) or (by_uid.get(m.user_id) if m.user_id else None),
+            include_email=user.has_role(UserRole.admin),
         )
         for m, avatar, count in rows
     ]
@@ -233,6 +242,18 @@ class RegularMemberCreate(TrimmedModel):
     name: str
     nickname: Optional[str] = None
     is_guest: bool = False
+    # Admin-only; omitted = unchanged, empty = remove
+    email: Optional[str] = None
+
+
+def _apply_email(m: RegularMember, data: RegularMemberCreate, user: User) -> None:
+    """Set the contact address when an admin sent one; everybody else's value is ignored."""
+    if "email" not in data.model_fields_set or not user.has_role(UserRole.admin):
+        return
+    try:
+        m.email = normalize_contact_email(data.email)
+    except ValueError:
+        raise HTTPException(400, "Invalid email address")
 
 
 @router.post("/regular-members")
@@ -240,10 +261,11 @@ def create_regular_member(data: RegularMemberCreate, db: Session = Depends(get_d
                           user: User = Depends(require_club_member)):
     m = RegularMember(club_id=user.club_id, name=data.name,
                       nickname=data.nickname, is_guest=data.is_guest)
+    _apply_email(m, data, user)
     db.add(m)
     db.commit()
     db.refresh(m)
-    return _member_dict(m)
+    return _member_dict(m, include_email=user.has_role(UserRole.admin))
 
 
 @router.put("/regular-members/{mid}")
@@ -254,6 +276,7 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
     m.name = data.name
     m.nickname = data.nickname
     m.is_guest = data.is_guest
+    _apply_email(m, data, user)
     db.commit()
     count = (
         db.query(func.count(func.distinct(EveningPlayer.evening_id)))
@@ -262,7 +285,8 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
         .scalar()
     ) or 0
     by_rm = _linked_users_by_member_id(db, user.club_id)
-    return _member_dict(m, evening_count=int(count), linked_user=by_rm.get(m.id))
+    return _member_dict(m, evening_count=int(count), linked_user=by_rm.get(m.id),
+                        include_email=user.has_role(UserRole.admin))
 
 
 class DeactivateRegularMemberBody(TrimmedModel):
@@ -453,6 +477,8 @@ def merge_regular_members(discard_id: int, keep_id: int, db: Session = Depends(g
         ).delete(synchronize_session=False)
     db.query(MemberRsvp).filter(MemberRsvp.regular_member_id == discard_id).update(
         {MemberRsvp.regular_member_id: keep_id})
+    # Keep the contact address when only the discarded entry had one
+    keep.email = keep.email or discard.email
     # Soft-delete the discarded entry
     discard.is_active = False
     db.commit()

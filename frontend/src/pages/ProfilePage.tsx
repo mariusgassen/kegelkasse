@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react'
 import {useT} from '@/i18n'
+import {isSuperadmin, useAppStore} from '@/store/app.ts'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {router} from '@/router'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
@@ -12,7 +13,7 @@ import {AccountActions} from '@/components/profile/AccountActions.tsx'
 import {AccountFields} from '@/components/profile/AccountFields.tsx'
 import {AppearanceSettings} from '@/components/profile/AppearanceSettings.tsx'
 import {AvatarEditor} from '@/components/profile/AvatarEditor.tsx'
-import {HelpLinks, InstallRow, OperatorLink, VersionLine} from '@/components/profile/HelpLinks.tsx'
+import {HelpLinks, InstallRow, VersionLine} from '@/components/profile/HelpLinks.tsx'
 import {NotificationSettings} from '@/components/profile/NotificationSettings.tsx'
 import {SeasonSection} from '@/components/profile/SeasonSection.tsx'
 import {useAccountForm} from '@/components/profile/useAccountForm.ts'
@@ -25,6 +26,8 @@ export type ProfileArea = (typeof AREAS)[number]
 /** The signed-in member's own page: season, account, notifications, and help. */
 export function ProfilePage() {
     const t = useT()
+    // The operator's area is one more choice in the menu, not a link at the foot of every area
+    const operator = isSuperadmin(useAppStore(s => s.user))
     const [area, setArea] = useHashTab<ProfileArea>('season', [...AREAS])
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
@@ -46,8 +49,10 @@ export function ProfilePage() {
     return (
         <div className="page-scroll px-4 py-3 pb-24">
             <AvatarEditor/>
-            <AreaPicker label={t('profile.title')} value={area} onChange={setArea}
-                        items={AREAS.map(id => ({id, label: t(`profile.area.${id}`)}))}/>
+            <AreaPicker label={t('profile.title')} value={area}
+                        onChange={id => id === 'operator' ? void router.navigate({to: '/operator'}) : setArea(id)}
+                        items={[...AREAS, ...(operator ? ['operator' as const] : [])]
+                            .map(id => ({id, label: t(`profile.area.${id}`)}))}/>
 
             {area === 'season' && <SeasonSection onWrapped={setWrapped}/>}
 
@@ -75,11 +80,6 @@ export function ProfilePage() {
                     <VersionLine/>
                 </>
             )}
-
-            {/* Running the installation, apart from the member's own settings */}
-            <div className="mt-6">
-                <OperatorLink/>
-            </div>
 
             <WhatsNewSheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)}/>
             <InstallHowToSheet open={installHowToOpen} onClose={() => setInstallHowToOpen(false)}/>

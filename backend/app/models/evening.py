@@ -23,6 +23,8 @@ class RegularMember(Base):
     club_id = Column(Integer, ForeignKey("club.id"), nullable=False)
     name = Column(String, nullable=False)
     nickname = Column(String, nullable=True)
+    # Contact address (guest reminders); members' login address lives on User. Migration 086.
+    email = Column(String, nullable=True)
     is_guest = Column(Boolean, default=False)
     user_id = Column(Integer, ForeignKey("user.id"), nullable=True)  # linked user account
     is_active = Column(Boolean, default=True)

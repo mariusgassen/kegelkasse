@@ -215,13 +215,14 @@ describe('ProfilePage', () => {
 
     it('has no way to the operator area for members', async () => {
         await open('app')
-        expect(screen.queryByText('operator.title')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: /^profile\.title/}))
+        expect(within(screen.getByRole('dialog')).queryByRole('button', {name: 'profile.area.operator'})).not.toBeInTheDocument()
     })
 
-    it.each(['season', 'account', 'notifications', 'app'])('offers operators their area below %s', async area => {
+    it.each(['season', 'account', 'notifications', 'app'])('offers operators their area as an entry of the menu (from %s)', async area => {
         user = {...MEMBER, role: 'superadmin'}
         await open(area)
-        await act(async () => { fireEvent.click(screen.getByText('operator.title')) })
+        await switchTo('profile.area.operator')
         await waitFor(() => expect(navigate).toHaveBeenCalledWith({to: '/operator'}))
     })
 
