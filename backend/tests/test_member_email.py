@@ -2,7 +2,7 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from core.email import normalize_contact_email, real_email
+from core.email import normalize_contact_email
 from core.security import create_access_token, get_password_hash
 from models.club import Club
 from models.evening import RegularMember
@@ -43,15 +43,10 @@ class TestEmailHelpers:
         assert normalize_contact_email("") is None
         assert normalize_contact_email(None) is None
 
-    @pytest.mark.parametrize("bad", ["no-at", "a@b", "x y@z.de", "member_1@kegelkasse.internal"])
+    @pytest.mark.parametrize("bad", ["no-at", "a@b", "x y@z.de"])
     def test_normalize_rejects(self, bad):
         with pytest.raises(ValueError):
             normalize_contact_email(bad)
-
-    def test_real_email_hides_placeholders(self):
-        assert real_email("member_1@kegelkasse.internal") is None
-        assert real_email("a@b.de") == "a@b.de"
-        assert real_email(None) is None
 
 
 class TestMemberEmail:
@@ -76,12 +71,11 @@ class TestMemberEmail:
                        json={"name": "Anna G.", "is_guest": True, "email": ""})
         assert r.json()["email"] is None
 
-    def test_invalid_or_placeholder_address_is_400(self, client, db, club, admin_headers):
+    def test_invalid_address_is_400(self, client, db, club, admin_headers):
         m = _guest(db, club)
-        for bad in ("nope", "member_1@kegelkasse.internal"):
-            r = client.put(f"{URL}/{m.id}", headers=admin_headers,
-                           json={"name": "Anna Gast", "is_guest": True, "email": bad})
-            assert r.status_code == 400
+        r = client.put(f"{URL}/{m.id}", headers=admin_headers,
+                       json={"name": "Anna Gast", "is_guest": True, "email": "nope"})
+        assert r.status_code == 400
 
     def test_member_cannot_set_email(self, client, db, club, auth_headers):
         m = _guest(db, club)
@@ -97,7 +91,7 @@ class TestMemberEmail:
         assert r.json()["email"] == "neu@example.com"
 
     def _with_account(self, db, club, email="real@example.com"):
-        m = _guest(db, club)
+        m = _guest(db, club, email=email)
         m.is_guest = False
         acct = User(email=email, name="Acc", hashed_password="x", role=UserRole.member,
                     club_id=club.id, is_active=True, regular_member_id=m.id)
@@ -105,30 +99,25 @@ class TestMemberEmail:
         db.commit()
         return m, acct
 
-    def test_one_address_for_people_with_account(self, client, db, club, admin_headers):
-        """With an account the field is the login address — no second address field."""
+    def test_one_address_for_member_and_account(self, client, db, club, admin_headers):
+        """The person's address and the account's login address are always the same."""
         m, acct = self._with_account(db, club)
         row = next(r for r in client.get(URL, headers=admin_headers).json() if r["id"] == m.id)
         assert row["email"] == "real@example.com"
-        assert "account_email" not in row
         r = client.put(f"{URL}/{m.id}", headers=admin_headers,
                        json={"name": m.name, "is_guest": False, "email": "neu@example.com"})
         assert r.status_code == 200
         assert r.json()["email"] == "neu@example.com"
         db.refresh(acct)
         db.refresh(m)
-        assert acct.email == "neu@example.com"
-        assert m.email is None
+        assert acct.email == m.email == "neu@example.com"
 
-    def test_placeholder_account_shows_empty_and_clearing_restores_placeholder(self, client, db, club, admin_headers):
-        m, acct = self._with_account(db, club, email="member_ab@kegelkasse.internal")
-        row = next(r for r in client.get(URL, headers=admin_headers).json() if r["id"] == m.id)
-        assert row["email"] is None
-        client.put(f"{URL}/{m.id}", headers=admin_headers, json={"name": m.name, "email": "x@example.com"})
+    def test_clearing_removes_the_address_everywhere(self, client, db, club, admin_headers):
+        m, acct = self._with_account(db, club)
         r = client.put(f"{URL}/{m.id}", headers=admin_headers, json={"name": m.name, "email": ""})
         assert r.json()["email"] is None
         db.refresh(acct)
-        assert acct.email.endswith("@kegelkasse.internal")
+        assert acct.email is None
 
     def test_address_of_another_account_is_400(self, client, db, club, admin_headers):
         m, _ = self._with_account(db, club)

@@ -17,7 +17,7 @@ from api.deps import (
     require_club_admin,
 )
 from core.database import get_db
-from core.email import contact_email, normalize_contact_email, placeholder_email, real_email
+from core.email import normalize_contact_email, set_person_email
 from models.bowling import BowlingScore
 from models.club import ClubPin
 from models.evening import RegularMember, EveningPlayer, Evening
@@ -183,8 +183,8 @@ def _member_dict(
     is_active_member = bool(m.is_active) and m.deactivated_at is None
     u_roles = linked_user.all_roles if (linked_user and linked_user.is_active and is_active_member) else set()
     resolved_avatar = avatar if avatar is not None else (linked_user.avatar if linked_user else None)
-    # Contact data is for club admins only — one address per person (see contact_email)
-    contact = {"email": contact_email(m, linked_user)} if include_email else {}
+    # The person's address is for club admins only
+    contact = {"email": m.email} if include_email else {}
     return {
         **contact,
         "id": m.id, "name": m.name, "nickname": m.nickname,
@@ -245,25 +245,13 @@ class RegularMemberCreate(TrimmedModel):
 
 def _apply_email(db: Session, m: RegularMember, data: RegularMemberCreate, user: User,
                  linked_user: User | None = None) -> None:
-    """Set the person's address when an admin sent one; everybody else's value is ignored.
-
-    With an account it is the login address (empty = back to a placeholder), without one it is
-    kept on the roster entry — never both, so there is only ever one address per person.
-    """
+    """Set the person's address when an admin sent one; everybody else's value is ignored."""
     if "email" not in data.model_fields_set or not user.has_role(UserRole.admin):
         return
     try:
-        address = normalize_contact_email(data.email)
-    except ValueError:
-        raise HTTPException(400, "Invalid email address")
-    if linked_user is None:
-        m.email = address
-        return
-    if address and db.query(User).filter(User.email == address, User.id != linked_user.id).first():
-        raise HTTPException(400, "E-Mail wird bereits verwendet")
-    if address != real_email(linked_user.email):
-        linked_user.email = address or placeholder_email()
-    m.email = None
+        set_person_email(db, normalize_contact_email(data.email), member=m, user=linked_user)
+    except ValueError as exc:
+        raise HTTPException(400, "E-Mail wird bereits verwendet" if "use" in str(exc) else "Invalid email address")
 
 
 @router.post("/regular-members")

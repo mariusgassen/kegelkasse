@@ -30,7 +30,7 @@ export function AccountFields({form}: { form: AccountForm }) {
                     </div>
                 </Field>
                 <Field label={t('profile.loginEmail')} htmlFor={`${baseId}-email`}>
-                    {form.isFakeEmail && !form.email && (
+                    {form.noEmail && !form.email && (
                         <p className="text-xs text-muted mb-1">{t('profile.noEmail')}</p>
                     )}
                     <input id={`${baseId}-email`} className="kce-input" type="email" value={form.email}

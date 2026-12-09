@@ -41,41 +41,15 @@ EMAIL_CONFIG_FIELDS = ("enabled", "host", "port", "username", "from_address",
 DEFAULT_PRIMARY = "#e8a020"
 
 
-PLACEHOLDER_DOMAIN = "@kegelkasse.internal"
 ADDRESS_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def is_placeholder_email(address: str | None) -> bool:
-    """Accounts without an own address get a generated ``…@kegelkasse.internal`` one."""
-    return bool(address) and address.lower().endswith(PLACEHOLDER_DOMAIN)
-
-
-def placeholder_email() -> str:
-    """A unique, undeliverable login address for an account without an own one."""
-    import secrets
-    return f"member_{secrets.token_hex(6)}{PLACEHOLDER_DOMAIN}"
-
-
-def real_email(address: str | None) -> str | None:
-    """The address when it is deliverable, else None (empty or a placeholder)."""
-    address = (address or "").strip()
-    return None if not address or is_placeholder_email(address) else address
-
-
-def contact_email(member, linked_user=None) -> str | None:
-    """The one address of a roster entry: the account's login address when it has an account,
-    else the address stored on the entry (guests). Placeholders count as none."""
-    if linked_user is not None:
-        return real_email(linked_user.email)
-    return real_email(member.email)
-
-
 def normalize_contact_email(raw: str | None) -> str | None:
-    """Clean an address typed by an admin: None for empty, ValueError for an invalid or placeholder one."""
+    """Clean a typed address: None for empty, ValueError for an invalid one."""
     address = (raw or "").strip().lower()
     if not address:
         return None
-    if not ADDRESS_RE.match(address) or is_placeholder_email(address):
+    if not ADDRESS_RE.match(address):
         raise ValueError("Invalid email address")
     return address
 
@@ -272,8 +246,7 @@ def send_club_email(cfg: dict, to_address: str, subject: str,
 def send_notification_email(cfg: dict, to_address: str, title: str, body: str, url: str = "/",
                             theme: dict | None = None, locale: str | None = None) -> bool:
     """Send a notification email; absorb and log any failure. Returns True on success."""
-    # Placeholder accounts (members without an own login) have no deliverable address.
-    if not real_email(to_address):
+    if not to_address:
         return False
     try:
         text, html = build_email_bodies(title, body, url, theme=theme, locale=locale)
@@ -437,3 +410,20 @@ def build_digest_email(theme: dict, data: dict, locale: str | None) -> tuple[str
         '</div>'
     )
     return subject, text, html
+
+
+def set_person_email(db, address: str | None, member=None, user=None) -> None:
+    """The one way to change a person's address.
+
+    ``RegularMember.email`` is the person's address (it also exists for guests without an
+    account); ``User.email`` is the legacy login field and only mirrors it, so the two never
+    differ. Raises ``ValueError`` when another account already uses the address.
+    """
+    from models.user import User
+    if address and user is not None and db.query(User.id).filter(
+            User.email == address, User.id != user.id).first():
+        raise ValueError("Email already in use")
+    if member is not None:
+        member.email = address
+    if user is not None:
+        user.email = address

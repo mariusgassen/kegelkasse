@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, get_current_user
 from core.database import get_db
-from core.email import is_placeholder_email, placeholder_email
+from core.email import set_person_email
 from core.push import push_to_club_admins
 from core.refresh import (
     issue_refresh_token,
@@ -212,14 +212,17 @@ def update_profile(req: UpdateProfileRequest, request: Request, db: Session = De
     if req.email is not None:
         email = req.email.strip().lower()
         if email:
-            existing = db.query(User).filter(User.email == email, User.id != current_user.id).first()
-            if existing:
+            from models.evening import RegularMember
+            member = (db.query(RegularMember).filter(RegularMember.id == current_user.regular_member_id).first()
+                      if current_user.regular_member_id else None)
+            try:
+                set_person_email(db, email, member=member, user=current_user)
+            except ValueError:
                 raise HTTPException(status_code=400, detail="E-Mail wird bereits verwendet")
-            current_user.email = email
 
     if req.new_password:
-        has_real_email = not is_placeholder_email(current_user.email)
-        if has_real_email:
+        has_email = bool(current_user.email)
+        if has_email:
             if not req.current_password or not verify_password(req.current_password, current_user.hashed_password):
                 raise HTTPException(status_code=400, detail="Aktuelles Passwort falsch")
         current_user.hashed_password = get_password_hash(req.new_password)
@@ -359,7 +362,7 @@ def request_password_reset(req: RequestPasswordResetRequest, request: Request,
         return generic
 
     user = db.query(User).filter(User.email == email).first()
-    if not user or not user.is_active or is_placeholder_email(user.email):
+    if not user or not user.is_active or not user.email:
         return generic
 
     from core.email import get_club_email_config, email_theme, send_password_reset_email
@@ -417,17 +420,6 @@ def get_invite_info(token: str, db: Session = Depends(get_db)):
     return result
 
 
-def _take_over_contact_email(db: Session, user: User, regular_member_id: int) -> None:
-    """An address the club stored for the person becomes their login address (one email per person)."""
-    from models.evening import RegularMember
-    member = db.query(RegularMember).filter(RegularMember.id == regular_member_id).first()
-    if not member or not member.email:
-        return
-    if not db.query(User).filter(User.email == member.email).first():
-        user.email = member.email
-        member.email = None
-
-
 @router.post("/register")
 def register_with_invite(req: RegisterRequest,
                          request: Request,
@@ -453,7 +445,6 @@ def register_with_invite(req: RegisterRequest,
     if db.query(User).filter(User.username == uname).first():
         raise HTTPException(status_code=400, detail="Username wird bereits verwendet")
     user = User(
-        email=placeholder_email(),
         name=name,
         username=uname,
         hashed_password=get_password_hash(req.password),
@@ -461,10 +452,17 @@ def register_with_invite(req: RegisterRequest,
         club_id=invite.club_id,
         regular_member_id=invite.regular_member_id,
     )
-    if invite.regular_member_id:
-        _take_over_contact_email(db, user, invite.regular_member_id)
     db.add(user)
     db.flush()
+    if invite.regular_member_id:
+        # An address the club stored for the person becomes the account's (unless taken elsewhere)
+        from models.evening import RegularMember
+        known = db.query(RegularMember).filter(RegularMember.id == invite.regular_member_id).first()
+        if known and known.email:
+            try:
+                set_person_email(db, known.email, user=user)
+            except ValueError:
+                pass
     # If this is a generic invite (not member-specific), auto-create a roster entry
     if not invite.regular_member_id and user.club_id:
         from models.evening import RegularMember

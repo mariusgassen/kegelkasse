@@ -8,7 +8,6 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, require_superadmin, get_db
-from core.email import real_email
 from core.security import create_access_token
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
@@ -261,7 +260,7 @@ def list_guests(
             "id": g.id,
             "name": g.name,
             "nickname": g.nickname,
-            "email": real_email(g.email),
+            "email": g.email,
             "club_id": g.club_id,
             "club_name": clubs.get(g.club_id),
         }
