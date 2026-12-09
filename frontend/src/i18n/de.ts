@@ -2038,8 +2038,7 @@ export const de = {
     "superadmin.roles.noClub": "Ohne Verein",
     "superadmin.roles.noEmail": "Keine E-Mail",
     "member.email": "E-Mail",
-    "member.email.hint": "Für Erinnerungen an Gäste. Leer lassen, wenn keine bekannt ist.",
-    "member.email.account": "Konto-Adresse: {email}",
+    "member.email.hint": "Mit Konto ist das die Anmelde-Adresse. Wird für Benachrichtigungen und Gäste-Erinnerungen genutzt.",
     "profile.area.operator": "Betreiber",
     "superadmin.roles.empty": "Niemanden gefunden.",
 

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, get_current_user
 from core.database import get_db
-from core.email import PLACEHOLDER_DOMAIN, is_placeholder_email
+from core.email import is_placeholder_email, placeholder_email
 from core.push import push_to_club_admins
 from core.refresh import (
     issue_refresh_token,
@@ -417,6 +417,17 @@ def get_invite_info(token: str, db: Session = Depends(get_db)):
     return result
 
 
+def _take_over_contact_email(db: Session, user: User, regular_member_id: int) -> None:
+    """An address the club stored for the person becomes their login address (one email per person)."""
+    from models.evening import RegularMember
+    member = db.query(RegularMember).filter(RegularMember.id == regular_member_id).first()
+    if not member or not member.email:
+        return
+    if not db.query(User).filter(User.email == member.email).first():
+        user.email = member.email
+        member.email = None
+
+
 @router.post("/register")
 def register_with_invite(req: RegisterRequest,
                          request: Request,
@@ -442,7 +453,7 @@ def register_with_invite(req: RegisterRequest,
     if db.query(User).filter(User.username == uname).first():
         raise HTTPException(status_code=400, detail="Username wird bereits verwendet")
     user = User(
-        email=f"member_{secrets.token_hex(6)}{PLACEHOLDER_DOMAIN}",
+        email=placeholder_email(),
         name=name,
         username=uname,
         hashed_password=get_password_hash(req.password),
@@ -450,6 +461,8 @@ def register_with_invite(req: RegisterRequest,
         club_id=invite.club_id,
         regular_member_id=invite.regular_member_id,
     )
+    if invite.regular_member_id:
+        _take_over_contact_email(db, user, invite.regular_member_id)
     db.add(user)
     db.flush()
     # If this is a generic invite (not member-specific), auto-create a roster entry

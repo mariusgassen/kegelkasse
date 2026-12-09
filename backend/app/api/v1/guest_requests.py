@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from api.deps import require_club_member
 from api.v1.schedule import _known_guest_by_name, ensure_guest_member
 from core.database import get_db
-from core.email import build_email_bodies, email_theme, get_club_email_config, real_email, send_club_email
+from core.email import (build_email_bodies, contact_email, email_theme, get_club_email_config, real_email,
+                        send_club_email)
 from core.i18n import t
 from core.push import push_to_club
 from models.club import Club
@@ -128,9 +129,10 @@ def send_guest_reminders(db: Session, club: Club, settings: dict, today: date) -
     start = datetime.combine(target, datetime.min.time()).replace(tzinfo=UTC)
     # scheduled_at is club wall-clock time labelled as UTC (see _wall), so compare it as such.
     rows = (
-        db.query(ScheduledEveningGuest, RegularMember)
+        db.query(ScheduledEveningGuest, RegularMember, User)
         .join(ScheduledEvening, ScheduledEveningGuest.scheduled_evening_id == ScheduledEvening.id)
         .join(RegularMember, ScheduledEveningGuest.regular_member_id == RegularMember.id)
+        .outerjoin(User, User.regular_member_id == RegularMember.id)
         .filter(
             ScheduledEvening.club_id == club.id,
             ScheduledEvening.is_deleted == False,  # noqa: E712
@@ -138,17 +140,19 @@ def send_guest_reminders(db: Session, club: Club, settings: dict, today: date) -
             ScheduledEvening.scheduled_at < start + timedelta(days=1),
             ScheduledEveningGuest.reminded_at.is_(None),
             RegularMember.is_active == True,  # noqa: E712
-            RegularMember.email.isnot(None),
         )
         .all()
     )
     sent = 0
-    for guest, member in rows:
+    for guest, member, account in rows:
+        to = contact_email(member, account)
+        if not to:
+            continue
         se = guest.scheduled_evening
         subject = t(GUEST_LOCALE, "guest_request.reminder.subject", date=_date_short(se))
         body = t(GUEST_LOCALE, "guest_request.reminder.body", name=guest.name, when=_when_long(se),
                  venue=_venue_line(se), club=club.name)
-        if _send_mail(club, member.email, subject, body):
+        if _send_mail(club, to, subject, body):
             guest.reminded_at = datetime.now(UTC)
             db.commit()
             sent += 1
@@ -200,7 +204,8 @@ def approve_guest_request(rid: int, db: Session = Depends(get_db), user: User = 
         member.nickname = member.name.split()[0]
     # The address entered in the form becomes the guest's contact address (never overwriting one
     # an admin already set), so the reminder reaches them like any other planned guest.
-    member.email = member.email or req.email
+    if not member.email and not db.query(User.id).filter(User.regular_member_id == member.id).first():
+        member.email = req.email
     guest = ScheduledEveningGuest(
         scheduled_evening_id=req.scheduled_evening_id,
         # Guest list display name, same as picking the guest from the "Bekannte Gäste" chips.

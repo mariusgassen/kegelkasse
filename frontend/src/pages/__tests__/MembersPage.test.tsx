@@ -411,7 +411,7 @@ describe('MembersPage — contact email', () => {
     })
 
     it('lets an admin see, change and clear the address', async () => {
-        await setupAdmin([{...REGULAR_MEMBERS[0], email: 'hans@example.com', account_email: 'login@example.com'}, ...REGULAR_MEMBERS.slice(1)] as typeof REGULAR_MEMBERS)
+        await setupAdmin([{...REGULAR_MEMBERS[0], email: 'hans@example.com'}, ...REGULAR_MEMBERS.slice(1)] as typeof REGULAR_MEMBERS)
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateRegularMember).mockResolvedValueOnce({ id: 1, name: 'Hans Müller' } as any)
         await renderMembersPage()
@@ -419,7 +419,6 @@ describe('MembersPage — contact email', () => {
         await waitFor(() => screen.getByTestId('sheet'))
         const input = screen.getByPlaceholderText('name@example.com') as HTMLInputElement
         expect(input.value).toBe('hans@example.com')
-        expect(screen.getByText('member.email.account')).toBeInTheDocument()
         fireEvent.change(input, { target: { value: '' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {

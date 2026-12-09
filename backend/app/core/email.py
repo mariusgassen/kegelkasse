@@ -50,10 +50,24 @@ def is_placeholder_email(address: str | None) -> bool:
     return bool(address) and address.lower().endswith(PLACEHOLDER_DOMAIN)
 
 
+def placeholder_email() -> str:
+    """A unique, undeliverable login address for an account without an own one."""
+    import secrets
+    return f"member_{secrets.token_hex(6)}{PLACEHOLDER_DOMAIN}"
+
+
 def real_email(address: str | None) -> str | None:
     """The address when it is deliverable, else None (empty or a placeholder)."""
     address = (address or "").strip()
     return None if not address or is_placeholder_email(address) else address
+
+
+def contact_email(member, linked_user=None) -> str | None:
+    """The one address of a roster entry: the account's login address when it has an account,
+    else the address stored on the entry (guests). Placeholders count as none."""
+    if linked_user is not None:
+        return real_email(linked_user.email)
+    return real_email(member.email)
 
 
 def normalize_contact_email(raw: str | None) -> str | None:
