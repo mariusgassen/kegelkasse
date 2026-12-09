@@ -23,6 +23,7 @@ _DEFAULT_REMINDER_SETTINGS: dict = {
     "debt_day_of": {"enabled": False},
     "payment_request_nudge": {"enabled": False, "days_pending": 3},
     "auto_report": {"enabled": False, "days_before": 1},
+    "guest_reminder": {"enabled": False, "days_before": 1},
 }
 
 
@@ -285,6 +286,12 @@ def send_document_review_reminders(db: Session, club: Club, today: date) -> int:
     return sent
 
 
+def send_guest_event_reminders(db: Session, club: Club, settings: dict, today: date) -> int:
+    """Mail approved guests N days before their evening (they have no account, so no push)."""
+    from api.v1.guest_requests import send_guest_reminders  # lazy: api layer imports core
+    return send_guest_reminders(db, club, settings, today)
+
+
 async def send_all_reminders(db: Session) -> None:
     """Run all enabled reminder types for all clubs."""
     today = date.today()
@@ -305,6 +312,7 @@ async def send_all_reminders(db: Session) -> None:
             ("debt_day_of", send_debt_day_of_reminders),
             ("payment_nudge", send_payment_request_nudge),
             ("auto_report", send_auto_report_reminder),
+            ("guest_reminder", send_guest_event_reminders),
         ]:
             try:
                 n = fn(db, club, cfg, today)

@@ -77,4 +77,6 @@ class GuestRequest(Base):
     decided_at = Column(DateTime(timezone=True), nullable=True)
     decided_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     guest_id = Column(Integer, ForeignKey("scheduled_evening_guest.id", ondelete="SET NULL"), nullable=True)
+    # Set once the reminder mail went out, so nobody is reminded twice (migration 085).
+    reminded_at = Column(DateTime(timezone=True), nullable=True)
     scheduled_evening = relationship("ScheduledEvening")

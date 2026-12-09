@@ -1612,6 +1612,8 @@ export const en = {
     "report.downloaded": "Report downloaded",
     "reminders.auto_report": "Report before evening",
     "reminders.auto_report.hint": "Reminds admins of the treasury report before a date.",
+    "reminders.guest_reminder": "Reminder for registered guests",
+    "reminders.guest_reminder.hint": "Accepted guests get an email N days before the date (0 = on the day). Needs a configured email server.",
     "camera.title": "Camera Capture",
     "camera.calibrate": "Calibrate",
     "camera.detecting": "Detection",

@@ -1612,6 +1612,8 @@ export const de = {
     "report.downloaded": "Bericht heruntergeladen",
     "reminders.auto_report": "Kassenbericht vor Abend",
     "reminders.auto_report.hint": "Erinnert Admins vor dem Termin an den Kassenbericht.",
+    "reminders.guest_reminder": "Erinnerung für angemeldete Gäste",
+    "reminders.guest_reminder.hint": "Angenommene Gäste bekommen N Tage vor dem Termin eine E-Mail (0 = am Tag selbst). Braucht einen eingerichteten E-Mail-Server.",
     "camera.title": "Kamera-Erfassung",
     "camera.calibrate": "Kalibrieren",
     "camera.detecting": "Erkennung",

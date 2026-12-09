@@ -5,7 +5,7 @@ Every club member sees the overview and may approve or reject; approval adds the
 planned guest of the evening. The requester is informed by email about the decision.
 """
 import logging
-from datetime import datetime, UTC
+from datetime import date, datetime, timedelta, UTC
 from typing import Optional
 
 from babel.dates import format_datetime
@@ -80,18 +80,12 @@ def notify_members_of_request(db: Session, request_id: int) -> None:
     )
 
 
-def _mail_requester(db: Session, req: GuestRequest) -> bool:
-    """Inform the requester about the decision. Returns False when no mail could be sent."""
+def _send_to_requester(db: Session, req: GuestRequest, subject: str, body: str) -> bool:
+    """Mail the requester in the club's look. Returns False when no mail could be sent."""
     club = db.query(Club).filter(Club.id == req.club_id).first()
     cfg = get_club_email_config(club) if club else None
     if not cfg:
         return False
-    se = req.scheduled_evening
-    kind = "approved" if req.status == GuestRequestStatus.approved else "rejected"
-    subject = t(GUEST_LOCALE, f"guest_request.{kind}.subject", date=_date_short(se))
-    venue = t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
-    body = t(GUEST_LOCALE, f"guest_request.{kind}.body", name=req.name, when=_when_long(se),
-             venue=venue, club=club.name)
     try:
         # Link to the homepage (not a deep link): the requester has no account in the app.
         theme = email_theme(club)
@@ -99,9 +93,60 @@ def _mail_requester(db: Session, req: GuestRequest) -> bool:
                                         locale=GUEST_LOCALE)
         send_club_email(cfg, req.email, subject, text, html)
         return True
-    except Exception as exc:  # noqa: BLE001 — the decision is saved either way
+    except Exception as exc:  # noqa: BLE001 — a failed mail never undoes the decision / aborts the job
         logger.warning("Guest request mail failed for request %s: %s", req.id, exc, exc_info=True)
         return False
+
+
+def _mail_requester(db: Session, req: GuestRequest) -> bool:
+    """Inform the requester about the decision. Returns False when no mail could be sent."""
+    club = db.query(Club).filter(Club.id == req.club_id).first()
+    se = req.scheduled_evening
+    kind = "approved" if req.status == GuestRequestStatus.approved else "rejected"
+    subject = t(GUEST_LOCALE, f"guest_request.{kind}.subject", date=_date_short(se))
+    venue = t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
+    body = t(GUEST_LOCALE, f"guest_request.{kind}.body", name=req.name, when=_when_long(se),
+             venue=venue, club=club.name if club else "")
+    return _send_to_requester(db, req, subject, body)
+
+
+def send_guest_reminders(db: Session, club: Club, settings: dict, today: date) -> int:
+    """Remind approved guests by mail ``days_before`` days ahead of their evening.
+
+    Runs with the daily reminders. ``reminded_at`` makes it idempotent, so the manual
+    "send reminders now" button and a restarted job never mail anyone twice.
+    """
+    cfg = settings.get("guest_reminder", {})
+    if not cfg.get("enabled") or not get_club_email_config(club):
+        return 0
+    target = today + timedelta(days=int(cfg.get("days_before", 1)))
+    start = datetime.combine(target, datetime.min.time()).replace(tzinfo=UTC)
+    # scheduled_at is club wall-clock time labelled as UTC (see _wall), so compare it as such.
+    requests = (
+        db.query(GuestRequest)
+        .join(ScheduledEvening, GuestRequest.scheduled_evening_id == ScheduledEvening.id)
+        .filter(
+            GuestRequest.club_id == club.id,
+            GuestRequest.status == GuestRequestStatus.approved.value,
+            GuestRequest.reminded_at.is_(None),
+            ScheduledEvening.is_deleted == False,  # noqa: E712
+            ScheduledEvening.scheduled_at >= start,
+            ScheduledEvening.scheduled_at < start + timedelta(days=1),
+        )
+        .all()
+    )
+    sent = 0
+    for req in requests:
+        se = req.scheduled_evening
+        venue = t(GUEST_LOCALE, "guest_request.venue", venue=se.venue) if se.venue else ""
+        subject = t(GUEST_LOCALE, "guest_request.reminder.subject", date=_date_short(se))
+        body = t(GUEST_LOCALE, "guest_request.reminder.body", name=req.name, when=_when_long(se),
+                 venue=venue, club=club.name)
+        if _send_to_requester(db, req, subject, body):
+            req.reminded_at = datetime.now(UTC)
+            db.commit()
+            sent += 1
+    return sent
 
 
 def _get_request(rid: int, user: User, db: Session) -> GuestRequest:

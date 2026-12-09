@@ -105,6 +105,16 @@ _STRINGS: dict[str, dict[str, str]] = {
         "en": "Hi {name},\n\nthanks for your interest! Unfortunately we can't accept your request for "
               "{when}. Feel free to try one of our next dates.\n\nBest regards\n{club}",
     },
+    "guest_request.reminder.subject": {
+        "de": "Erinnerung: Gastkegeln am {date}",
+        "en": "Reminder: guest bowling on {date}",
+    },
+    "guest_request.reminder.body": {
+        "de": "Hallo {name},\n\nkurze Erinnerung: Du kegelst bei uns als Gast mit — {when}.{venue}\n\n"
+              "Wir freuen uns auf dich!\n\nViele Grüße\n{club}",
+        "en": "Hi {name},\n\na quick reminder: you're joining us as a guest — {when}.{venue}\n\n"
+              "Looking forward to seeing you!\n\nBest regards\n{club}",
+    },
     "guest_request.venue": {"de": "\n\nOrt: {venue}", "en": "\n\nVenue: {venue}"},
     "guest_request.notify.title": {"de": "🙋 Neue Gastanfrage", "en": "🙋 New guest request"},
     "guest_request.notify.body": {
