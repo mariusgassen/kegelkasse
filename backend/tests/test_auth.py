@@ -394,6 +394,35 @@ class TestRegister:
         # Registered user is cleaned up by cleanup_auth_state (RegularMember)
         # and by the club fixture teardown (User)
 
+    def _member_invite(self, db, admin_user, club, token, email):
+        m = RegularMember(club_id=club.id, name="Anna Gast", is_guest=True, is_active=True, email=email)
+        db.add(m)
+        db.flush()
+        db.add(InviteToken(token=token, club_id=club.id, created_by=admin_user.id, regular_member_id=m.id,
+                           expires_at=datetime.now(UTC) + timedelta(days=7)))
+        db.commit()
+        return m
+
+    def test_register_takes_over_the_stored_address(self, client: TestClient, db, admin_user, club):
+        """One address per person: what the club stored becomes the login address."""
+        m = self._member_invite(db, admin_user, club, "takeover-token", "anna@example.com")
+        resp = client.post("/api/v1/auth/register", json={
+            "token": "takeover-token", "username": "anna_takeover", "password": "securepassword"})
+        assert resp.status_code == 200
+        new_user = db.query(User).filter(User.username == "anna_takeover").one()
+        assert new_user.email == "anna@example.com"
+        db.refresh(m)
+        assert m.email is None
+
+    def test_register_keeps_placeholder_when_address_is_taken(self, client: TestClient, db, admin_user, club):
+        m = self._member_invite(db, admin_user, club, "taken-token", admin_user.email)
+        resp = client.post("/api/v1/auth/register", json={
+            "token": "taken-token", "username": "anna_taken", "password": "securepassword"})
+        assert resp.status_code == 200
+        assert db.query(User).filter(User.username == "anna_taken").one().email.endswith("@kegelkasse.internal")
+        db.refresh(m)
+        assert m.email == admin_user.email
+
     def test_register_invalid_token(self, client: TestClient):
         resp = client.post("/api/v1/auth/register", json={
             "token": "invalidtoken",

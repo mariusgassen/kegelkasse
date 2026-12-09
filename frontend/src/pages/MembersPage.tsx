@@ -1030,11 +1030,6 @@ export function MembersPage() {
                             <input className="kce-input" type="email" inputMode="email" autoComplete="off"
                                    value={email} onChange={e => setEmail(e.target.value)}
                                    placeholder="name@example.com"/>
-                            {editing?.account_email && (
-                                <p className="mt-1 text-xs text-muted">
-                                    {t('member.email.account').replace('{email}', editing.account_email)}
-                                </p>
-                            )}
                         </Field>
                     )}
                     <Button type="submit" variant="primary" block disabled={saving || !name.trim()}>

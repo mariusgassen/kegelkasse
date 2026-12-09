@@ -66,7 +66,7 @@ Der Link ist ein Einmaltoken. Nach der Registrierung ist er ungültig.
 
 ### E-Mail-Adressen ansehen und bearbeiten
 
-Unter **Verein → Mitglieder** zeigt der Bearbeiten-Dialog jedes Eintrags (Mitglieder **und** Gäste) das Feld **E-Mail** — nur für Vereins-Admins sichtbar. Sie dient als Kontaktadresse, z. B. für die [Gäste-Erinnerung](../funktionen/termine#gastanfragen); leer lassen löscht sie. Hat die Person ein Konto, steht darunter die **Konto-Adresse** (nur lesend; Platzhalter-Adressen werden nicht angezeigt). Generierte Adressen der Form `…@kegelkasse.internal` sind keine echten Adressen und können nicht eingetragen werden.
+Unter **Verein → Mitglieder** zeigt der Bearbeiten-Dialog jedes Eintrags (Mitglieder **und** Gäste) das Feld **E-Mail** — nur für Vereins-Admins sichtbar. Es gibt **eine Adresse pro Person**: Hat die Person ein Konto, ist das Feld ihre **Anmelde-Adresse** (dieselbe, die sie im Profil sieht; eine Adresse, die schon ein anderes Konto nutzt, wird abgelehnt). Ohne Konto, z. B. bei Gästen, wird die Adresse am Eintrag gespeichert und für die [Gäste-Erinnerung](../funktionen/termine#gastanfragen) genutzt. Löst so jemand später einen Einladungslink ein, wird die hinterlegte Adresse automatisch zur Anmelde-Adresse. Leer lassen löscht die Adresse. Generierte Adressen der Form `…@kegelkasse.internal` sind keine echten Adressen, werden als leer angezeigt und können nicht eingetragen werden.
 
 ### Mitglied mit Stammspieler verknüpfen
 
