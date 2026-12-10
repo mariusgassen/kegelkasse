@@ -9,17 +9,22 @@ interface CaptureChipsProps {
     className?: string
 }
 
-/** Compact removable chips for the active selection's bookings or the collected tray on phones. */
+/**
+ * Compact removable chips for the active selection's bookings or the collected tray on phones.
+ * One scrolling row, newest first: however many lines pile up, the row keeps its height, so the
+ * penalties and buttons around it stay put.
+ */
 export function CaptureChips({lines, multiPerson, nameOf, className = ''}: CaptureChipsProps) {
     const t = useT()
     if (!lines.length) return null
     return (
-        <ul className={`flex flex-wrap gap-1.5 ${className}`} aria-label={t('capture.penalties')}>
-            {lines.map(line => {
+        <ul className={`flex gap-1.5 overflow-x-auto overscroll-x-contain ${className}`}
+            aria-label={t('capture.penalties')}>
+            {[...lines].reverse().map(line => {
                 const who = multiPerson && line.playerId != null ? nameOf(line.playerId) : null
                 return (
                     <li key={line.key}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface-2 pl-3 pr-1 text-xs font-bold">
+                        className="inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-full border border-line bg-surface-2 pl-3 pr-1 text-xs font-bold">
                         <span aria-hidden="true">{line.icon}</span>
                         <span className="max-w-[9rem] truncate">
                             {line.name}{line.count > 1 ? ` ×${line.count}` : ''}
