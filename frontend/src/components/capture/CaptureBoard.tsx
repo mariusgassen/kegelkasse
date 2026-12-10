@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useState} from 'react'
 import {X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
@@ -55,12 +55,6 @@ export function CaptureBoard({
     const trayLines = buildTrayLines(tray, penaltyTypes, capture.untray)
     const rows = selected.length ? lines : trayLines
     const sum = rows.reduce((total, line) => total + line.value, 0)
-    // The itemized list scrolls on its own so Cancel/Done stay in view; keep the newest line visible
-    const linesRef = useRef<HTMLUListElement>(null)
-    useEffect(() => {
-        const list = linesRef.current
-        if (list) list.scrollTop = list.scrollHeight
-    }, [rows.length])
     const nameOf = (id: number) => {
         const p = players.find(pl => pl.id === id)
         return p ? displayName(p) : '?'
@@ -159,11 +153,21 @@ export function CaptureBoard({
                 {!wide && selectionActions}
             </div>
             <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
+            {/* Wide: the actions sit right under the name, so they never move while lines pile up */}
+            {wide && trayAction}
+            {wide && selectionActions}
             {!wide && <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="pt-1"/>}
             {wide && (rows.length > 0 ? (
                 <>
-                    <ul ref={linesRef} className="max-h-[40vh] overflow-y-auto overscroll-contain">
-                        {rows.map(line => (
+                    <p className="flex items-baseline justify-between border-b border-line pt-2">
+                        <span className="text-sm text-muted">
+                            {rows.reduce((n, l) => n + l.count, 0)} {t('capture.penalties')}
+                        </span>
+                        <span className="font-display text-2xl font-bold">{money(sum)}</span>
+                    </p>
+                    {/* Newest first; the list scrolls on its own so the recent entries stay reachable */}
+                    <ul className="max-h-[40vh] overflow-y-auto overscroll-contain">
+                        {[...rows].reverse().map(line => (
                             <li key={line.key} className="flex min-h-12 items-center gap-2 border-b border-line/70">
                                 <span aria-hidden="true">{line.icon}</span>
                                 <span className="min-w-0 flex-1 truncate text-sm font-bold">
@@ -183,18 +187,10 @@ export function CaptureBoard({
                             </li>
                         ))}
                     </ul>
-                    <p className="flex items-baseline justify-between pt-1">
-                        <span className="text-sm text-muted">
-                            {rows.reduce((n, l) => n + l.count, 0)} {t('capture.penalties')}
-                        </span>
-                        <span className="font-display text-2xl font-bold">{money(sum)}</span>
-                    </p>
                 </>
             ) : (
                 <p className="text-sm text-muted">{t(selected.length ? 'capture.hintSelected' : 'capture.hintIdle')}</p>
             ))}
-            {wide && trayAction}
-            {wide && selectionActions}
         </div>
     )
 
