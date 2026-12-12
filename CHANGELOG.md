@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.86.0](https://github.com/mariusgassen/kegelkasse/compare/v1.85.0...v1.86.0) (2026-12-12)
+
+
+### Features
+
+* Gäste-Erinnerung per E-Mail, E-Mail-Adressen für Gäste und Betreiber-Übersicht mit Gästen ([#729](https://github.com/mariusgassen/kegelkasse/issues/729)) ([403e52c](https://github.com/mariusgassen/kegelkasse/commit/403e52c9494c8e76f5eb44c6ec5386ca404b15dc))
+* Nutzer zur Einrichtung von Passkeys einladen ([#740](https://github.com/mariusgassen/kegelkasse/issues/740)) ([21a9037](https://github.com/mariusgassen/kegelkasse/commit/21a90378d14957d48e81a856c83f15ef39597df0))
+* Passkeys (FaceID / TouchID) und aktive Sitzungen verwalten ([#738](https://github.com/mariusgassen/kegelkasse/issues/738)) ([eb4290b](https://github.com/mariusgassen/kegelkasse/commit/eb4290b5e5bf47a6562bf463056bd3b653de0e5f))
+* ruhige Kopfzeile in der Schnellerfassung ([#737](https://github.com/mariusgassen/kegelkasse/issues/737)) ([6e668a5](https://github.com/mariusgassen/kegelkasse/commit/6e668a5b7888ceb62c772e009af4750671f22b61))
+* Schnellerfassung mit Fertig-Knopf zum sofortigen Bestätigen ([#734](https://github.com/mariusgassen/kegelkasse/issues/734)) ([5aacd19](https://github.com/mariusgassen/kegelkasse/commit/5aacd1912bd25214fac336d39a9a9075f1fa21d1))
+
+
+### Bug Fixes
+
+* Fertig-Knopf in der Schnellerfassung bleibt bei vielen Strafen sichtbar ([#735](https://github.com/mariusgassen/kegelkasse/issues/735)) ([92116c8](https://github.com/mariusgassen/kegelkasse/commit/92116c899fadd01d83af352395ebc6f87717aa30))
+* Genau eine E-Mail-Adresse pro Person, keine Platzhalter-Adressen mehr ([#731](https://github.com/mariusgassen/kegelkasse/issues/731)) ([d82c3cf](https://github.com/mariusgassen/kegelkasse/commit/d82c3cfb0af3dfbacd1575ecb3b304e6c86de4be))
+* Nur noch eine E-Mail-Adresse pro Person in der Mitgliederverwaltung ([#730](https://github.com/mariusgassen/kegelkasse/issues/730)) ([d528838](https://github.com/mariusgassen/kegelkasse/commit/d5288389decdc6735d2a5dcc0531e43aa9742a5e))
+* Server startet wieder und Betreiber kann sich weiter anmelden ([#733](https://github.com/mariusgassen/kegelkasse/issues/733)) ([cc612b9](https://github.com/mariusgassen/kegelkasse/commit/cc612b9f8910f9ed9747754de36fd7fbcf2ec35e))
+* Strafen-Chips am Handy bleiben eine Zeile und schieben nichts mehr weg ([#736](https://github.com/mariusgassen/kegelkasse/issues/736)) ([de65a51](https://github.com/mariusgassen/kegelkasse/commit/de65a514fae68a523a70fd4f8276f415b72c77a6))
+
+
+### Dependencies
+
+* bump the production-dependencies group in /backend with 6 updates ([#727](https://github.com/mariusgassen/kegelkasse/issues/727)) ([8306959](https://github.com/mariusgassen/kegelkasse/commit/8306959523ee7785249962e110541b1f7be0a89c))
+* bump the production-dependencies group in /frontend with 2 updates ([#726](https://github.com/mariusgassen/kegelkasse/issues/726)) ([fc52f99](https://github.com/mariusgassen/kegelkasse/commit/fc52f996c15dff75109ea1bcdff9d119b236e1e1))
+
 ## [1.85.0](https://github.com/mariusgassen/kegelkasse/compare/v1.84.2...v1.85.0) (2026-12-03)
 
 
