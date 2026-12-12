@@ -11,6 +11,11 @@ import {haptic} from '@/lib/haptics.ts'
 import {useAudioCallouts, useCaptureHoldMs} from '@/hooks/useClub.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast.tsx'
+import {
+    formatCustomPenaltyReceipt,
+    saveCustomPenaltyTemplate,
+    type CustomPenaltyPayload,
+} from '@/lib/customPenalty.ts'
 import type {Evening, EveningPlayer, PenaltyType} from '@/types.ts'
 
 export type DrinkKind = 'beer' | 'shots'
@@ -426,6 +431,59 @@ export function useCaptureController(options: CaptureControllerOptions) {
         })
     }, [announceUndo, nameOf, refresh, t])
 
+    const bookCustom = useCallback(async (payload: CustomPenaltyPayload) => {
+        const {eveningId, money} = optionsRef.current
+        const ts = nextTimestamp()
+        let ids: number[] | null = null
+        try {
+            const created = await api.addPenalty(eveningId, {
+                player_ids: payload.playerIds,
+                penalty_type_name: payload.name,
+                icon: payload.icon,
+                amount: payload.amount,
+                mode: payload.mode,
+                unit_amount: payload.unitAmount,
+                client_timestamp: ts,
+            })
+            ids = created ? created.map(c => c.id) : null
+        } catch (e: unknown) {
+            toastError(e)
+            throw e
+        }
+        // Booking is now persisted or queued offline: template save must never trigger a retry of addPenalty.
+        if (payload.saveAsTemplate) {
+            void saveCustomPenaltyTemplate(payload, qc)
+        }
+        const sent: Sent = {eveningId, ts, kind: 'penalties', done: Promise.resolve(ids), ids: ids ?? undefined}
+        const syntheticType: PenaltyType = {
+            id: -ts,
+            icon: payload.icon,
+            name: payload.name,
+            default_amount: payload.mode === 'euro' ? payload.amount : (payload.unitAmount ?? 0),
+            sound_key: null,
+        }
+        const booked: PenaltyBooking = {
+            sent: [sent],
+            items: [{type: syntheticType, count: payload.mode === 'count' ? payload.amount : 1}],
+            playerIds: payload.playerIds,
+        }
+        historyRef.current = [...historyRef.current, booked]
+        setHistory(historyRef.current)
+        if (stateRef.current.selected.length) dispatch({type: 'release'})
+        void refresh()
+        const {title, badge} = formatCustomPenaltyReceipt(payload, money)
+        haptic('success')
+        setHoldKey(k => k + 1)
+        announceQuickEntryEvent({
+            kind: 'penalty',
+            icon: payload.icon,
+            title,
+            subtitle: nameOf(payload.playerIds),
+            badge,
+            undo: optionsRef.current.receiptUndo !== false ? announceUndo([booked]) : undefined,
+        })
+    }, [announceUndo, dispatch, nameOf, qc, refresh])
+
     /** Marks one removed penalty player across `pendingRef`, `historyRef`, and `sessionRef`. */
     const syncRemovedPenalty = useCallback((
         match: (b: PenaltyBooking, s: Sent) => number,
@@ -613,6 +671,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         discard: () => dispatch({type: 'discard'}),
         untray: (index: number) => dispatch({type: 'untray', index}),
         bookDrinks,
+        bookCustom,
         removeEntry,
         removeBookingPlayer,
     }

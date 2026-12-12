@@ -16,7 +16,7 @@ import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {toDateTimeInput} from '@/lib/datetime.ts'
 import {playSound} from '@/lib/soundboard'
-import {sortPenaltyTypes} from '@/lib/penaltyTypes'
+import {saveCustomPenaltyTemplate} from '@/lib/customPenalty'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useAudioCallouts} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
@@ -29,6 +29,7 @@ import {Field} from '@/components/ui/Field.tsx'
 import {Beer, ListFilter, Plus, X, Zap} from 'lucide-react'
 import {useUiDesign} from '@/lib/design'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
+import {AmountInput} from '@/components/evening/AmountInput.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
@@ -36,40 +37,6 @@ import {Deco} from '@/components/ui/Deco.tsx'
 
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
-}
-
-/** Amount input with € or × prefix, adapts step/placeholder to mode */
-function AmountInput({mode, value, onChange, defaultAmount}: {
-    mode: PenaltyMode
-    value: string
-    onChange: (v: string) => void
-    defaultAmount?: number
-}) {
-    const t = useT()
-    const isEuro = mode === 'euro'
-    const label = isEuro
-        ? (defaultAmount !== undefined ? `${t('penalty.amount.override')} (Standard: ${fe(defaultAmount)})` : t('penalty.amount'))
-        : t('penalty.count.label')
-    const placeholder = isEuro
-        ? (defaultAmount !== undefined ? String(defaultAmount) : '0.00')
-        : '1'
-    return (
-        <Field label={label}>
-            <div className="flex items-center gap-2">
-                <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">
-                    {isEuro ? '€' : '×'}
-                </span>
-                <input className="kce-input flex-1"
-                       type={isEuro ? 'text' : 'number'}
-                       inputMode={isEuro ? 'decimal' : 'numeric'}
-                       step={isEuro ? undefined : '1'}
-                       min="0"
-                       value={value}
-                       placeholder={placeholder}
-                       onChange={e => onChange(e.target.value)}/>
-            </div>
-        </Field>
-    )
 }
 
 interface ProtocolPageProps {
@@ -81,7 +48,6 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     const qc = useQueryClient()
     const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
     const penaltyTypes = useAppStore(s => s.penaltyTypes)
-    const setPenaltyTypes = useAppStore(s => s.setPenaltyTypes)
     const regularMembers = useAppStore(s => s.regularMembers)
     const guestPenaltyCap = useAppStore(s => s.guestPenaltyCap)
     const user = useAppStore(s => s.user)
@@ -274,13 +240,13 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                 client_timestamp: Date.now(),
             })
             if (saveAsTemplate) {
-                const newPt = await api.createPenaltyType({
+                await saveCustomPenaltyTemplate({
                     icon: customIcon,
                     name: customName,
-                    default_amount: customMode === 'count' ? (effectiveUnitAmount ?? 0) : effectiveAmount,
-                })
-                setPenaltyTypes(sortPenaltyTypes([...penaltyTypes, newPt]))
-                await qc.invalidateQueries({queryKey: ['penalty-types']})
+                    mode: customMode,
+                    amount: effectiveAmount,
+                    unitAmount: effectiveUnitAmount,
+                }, qc)
             }
             invalidate()
             qc.invalidateQueries({queryKey: ['member-balances']})
