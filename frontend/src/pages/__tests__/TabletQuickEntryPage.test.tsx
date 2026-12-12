@@ -1128,6 +1128,9 @@ describe('TabletQuickEntryPage — finish a manual-penalties game', () => {
         expect(screen.queryByText(/game\.perPointPreview/)).not.toBeInTheDocument()
         fireEvent.click(screen.getAllByText('Admin')[0])
         fireEvent.change(screen.getByLabelText('game.manualPenalties: Hansi'), { target: { value: '1,5' } })
+        // Admin's field is still empty — finishing stays blocked until it holds an amount, 0 included
+        expect(screen.getByText(/game\.finish/).closest('button')).toBeDisabled()
+        fireEvent.change(screen.getByLabelText('game.manualPenalties: Admin'), { target: { value: '0' } })
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
         fireEvent.click(screen.getByText(/game\.finish/))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())

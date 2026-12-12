@@ -4,6 +4,7 @@ import {useUiDesign} from '@/lib/design'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {manualPenaltiesComplete} from '@/lib/liveEvening.ts'
 import type {EveningPlayer, Game, Team} from '@/types.ts'
 
 interface FinishGameSheetProps {
@@ -38,9 +39,11 @@ export function FinishGameSheet({
     const rows = game.winner_type === 'team'
         ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
         : players.map(p => ({key: `p:${p.id}`, label: displayName(p)}))
+    // Manual penalties: every player needs an amount, 0 included, before the game can be finished
+    const canFinish = !!winnerRef && !saving && (!game.manual_penalties || manualPenaltiesComplete(players, playerPenalties))
 
     return (
-        <Sheet open={open} onClose={onClose} title={game.name} onSubmit={onSubmit}>
+        <Sheet open={open} onClose={onClose} title={game.name} onSubmit={() => { if (canFinish) onSubmit() }}>
             <div data-testid="finish-panel" className="flex flex-col gap-4">
                 <div data-testid="finish-panel-body" className="flex flex-col gap-4">
                     <div>
@@ -101,7 +104,7 @@ export function FinishGameSheet({
                                       scores={scores} displayName={displayName} money={money}/>
                     )}
                 </div>
-                <Button type="submit" variant="primary" block disabled={!winnerRef || saving}>
+                <Button type="submit" variant="primary" block disabled={!canFinish}>
                     <Check size={18} strokeWidth={2} aria-hidden="true"/>{t('game.finish')}
                 </Button>
             </div>

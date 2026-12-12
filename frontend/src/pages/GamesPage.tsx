@@ -16,7 +16,7 @@ import {toDateTimeInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
-import {hasOpenerGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
@@ -148,10 +148,14 @@ export function GamesPage() {
         setScoresInput(Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)])))
         setFinishPenalty(String(game.loser_penalty))
         setFinishManual(!!game.manual_penalties)
-        // Prefill the penalties booked so far, also for switching a finished game to manual penalties
-        setPlayerPenaltyInput(Object.fromEntries((evening?.penalty_log ?? [])
+        // Prefill the penalties booked so far, also for switching a finished game to manual penalties.
+        // A finished game was already settled, so a player without a booked penalty owes 0.
+        const booked = new Map((evening?.penalty_log ?? [])
             .filter(l => l.game_id === game.id && l.player_id != null)
-            .map(l => [l.player_id as number, String(l.amount)])))
+            .map(l => [l.player_id as number, String(l.amount)]))
+        setPlayerPenaltyInput(game.status === 'finished'
+            ? Object.fromEntries((evening?.players ?? []).map(p => [p.id, booked.get(p.id) ?? '0']))
+            : Object.fromEntries(booked))
     }
 
     function openEditSheet(game: Game) {
@@ -240,17 +244,10 @@ export function GamesPage() {
         }
     }
 
-    function manualPenalties(): Record<string, number> {
-        const out: Record<string, number> = {}
-        for (const [id, v] of Object.entries(playerPenaltyInput)) {
-            const amount = parseAmount(v)
-            if (amount > 0) out[`p:${id}`] = amount
-        }
-        return out
-    }
+    const finishBlocked = finishManual && !manualPenaltiesComplete(players, playerPenaltyInput)
 
     async function submitFinish() {
-        if (!finishTarget || !winnerRef) return
+        if (!finishTarget || !winnerRef || finishBlocked) return
         setSaving(true)
         try {
             const scores: Record<string, number> = {}
@@ -262,7 +259,7 @@ export function GamesPage() {
                 winner_name: winnerDisplayName(winnerRef),
                 scores,
                 ...(finishManual
-                    ? {player_penalties: manualPenalties()}
+                    ? {player_penalties: manualPenaltyPayload(playerPenaltyInput)}
                     : {loser_penalty: parseAmount(finishPenalty) || finishTarget.loser_penalty}),
             })
             if (shouldCelebrateKing(evening, finishTarget, winnerRef)) {
@@ -757,7 +754,7 @@ export function GamesPage() {
                         )}
 
                         <Button type="submit" variant="primary" block className="mt-1"
-                                disabled={saving || !winnerRef}>
+                                disabled={saving || !winnerRef || finishBlocked}>
                             {finishTarget.status === 'finished' ? t('action.save') : t('game.finish')}
                         </Button>
                     </div>

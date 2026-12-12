@@ -15,12 +15,11 @@ import {useAppStore, isAdmin} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {toastError} from '@/utils/error.ts'
-import {parseAmount} from '@/utils/parse.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {playSound} from '@/lib/soundboard'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes'
-import {hasOpenerGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {hasOpenerGame, manualPenaltyPayload, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
@@ -786,9 +785,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 winner_name: winnerName,
                 scores,
                 ...(runningGame.manual_penalties
-                    ? {player_penalties: Object.fromEntries(Object.entries(finishPlayerPenalties)
-                        .map(([id, v]) => [`p:${id}`, parseAmount(v)] as const)
-                        .filter(([, amount]) => amount > 0))}
+                    ? {player_penalties: manualPenaltyPayload(finishPlayerPenalties)}
                     : {loser_penalty: runningGame.loser_penalty}),
             })
             if (shouldCelebrateKing(evening, runningGame, finishWinnerRef)) {
