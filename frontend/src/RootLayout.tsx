@@ -43,6 +43,8 @@ import {InstallPrompt} from './components/InstallPrompt'
 import {UpdatePrompt} from './components/UpdatePrompt'
 import {WhatsNewNotice} from './components/WhatsNewNotice'
 import {NotificationPrompt} from './components/NotificationPrompt'
+import {PasskeyPrompt} from './components/PasskeyPrompt'
+import {isPasskeyPromptBlocked} from './lib/passkeyOnboarding'
 import {ProfileSheet} from './components/ProfileSheet'
 import {PdfViewerSheet} from './components/PdfViewerSheet'
 import {NotificationPanel} from './components/NotificationPanel'
@@ -119,6 +121,7 @@ export function RootLayout() {
     const [profileOpen, setProfileOpen] = useState(false)
     const [profileTab, setProfileTab] = useState<OpenProfileDetail['tab']>(undefined)
     const [notifOpen, setNotifOpen] = useState(false)
+    const [notifPromptPhase, setNotifPromptPhase] = useState<'pending' | 'open' | 'done'>('pending')
     const [searchOpen, setSearchOpen] = useState(false)
     // Easter egg — 5 quick taps on the logo/title opens the hidden mini bowling game.
     const [bowlingOpen, setBowlingOpen] = useState(false)
@@ -427,7 +430,15 @@ export function RootLayout() {
                 )}
             </nav>
 
-            <NotificationPrompt/>
+            <NotificationPrompt onPhaseChange={setNotifPromptPhase}/>
+            <PasskeyPrompt blocked={isPasskeyPromptBlocked({
+                notifPromptPhase,
+                profileOpen,
+                notifOpen,
+                searchOpen,
+                bowlingOpen,
+                page,
+            })}/>
             {design === 'classic' && (
                 <ProfileSheet open={profileOpen} initialTab={profileTab} onClose={() => { setProfileOpen(false); setProfileTab(undefined) }}/>
             )}

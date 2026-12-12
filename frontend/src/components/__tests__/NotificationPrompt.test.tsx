@@ -59,4 +59,12 @@ describe('NotificationPrompt', () => {
         await waitFor(() => expect(getPushStatus).toHaveBeenCalled())
         expect(screen.queryByText('Nicht jetzt')).toBeNull()
     })
+    it('reports pending -> open -> done via onPhaseChange', async () => {
+        const phases: string[] = []
+        const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
+        render(<QueryClientProvider client={qc}><NotificationPrompt onPhaseChange={p => phases.push(p)}/></QueryClientProvider>)
+        fireEvent.click(await screen.findByText('Nicht jetzt'))
+        await waitFor(() => expect(phases[phases.length - 1]).toBe('done'))
+        expect(phases).toContain('open')
+    })
 })

@@ -32,7 +32,7 @@ ganzen Jahr ohne Nutzung ist eine erneute Anmeldung nötig.
 
 ### Passkeys (FaceID / TouchID / Geräte-PIN)
 
-Im **Profil** (unter *Konto und Darstellung* bzw. *Einstellungen*) kannst du unter **Passkeys (FaceID / TouchID)** einen Passkey für dein Gerät hinterlegen, umbenennen oder entfernen. Danach meldest du dich auf der Login-Seite mit einem Tipp per FaceID, TouchID oder Geräte-PIN an, ohne Passwort.
+Wenn du noch keinen Passkey eingerichtet hast und dein Gerät Passkeys unterstützt, schlägt dir die App einmalig direkt nach einem Passwort-Login sowie über eine ausblendbare Hinweiskarte auf der Startseite die schnelle Einrichtung vor. Im **Profil** (unter *Konto und Darstellung* bzw. *Einstellungen*) kannst du außerdem jederzeit unter **Passkeys (FaceID / TouchID)** einen Passkey für dein Gerät hinterlegen, umbenennen oder entfernen. Danach meldest du dich auf der Login-Seite mit einem Tipp per FaceID, TouchID oder Geräte-PIN an, ohne Passwort.
 
 ### Aktive Sitzungen verwalten
 

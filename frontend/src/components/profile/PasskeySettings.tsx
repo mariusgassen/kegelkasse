@@ -1,11 +1,13 @@
 import {useState} from 'react'
-import {useQuery, useQueryClient} from '@tanstack/react-query'
+import {useQueryClient} from '@tanstack/react-query'
 import {Fingerprint, KeyRound, Pencil, Plus, Trash2} from 'lucide-react'
-import {api, HttpError} from '@/api/client'
+import {api} from '@/api/client'
 import {useI18n, useT} from '@/i18n'
 import {formatShortDate} from '@/lib/datetime'
 import {useUiDesign} from '@/lib/design'
-import {createPasskeyCredential, isPasskeyCancelledError, isPasskeySupported} from '@/lib/webauthn'
+import {isPasskeyReauthRequired, isPasskeyWrongPassword, usePasskeysQuery} from '@/lib/passkeyOnboarding'
+import {isPasskeySupported} from '@/lib/webauthn'
+import {usePasskeyRegister} from '@/hooks/usePasskeyRegister'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -13,23 +15,14 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Field} from '@/components/ui/Field.tsx'
-import {InlineError} from '@/components/ui/InlineError.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
+import {PasskeyReauthSheet} from './PasskeyReauthSheet'
 import type {UserPasskey} from '@/types'
 
 type PendingReauthAction =
-    | { kind: 'add' }
     | { kind: 'rename'; passkey: UserPasskey; name: string }
     | { kind: 'delete'; passkey: UserPasskey }
-
-function isReauthRequired(err: unknown): boolean {
-    return err instanceof HttpError && err.status === 403 && err.message === 'reauth_required'
-}
-
-function isWrongPassword(err: unknown): boolean {
-    return err instanceof HttpError && err.status === 403 && err.message === 'invalid_password'
-}
 
 /** Passkeys (FaceID / TouchID / device PIN) management inside the profile. */
 export function PasskeySettings() {
@@ -39,13 +32,9 @@ export function PasskeySettings() {
     const qc = useQueryClient()
     const supported = isPasskeySupported()
 
-    const {data: passkeys = [], isLoading, isError} = useQuery({
-        queryKey: ['passkeys'],
-        queryFn: () => api.listPasskeys(),
-        staleTime: 30_000,
-    })
+    const {data: passkeys = [], isLoading, isError} = usePasskeysQuery()
+    const addFlow = usePasskeyRegister()
 
-    const [adding, setAdding] = useState(false)
     const [renaming, setRenaming] = useState<UserPasskey | null>(null)
     const [renameValue, setRenameValue] = useState('')
     const [savingRename, setSavingRename] = useState(false)
@@ -53,33 +42,8 @@ export function PasskeySettings() {
     const [busyDelete, setBusyDelete] = useState(false)
 
     const [reauthAction, setReauthAction] = useState<PendingReauthAction | null>(null)
-    const [reauthPw, setReauthPw] = useState('')
     const [reauthError, setReauthError] = useState('')
     const [busyReauth, setBusyReauth] = useState(false)
-
-    async function runAdd(currentPassword?: string) {
-        setAdding(true)
-        try {
-            const {challenge_id, options} = await api.beginPasskeyRegistration(currentPassword)
-            const credential = await createPasskeyCredential(options)
-            await api.finishPasskeyRegistration(challenge_id, credential, undefined, currentPassword)
-            await qc.invalidateQueries({queryKey: ['passkeys']})
-            showToast(t('profile.passkeys.added'))
-            return true
-        } catch (e: unknown) {
-            if (isReauthRequired(e)) {
-                setReauthPw('')
-                setReauthError('')
-                setReauthAction({kind: 'add'})
-                return false
-            }
-            if (isWrongPassword(e)) throw e
-            if (!isPasskeyCancelledError(e)) toastError(e)
-            return false
-        } finally {
-            setAdding(false)
-        }
-    }
 
     async function runRename(pk: UserPasskey, name: string, currentPassword?: string) {
         setSavingRename(true)
@@ -90,14 +54,13 @@ export function PasskeySettings() {
             showToast(t('profile.passkeys.renamed'))
             return true
         } catch (err: unknown) {
-            if (isReauthRequired(err)) {
+            if (isPasskeyReauthRequired(err)) {
                 setRenaming(null)
-                setReauthPw('')
                 setReauthError('')
                 setReauthAction({kind: 'rename', passkey: pk, name})
                 return false
             }
-            if (isWrongPassword(err)) throw err
+            if (isPasskeyWrongPassword(err)) throw err
             toastError(err)
             return false
         } finally {
@@ -114,14 +77,13 @@ export function PasskeySettings() {
             showToast(t('profile.passkeys.deleted'))
             return true
         } catch (err: unknown) {
-            if (isReauthRequired(err)) {
+            if (isPasskeyReauthRequired(err)) {
                 setDeleting(null)
-                setReauthPw('')
                 setReauthError('')
                 setReauthAction({kind: 'delete', passkey: pk})
                 return false
             }
-            if (isWrongPassword(err)) throw err
+            if (isPasskeyWrongPassword(err)) throw err
             toastError(err)
             return false
         } finally {
@@ -135,26 +97,17 @@ export function PasskeySettings() {
         await runRename(renaming, renameValue.trim())
     }
 
-    async function handleReauthSubmit(e: React.FormEvent) {
-        e.preventDefault()
-        if (!reauthAction || !reauthPw) return
+    async function handleReauthSubmit(currentPassword: string) {
+        if (!reauthAction) return
         setReauthError('')
         setBusyReauth(true)
         try {
-            let ok = false
-            if (reauthAction.kind === 'add') {
-                ok = await runAdd(reauthPw)
-            } else if (reauthAction.kind === 'rename') {
-                ok = await runRename(reauthAction.passkey, reauthAction.name, reauthPw)
-            } else {
-                ok = await runDelete(reauthAction.passkey, reauthPw)
-            }
-            if (ok) {
-                setReauthAction(null)
-                setReauthPw('')
-            }
+            const ok = reauthAction.kind === 'rename'
+                ? await runRename(reauthAction.passkey, reauthAction.name, currentPassword)
+                : await runDelete(reauthAction.passkey, currentPassword)
+            if (ok) setReauthAction(null)
         } catch (err: unknown) {
-            if (isWrongPassword(err)) {
+            if (isPasskeyWrongPassword(err)) {
                 setReauthError(t('profile.passkeys.wrongPassword'))
             } else {
                 toastError(err)
@@ -219,9 +172,10 @@ export function PasskeySettings() {
             )}
 
             {supported ? (
-                <Button type="button" variant="secondary" block disabled={adding} onClick={() => void runAdd()}>
+                <Button type="button" variant="secondary" block disabled={addFlow.adding}
+                        onClick={() => void addFlow.registerPasskey()}>
                     <Fingerprint size={16} strokeWidth={2} aria-hidden="true"/>
-                    <span>{adding ? t('profile.passkeys.adding') : t('profile.passkeys.add')}</span>
+                    <span>{addFlow.adding ? t('profile.passkeys.adding') : t('profile.passkeys.add')}</span>
                     <Plus size={14} strokeWidth={2.5} aria-hidden="true" className="opacity-70"/>
                 </Button>
             ) : (
@@ -259,28 +213,13 @@ export function PasskeySettings() {
                 onConfirm={() => { if (deleting) void runDelete(deleting) }}
             />
 
-            <Sheet open={!!reauthAction} onClose={() => setReauthAction(null)} title={t('profile.passkeys.reauthTitle')}>
-                <form onSubmit={e => void handleReauthSubmit(e)} className="flex flex-col gap-3">
-                    <p className="text-xs text-muted">{t('profile.passkeys.reauthHint')}</p>
-                    <Field label={t('profile.currentPassword')} htmlFor="passkey-reauth-pw">
-                        <input
-                            id="passkey-reauth-pw"
-                            className="kce-input"
-                            type="password"
-                            autoComplete="current-password"
-                            value={reauthPw}
-                            onChange={e => setReauthPw(e.target.value)}
-                            placeholder="••••••••"
-                            required
-                            autoFocus
-                        />
-                    </Field>
-                    <InlineError text={reauthError}/>
-                    <Button type="submit" variant="primary" block disabled={busyReauth || !reauthPw}>
-                        {busyReauth ? t('action.loading') : t('action.save')}
-                    </Button>
-                </form>
-            </Sheet>
+            <PasskeyReauthSheet
+                open={addFlow.reauthOpen || !!reauthAction}
+                onClose={() => { addFlow.closeReauth(); setReauthAction(null) }}
+                onSubmit={addFlow.reauthOpen ? addFlow.submitReauth : handleReauthSubmit}
+                error={addFlow.reauthOpen ? addFlow.reauthError : reauthError}
+                busy={addFlow.reauthOpen ? addFlow.busyReauth : busyReauth}
+            />
         </>
     )
 
