@@ -16,6 +16,9 @@ interface FinishGameSheetProps {
     onWinner: (ref: string) => void
     scores: Record<string, string>
     onScore: (ref: string, value: string) => void
+    /** Manual-penalties game: the amount typed per player id, booked instead of the loser penalty. */
+    playerPenalties: Record<number, string>
+    onPlayerPenalty: (playerId: number, value: string) => void
     /** The camera's running total, shown while picking the winner. */
     lastCumulative: number | null
     saving: boolean
@@ -25,9 +28,9 @@ interface FinishGameSheetProps {
     onSubmit: () => void
 }
 
-/** Winner, scores and the loser penalties that follow, for the game running in the quick entry. */
+/** Winner, scores and the penalties that follow (calculated or typed per player), for the game running in the quick entry. */
 export function FinishGameSheet({
-    open, game, teams, players, winnerRef, onWinner, scores, onScore, lastCumulative, saving, displayName, money,
+    open, game, teams, players, winnerRef, onWinner, scores, onScore, playerPenalties, onPlayerPenalty, lastCumulative, saving, displayName, money,
     onClose, onSubmit,
 }: FinishGameSheetProps) {
     const t = useT()
@@ -77,7 +80,23 @@ export function FinishGameSheet({
                         )}
                     </div>
 
-                    {winnerRef && (
+                    {game.manual_penalties ? (
+                        <div>
+                            <div className="field-label">{t('game.manualPenaltiesHint')}</div>
+                            <div className="flex flex-col gap-2">
+                                {players.map(p => (
+                                    <div key={p.id} className="flex items-center gap-2">
+                                        <span className="flex-1 text-sm text-ink">{displayName(p)}</span>
+                                        <span className="text-sm font-bold text-muted">€</span>
+                                        <input className="kce-input w-24" type="text" inputMode="decimal" placeholder="0"
+                                               aria-label={`${t('game.manualPenalties')}: ${displayName(p)}`}
+                                               value={playerPenalties[p.id] ?? ''}
+                                               onChange={e => onPlayerPenalty(p.id, e.target.value)}/>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : winnerRef && (
                         <LoserPreview game={game} teams={teams} players={players} winnerRef={winnerRef}
                                       scores={scores} displayName={displayName} money={money}/>
                     )}

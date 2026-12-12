@@ -1094,6 +1094,50 @@ describe('TabletQuickEntryPage — finish game flow', () => {
     })
 })
 
+describe('TabletQuickEntryPage — finish a manual-penalties game', () => {
+    const MANUAL_GAME = {
+        id: 1, name: 'Strafenspiel', status: 'running', is_opener: false, manual_penalties: true,
+        sort_order: 1, winner_ref: null, scores: {}, loser_penalty: 2.00,
+        per_point_penalty: 0, winner_type: 'individual', turn_mode: 'alternating',
+        started_at: '2026-01-10T20:30:00', finished_at: null,
+        note: '', is_deleted: false, game_players: [], throws: [], active_player_id: null,
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: { ...ACTIVE_EVENING, games: [MANUAL_GAME] } as any,
+            invalidate: vi.fn(),
+        } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            return sel ? sel(store) : store
+        })
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValue(undefined as any)
+    })
+
+    it('books the per-player penalties instead of the loser penalty', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
+        await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
+        expect(screen.queryByText(/game\.perPointPreview/)).not.toBeInTheDocument()
+        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.change(screen.getByLabelText('game.manualPenalties: Hansi'), { target: { value: '1,5' } })
+        await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
+        fireEvent.click(screen.getByText(/game\.finish/))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
+        expect(body.winner_ref).toBe('p:10')
+        expect(body.loser_penalty).toBeUndefined()
+        expect(body.player_penalties).toEqual({ 'p:11': 1.5 })
+    })
+})
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Alle Neune celebration on new-throw arrival
 // ─────────────────────────────────────────────────────────────────────────────

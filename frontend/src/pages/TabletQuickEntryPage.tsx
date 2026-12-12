@@ -15,6 +15,7 @@ import {useAppStore, isAdmin} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {toastError} from '@/utils/error.ts'
+import {parseAmount} from '@/utils/parse.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {playSound} from '@/lib/soundboard'
@@ -182,6 +183,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [finishGameOpen, setFinishGameOpen] = useState(false)
     const [finishWinnerRef, setFinishWinnerRef] = useState('')
     const [finishScores, setFinishScores] = useState<Record<string, string>>({})
+    const [finishPlayerPenalties, setFinishPlayerPenalties] = useState<Record<number, string>>({})
     const [finishSaving, setFinishSaving] = useState(false)
 
     // The throw tapped in the ribbon, corrected or voided in its sheet
@@ -783,7 +785,11 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 winner_ref: finishWinnerRef,
                 winner_name: winnerName,
                 scores,
-                loser_penalty: runningGame.loser_penalty,
+                ...(runningGame.manual_penalties
+                    ? {player_penalties: Object.fromEntries(Object.entries(finishPlayerPenalties)
+                        .map(([id, v]) => [`p:${id}`, parseAmount(v)] as const)
+                        .filter(([, amount]) => amount > 0))}
+                    : {loser_penalty: runningGame.loser_penalty}),
             })
             if (shouldCelebrateKing(evening, runningGame, finishWinnerRef)) {
                 celebrate('king', `👑 ${t('celebration.king')}`)
@@ -801,6 +807,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             setFinishGameOpen(false)
             setFinishWinnerRef('')
             setFinishScores({})
+            setFinishPlayerPenalties({})
             resetTurn()
         } catch (e: unknown) {
             toastError(e)
@@ -953,6 +960,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     onWinner={setFinishWinnerRef}
                     scores={finishScores}
                     onScore={(key, value) => setFinishScores(prev => ({...prev, [key]: value}))}
+                    playerPenalties={finishPlayerPenalties}
+                    onPlayerPenalty={(id, value) => setFinishPlayerPenalties(prev => ({...prev, [id]: value}))}
                     lastCumulative={lastThrow?.cumulative ?? null}
                     saving={finishSaving}
                     displayName={dn}

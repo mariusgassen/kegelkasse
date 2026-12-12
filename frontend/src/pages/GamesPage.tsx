@@ -69,6 +69,7 @@ export function GamesPage() {
     const [finishPenalty, setFinishPenalty] = useState('')
     const [templateManualPenalties, setTemplateManualPenalties] = useState(false)
     const [playerPenaltyInput, setPlayerPenaltyInput] = useState<Record<number, string>>({})
+    const [finishManual, setFinishManual] = useState(false)
 
 
     // ── Edit metadata sheet (open/running games) ──
@@ -146,12 +147,11 @@ export function GamesPage() {
         setWinnerRef(game.winner_ref ?? '')
         setScoresInput(Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)])))
         setFinishPenalty(String(game.loser_penalty))
-        // Manual-penalties game: prefill the penalties booked so far
-        setPlayerPenaltyInput(game.manual_penalties
-            ? Object.fromEntries((evening?.penalty_log ?? [])
-                .filter(l => l.game_id === game.id && l.player_id != null)
-                .map(l => [l.player_id as number, String(l.amount)]))
-            : {})
+        setFinishManual(!!game.manual_penalties)
+        // Prefill the penalties booked so far, also for switching a finished game to manual penalties
+        setPlayerPenaltyInput(Object.fromEntries((evening?.penalty_log ?? [])
+            .filter(l => l.game_id === game.id && l.player_id != null)
+            .map(l => [l.player_id as number, String(l.amount)])))
     }
 
     function openEditSheet(game: Game) {
@@ -261,7 +261,7 @@ export function GamesPage() {
                 winner_ref: winnerRef,
                 winner_name: winnerDisplayName(winnerRef),
                 scores,
-                ...(finishTarget.manual_penalties
+                ...(finishManual
                     ? {player_penalties: manualPenalties()}
                     : {loser_penalty: parseAmount(finishPenalty) || finishTarget.loser_penalty}),
             })
@@ -676,7 +676,7 @@ export function GamesPage() {
                         )}
 
                         {/* Loser penalty */}
-                        {!finishTarget.manual_penalties && <Field label={t('game.loserPenalty')}>
+                        {!finishManual && <Field label={t('game.loserPenalty')}>
                             <div className="flex items-center gap-2">
                                 <span
                                     className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">€</span>
@@ -687,7 +687,7 @@ export function GamesPage() {
                         </Field>}
 
                         {/* Loser penalty preview */}
-                        {!finishTarget.manual_penalties && winnerRef && (
+                        {!finishManual && winnerRef && (
                             <div className="rounded-lg p-3" style={{background: 'var(--surface-2)'}}>
                                 <div className="text-xs font-bold text-muted mb-2">
                                     {t('game.perPointPreview')}
@@ -726,7 +726,16 @@ export function GamesPage() {
                             </div>
                         )}
 
-                        {finishTarget.manual_penalties && (
+                        {/* Switch while correcting a finished game, e.g. when it was booked with the wrong mode */}
+                        {(finishTarget.status === 'finished' || finishTarget.manual_penalties) && (
+                            <label className="flex items-center gap-2 text-sm text-ink">
+                                <input type="checkbox" checked={finishManual}
+                                       onChange={e => setFinishManual(e.target.checked)}/>
+                                {t('game.manualPenalties')}
+                            </label>
+                        )}
+
+                        {finishManual && (
                             <div>
                                 <div className="field-label">{t('game.manualPenaltiesHint')}</div>
                                 <div className="flex flex-col gap-1.5">

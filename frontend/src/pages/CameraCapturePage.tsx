@@ -538,7 +538,10 @@ export function CameraCapturePage({onClose}: Props) {
                 winner_ref: winnerRef,
                 winner_name: winnerName(winnerRef),
                 scores,
-                loser_penalty: selectedGame.loser_penalty,
+                // No per-player input here: a manual-penalties game books nothing until its result is edited
+                ...(selectedGame.manual_penalties
+                    ? {player_penalties: {}}
+                    : {loser_penalty: selectedGame.loser_penalty}),
             })
             if (shouldCelebrateKing(evening, selectedGame, winnerRef)) {
                 celebrate('king', `👑 ${t('celebration.king')}`)

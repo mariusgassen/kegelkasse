@@ -61,7 +61,7 @@ erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur.
 
 ## Strafen manuell festlegen
 
-In der **Spielvorlage** (Verein → Spielvorlagen) schaltet **„Strafen manuell festlegen"** die automatische Berechnung ab: Der Gewinner (Team oder Einzelspieler) bleibt, aber im Beenden-Dialog trägst du pro Spieler den Strafbetrag (€) selbst ein, statt Verlierer- und Punktestrafe berechnen zu lassen. Die Beträge werden als Spielstrafen gebucht; beim erneuten Bearbeiten ersetzen die neuen Beträge die alten.
+In der **Spielvorlage** (Verein → Spielvorlagen) schaltet **„Strafen manuell festlegen"** die automatische Berechnung ab: Der Gewinner (Team oder Einzelspieler) bleibt, aber im Beenden-Dialog trägst du pro Spieler den Strafbetrag (€) selbst ein, statt Verlierer- und Punktestrafe berechnen zu lassen. Die Beträge werden als Spielstrafen gebucht; beim erneuten Bearbeiten ersetzen die neuen Beträge die alten. Das gilt im normalen Beenden-Dialog ebenso wie in der Tablet-Schnellerfassung. Wird ein solches Spiel über die Kamera-Erfassung beendet, wird zunächst keine Strafe gebucht — die Beträge trägst du danach über **✏️ Ergebnis bearbeiten** ein.
 
 ## Verliererstrafen
 
@@ -78,6 +78,7 @@ Tippe bei einem beendeten Spiel auf **✏️ Ergebnis bearbeiten**:
 - Gewinner ändern
 - Punktzahlen anpassen
 - Verliererstrafen werden automatisch neu berechnet
+- Mit **„Strafen manuell festlegen"** stellst du ein Spiel nachträglich auf manuelle Strafen um (oder wieder zurück) — z. B. wenn es mit dem falschen Modus abgeschlossen wurde. Die bisher gebuchten Spielstrafen sind dabei vorausgefüllt und werden beim Speichern ersetzt.
 
 ## Start-/Endzeit nachträglich korrigieren
 
