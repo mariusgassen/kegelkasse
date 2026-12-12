@@ -499,7 +499,6 @@ export function TreasuryPage() {
     // simulation live in the Analyse tab and scope that tab only.
     const summary = treasurySummary(balances, guestBalances as Balance[], expenses as Expense[])
     const kassenstand = summary.cashOnHand
-    const projectedCash = summary.projectedCash
 
     const totalOutstanding = balances.reduce((s, b) => b.balance < 0 ? s + Math.abs(b.balance) : s, 0)
     const totalSurplus = balances.reduce((s, b) => b.balance > 0 ? s + b.balance : s, 0)
@@ -1052,7 +1051,11 @@ export function TreasuryPage() {
                                 </Caption>
                                 <CountUp value={kassenstand} format={fe}
                                          className={`font-display font-bold text-3xl block ${kassenstand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}/>
-                                <div className="text-xs text-muted mt-1">{t('treasury.cashOnHandHint')}</div>
+                                <div className="text-xs text-muted mt-1">
+                                    {summary.outstanding > 0
+                                        ? fill(t('treasury.cashOnHandSplit'), {cash: fe(summary.settledCash), open: fe(summary.outstanding)})
+                                        : t('treasury.cashOnHandHint')}
+                                </div>
                             </div>
                             <span className="text-4xl opacity-20">💰</span>
                         </div>
@@ -1078,16 +1081,10 @@ export function TreasuryPage() {
                                 </div>
                             )}
                             {summary.outstanding > 0 && (
-                                <>
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-muted"><Deco>🔴 </Deco>{t('treasury.flow.outstanding')}</span>
-                                        <span className="font-bold text-danger-fg" data-testid="glance-amount-outstanding"><CountUp value={summary.outstanding} format={fe}/></span>
-                                    </div>
-                                    <div className="flex items-center justify-between pt-1 border-t border-line">
-                                        <span className="text-muted">→ {t('treasury.flow.projected')}</span>
-                                        <span className="font-bold" style={{color: 'var(--ink)'}}><CountUp value={projectedCash} format={fe}/></span>
-                                    </div>
-                                </>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted"><Deco>🔴 </Deco>{t('treasury.flow.outstanding')}</span>
+                                    <span className="font-bold text-positive-fg" data-testid="glance-amount-outstanding">+<CountUp value={summary.outstanding} format={fe}/></span>
+                                </div>
                             )}
                         </div>
                         {/* The flow rows as one picture: of everything that came in, how much was spent and
@@ -1550,7 +1547,7 @@ export function TreasuryPage() {
             {/* ── Buchungen ── */}
             {tab === 'bookings' && isNewDesign && (
                 <BookingsNew
-                    cash={summary.cashOnHand} credit={summary.credit} admin={admin} onAdd={openBookingSheet}
+                    cash={summary.cashOnHand} bookBalance={summary.settledCash + summary.credit} admin={admin} onAdd={openBookingSheet}
                     search={bookingSearch} onSearch={setBookingSearch}
                     loading={(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0}
                     lines={bookingLines()} months={monthStatements}
@@ -1570,9 +1567,9 @@ export function TreasuryPage() {
                         <div>
                             <span className="text-xs text-muted">{t('treasury.bookings.saldo')}</span>
                             <div className={`font-bold text-sm ${summary.cashOnHand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>{fe(summary.cashOnHand)}</div>
-                            {summary.credit > 0 && (
+                            {Math.abs(summary.settledCash + summary.credit - summary.cashOnHand) > 0.005 && (
                                 <div className="text-xs text-muted">
-                                    {fill(t('treasury.bookings.includingCredit'), {credit: fe(summary.credit), total: fe(summary.cashOnHand + summary.credit)})}
+                                    {fill(t('treasury.bookings.bookBalance'), {total: fe(summary.settledCash + summary.credit)})}
                                 </div>
                             )}
                         </div>

@@ -859,7 +859,7 @@ describe('MembersPage — guest members actions', () => {
         await waitFor(() => expect(input.value).toBe('100.00'))
         fireEvent.click(screen.getByText(/member\.reactivateRoster/))
         await waitFor(() => {
-            expect(api.reactivateRegularMember).toHaveBeenCalledWith(3)
+            expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
             expect(api.createMemberPayment).toHaveBeenCalledWith({
                 regular_member_id: 3,
                 amount: -100,
@@ -909,9 +909,77 @@ describe('MembersPage — guest members actions', () => {
         fireEvent.change(input, { target: { value: '' } })
         fireEvent.click(screen.getByText(/member\.reactivateRoster/))
         await waitFor(() => {
-            expect(api.reactivateRegularMember).toHaveBeenCalledWith(3)
+            expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
         })
         expect(api.createMemberPayment).not.toHaveBeenCalled()
+    })
+
+    it('lets an admin set a custom join date when promoting or editing a member', async () => {
+        await setupAdmin()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
+            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 100, balance: 0 },
+        ] as any)
+        vi.mocked(api.reactivateRegularMember).mockResolvedValueOnce(undefined as any)
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Gast Franz')
+        fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
+        await waitFor(() => screen.getByText('member.promoteConfirm'))
+        const dateInput = screen.getByLabelText('member.joinDateLabel') as HTMLInputElement
+        fireEvent.change(dateInput, { target: { value: '2025-06-01' } })
+        fireEvent.click(screen.getByText(/member\.reactivateRoster/))
+        await waitFor(() => {
+            expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, '2025-06-01')
+        })
+
+        // Editing an existing regular member exposes joined_at as well.
+        vi.mocked(api.updateRegularMember).mockResolvedValueOnce({} as any)
+        const memberSheet = await openRowActions('Franz Schmidt')
+        fireEvent.click(within(memberSheet).getByText('action.edit'))
+        await waitFor(() => screen.getByLabelText('member.joinDateLabel'))
+        fireEvent.change(screen.getByLabelText('member.joinDateLabel'), { target: { value: '2024-03-15' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => {
+            expect(api.updateRegularMember).toHaveBeenCalledWith(2, expect.objectContaining({
+                name: 'Franz Schmidt',
+                is_guest: false,
+                joined_at: '2024-03-15',
+            }))
+        })
+    })
+
+    it('keeps the stored join date when an unrelated field is edited', async () => {
+        await setupAdmin([
+            ...REGULAR_MEMBERS.filter(m => m.id !== 2),
+            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true, joined_at: '2024-05-01T00:00:00+00:00' },
+        ] as any)
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateRegularMember).mockResolvedValueOnce({} as any)
+        await renderMembersPage()
+        const memberSheet = await openRowActions('Franz Schmidt')
+        fireEvent.click(within(memberSheet).getByText('action.edit'))
+        const dateInput = await waitFor(() => screen.getByLabelText('member.joinDateLabel') as HTMLInputElement)
+        expect(dateInput.value).toBe('2024-05-01')
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updateRegularMember).toHaveBeenCalled())
+        expect(vi.mocked(api.updateRegularMember).mock.calls[0][1]).not.toHaveProperty('joined_at')
+    })
+
+    it('does not set a join date when a former member comes back', async () => {
+        await setupAdmin([
+            ...REGULAR_MEMBERS.filter(m => m.id !== 3),
+            { id: 3, name: 'Gast Franz', nickname: null, is_guest: true, is_active: true, deactivated_at: '2025-01-01T00:00:00+00:00' },
+        ] as any)
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([] as any)
+        vi.mocked(api.reactivateRegularMember).mockResolvedValueOnce(undefined as any)
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Gast Franz')
+        fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
+        await waitFor(() => screen.getByText('member.promoteConfirm'))
+        expect(screen.queryByLabelText('member.joinDateLabel')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText(/member\.reactivateRoster/))
+        await waitFor(() => expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, undefined))
     })
 })
 

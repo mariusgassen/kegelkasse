@@ -29,7 +29,7 @@ describe('treasurySummary', () => {
     it('returns all zeros for empty inputs', () => {
         const s = treasurySummary([], [], [])
         expect(s).toEqual({
-            paidIn: 0, expensesGross: 0, otherIncome: 0, expensesNet: 0, cashOnHand: 0,
+            paidIn: 0, expensesGross: 0, otherIncome: 0, expensesNet: 0, settledCash: 0, cashOnHand: 0,
             outstanding: 0, outstandingCount: 0,
             credit: 0, creditCount: 0, projectedCash: 0,
         })
@@ -96,9 +96,9 @@ describe('treasurySummary', () => {
         expect(s.creditCount).toBe(0)
     })
 
-    it('excludes member credit from cashOnHand and projectedCash', () => {
+    it('excludes member credit from cashOnHand and includes settled cash plus outstanding', () => {
         // Member 1 paid 100 for 40 penalties (+60 credit); Member 2 paid 20 for 60 penalties (-40 debt); 10 expense.
-        // Club cashOnHand = (120 - 60) - 10 = 50; projectedCash = 50 + 40 = 90.
+        // settledCash = (120 - 60) - 10 = 50; outstanding = 40; cashOnHand = 50 + 40 = 90.
         const s = treasurySummary(
             [bal(60, 100, 40), bal(-40, 20, 60)],
             [],
@@ -106,18 +106,21 @@ describe('treasurySummary', () => {
         )
         expect(s.paidIn).toBe(120)
         expect(s.credit).toBe(60)
-        expect(s.cashOnHand).toBe(50)
+        expect(s.settledCash).toBe(50)
         expect(s.outstanding).toBe(40)
+        expect(s.cashOnHand).toBe(90)
         expect(s.projectedCash).toBe(90)
     })
 
-    it('projects cash as cash on hand plus outstanding', () => {
+    it('computes cashOnHand as settled cash plus outstanding', () => {
         const s = treasurySummary(
             [bal(-10, 5, 15), bal(0, 20, 20)],
             [],
             [{amount: 8}],
         )
-        expect(s.cashOnHand).toBe(17)
+        expect(s.settledCash).toBe(17)
+        expect(s.outstanding).toBe(10)
+        expect(s.cashOnHand).toBe(27)
         expect(s.projectedCash).toBe(27)
     })
 
@@ -126,7 +129,8 @@ describe('treasurySummary', () => {
         expect(s.paidIn).toBe(0.1)
         expect(s.expensesGross).toBe(0.03)
         expect(s.expensesNet).toBe(0.03)
-        expect(s.cashOnHand).toBe(0.07)
+        expect(s.settledCash).toBe(0.07)
+        expect(s.cashOnHand).toBe(0.17)
     })
 })
 
@@ -182,14 +186,14 @@ describe('writeOffOutstandingDebt', () => {
         expect(writeOffOutstandingDebt(balances, [1])[0].balance).toBe(0)
     })
 
-    it('feeds into treasurySummary to project outstanding/cash without the selected members', () => {
+    it('feeds into treasurySummary to compute cashOnHand without the selected members debt', () => {
         const balances = [mbal(1, -20, 0, 20), mbal(2, -5, 0, 5)]
         const before = treasurySummary(balances, [], [])
         const after = treasurySummary(writeOffOutstandingDebt(balances, [1]), [], [])
         expect(before.outstanding).toBe(25)
         expect(after.outstanding).toBe(5)
-        expect(before.projectedCash - after.projectedCash).toBe(20)
-        expect(before.cashOnHand).toBe(after.cashOnHand)
+        expect(before.cashOnHand - after.cashOnHand).toBe(20)
+        expect(before.settledCash).toBe(after.settledCash)
     })
 })
 

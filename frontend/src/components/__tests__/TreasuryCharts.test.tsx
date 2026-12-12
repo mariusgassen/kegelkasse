@@ -136,7 +136,8 @@ describe('TreasuryCharts', () => {
             const d = p.getAttribute('d') ?? ''
             expect(d).toMatch(/A 4,4/)
             // Top-right corner at zeroX must be a straight line, not rounded
-            expect(d).toContain(`L ${Math.round(zeroX)},`)
+            const lineXs = Array.from(d.matchAll(/L\s*([0-9.]+),/g), m => Number(m[1]))
+            expect(lineXs.some(x => Math.abs(x - zeroX) < 1)).toBe(true)
         }
         // Labels stay visible even when paidIn is 0 (0-width bar) and mask the vertical 0-axis line
         const labels = Array.from(waterfall.querySelectorAll('.recharts-label-list text'))

@@ -23,10 +23,10 @@ from models.payment import MemberPayment, ClubExpense, PaymentRequest, PaymentRe
 from models.penalty import PenaltyLog
 from models.user import User
 from services.treasury import (
-    before_leave as _before_leave,
     compute_guest_balances,
     compute_member_balances,
     compute_single_member_balance,
+    is_guest_at_evening as _is_guest_at_evening,
     penalty_euro as _penalty_euro,
 )
 
@@ -76,7 +76,7 @@ def list_member_penalties(mid: int, db: Session = Depends(get_db),
     if not member: raise HTTPException(404)
 
     guest_cap: float | None = None
-    if member.is_guest:
+    if member.is_guest or member.joined_at is not None:
         club = db.query(Club).filter(Club.id == user.club_id).first()
         s = club.settings if club else None
         guest_cap = (s.extra or {}).get("guest_penalty_cap") if s else None
@@ -108,7 +108,7 @@ def list_member_penalties(mid: int, db: Session = Depends(get_db),
     result = []
     for log, evening in q.all():
         is_absence = log.player_id is None
-        as_guest = member.is_guest and not _before_leave(evening.date, member.deactivated_at)
+        as_guest = _is_guest_at_evening(evening.date, bool(member.is_guest), member.deactivated_at, member.joined_at)
         # Guest absence penalties don't count toward the guest balance (mirrors get_guest_balances).
         if as_guest and is_absence:
             continue
@@ -416,10 +416,9 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
     if not members:
         return []
     member_ids = [m.id for m in members]
+    member_by_id = {m.id: m for m in members}
     name_by_id = {m.id: (m.nickname or m.name) for m in members}
-    guest_ids = {m.id for m in members if m.is_guest}
     active_non_guest_ids = {m.id for m in members if m.is_active and not m.is_guest}
-    non_guest_ids = [mid for mid in member_ids if mid not in guest_ids]
 
     player_rows = (
         db.query(EveningPlayer.id, EveningPlayer.regular_member_id, EveningPlayer.evening_id)
@@ -431,14 +430,14 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
     all_player_ids = list(player_info.keys())
 
     penalty_rows = (
-        db.query(PenaltyLog)
+        db.query(PenaltyLog, Evening.date)
         .join(Evening, Evening.id == PenaltyLog.evening_id)
         .filter(
             Evening.club_id == user.club_id,
             PenaltyLog.is_deleted == False,
             or_(
                 PenaltyLog.player_id.in_(all_player_ids),
-                and_(PenaltyLog.player_id.is_(None), PenaltyLog.regular_member_id.in_(non_guest_ids)),
+                and_(PenaltyLog.player_id.is_(None), PenaltyLog.regular_member_id.in_(member_ids)),
             ),
         )
         .all()
@@ -459,14 +458,21 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
 
     # Merge penalties (signed debt increases) and payments (debt decreases) into one chronological stream.
     combined: list[tuple] = []
-    for log in penalty_rows:
-        if log.player_id is not None:
+    for log, evening_date in penalty_rows:
+        is_absence = log.player_id is None
+        if not is_absence:
             mid, eid = player_info.get(log.player_id, (None, None))
         else:
             mid, eid = log.regular_member_id, log.evening_id
         if mid is None or log.created_at is None:
             continue
-        combined.append((_aware_utc(log.created_at), mid, _penalty_euro(log), eid))
+        m_obj = member_by_id.get(mid)
+        as_guest = bool(
+            m_obj and _is_guest_at_evening(evening_date, bool(m_obj.is_guest), m_obj.deactivated_at, m_obj.joined_at)
+        )
+        if as_guest and is_absence:
+            continue
+        combined.append((_aware_utc(log.created_at), mid, _penalty_euro(log), eid, as_guest))
     payment_events = []
     for p in payments:
         ts = _effective_payment_ts(p)
@@ -516,8 +522,8 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
         next_penalty = combined[pi] if pi < len(combined) else None
         next_payment = payment_events[qi] if qi < len(payment_events) else None
         if next_payment is None or (next_penalty is not None and next_penalty[0] <= next_payment[0]):
-            ts, mid, amount, eid = next_penalty
-            if mid in guest_ids and guest_cap is not None:
+            ts, mid, amount, eid, as_guest = next_penalty
+            if as_guest and guest_cap is not None:
                 key = (mid, eid)
                 old_raw = guest_evening_raw.get(key, 0.0)
                 new_raw = old_raw + amount

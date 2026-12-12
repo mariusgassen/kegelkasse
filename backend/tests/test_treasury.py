@@ -1389,3 +1389,220 @@ class TestGuestBalancesBeforeExit:
         row = next(r for r in client.get("/api/v1/club/guest-balances", headers=auth_headers).json()
                    if r["regular_member_id"] == ex.id)
         assert row["penalty_total"] == 12.0 + 3.0 + 5.0
+
+
+class TestMemberBalancesBeforeJoin:
+    def test_promoted_guest_keeps_cap_and_absence_exclusion_before_joined_at(
+        self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
+    ):
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        guest = RegularMember(club_id=club.id, name="Neuer", is_guest=True)
+        db.add(guest)
+        db.commit()
+        db.refresh(guest)
+
+        ev1 = Evening(club_id=club.id, date=datetime(2024, 4, 1, tzinfo=timezone.utc))
+        ev2 = Evening(club_id=club.id, date=datetime(2024, 6, 10, tzinfo=timezone.utc))
+        db.add_all([ev1, ev2])
+        db.commit()
+        for ev, ts in ((ev1, datetime(2024, 4, 1, 20, 0, tzinfo=timezone.utc)),
+                       (ev2, datetime(2024, 6, 10, 20, 0, tzinfo=timezone.utc))):
+            ep = EveningPlayer(evening_id=ev.id, regular_member_id=guest.id, name=guest.name)
+            db.add(ep)
+            db.commit()
+            db.add(PenaltyLog(
+                evening_id=ev.id, player_id=ep.id, player_name=guest.name, penalty_type_name="Null",
+                amount=12.0, mode=PenaltyMode.euro, created_by=admin_user.id,
+                client_timestamp=time.time(), created_at=ts,
+            ))
+        db.commit()
+
+        # Promote with explicit joined_at on 2024-05-01
+        r_prom = client.patch(
+            f"/api/v1/club/regular-members/{guest.id}/reactivate",
+            headers=admin_headers,
+            json={"joined_at": "2024-05-01"},
+        )
+        assert r_prom.status_code == 200
+        # Only members get absence penalties (evenings.py), so this one for ev2 comes after joining
+        db.add(PenaltyLog(
+            evening_id=ev2.id, player_id=None, regular_member_id=guest.id, player_name=guest.name,
+            penalty_type_name="Abwesenheit", amount=3.0, mode=PenaltyMode.euro,
+            created_by=admin_user.id, client_timestamp=time.time(),
+            created_at=datetime(2024, 6, 10, 20, 0, tzinfo=timezone.utc),
+        ))
+        db.commit()
+        members = client.get("/api/v1/club/regular-members", headers=auth_headers).json()
+        promoted = next(m for m in members if m["id"] == guest.id)
+        assert promoted["joined_at"].startswith("2024-05-01")
+
+        # ev1 (pre-join): 12€ capped to 5€; ev2 (post-join): 12€ + 3€ = 15€ → 20€ total
+        row = next(r for r in client.get("/api/v1/club/member-balances", headers=auth_headers).json()
+                   if r["regular_member_id"] == guest.id)
+        assert row["penalty_total"] == 20.0
+
+        # Penalty list and debt timeline reflect the same capped historical total
+        r_pens = client.get(f"/api/v1/club/member-penalties/{guest.id}", headers=auth_headers)
+        assert r_pens.status_code == 200
+        pens = r_pens.json()
+        assert round(sum(p["amount"] for p in pens), 2) == 20.0
+        timeline = client.get("/api/v1/club/treasury-debt-timeline", headers=auth_headers).json()
+        assert timeline[-1]["total_debt"] == 20.0
+
+        # Retroactively adjusting joined_at after promotion updates the cutoff immediately
+        r_put = client.put(
+            f"/api/v1/club/regular-members/{guest.id}",
+            headers=admin_headers,
+            json={"name": "Neuer", "is_guest": False, "joined_at": "2024-07-01"},
+        )
+        assert r_put.status_code == 200
+        row2 = next(r for r in client.get("/api/v1/club/member-balances", headers=auth_headers).json()
+                    if r["regular_member_id"] == guest.id)
+        assert row2["penalty_total"] == 10.0  # both evenings pre-join → 5€ + 5€, absence ignored
+
+    # ── helpers & edge cases for joined_at ──────────────────────────────────
+
+    @staticmethod
+    def _evening_with_penalties(db, club, admin_user, member, when: datetime, absence: bool = True) -> None:
+        """One evening: 12€ player penalty, plus a 3€ absence penalty if ``member`` was a member then."""
+        ev = Evening(club_id=club.id, date=when)
+        db.add(ev)
+        db.commit()
+        ep = EveningPlayer(evening_id=ev.id, regular_member_id=member.id, name=member.name)
+        db.add(ep)
+        db.commit()
+        db.add(PenaltyLog(
+            evening_id=ev.id, player_id=ep.id, player_name=member.name, penalty_type_name="Null",
+            amount=12.0, mode=PenaltyMode.euro, created_by=admin_user.id,
+            client_timestamp=time.time(), created_at=when,
+        ))
+        if absence:
+            db.add(PenaltyLog(
+                evening_id=ev.id, player_id=None, regular_member_id=member.id, player_name=member.name,
+                penalty_type_name="Abwesenheit", amount=3.0, mode=PenaltyMode.euro,
+                created_by=admin_user.id, client_timestamp=time.time(), created_at=when,
+            ))
+        db.commit()
+
+    @staticmethod
+    def _penalty_total(client, headers, mid: int) -> float:
+        rows = client.get("/api/v1/club/member-balances", headers=headers).json()
+        return next(r for r in rows if r["regular_member_id"] == mid)["penalty_total"]
+
+    def test_former_member_rejoining_keeps_history_uncapped(
+        self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
+    ):
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        m = RegularMember(club_id=club.id, name="Alt", is_guest=False)
+        db.add(m)
+        db.commit()
+        db.refresh(m)
+        self._evening_with_penalties(db, club, admin_user, m, datetime(2024, 3, 1, 20, tzinfo=timezone.utc))
+
+        assert client.delete(f"/api/v1/club/regular-members/{m.id}", headers=admin_headers).status_code == 200
+        r = client.patch(f"/api/v1/club/regular-members/{m.id}/reactivate", headers=admin_headers,
+                         json={"joined_at": "2026-01-01"})
+        assert r.status_code == 200
+        db.refresh(m)
+        assert m.joined_at is None  # no retroactive guest window over the old membership
+        assert self._penalty_total(client, auth_headers, m.id) == 15.0
+
+    def test_promoted_guest_leaving_and_rejoining_keeps_original_join_date(
+        self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
+    ):
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        g = RegularMember(club_id=club.id, name="Wechsel", is_guest=True)
+        db.add(g)
+        db.commit()
+        db.refresh(g)
+        self._evening_with_penalties(db, club, admin_user, g, datetime(2024, 3, 1, 20, tzinfo=timezone.utc),
+                                     absence=False)  # guest
+        client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
+                     json={"joined_at": "2024-05-01"})
+        self._evening_with_penalties(db, club, admin_user, g, datetime(2024, 6, 1, 20, tzinfo=timezone.utc))  # member
+        assert client.delete(f"/api/v1/club/regular-members/{g.id}", headers=admin_headers).status_code == 200
+        # While gone (guest again): the guest window before joining stays capped, the member window is full
+        guests = client.get("/api/v1/club/guest-balances", headers=auth_headers).json()
+        assert next(r for r in guests if r["regular_member_id"] == g.id)["penalty_total"] == 20.0
+
+        client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
+                     json={"joined_at": "2026-01-01"})
+        db.refresh(g)
+        assert g.joined_at.date().isoformat() == "2024-05-01"
+        assert self._penalty_total(client, auth_headers, g.id) == 20.0
+
+    def test_join_date_defaults_to_the_club_day(
+        self, client: TestClient, db, club, admin_headers,
+    ):
+        g = RegularMember(club_id=club.id, name="Heute", is_guest=True)
+        db.add(g)
+        db.commit()
+        db.refresh(g)
+        assert client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate",
+                            headers=admin_headers).status_code == 200
+        db.refresh(g)
+        # Midnight of the club's wall-clock day: tonight's evening already counts as a member evening
+        assert (g.joined_at.hour, g.joined_at.minute, g.joined_at.second) == (0, 0, 0)
+
+    def test_join_date_validation_and_admin_only(
+        self, client: TestClient, db, club, auth_headers, admin_headers,
+    ):
+        g = RegularMember(club_id=club.id, name="Datum", is_guest=True)
+        db.add(g)
+        db.commit()
+        db.refresh(g)
+        r_bad = client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
+                             json={"joined_at": "kein-datum"})
+        assert r_bad.status_code == 400
+        client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
+                     json={"joined_at": "2024-05-01"})
+
+        # A member may edit the name, but the join date stays untouched
+        r = client.put(f"/api/v1/club/regular-members/{g.id}", headers=auth_headers,
+                       json={"name": "Datum", "is_guest": False, "joined_at": "2020-01-01"})
+        assert r.status_code == 200
+        db.refresh(g)
+        assert g.joined_at.date().isoformat() == "2024-05-01"
+
+        r_bad_put = client.put(f"/api/v1/club/regular-members/{g.id}", headers=admin_headers,
+                               json={"name": "Datum", "is_guest": False, "joined_at": "2024-13-45"})
+        assert r_bad_put.status_code == 400
+
+    def test_my_balance_applies_the_guest_cap_before_joining(
+        self, client: TestClient, db, club, user, admin_user, auth_headers, admin_headers,
+    ):
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        g = RegularMember(club_id=club.id, name="Ich", is_guest=True)
+        db.add(g)
+        db.commit()
+        db.refresh(g)
+        user.regular_member_id = g.id
+        db.commit()
+        self._evening_with_penalties(db, club, admin_user, g, datetime(2024, 3, 1, 20, tzinfo=timezone.utc),
+                                     absence=False)
+        client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
+                     json={"joined_at": "2024-05-01"})
+        self._evening_with_penalties(db, club, admin_user, g, datetime(2024, 6, 1, 20, tzinfo=timezone.utc))
+
+        r = client.get("/api/v1/club/my-balance", headers=auth_headers)
+        assert r.status_code == 200
+        assert r.json()["penalty_total"] == 20.0  # 5€ (capped, no absence) + 15€
+
+    def test_member_removed_without_exit_date_is_not_capped_on_rejoin(
+        self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
+    ):
+        """Removed before exit dates were recorded: is_guest=True, no deactivated_at, but absence penalties."""
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        m = RegularMember(club_id=club.id, name="Altfall", is_guest=False)
+        db.add(m)
+        db.commit()
+        db.refresh(m)
+        self._evening_with_penalties(db, club, admin_user, m, datetime(2024, 3, 1, 20, tzinfo=timezone.utc))
+        m.is_guest = True
+        db.commit()
+
+        client.patch(f"/api/v1/club/regular-members/{m.id}/reactivate", headers=admin_headers,
+                     json={"joined_at": "2026-01-01"})
+        db.refresh(m)
+        assert m.joined_at is None
+        assert self._penalty_total(client, auth_headers, m.id) == 15.0

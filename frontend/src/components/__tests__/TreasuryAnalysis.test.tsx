@@ -50,7 +50,7 @@ const MEMBER_USER = {
     username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5,
 }
 
-// paid-in 10,00 € · credit 10,00 € · outstanding 5,50 € · expenses 20,00 € → cash −20,00 €
+// paid-in 10,00 € · credit 10,00 € · outstanding 5,50 € · expenses 20,00 € → settled −20,00 €, cash −14,50 €
 const BALANCES = [
     { regular_member_id: 1, name: 'Admin', nickname: null, balance: 10.00, payments_total: 10.00, penalty_total: 0 },
     { regular_member_id: 5, name: 'Hans', nickname: 'Hansi', balance: -5.50, payments_total: 0, penalty_total: 5.50 },
@@ -101,8 +101,8 @@ describe('TreasuryAnalysis', () => {
             expect(screen.getByTestId('flow-amount-paidIn')).toHaveTextContent('+10,00 €')
             expect(screen.getByTestId('flow-amount-credit')).toHaveTextContent('−10,00 €')
             expect(screen.getByTestId('flow-amount-expenses')).toHaveTextContent('−20,00 €')
-            expect(screen.getByTestId('flow-amount-outstanding')).toHaveTextContent('5,50 €')
-            expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−20,00 €')
+            expect(screen.getByTestId('flow-amount-outstanding')).toHaveTextContent('+5,50 €')
+            expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−14,50 €')
         })
     })
 

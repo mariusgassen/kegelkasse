@@ -90,8 +90,7 @@ export function OverviewNew({
         ...(summary.otherIncome > 0
             ? [{id: 'otherIncome', label: t('treasury.flow.otherIncome'), value: summary.otherIncome, sign: '+'}] : []),
         ...(summary.outstanding > 0 ? [
-            {id: 'outstanding', label: t('treasury.flow.outstanding'), value: summary.outstanding, sign: '', color: 'var(--accent)'},
-            {id: 'projected', label: t('treasury.cashAfterPayments'), value: summary.projectedCash, sign: ''},
+            {id: 'outstanding', label: t('treasury.flow.outstanding'), value: summary.outstanding, sign: '+', color: 'var(--accent)'},
         ] : []),
     ]
 
@@ -127,6 +126,13 @@ export function OverviewNew({
                         </p>
                         <CountUp value={summary.cashOnHand} format={money}
                                  className={`block font-display text-4xl font-bold ${summary.cashOnHand < 0 ? 'text-danger-fg' : ''}`}/>
+                        {summary.outstanding > 0 ? (
+                            <p className="text-xs text-muted mt-0.5">
+                                {fill(t('treasury.cashOnHandSplit'), {cash: money(summary.settledCash), open: money(summary.outstanding)})}
+                            </p>
+                        ) : summary.credit > 0 ? (
+                            <p className="text-xs text-muted mt-0.5">{t('treasury.cashOnHandHint')}</p>
+                        ) : null}
                     </div>
                     {admin && (
                         <Button variant="secondary" onClick={onExport}>

@@ -61,6 +61,7 @@ export function MembersPage() {
     const [removeOpenDebt, setRemoveOpenDebt] = useState<number | null>(null)
     const [promoteConfirm, setPromoteConfirm] = useState<RegularMember | null>(null)
     const [promoteEntryFee, setPromoteEntryFee] = useState('')
+    const [promoteJoinDate, setPromoteJoinDate] = useState('')
     const [deactivateConfirm, setDeactivateConfirm] = useState<RegularMember | null>(null)
     const [deactivateDate, setDeactivateDate] = useState('')
     const [purgeConfirm, setPurgeConfirm] = useState<RegularMember | null>(null)
@@ -84,6 +85,7 @@ export function MembersPage() {
     const [name, setName] = useState('')
     const [nickname, setNickname] = useState('')
     const [email, setEmail] = useState('')
+    const [joinDate, setJoinDate] = useState('')
     const [saving, setSaving] = useState(false)
 
     const [inviteSheet, setInviteSheet] = useState(false)
@@ -208,6 +210,7 @@ export function MembersPage() {
         setName('');
         setNickname('');
         setEmail('');
+        setJoinDate('');
         setSheet(true)
     }
 
@@ -216,6 +219,7 @@ export function MembersPage() {
         setName(m.name);
         setNickname(m.nickname ?? '');
         setEmail(m.email ?? '');
+        setJoinDate(m.joined_at ? m.joined_at.slice(0, 10) : '');
         setSheet(true)
     }
 
@@ -227,15 +231,16 @@ export function MembersPage() {
                 name: name.trim(),
                 nickname: nickname || undefined,
                 is_guest: editing.is_guest,
-                // Only admins see the field; an empty one removes the address
-                ...(admin ? {email: email.trim()} : {}),
+                // Only admins see these fields; an empty value clears them
+                ...(admin ? {email: email.trim(), ...(!editing.is_guest && joinDate !== (editing.joined_at?.slice(0, 10) ?? '') ? {joined_at: joinDate} : {})} : {}),
             })
             else await api.createRegularMember({
                 name: name.trim(), nickname: nickname || undefined, ...(admin && email.trim() ? {email: email.trim()} : {}),
             })
             await refetchRoster()
-            // The operator's people overview shows guests and their addresses too
+            // The operator's people overview shows guests and their addresses too; joinDate also shifts capped balances.
             void qc.invalidateQueries({queryKey: ['superadmin-guests']})
+            invalidateBalances()
             setSheet(false)
         } catch (e: unknown) {
             toastError(e)
@@ -292,9 +297,21 @@ export function MembersPage() {
         }
     }
 
+    // A guest joining for the first time — a former member coming back keeps their history uncapped.
+    const isNewMember = (m: RegularMember) => m.is_guest && !m.deactivated_at && !m.joined_at
+
+    // Member status and join date change capped balances everywhere in the treasury.
+    function invalidateBalances() {
+        for (const key of ['member-balances', 'guest-balances', 'all-payments', 'treasury-debt-timeline', 'member-penalties', 'my-balance',
+            'season-balance-preview', 'treasury-audit-preview']) {
+            void qc.invalidateQueries({queryKey: [key]})
+        }
+    }
+
     async function openPromoteConfirm(m: RegularMember) {
         setPromoteConfirm(m)
         setPromoteEntryFee('')
+        setPromoteJoinDate(todayDateInput())
         try {
             const [balances, guests, expenses] = await Promise.all([
                 api.getMemberBalances(),
@@ -307,9 +324,9 @@ export function MembersPage() {
                 const guestsWithoutOwnDebt = guests.map(g =>
                     g.regular_member_id === m.id ? {...g, balance: Math.max(0, g.balance)} : g,
                 )
-                // Share of the club treasury (cash on hand excluding member credit, plus open debts).
-                const {projectedCash} = treasurySummary(balances, guestsWithoutOwnDebt, expenses)
-                const entryFee = Math.max(0, projectedCash / memberCount)
+                // Share of the club treasury (settled cash + open debts, excluding member credit).
+                const {cashOnHand} = treasurySummary(balances, guestsWithoutOwnDebt, expenses)
+                const entryFee = Math.max(0, cashOnHand / memberCount)
                 if (entryFee > 0.01) {
                     setPromoteEntryFee(entryFee.toFixed(2))
                 }
@@ -321,7 +338,7 @@ export function MembersPage() {
 
     async function promote(m: RegularMember) {
         try {
-            await api.reactivateRegularMember(m.id)
+            await api.reactivateRegularMember(m.id, isNewMember(m) ? promoteJoinDate || undefined : undefined)
             const feeAmt = parseAmount(promoteEntryFee)
             if (feeAmt > 0) {
                 // Negative payment = debt the new member owes the club
@@ -332,6 +349,7 @@ export function MembersPage() {
                 })
             }
             await Promise.all([refetchRoster(), refetchUsers()])
+            invalidateBalances()
             showToast(t('member.promotedToMember'))
             setPromoteConfirm(null)
         } catch (e: unknown) {
@@ -824,7 +842,7 @@ export function MembersPage() {
                             <div className="font-bold text-sm">{promoteConfirm.nickname || promoteConfirm.name}</div>
                         </div>
                     )}
-                    {/* Pro-rata entry fee (1/x of treasury incl. open debts) */}
+                    {/* Pro-rata entry fee (1/x of treasury) */}
                     <Field label={t('member.entryFeeLabel')}>
                         <p className="text-xs text-muted mb-1.5">{t('member.entryFeeHint')}</p>
                         <div className="flex items-center gap-2">
@@ -838,6 +856,17 @@ export function MembersPage() {
                             />
                         </div>
                     </Field>
+                    {promoteConfirm && isNewMember(promoteConfirm) && (
+                        <Field label={t('member.joinDateLabel')} hint={t('member.joinDateHint')}>
+                            <input
+                                className="kce-input"
+                                type="date"
+                                aria-label={t('member.joinDateLabel')}
+                                value={promoteJoinDate}
+                                onChange={e => setPromoteJoinDate(e.target.value)}
+                            />
+                        </Field>
+                    )}
                     <div className="flex gap-2">
                         <Button variant="secondary" size="sm" className="flex-1" onClick={() => setPromoteConfirm(null)}>
                             {t('action.cancel')}
@@ -1039,6 +1068,12 @@ export function MembersPage() {
                             <input className="kce-input" type="email" inputMode="email" autoComplete="off"
                                    value={email} onChange={e => setEmail(e.target.value)}
                                    placeholder="name@example.com"/>
+                        </Field>
+                    )}
+                    {admin && editing && !editing.is_guest && (
+                        <Field label={t('member.joinDateLabel')} hint={t('member.joinDateHint')}>
+                            <input className="kce-input" type="date" aria-label={t('member.joinDateLabel')} value={joinDate}
+                                   onChange={e => setJoinDate(e.target.value)}/>
                         </Field>
                     )}
                     <Button type="submit" variant="primary" block disabled={saving || !name.trim()}>

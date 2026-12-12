@@ -6,7 +6,7 @@ import type {TreasurySummary} from '@/lib/treasurySummary.ts'
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 
 const summary: TreasurySummary = {
-    paidIn: 100, expensesGross: 20, otherIncome: 0, expensesNet: 20, cashOnHand: 80,
+    paidIn: 100, expensesGross: 20, otherIncome: 0, expensesNet: 20, settledCash: 80, cashOnHand: 90,
     outstanding: 10, outstandingCount: 1, credit: 0, creditCount: 0, projectedCash: 90,
 }
 
@@ -46,7 +46,7 @@ describe('OverviewNew — order of "my account" and the till', () => {
     })
 
     it('shows the member credit deduction row when credit > 0', () => {
-        const withCredit: TreasurySummary = { ...summary, credit: 25, creditCount: 1, cashOnHand: 55, projectedCash: 65 }
+        const withCredit: TreasurySummary = { ...summary, credit: 25, creditCount: 1, settledCash: 55, cashOnHand: 65, projectedCash: 65 }
         render(
             <OverviewNew
                 requests={null} admin={true} myMemberId={7} summary={withCredit} mine={mine}

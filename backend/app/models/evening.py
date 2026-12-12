@@ -29,6 +29,7 @@ class RegularMember(Base):
     user_id = Column(Integer, ForeignKey("user.id"), nullable=True)  # linked user account
     is_active = Column(Boolean, default=True)
     deactivated_at = Column(DateTime(timezone=True), nullable=True)  # left the club — excluded from future evenings
+    joined_at = Column(DateTime(timezone=True), nullable=True)  # guest promoted to member — guest cap applies before this date
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     club = relationship("Club", back_populates="regular_members")
 

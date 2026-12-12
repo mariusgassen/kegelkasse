@@ -88,6 +88,7 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 
 - **Deaktivieren**: Mitglied scheidet aus dem aktiven Spielbetrieb aus; historische Statistiken bleiben erhalten
 - **Reaktivieren**: Zugang wird wiederhergestellt
+- **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibt es kein neues Eintrittsdatum: seine früheren Mitgliedsabende bleiben ungedeckelt.
 
 ---
 

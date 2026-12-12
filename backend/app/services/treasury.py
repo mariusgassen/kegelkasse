@@ -73,6 +73,105 @@ def before_leave(evening_date: Optional[datetime], left_at: Optional[datetime]) 
     return _naive_utc(evening_date) < _naive_utc(left_at)
 
 
+def before_join(evening_date: Optional[datetime], joined_at: Optional[datetime]) -> bool:
+    """True if the evening happened before a promoted guest became a regular member.
+
+    Earlier evenings were played as a guest and keep the per-evening guest cap and absence exclusion.
+    """
+    if joined_at is None or evening_date is None:
+        return False
+    return _naive_utc(evening_date) < _naive_utc(joined_at)
+
+
+def is_guest_at_evening(
+    evening_date: Optional[datetime],
+    is_guest: bool,
+    deactivated_at: Optional[datetime],
+    joined_at: Optional[datetime],
+) -> bool:
+    """True when a member's penalties for ``evening_date`` are governed by guest rules."""
+    if is_guest:
+        if deactivated_at is not None and before_leave(evening_date, deactivated_at):
+            return before_join(evening_date, joined_at)
+        return True
+    return before_join(evening_date, joined_at)
+
+
+def _club_guest_cap(db: Session, club_id: int) -> Optional[Decimal]:
+    club = db.query(Club).filter(Club.id == club_id).first()
+    s = club.settings if club else None
+    raw_cap = (s.extra or {}).get("guest_penalty_cap") if s else None
+    return to_decimal(raw_cap) if raw_cap is not None else None
+
+
+def capped_member_penalties(
+    db: Session,
+    club_id: int,
+    members: list[RegularMember],
+    guest_penalty_cap: Optional[Decimal],
+    *,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+) -> dict[int, Decimal]:
+    """Compute effective penalties per member, applying guest cap & absence exclusion per evening."""
+    if not members:
+        return {}
+    by_id = {m.id: m for m in members}
+    member_ids = list(by_id.keys())
+
+    player_q = (
+        db.query(
+            EveningPlayer.regular_member_id,
+            EveningPlayer.evening_id,
+            Evening.date,
+            func.sum(PENALTY_EURO_SQL),
+        )
+        .join(PenaltyLog, PenaltyLog.player_id == EveningPlayer.id)
+        .join(Evening, Evening.id == EveningPlayer.evening_id)
+        .filter(
+            Evening.club_id == club_id,
+            EveningPlayer.regular_member_id.in_(member_ids),
+            PenaltyLog.is_deleted == False,  # noqa: E712
+        )
+    )
+    if start_date is not None:
+        player_q = player_q.filter(Evening.date >= start_date)
+    if end_date is not None:
+        player_q = player_q.filter(Evening.date < end_date)
+    player_rows = player_q.group_by(EveningPlayer.regular_member_id, EveningPlayer.evening_id, Evening.date).all()
+
+    totals: dict[int, Decimal] = {}
+    for mid, _eid, edate, total in player_rows:
+        m = by_id[mid]
+        amt = to_decimal(total)
+        if guest_penalty_cap is not None and is_guest_at_evening(
+            edate, bool(m.is_guest), m.deactivated_at, m.joined_at
+        ):
+            amt = min(amt, guest_penalty_cap)
+        totals[mid] = totals.get(mid, ZERO) + amt
+
+    absence_q = (
+        db.query(PenaltyLog.regular_member_id, Evening.date, func.sum(PENALTY_EURO_SQL))
+        .join(Evening, Evening.id == PenaltyLog.evening_id)
+        .filter(
+            Evening.club_id == club_id,
+            PenaltyLog.player_id.is_(None),
+            PenaltyLog.regular_member_id.in_(member_ids),
+            PenaltyLog.is_deleted == False,  # noqa: E712
+        )
+    )
+    if start_date is not None:
+        absence_q = absence_q.filter(Evening.date >= start_date)
+    if end_date is not None:
+        absence_q = absence_q.filter(Evening.date < end_date)
+    for mid, edate, total in absence_q.group_by(PenaltyLog.regular_member_id, Evening.date).all():
+        m = by_id[mid]
+        if not is_guest_at_evening(edate, bool(m.is_guest), m.deactivated_at, m.joined_at):
+            totals[mid] = totals.get(mid, ZERO) + to_decimal(total)
+
+    return totals
+
+
 def _naive_utc(value: datetime) -> datetime:
     """Normalize an aware datetime to naive UTC; naive values are assumed to be UTC already."""
     if value.tzinfo is None:
@@ -186,9 +285,23 @@ def compute_member_balances(
     # window so writeoff_total always explains its share of payments_total.
     writeoffs = writeoff_by_member(db, club_id, start_date=start_date, end_date=end_date)
 
+    # Promoted guests keep the guest cap & absence exclusion for evenings prior to joined_at.
+    joined_members = [m for m in members if m.joined_at is not None]
+    capped_totals: dict[int, Decimal] = {}
+    capped_ids: set[int] = set()
+    if joined_members:
+        guest_cap = _club_guest_cap(db, club_id)
+        capped_totals = capped_member_penalties(
+            db, club_id, joined_members, guest_cap, start_date=start_date, end_date=end_date
+        )
+        capped_ids = {m.id for m in joined_members}
+
     result: list[dict] = []
     for m in members:
-        penalty_total = penalty_by_member.get(m.id, ZERO) + absence_by_member.get(m.id, ZERO)
+        if m.id in capped_ids:
+            penalty_total = capped_totals.get(m.id, ZERO)
+        else:
+            penalty_total = penalty_by_member.get(m.id, ZERO) + absence_by_member.get(m.id, ZERO)
         payments_total = payments_by_member.get(m.id, ZERO)
         writeoff_total = writeoffs.get(m.id, ZERO)
         result.append(
@@ -234,30 +347,35 @@ def compute_single_member_balance(db: Session, club_id: int, member_id: int) -> 
             "balance": 0.0,
         }
 
-    player_penalty = (
-        db.query(func.sum(PENALTY_EURO_SQL))
-        .select_from(PenaltyLog)
-        .join(EveningPlayer, EveningPlayer.id == PenaltyLog.player_id)
-        .join(Evening, Evening.id == EveningPlayer.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            EveningPlayer.regular_member_id == member_id,
-            PenaltyLog.is_deleted == False,  # noqa: E712
+    if member is not None and member.joined_at is not None:
+        guest_cap = _club_guest_cap(db, club_id)
+        penalty_total = capped_member_penalties(db, club_id, [member], guest_cap).get(member_id, ZERO)
+    else:
+        player_penalty = (
+            db.query(func.sum(PENALTY_EURO_SQL))
+            .select_from(PenaltyLog)
+            .join(EveningPlayer, EveningPlayer.id == PenaltyLog.player_id)
+            .join(Evening, Evening.id == EveningPlayer.evening_id)
+            .filter(
+                Evening.club_id == club_id,
+                EveningPlayer.regular_member_id == member_id,
+                PenaltyLog.is_deleted == False,  # noqa: E712
+            )
+            .scalar()
         )
-        .scalar()
-    )
-    absence_penalty = (
-        db.query(func.sum(PENALTY_EURO_SQL))
-        .select_from(PenaltyLog)
-        .join(Evening, Evening.id == PenaltyLog.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            PenaltyLog.player_id.is_(None),
-            PenaltyLog.regular_member_id == member_id,
-            PenaltyLog.is_deleted == False,  # noqa: E712
+        absence_penalty = (
+            db.query(func.sum(PENALTY_EURO_SQL))
+            .select_from(PenaltyLog)
+            .join(Evening, Evening.id == PenaltyLog.evening_id)
+            .filter(
+                Evening.club_id == club_id,
+                PenaltyLog.player_id.is_(None),
+                PenaltyLog.regular_member_id == member_id,
+                PenaltyLog.is_deleted == False,  # noqa: E712
+            )
+            .scalar()
         )
-        .scalar()
-    )
+        penalty_total = to_decimal(player_penalty) + to_decimal(absence_penalty)
     payments_sum = (
         db.query(func.sum(MemberPayment.amount))
         .filter(
@@ -278,7 +396,6 @@ def compute_single_member_balance(db: Session, club_id: int, member_id: int) -> 
         .scalar()
     )
 
-    penalty_total = to_decimal(player_penalty) + to_decimal(absence_penalty)
     payments_total = to_decimal(payments_sum)
     writeoff_total = to_decimal(writeoff_sum)
     return {
@@ -292,10 +409,7 @@ def compute_single_member_balance(db: Session, club_id: int, member_id: int) -> 
 
 def compute_guest_balances(db: Session, club_id: int) -> list[dict]:
     """Compute canonical per-guest balances with per-evening cap (applied from exit on)."""
-    club = db.query(Club).filter(Club.id == club_id).first()
-    s = club.settings if club else None
-    raw_cap = (s.extra or {}).get("guest_penalty_cap") if s else None
-    guest_penalty_cap: Optional[Decimal] = to_decimal(raw_cap) if raw_cap is not None else None
+    guest_penalty_cap = _club_guest_cap(db, club_id)
 
     guests = (
         db.query(RegularMember)
@@ -311,47 +425,7 @@ def compute_guest_balances(db: Session, club_id: int) -> list[dict]:
         return []
 
     guest_ids = [g.id for g in guests]
-    left_at_by_id = {g.id: g.deactivated_at for g in guests}
-
-    penalty_per_evening = (
-        db.query(
-            EveningPlayer.regular_member_id,
-            EveningPlayer.evening_id,
-            Evening.date,
-            func.sum(PENALTY_EURO_SQL),
-        )
-        .join(PenaltyLog, PenaltyLog.player_id == EveningPlayer.id)
-        .join(Evening, Evening.id == EveningPlayer.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            EveningPlayer.regular_member_id.in_(guest_ids),
-            PenaltyLog.is_deleted == False,  # noqa: E712
-        )
-        .group_by(EveningPlayer.regular_member_id, EveningPlayer.evening_id, Evening.date)
-        .all()
-    )
-
-    penalty_by_member: dict[int, Decimal] = {}
-    for mid, _eid, edate, total in penalty_per_evening:
-        amount = to_decimal(total)
-        if guest_penalty_cap is not None and not before_leave(edate, left_at_by_id.get(mid)):
-            amount = min(amount, guest_penalty_cap)
-        penalty_by_member[mid] = penalty_by_member.get(mid, ZERO) + amount
-
-    for mid, edate, total in (
-        db.query(PenaltyLog.regular_member_id, Evening.date, func.sum(PENALTY_EURO_SQL))
-        .join(Evening, Evening.id == PenaltyLog.evening_id)
-        .filter(
-            Evening.club_id == club_id,
-            PenaltyLog.player_id.is_(None),
-            PenaltyLog.regular_member_id.in_(guest_ids),
-            PenaltyLog.is_deleted == False,  # noqa: E712
-        )
-        .group_by(PenaltyLog.regular_member_id, Evening.date)
-        .all()
-    ):
-        if before_leave(edate, left_at_by_id.get(mid)):
-            penalty_by_member[mid] = penalty_by_member.get(mid, ZERO) + to_decimal(total)
+    penalty_by_member = capped_member_penalties(db, club_id, guests, guest_penalty_cap)
 
     payments_by_member: dict[int, Decimal] = {
         mid: to_decimal(total)

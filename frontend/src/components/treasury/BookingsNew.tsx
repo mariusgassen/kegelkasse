@@ -36,9 +36,9 @@ export interface BookingLine {
 }
 
 /** The new design's cash book: the till, then every booking month by month. */
-export function BookingsNew({cash, credit = 0, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
+export function BookingsNew({cash, bookBalance, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
     cash: number
-    credit?: number
+    bookBalance?: number
     admin: boolean
     onAdd: () => void
     search: string
@@ -90,9 +90,9 @@ export function BookingsNew({cash, credit = 0, admin, onAdd, search, onSearch, l
                 <div className="min-w-0">
                     <p className="text-sm text-muted">{t('treasury.cashOnHand')}</p>
                     <p className={`font-display text-3xl font-bold ${cash < 0 ? 'text-danger-fg' : ''}`}>{money(cash)}</p>
-                    {credit > 0 && (
+                    {bookBalance != null && Math.abs(bookBalance - cash) > 0.005 && (
                         <p className="text-xs text-muted">
-                            {fill(t('treasury.bookings.includingCredit'), {credit: money(credit), total: money(cash + credit)})}
+                            {fill(t('treasury.bookings.bookBalance'), {total: money(bookBalance)})}
                         </p>
                     )}
                 </div>

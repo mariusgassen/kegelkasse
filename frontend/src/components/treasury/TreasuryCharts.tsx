@@ -12,7 +12,7 @@ import {useAppStore} from '@/store/app.ts'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonChart} from '@/components/ui/Skeleton.tsx'
-import {clubEventsFromBookings, creditEventsFromTimeline} from '@/lib/balanceHistory.ts'
+import {clubEventsFromBookings, creditEventsFromTimeline, debtEventsFromTimeline} from '@/lib/balanceHistory.ts'
 import {treasurySummary} from '@/lib/treasurySummary.ts'
 import {
     cashTrend, debtTiles, eveningBars, eventsInYear, flowTarget, formatTimeAxisTick, paidOpenSplit, resolveTimeClickIndex,
@@ -108,9 +108,9 @@ function ChartCard({title, hint, children, testId}: { title: string; hint?: stri
     )
 }
 
-type StepLabels = Record<WaterfallStep['key'] | 'unpaid', string>
+type StepLabels = Record<WaterfallStep['key'], string>
 function stepLabel(labels: StepLabels, key: string): string {
-    return (labels as Record<string, string>)[key] ?? labels.unpaid
+    return (labels as Record<string, string>)[key] ?? key
 }
 
 const STEP_COLOR: Record<WaterfallStep['kind'], string> = {in: C.positive, out: C.danger, total: C.accent}
@@ -483,8 +483,6 @@ export function TreasuryCharts() {
     const sOtherIncome = t('treasury.charts.step.otherIncome')
     const sCash = t('treasury.charts.step.cash')
     const sOutstanding = t('treasury.charts.step.outstanding')
-    const sProjected = t('treasury.charts.step.projected')
-    const sUnpaid = t('treasury.charts.step.unpaid')
     const stepLabels = useMemo<StepLabels>(() => ({
         paidIn: sPaidIn,
         credit: sCredit,
@@ -492,9 +490,7 @@ export function TreasuryCharts() {
         otherIncome: sOtherIncome,
         cash: sCash,
         outstanding: sOutstanding,
-        projected: sProjected,
-        unpaid: sUnpaid,
-    }), [sPaidIn, sCredit, sExpenses, sOtherIncome, sCash, sOutstanding, sProjected, sUnpaid])
+    }), [sPaidIn, sCredit, sExpenses, sOtherIncome, sCash, sOutstanding])
 
     const {data: balances = [], isLoading: l1} = useQuery({queryKey: ['member-balances'], queryFn: api.getMemberBalances, staleTime: 30_000})
     const {data: guests = [], isLoading: l2} = useQuery({queryKey: ['guest-balances'], queryFn: api.getGuestBalances, staleTime: 30_000})
@@ -510,7 +506,11 @@ export function TreasuryCharts() {
     const sankey = useMemo(() => sankeyGraph(summary), [summary])
     const split = useMemo(() => paidOpenSplit([...balances, ...guests]), [balances, guests])
     const trend = useMemo(() => {
-        const events = [...clubEventsFromBookings(payments, expenses), ...creditEventsFromTimeline(debtTimeline)]
+        const events = [
+            ...clubEventsFromBookings(payments, expenses),
+            ...creditEventsFromTimeline(debtTimeline),
+            ...debtEventsFromTimeline(debtTimeline),
+        ]
         return cashTrend(eventsInYear(events, period))
     }, [payments, expenses, debtTimeline, period])
 

@@ -408,6 +408,12 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
                         </View>
                         <Text style={{fontFamily: 'Helvetica', fontSize: 9, color: MUTED}}>
                             {`${s.evenings} Abende · ${s.members} aktive Mitglieder${
+                                (s.total_outstanding ?? 0) > 0
+                                    ? ` · ${reportEuro(s.total_outstanding!)} ${data.period_label === 'Gesamt' ? 'offen' : 'Schulden-Zuwachs'}`
+                                    : (s.total_outstanding ?? 0) < 0
+                                        ? ` · ${reportEuro(-s.total_outstanding!)} Schulden abgebaut`
+                                        : ''
+                            }${
                                 (s.total_credit ?? 0) > 0
                                     ? ` · ${reportEuro(s.total_credit!)} ${data.period_label === 'Gesamt' ? 'Mitgliederguthaben' : 'Guthaben-Zuwachs'}`
                                     : (s.total_credit ?? 0) < 0

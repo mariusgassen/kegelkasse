@@ -732,10 +732,12 @@ export const api = {
         request<RegularMember[]>('GET', includeInactive ? '/club/regular-members?include_inactive=true' : '/club/regular-members'),
     createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean; email?: string }) =>
         request<RegularMember>('POST', '/club/regular-members', d),
-    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string }) =>
+    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string }) =>
         request<RegularMember>('PUT', `/club/regular-members/${id}`, d),
     deleteRegularMember: (id: number) => request<void>('DELETE', `/club/regular-members/${id}`),
-    reactivateRegularMember: (id: number) => request<void>('PATCH', `/club/regular-members/${id}/reactivate`),
+    reactivateRegularMember: (id: number, joinedAt?: string | null) =>
+        request<void>('PATCH', `/club/regular-members/${id}/reactivate`,
+            joinedAt ? {joined_at: joinedAt} : undefined),
     deactivateRegularMember: (id: number, deactivatedAt?: string | null) =>
         request<RegularMember>('PATCH', `/club/regular-members/${id}/deactivate`,
             deactivatedAt ? {deactivated_at: deactivatedAt} : undefined),
