@@ -51,3 +51,14 @@ export function dateTimeInputToIso(value: string): string | undefined {
     const d = asDate(value)
     return d ? d.toISOString() : undefined
 }
+
+/** Short localized date (DD.MM.YYYY / DD/MM/YYYY) for profile lists. */
+export function formatShortDate(value: string | null | undefined, locale: string): string {
+    const d = asDate(value)
+    if (!d) return ''
+    return d.toLocaleDateString(locale === 'en' ? 'en-GB' : 'de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    })
+}

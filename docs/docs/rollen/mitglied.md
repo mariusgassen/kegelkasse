@@ -33,6 +33,8 @@ das Profil eine eigene Seite mit vier Bereichen. Im klassischen Design ist es ei
   - **Avatar** (Bild) hochladen
   - **Sprache** wechseln (Deutsch / Englisch)
   - **Passwort** ändern
+  - **Passkeys (FaceID / TouchID)** hinzufügen, umbenennen oder entfernen
+  - **Aktive Sitzungen** auf deinen Geräten einsehen und einzelne oder alle anderen Geräte abmelden
   - Push-Benachrichtigungen & Erinnerungen konfigurieren
   - Dich **abmelden** oder dein Konto löschen
 

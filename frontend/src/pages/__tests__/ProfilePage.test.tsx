@@ -22,6 +22,10 @@ vi.mock('@/store/app.ts', () => ({
     isSuperadmin: (u: {role?: string} | null) => u?.role === 'superadmin',
 }))
 vi.mock('@/api/client.ts', () => ({
+    HttpError: class HttpError extends Error {
+        status: number
+        constructor(message: string, status: number) { super(message); this.status = status }
+    },
     authState: {setToken: vi.fn()},
     api: {
         getMyStats: vi.fn(), getMyThrowStats: vi.fn(), getMyAchievements: vi.fn(), getMyWrapped: vi.fn(),
@@ -30,6 +34,9 @@ vi.mock('@/api/client.ts', () => ({
         updateProfile: vi.fn(), updateAvatar: vi.fn(), updateLocale: vi.fn(), updateDesign: vi.fn(), me: vi.fn(),
         testPush: vi.fn(), sendDigestNow: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn(),
         startTelegramLink: vi.fn(), unlinkTelegram: vi.fn(),
+        listPasskeys: vi.fn(), beginPasskeyRegistration: vi.fn(), finishPasskeyRegistration: vi.fn(),
+        renamePasskey: vi.fn(), deletePasskey: vi.fn(),
+        getActiveSessions: vi.fn(), revokeSession: vi.fn(), revokeOtherSessions: vi.fn(),
     },
 }))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
@@ -62,6 +69,8 @@ beforeEach(async () => {
         penalties: ['push'], reminder_debt: [], reminder_schedule: [], digest_frequency: 'off',
     } as any)
     vi.mocked(api.updatePushPreferences).mockResolvedValue({ok: true} as any)
+    vi.mocked(api.listPasskeys).mockResolvedValue([])
+    vi.mocked(api.getActiveSessions).mockResolvedValue([])
 })
 
 async function open(area = 'season') {

@@ -1,5 +1,7 @@
 import {useEffect, useState} from 'react'
-import {api, authState} from '@/api/client.ts'
+import {Fingerprint} from 'lucide-react'
+import {api, authState, HttpError, UnauthorizedError} from '@/api/client.ts'
+import {getPasskeyCredential, isPasskeyCancelledError, isPasskeySupported} from '@/lib/webauthn.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useI18n, useT} from '@/i18n'
 import {AppLogo} from '@/components/Logo.tsx'
@@ -26,9 +28,11 @@ export function LoginPage({onLogin}: LoginPageProps) {
     const [resetToken, setResetToken] = useState('')
     const [resetDone, setResetDone] = useState(false)
     const [forgotDone, setForgotDone] = useState(false)
+    const [passkeyLoading, setPasskeyLoading] = useState(false)
     const setUser = useAppStore(s => s.setUser)
     const t = useT()
     const {setLocale, locale} = useI18n()
+    const passkeySupported = isPasskeySupported()
 
     // Auto-fill token from URL
     useEffect(() => {
@@ -48,17 +52,20 @@ export function LoginPage({onLogin}: LoginPageProps) {
         }
     }, [])
 
+    function applyLoginSession(res: Awaited<ReturnType<typeof api.login>>) {
+        authState.setSession(res.access_token, res.refresh_token)
+        clearAuthParams()
+        setUser(res.user)
+        if (res.user.preferred_locale) setLocale(res.user.preferred_locale as any)
+        onLogin?.()
+    }
+
     async function handleLogin(e: React.FormEvent) {
         e.preventDefault();
         setError('');
         setLoading(true)
         try {
-            const res = await api.login(email, pw)
-            authState.setSession(res.access_token, res.refresh_token)
-            clearAuthParams()
-            setUser(res.user)
-            if (res.user.preferred_locale) setLocale(res.user.preferred_locale as any)
-            onLogin?.()
+            applyLoginSession(await api.login(email, pw))
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : t('auth.error.invalid'))
         } finally {
@@ -70,19 +77,34 @@ export function LoginPage({onLogin}: LoginPageProps) {
         setError('');
         setLoading(true)
         try {
-            const res = await api.login(
+            applyLoginSession(await api.login(
                 import.meta.env.VITE_DEV_EMAIL ?? 'admin@kegelkasse.de',
                 import.meta.env.VITE_DEV_PASSWORD ?? 'change_after_first_login',
-            )
-            authState.setSession(res.access_token, res.refresh_token)
-            clearAuthParams()
-            setUser(res.user)
-            if (res.user.preferred_locale) setLocale(res.user.preferred_locale as any)
-            onLogin?.()
+            ))
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : t('auth.error.invalid'))
         } finally {
             setLoading(false)
+        }
+    }
+
+    async function handlePasskeyLogin() {
+        setError('')
+        setPasskeyLoading(true)
+        try {
+            const {challenge_id, options} = await api.beginPasskeyLogin()
+            const credential = await getPasskeyCredential(options)
+            applyLoginSession(await api.finishPasskeyLogin(challenge_id, credential))
+        } catch (e: unknown) {
+            if (isPasskeyCancelledError(e)) {
+                setError(t('auth.passkey.cancelled'))
+            } else if (e instanceof HttpError || e instanceof UnauthorizedError) {
+                setError(t('auth.passkey.failed'))
+            } else {
+                setError(e instanceof Error ? e.message : t('auth.passkey.failed'))
+            }
+        } finally {
+            setPasskeyLoading(false)
         }
     }
 
@@ -182,9 +204,16 @@ export function LoginPage({onLogin}: LoginPageProps) {
                                        placeholder="••••••••" required/>
                             </Field>
                             <InlineError text={error}/>
-                            <Button type="submit" variant="primary" className="mt-1" disabled={loading}>
+                            <Button type="submit" variant="primary" className="mt-1" disabled={loading || passkeyLoading}>
                                 {loading ? t('action.loading') : <><Deco>🎳</Deco> <span>{t('auth.loginButton')}</span></>}
                             </Button>
+                            {passkeySupported && (
+                                <Button type="button" variant="secondary" disabled={loading || passkeyLoading}
+                                        onClick={() => void handlePasskeyLogin()}>
+                                    <Fingerprint size={16} strokeWidth={2} aria-hidden="true"/>
+                                    <span>{passkeyLoading ? t('auth.passkey.loading') : t('auth.passkey.button')}</span>
+                                </Button>
+                            )}
                         </form>
                         <p className="text-center text-muted text-xs mt-4">
                             {t('auth.haveInvite')}{' '}

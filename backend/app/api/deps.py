@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from core.database import get_db
+from core.refresh import is_session_live
 from core.security import decode_token
 from models.evening import RegularMember
 from models.user import User, UserRole
@@ -24,6 +25,9 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id).first()
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    sid = payload.get("sid")
+    if sid and not is_session_live(db, user.id, str(sid)):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session revoked")
     return user
 
 

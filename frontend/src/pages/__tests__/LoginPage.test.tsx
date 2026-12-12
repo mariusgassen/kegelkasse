@@ -5,12 +5,21 @@ import React from 'react'
 // ── mocks ────────────────────────────────────────────────────────────────────
 
 vi.mock('@/api/client.ts', () => ({
+    HttpError: class HttpError extends Error {
+        status: number
+        constructor(message: string, status: number) { super(message); this.status = status }
+    },
+    UnauthorizedError: class UnauthorizedError extends Error {
+        constructor() { super('unauthorized') }
+    },
     api: {
         login: vi.fn(),
         getInviteInfo: vi.fn(),
         register: vi.fn(),
         resetPassword: vi.fn(),
         requestPasswordReset: vi.fn(),
+        beginPasskeyLogin: vi.fn(),
+        finishPasskeyLogin: vi.fn(),
     },
     authState: {
         setToken: vi.fn(),
@@ -611,5 +620,98 @@ describe('LoginPage — language toggle', () => {
         await renderLoginPage()
         fireEvent.click(screen.getByText('EN'))
         expect(mockSetLocale).toHaveBeenCalledWith('en')
+    })
+})
+
+describe('LoginPage — passkey login', () => {
+    beforeEach(() => {
+        vi.resetAllMocks()
+        mockSetLocale.mockReset()
+        Object.defineProperty(window, 'location', {
+            value: { search: '', hash: '', pathname: '/' },
+            configurable: true,
+        })
+    })
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('signs in with passkey when PublicKeyCredential is supported', async () => {
+        const enc = (s: string) => new TextEncoder().encode(s).buffer
+        vi.stubGlobal('PublicKeyCredential', function () {})
+        Object.defineProperty(navigator, 'credentials', {
+            configurable: true,
+            value: {
+                get: vi.fn().mockResolvedValue({
+                    id: 'cred-1',
+                    rawId: enc('cred-1'),
+                    type: 'public-key',
+                    authenticatorAttachment: 'platform',
+                    response: {
+                        clientDataJSON: enc('client-data'),
+                        authenticatorData: enc('auth-data'),
+                        signature: enc('sig'),
+                        userHandle: enc('1'),
+                    },
+                }),
+            },
+        })
+        const { api, authState } = await import('@/api/client.ts')
+        vi.mocked(api.beginPasskeyLogin).mockResolvedValue({
+            challenge_id: 'ch-1',
+            options: { challenge: 'Y2hhbGxlbmdl', rpId: 'localhost' },
+        })
+        vi.mocked(api.finishPasskeyLogin).mockResolvedValue({
+            access_token: 'pk-tok',
+            refresh_token: 'pk-ref',
+            user: { id: 1, name: 'Test', preferred_locale: 'en' } as any,
+        })
+        const onLogin = vi.fn()
+        await renderLoginPage({ onLogin })
+
+        fireEvent.click(screen.getByRole('button', { name: /auth\.passkey\.button/ }))
+        await waitFor(() => {
+            expect(api.finishPasskeyLogin).toHaveBeenCalledWith('ch-1', expect.objectContaining({ id: 'cred-1' }))
+            expect(authState.setSession).toHaveBeenCalledWith('pk-tok', 'pk-ref')
+            expect(mockSetLocale).toHaveBeenCalledWith('en')
+            expect(onLogin).toHaveBeenCalled()
+        })
+    })
+
+    it('maps passkey API 401/400 errors to auth.passkey.failed and NotAllowedError to auth.passkey.cancelled', async () => {
+        vi.stubGlobal('PublicKeyCredential', function () {})
+        const getMock = vi.fn().mockRejectedValueOnce(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))
+        Object.defineProperty(navigator, 'credentials', {
+            configurable: true,
+            value: { get: getMock },
+        })
+        const { api, UnauthorizedError } = await import('@/api/client.ts')
+        vi.mocked(api.beginPasskeyLogin).mockResolvedValue({
+            challenge_id: 'ch-1',
+            options: { challenge: 'Y2hhbGxlbmdl', rpId: 'localhost' },
+        })
+
+        await renderLoginPage()
+        fireEvent.click(screen.getByRole('button', { name: /auth\.passkey\.button/ }))
+        await waitFor(() => {
+            expect(screen.getByText('auth.passkey.cancelled')).toBeInTheDocument()
+        })
+
+        getMock.mockResolvedValueOnce({
+            id: 'cred-1',
+            rawId: new ArrayBuffer(1),
+            type: 'public-key',
+            response: {
+                clientDataJSON: new ArrayBuffer(1),
+                authenticatorData: new ArrayBuffer(1),
+                signature: new ArrayBuffer(1),
+            },
+        })
+        vi.mocked(api.finishPasskeyLogin).mockRejectedValueOnce(new UnauthorizedError())
+        fireEvent.click(screen.getByRole('button', { name: /auth\.passkey\.button/ }))
+        await waitFor(() => {
+            expect(screen.getByText('auth.passkey.failed')).toBeInTheDocument()
+        })
     })
 })

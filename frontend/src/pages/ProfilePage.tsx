@@ -11,10 +11,12 @@ import {Button} from '@/components/ui/Button.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {AccountActions} from '@/components/profile/AccountActions.tsx'
 import {AccountFields} from '@/components/profile/AccountFields.tsx'
+import {ActiveSessions} from '@/components/profile/ActiveSessions.tsx'
 import {AppearanceSettings} from '@/components/profile/AppearanceSettings.tsx'
 import {AvatarEditor} from '@/components/profile/AvatarEditor.tsx'
 import {HelpLinks, InstallRow, VersionLine} from '@/components/profile/HelpLinks.tsx'
 import {NotificationSettings} from '@/components/profile/NotificationSettings.tsx'
+import {PasskeySettings} from '@/components/profile/PasskeySettings.tsx'
 import {SeasonSection} from '@/components/profile/SeasonSection.tsx'
 import {useAccountForm} from '@/components/profile/useAccountForm.ts'
 import {useNotificationSettings} from '@/components/profile/useNotificationSettings.ts'
@@ -67,6 +69,8 @@ export function ProfilePage() {
                     </form>
                     <LedgerHeading title={t('profile.tab.settings')}/>
                     <AppearanceSettings/>
+                    <PasskeySettings/>
+                    <ActiveSessions/>
                     <AccountActions/>
                 </>
             )}

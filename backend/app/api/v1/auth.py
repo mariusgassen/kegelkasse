@@ -14,15 +14,16 @@ from core.database import get_db
 from core.email import set_person_email
 from core.push import push_to_club_admins
 from core.refresh import (
-    issue_refresh_token,
+    get_family_auth_time,
+    issue_session,
     revoke_all_for_user,
     revoke_refresh_token,
-    rotate_refresh_token,
+    rotate_refresh_session,
 )
 from core.security import verify_password, get_password_hash, create_access_token
 from core.avatars import InvalidAvatar, is_data_uri, store_avatar
 from core.storage import get_storage, key_from_url
-from models.user import User, UserRole, InviteToken, PasswordResetToken
+from models.user import User, UserPasskey, UserRole, InviteToken, PasswordResetToken
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -79,8 +80,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     if not user.is_active:
         logger.warning("Login attempt for deactivated account: %s (user_id=%s)", identifier, user.id)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account deactivated")
-    token = create_access_token({"sub": str(user.id)})
-    refresh = issue_refresh_token(db, user, user_agent=request.headers.get("user-agent"))
+    token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
     logger.info("User logged in: %s (user_id=%s)", user.email, user.id)
     return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user)}
 
@@ -96,14 +96,18 @@ def refresh_session(req: RefreshRequest, request: Request, db: Session = Depends
     Public by design — the refresh token *is* the credential, and the caller
     reaches here precisely because its access token is no longer accepted.
     """
-    result = rotate_refresh_token(db, req.refresh_token,
-                                  user_agent=request.headers.get("user-agent"))
+    result = rotate_refresh_session(db, req.refresh_token,
+                                    user_agent=request.headers.get("user-agent"))
     if not result:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Invalid or expired refresh token")
-    user, new_refresh = result
+    user, new_refresh, family_id = result
     return {
-        "access_token": create_access_token({"sub": str(user.id)}),
+        "access_token": create_access_token({
+            "sub": str(user.id),
+            "sid": family_id,
+            "auth_time": get_family_auth_time(db, family_id),
+        }),
         "refresh_token": new_refresh,
         "user": _user_dict(user),
     }
@@ -235,8 +239,10 @@ def update_profile(req: UpdateProfileRequest, request: Request, db: Session = De
         # immediately handed a replacement so changing your password doesn't
         # log you out of the tab you changed it in.
         revoke_all_for_user(db, current_user.id)
-        result["refresh_token"] = issue_refresh_token(
+        access, refresh, _ = issue_session(
             db, current_user, user_agent=request.headers.get("user-agent"))
+        result["access_token"] = access
+        result["refresh_token"] = refresh
         logger.info("Password changed for user_id=%s — all sessions revoked", current_user.id)
     return result
 
@@ -247,6 +253,7 @@ def delete_own_account(db: Session = Depends(get_db), current_user: User = Depen
     ensure_club_retains_admin(db, current_user, will_be_active=False)
     current_user.is_active = False
     current_user.set_roles([UserRole.member])
+    db.query(UserPasskey).filter(UserPasskey.user_id == current_user.id).delete(synchronize_session=False)
     db.commit()
     revoke_all_for_user(db, current_user.id)
     return {"ok": True}
@@ -313,10 +320,14 @@ _RESET_MAX_PER_IP = 10
 _reset_hits: dict[str, list[float]] = {}
 
 
-def _rate_limited(key: str, max_hits: int) -> bool:
+def _rate_limited(key: str, max_hits: int, window_seconds: int = _RESET_WINDOW_SECONDS) -> bool:
     """Record a hit for ``key``; return True if it exceeds ``max_hits`` per window."""
     now = time.monotonic()
-    cutoff = now - _RESET_WINDOW_SECONDS
+    cutoff = now - window_seconds
+    if len(_reset_hits) > 2000:
+        stale = [k for k, v in _reset_hits.items() if not v or v[-1] <= cutoff]
+        for k in stale:
+            _reset_hits.pop(k, None)
     hits = [ts for ts in _reset_hits.get(key, []) if ts > cutoff]
     if len(hits) >= max_hits:
         _reset_hits[key] = hits
@@ -483,6 +494,5 @@ def register_with_invite(req: RegisterRequest,
             f"/#club:members?member={user.regular_member_id}&memberName={member.nickname or member.name}",
             category="members",
         )
-    token = create_access_token({"sub": str(user.id)})
-    refresh = issue_refresh_token(db, user, user_agent=request.headers.get("user-agent"))
+    token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
     return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user)}

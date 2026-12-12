@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON, LargeBinary
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -225,3 +225,35 @@ class RefreshToken(Base):
     # never usable again — logging out must mean logged out.
     rotated_at = Column(DateTime(timezone=True), nullable=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class UserPasskey(Base):
+    """WebAuthn / FIDO2 passkey credential belonging to a user account."""
+    __tablename__ = "user_passkey"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), index=True, nullable=False)
+    credential_id = Column(String(512), unique=True, index=True, nullable=False)
+    public_key = Column(LargeBinary, nullable=False)
+    sign_count = Column(Integer, default=0, nullable=False)
+    rp_id = Column(String(255), nullable=False)
+    name = Column(String(100), nullable=False)
+    transports = Column(String(255), nullable=True)
+    aaguid = Column(String(64), nullable=True)
+    backup_eligible = Column(Boolean, default=False, nullable=False)
+    backup_state = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class WebAuthnChallenge(Base):
+    """Short-lived, single-use WebAuthn challenge for registration or login."""
+    __tablename__ = "webauthn_challenge"
+    id = Column(String(36), primary_key=True)
+    challenge = Column(String(128), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), index=True, nullable=True)
+    flow = Column(String(16), nullable=False)  # "register" | "login"
+    rp_id = Column(String(255), nullable=False)
+    origin = Column(String(255), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), index=True, nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)

@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.routing import Route
 
-from api.v1 import ai, ai_search, app_icon, audit, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, uploads
+from api.v1 import ai, ai_search, app_icon, audit, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, passkeys, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, uploads
 from core.config import settings
 from core.events import event_bus
 from core.scheduler import start_scheduler, stop_scheduler
@@ -81,6 +81,7 @@ app.add_middleware(
 app.include_router(ai.router, prefix="/api/v1")
 app.include_router(ai_search.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(passkeys.router, prefix="/api/v1")
 app.include_router(club.router, prefix="/api/v1")
 app.include_router(club_members.router, prefix="/api/v1")
 app.include_router(club_treasury.router, prefix="/api/v1")

@@ -59,6 +59,10 @@ vi.mock('@/store/app.ts', () => ({
 }))
 
 vi.mock('@/api/client.ts', () => ({
+    HttpError: class HttpError extends Error {
+        status: number
+        constructor(message: string, status: number) { super(message); this.status = status }
+    },
     api: {
         getMyStats: vi.fn(),
         getMyThrowStats: vi.fn(),
@@ -88,6 +92,14 @@ vi.mock('@/api/client.ts', () => ({
         getBowlingLeaderboard: vi.fn(),
         startTelegramLink: vi.fn(),
         unlinkTelegram: vi.fn(),
+        listPasskeys: vi.fn(),
+        beginPasskeyRegistration: vi.fn(),
+        finishPasskeyRegistration: vi.fn(),
+        renamePasskey: vi.fn(),
+        deletePasskey: vi.fn(),
+        getActiveSessions: vi.fn(),
+        revokeSession: vi.fn(),
+        revokeOtherSessions: vi.fn(),
     },
     authState: {
         setToken: vi.fn(),
@@ -173,6 +185,8 @@ async function setupApiMocks() {
     } as any)
     vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
     vi.mocked(api.getBowlingLeaderboard).mockResolvedValue([] as any)
+    vi.mocked(api.listPasskeys).mockResolvedValue([] as any)
+    vi.mocked(api.getActiveSessions).mockResolvedValue([] as any)
 }
 
 // ── tests ─────────────────────────────────────────────────────────────────────

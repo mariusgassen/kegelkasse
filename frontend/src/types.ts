@@ -1125,6 +1125,28 @@ export interface RoadmapVoteResponse {
     vote_count: number
 }
 
+export interface ActiveSession {
+    id: string
+    user_agent: string | null
+    browser: string
+    os: string
+    device_type: 'mobile' | 'tablet' | 'desktop' | 'unknown'
+    created_at: string
+    last_active_at: string
+    expires_at: string
+    is_current: boolean
+}
+
+export interface UserPasskey {
+    id: number
+    name: string
+    transports: string[]
+    backup_eligible: boolean
+    backup_state: boolean
+    created_at: string | null
+    last_used_at: string | null
+}
+
 // ── PDF report data (GET /reports/data) ───────────────────────────────────────
 
 export interface ReportMonthlyRow {
