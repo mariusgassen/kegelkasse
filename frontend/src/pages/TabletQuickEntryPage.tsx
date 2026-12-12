@@ -1,7 +1,7 @@
 /**
  * Quick Entry overlay — fullscreen panel for fast penalty logging.
- * Sticky header carries the full game zone (identity, turn order, throw strip,
- * finish/new-game drawers). The new design replaces the body below with
+ * The header holds the island band and `GameBar` (game, whose turn, the throw ribbon); starting a
+ * game, finishing it and correcting a throw happen in sheets. The new design replaces the body below with
  * `components/capture/CaptureBoard`; the classic body is three columns: players (selection) | penalties + drinks | per-player overview.
  * Drink rounds live as 🍺/🥃 buttons in the middle panel and reuse the same
  * player multi-selection as penalties (no separate sheet / hidden CTA).
@@ -23,7 +23,7 @@ import {hasOpenerGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
-import type {EveningPlayer, Game, GameTemplate, PenaltyLogEntry, PenaltyType, Team} from '@/types.ts'
+import type {EveningPlayer, Game, GameTemplate, PenaltyLogEntry, PenaltyType} from '@/types.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
@@ -34,7 +34,13 @@ import {useUiDesign} from '@/lib/design'
 import {useCaptureController} from '@/hooks/useCaptureController.ts'
 import {CaptureBoard} from '@/components/capture/CaptureBoard.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
-import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {Sheet} from '@/components/ui/Sheet.tsx'
+import {GameBar} from '@/components/capture/GameBar.tsx'
+import {ThrowRibbon} from '@/components/capture/ThrowRibbon.tsx'
+import {ThrowSheet} from '@/components/capture/ThrowSheet.tsx'
+import {PinHeatmap} from '@/components/capture/PinHeatmap.tsx'
+import {FinishGameSheet} from '@/components/capture/FinishGameSheet.tsx'
+import {X} from 'lucide-react'
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -144,13 +150,9 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [finishWinnerRef, setFinishWinnerRef] = useState('')
     const [finishScores, setFinishScores] = useState<Record<string, string>>({})
     const [finishSaving, setFinishSaving] = useState(false)
-    const [voidingThrowId, setVoidingThrowId] = useState<number | null>(null)
 
-    // Throw correction
-    const [editingThrowId, setEditingThrowId] = useState<number | null>(null)
-    const [editPins, setEditPins] = useState(0)
-    const [editCumulative, setEditCumulative] = useState<number | null>(null)
-    const [savingEditId, setSavingEditId] = useState<number | null>(null)
+    // The throw tapped in the ribbon, corrected or voided in its sheet
+    const [pickedThrowId, setPickedThrowId] = useState<number | null>(null)
 
     // New-game creation (admin-only, shown when no active game)
     const [showNewGame, setShowNewGame] = useState(false)
@@ -164,7 +166,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     // Track which game we already did the active_player_id correction for (handles late-loading turnOrder)
     const correctedForGameRef = useRef<number | undefined>(undefined)
 
-    // Heatmap toggle
+    // Pin heatmap sheet
     const [showHeatmap, setShowHeatmap] = useState(false)
 
     // The new design captures through its own model (see lib/capture.ts); the classic one is above
@@ -327,8 +329,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const overviewPrevTopRef = useRef<Map<number, number>>(new Map())
     useLayoutEffect(() => {
         const prev = overviewPrevTopRef.current
-        // The finish panel hides this column, where every row measures 0: keep the visible positions
-        if (finishGameOpen) return
         const next = new Map<number, number>()
         overviewRowRefs.current.forEach((el, id) => {
             next.set(id, el.getBoundingClientRect().top)
@@ -346,7 +346,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             }
         })
         overviewPrevTopRef.current = next
-    }, [overviewSortedPlayers, finishGameOpen])
+    }, [overviewSortedPlayers])
     // Keep `runningGame` as alias for the finish-game actions (only valid when actually running)
     const runningGame = activeGame?.status === 'running' ? activeGame : undefined
 
@@ -667,42 +667,26 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
-    async function handleVoidThrow(gameId: number, throwId: number) {
+    // Both rethrow after the toast, so the throw sheet stays open on a failure
+    async function handleVoidThrow(throwId: number) {
+        if (!activeGame) return
         try {
-            setVoidingThrowId(throwId)
-            await api.deleteCameraThrow(eveningId, gameId, throwId)
+            await api.deleteCameraThrow(eveningId, activeGame.id, throwId)
             invalidate()
         } catch (e: unknown) {
             toastError(e)
-        } finally {
-            setVoidingThrowId(null)
+            throw e
         }
     }
 
-    function startEdit(th: {id: number; pins: number; cumulative: number | null}) {
-        setEditingThrowId(th.id)
-        setEditPins(th.pins)
-        setEditCumulative(th.cumulative)
-    }
-
-    function cancelEdit() {
-        setEditingThrowId(null)
-    }
-
-    async function handleSaveEdit(gameId: number) {
-        if (editingThrowId === null) return
-        setSavingEditId(editingThrowId)
+    async function handleSaveThrow(throwId: number, pins: number, cumulative: number | null) {
+        if (!activeGame) return
         try {
-            await api.updateCameraThrow(eveningId, gameId, editingThrowId, {
-                pins: editPins,
-                cumulative: editCumulative,
-            })
+            await api.updateCameraThrow(eveningId, activeGame.id, throwId, {pins, cumulative})
             invalidate()
-            setEditingThrowId(null)
         } catch (e: unknown) {
             toastError(e)
-        } finally {
-            setSavingEditId(null)
+            throw e
         }
     }
 
@@ -760,11 +744,12 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     }
 
     const noSelection = selectedPlayerIds.length === 0
-    // The finish panel takes over the rest of the screen: with a full table its lists are taller than
-    // a tablet, so they scroll inside the panel while the confirm button stays on screen. Everything
-    // that is not needed to finish steps aside, so that short landscape phones have room too.
-    const finishing = finishGameOpen && !!runningGame
     const lastThrow = liveThrows.length > 0 ? liveThrows[liveThrows.length - 1] : null
+    const pickedThrow = liveThrows.find(th => th.id === pickedThrowId) ?? null
+    const throwerName = (playerId: number | null) => {
+        const p = playerId != null ? players.find(pl => pl.id === playerId) : null
+        return p ? dn(p) : null
+    }
 
     // Shared button style helpers
     function penaltyBtnStyle(isFlashing: boolean) {
@@ -787,22 +772,22 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             {/* Safe-area spacer matching RootLayout so the 56px island row aligns 1:1 with <header> */}
             <div className="safe-top flex-shrink-0" style={{background: 'var(--surface)'}}/>
 
-            {/* ── Header — 2-Tier Island-Safe Sticky Zone ── */}
+            {/* ── Header: the island band, then the game bar ── */}
             <header
-                className={finishing ? 'flex flex-col flex-1 min-h-0' : 'flex-shrink-0'}
+                className="flex-shrink-0"
                 style={{
                     background: 'var(--surface)',
                     borderBottom: '1px solid var(--line)',
-                    // While finishing, the header reaches the bottom edge: stay clear of the home indicator
-                    paddingBottom: finishing ? 'max(env(safe-area-inset-bottom), 8px)' : '8px',
+                    paddingBottom: '8px',
                     paddingLeft: 'max(env(safe-area-inset-left), 12px)',
                     paddingRight: 'max(env(safe-area-inset-right), 12px)',
                 }}
             >
-                {/* Tier 1 (56px island bar): [✕] on the far left; center + right left clear for Dynamic Island */}
+                {/* 56px island band: close on the far left, the centre stays clear for the island */}
                 <div className="h-14 flex-shrink-0 flex items-center justify-between gap-2">
-                    <Button type="button" variant="secondary" size="xs" onClick={requestClose} aria-label={t('action.close')}>
-                        ✕
+                    <Button type="button" variant="secondary" size="sm" onClick={requestClose}
+                            className="!h-11 !w-11 !p-0 justify-center" aria-label={t('action.close')}>
+                        <X size={18} strokeWidth={2} aria-hidden="true"/>
                     </Button>
                     {design === 'new' && (
                         // Right of the island; the classic design shows these under its overview column
@@ -819,515 +804,36 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     )}
                 </div>
 
-                {/* Tier 2: Unified Game Cockpit & Mode Strip (sits cleanly below the 56px island band) */}
-                {activeGame ? (
-                    <div
-                        className="kce-cockpit mt-1 flex-shrink-0 rounded-xl border border-line px-3 py-2 flex flex-col gap-2"
-                        style={{background: 'var(--surface-2)'}}
-                    >
-                        {/* Game identity, mode & primary CTA row */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                <span className="text-xs font-extrabold text-accent truncate">
-                                    🎳 {activeGame.name}
-                                    {activeGame.status === 'open' && (
-                                        <span className="text-xs font-normal text-muted ml-1">
-                                            (offen)
-                                        </span>
-                                    )}
-                                </span>
-                                {activeGame.turn_mode && (
-                                    <span
-                                        className="text-xs px-2 py-0.5 rounded-md border border-line text-muted font-medium"
-                                        style={{background: 'var(--surface)'}}
-                                    >
-                                        {t(`game.turnMode.${activeGame.turn_mode}` as any)}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="flex items-center flex-shrink-0">
-                                {activeGame.status === 'open' && (
-                                    <Button type="button" variant="primary" size="xs" onClick={handleStartGame}>
-                                        ▶ {t('game.start')}
-                                    </Button>
-                                )}
-                                {activeGame.status === 'running' && (
-                                    <Button
-                                        type="button"
-                                        variant={finishGameOpen ? 'primary' : 'secondary'}
-                                        size="xs"
-                                        onClick={() => setFinishGameOpen(f => !f)}
-                                    >
-                                        🏁 {t('quickEntry.finishGame')}
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
+                <GameBar
+                    game={activeGame}
+                    noTeams={teams.length === 0}
+                    unassigned={unassignedPlayers.length}
+                    onNewGame={() => setShowNewGame(true)}
+                    onStart={() => { handleStartGame().catch(() => {}) }}
+                    onFinish={() => setFinishGameOpen(true)}
+                    turn={throwTracking && turnOrder.length > 0 ? {
+                        current: dn(currentPlayer),
+                        // The next three, without coming round to the current player again
+                        queue: Array.from({length: Math.min(3, turnOrder.length - 1)}, (_, i) =>
+                            dn(turnOrder[(currentTurnIdx + i + 1) % turnOrder.length])),
+                        onAdvance: advanceTurn,
+                        switchTeam: gameTurnMode === 'block' && teams.length >= 1 ? {
+                            next: teams.length > 1 ? teams[(blockTeamIdx + 1) % teams.length]?.name ?? null : null,
+                            onPress: switchTeam,
+                        } : undefined,
+                    } : undefined}
+                    ribbon={throwTracking && liveThrows.length > 0 ? (
+                        <ThrowRibbon
+                            throws={liveThrows.map(th => ({...th, name: throwerName(th.player_id)}))}
+                            onPick={setPickedThrowId}
+                            onHeatmap={liveThrows.some(th => th.pin_states && th.pin_states.length === 9)
+                                ? () => setShowHeatmap(true) : undefined}/>
+                    ) : undefined}
+                />
 
-                        {/* Teams required warning — every game needs teams set up on the evening first */}
-                        {!finishing && teams.length === 0 && (
-                            <div
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium"
-                                style={{
-                                    background: 'var(--danger-tint)',
-                                    border: '1px solid color-mix(in srgb, var(--danger) 35%, transparent)',
-                                    color: 'var(--danger-fg)',
-                                }}
-                            >
-                                <span>⚠️</span>
-                                <span>{t('game.teamsRequired')}</span>
-                            </div>
-                        )}
-
-                        {/* Unassigned-players warning — teams exist but not all players are on one */}
-                        {!finishing && teams.length > 0 && unassignedPlayers.length > 0 && (
-                            <div
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium"
-                                style={{
-                                    background: 'var(--accent-tint)',
-                                    border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
-                                    color: 'var(--accent-fg)',
-                                }}
-                            >
-                                <span>⚠️</span>
-                                <span>
-                                    {unassignedPlayers.length} {t('team.playersUnassigned')}
-                                </span>
-                            </div>
-                        )}
-
-                        {/* Turn order — current + queue + switch/advance (camera/throw-tracking feature) */}
-                        {!finishing && throwTracking && turnOrder.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-line">
-                                {/* Current player badge */}
-                                <div
-                                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg"
-                                    style={{background: 'var(--accent)', color: 'var(--on-accent)'}}
-                                >
-                                    <span className="text-xs opacity-80">{t('quickEntry.currentPlayer')}</span>
-                                    <span className="text-xs font-extrabold">
-                                        {dn(currentPlayer) || '—'}
-                                    </span>
-                                </div>
-                                {/* Next 3 in queue */}
-                                {turnOrder.length > 1 && Array.from({length: 3}, (_, i) => {
-                                    const p = turnOrder[(currentTurnIdx + i + 1) % turnOrder.length]
-                                    return (
-                                        <span
-                                            key={i}
-                                            className="text-xs text-muted px-2 py-0.5 rounded-md border border-line"
-                                            style={{background: 'var(--surface)'}}
-                                        >
-                                            {dn(p)}
-                                        </span>
-                                    )
-                                })}
-                                <div className="flex-1 min-w-0"/>
-                                {/* Block mode: switch team */}
-                                {gameTurnMode === 'block' && teams.length >= 1 && (
-                                    <Button type="button" variant="primary" size="xs" onClick={switchTeam}>
-                                        ⇄ {t('quickEntry.switchTeam')}
-                                        {teams.length > 1 && (
-                                            <span className="opacity-75 ml-1">
-                                                → {teams[(blockTeamIdx + 1) % teams.length]?.name ?? ''}
-                                            </span>
-                                        )}
-                                    </Button>
-                                )}
-                                {/* Manual advance */}
-                                <Button type="button" variant="secondary" size="xs" onClick={advanceTurn}>
-                                    {t('quickEntry.advanceTurn')} ▶
-                                </Button>
-                            </div>
-                        )}
-
-                        {/* Throw history strip + heatmap toggle */}
-                        {!finishing && throwTracking && liveThrows.length > 0 && (
-                            <div className="pt-1.5 border-t border-line">
-                                <div className="flex gap-1.5 overflow-x-auto pb-0.5 items-center no-scrollbar">
-                                    {[...liveThrows].reverse().map(th => {
-                                        const throwerPlayer = th.player_id ? players.find(p => p.id === th.player_id) : null
-                                        const throwerName = throwerPlayer ? dn(throwerPlayer) : null
-                                        const isEditing = editingThrowId === th.id
-                                        if (isEditing) {
-                                            return (
-                                                <div
-                                                    key={th.id}
-                                                    className="flex items-center gap-1 px-2 py-1 rounded-lg flex-shrink-0"
-                                                    style={{
-                                                        background: 'color-mix(in srgb, var(--accent) 12%, var(--surface))',
-                                                        border: '1px solid var(--accent)',
-                                                    }}
-                                                >
-                                                    <span className="text-xs text-muted">#{th.throw_num}</span>
-                                                    <input
-                                                        type="number" min="0" max="9"
-                                                        value={editPins}
-                                                        onChange={e => setEditPins(Math.min(9, Math.max(0, parseInt(e.target.value) || 0)))}
-                                                        className="w-9 text-xs font-mono font-bold px-1 py-0.5 rounded text-center"
-                                                        style={{
-                                                            background: 'var(--surface)',
-                                                            border: '1px solid var(--accent)',
-                                                            color: 'var(--accent)',
-                                                        }}
-                                                    />
-                                                    <span className="text-xs text-muted">Σ</span>
-                                                    <input
-                                                        type="number" min="0"
-                                                        value={editCumulative ?? ''}
-                                                        placeholder="—"
-                                                        onChange={e => setEditCumulative(e.target.value ? parseInt(e.target.value) : null)}
-                                                        className="w-11 text-xs font-mono px-1 py-0.5 rounded text-center"
-                                                        style={{
-                                                            background: 'var(--surface)',
-                                                            border: '1px solid var(--line)',
-                                                            color: 'var(--ink)',
-                                                        }}
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        disabled={savingEditId === th.id}
-                                                        aria-label={t('action.save')}
-                                                        style={{
-                                                            fontSize: 14,
-                                                            color: 'var(--positive-fg)',
-                                                            background: 'none',
-                                                            border: 'none',
-                                                            cursor: 'pointer',
-                                                            padding: 8,
-                                                            minWidth: 32,
-                                                            minHeight: 32,
-                                                        }}
-                                                        onClick={() => activeGame && handleSaveEdit(activeGame.id)}
-                                                    >✓</button>
-                                                    <button
-                                                        type="button"
-                                                        aria-label={t('action.cancel')}
-                                                        style={{
-                                                            fontSize: 13,
-                                                            color: 'var(--muted)',
-                                                            background: 'none',
-                                                            border: 'none',
-                                                            cursor: 'pointer',
-                                                            padding: 8,
-                                                            minWidth: 32,
-                                                            minHeight: 32,
-                                                        }}
-                                                        onClick={cancelEdit}
-                                                    >✕</button>
-                                                </div>
-                                            )
-                                        }
-                                        return (
-                                            <div
-                                                key={th.id}
-                                                className="flex items-center gap-1 px-2 py-0.5 rounded-lg flex-shrink-0 border border-line"
-                                                style={{background: 'var(--surface)'}}
-                                            >
-                                                <span className="text-xs text-muted">#{th.throw_num}</span>
-                                                {throwerName && (
-                                                    <span className="text-xs font-bold text-accent">
-                                                        {throwerName}
-                                                    </span>
-                                                )}
-                                                <span className="text-xs font-mono font-bold text-accent">
-                                                    {th.pins}
-                                                </span>
-                                                {th.cumulative !== null && (
-                                                    <span className="text-xs text-muted">
-                                                        Σ{th.cumulative}
-                                                    </span>
-                                                )}
-                                                {isAdmin(user) && (
-                                                    <button
-                                                        type="button"
-                                                        style={{
-                                                            fontSize: 12,
-                                                            color: 'var(--muted)',
-                                                            background: 'none',
-                                                            border: 'none',
-                                                            cursor: 'pointer',
-                                                            padding: 8,
-                                                            minWidth: 32,
-                                                            minHeight: 32,
-                                                        }}
-                                                        aria-label={t('quickEntry.editThrow')}
-                                                        onClick={() => startEdit(th)}
-                                                    >✎</button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    disabled={voidingThrowId === th.id}
-                                                    style={{
-                                                        fontSize: 13,
-                                                        color: 'var(--danger-fg)',
-                                                        background: 'none',
-                                                        border: 'none',
-                                                        cursor: 'pointer',
-                                                        padding: 8,
-                                                        minWidth: 32,
-                                                        minHeight: 32,
-                                                        opacity: voidingThrowId === th.id ? 0.4 : 1,
-                                                    }}
-                                                    aria-label={t('quickEntry.voidThrow')}
-                                                    onClick={() => activeGame && handleVoidThrow(activeGame.id, th.id)}
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
-                                        )
-                                    })}
-                                    {/* Heatmap toggle */}
-                                    {liveThrows.some(th => th.pin_states && th.pin_states.length === 9) && (
-                                        <Button
-                                            type="button"
-                                            variant="secondary" size="xs"
-                                            aria-label={t('quickEntry.heatmap')}
-                                            aria-pressed={showHeatmap}
-                                            style={{flexShrink: 0, fontSize: 12, marginLeft: 2}}
-                                            onClick={() => setShowHeatmap(h => !h)}
-                                        >
-                                            🎯
-                                        </Button>
-                                    )}
-                                </div>
-                                {/* Pin heatmap */}
-                                {showHeatmap && (() => {
-                                    const throwsWithPins = liveThrows.filter(th => th.pin_states && th.pin_states.length === 9)
-                                    const counts = Array(9).fill(0)
-                                    for (const th of throwsWithPins) {
-                                        for (let i = 0; i < 9; i++) {
-                                            if (th.pin_states[i]) counts[i]++
-                                        }
-                                    }
-                                    const maxCount = Math.max(...counts, 1)
-                                    const PIN_POS: [number, number][] = [
-                                        [0.50, 0.10],
-                                        [0.30, 0.30], [0.70, 0.30],
-                                        [0.10, 0.50], [0.50, 0.50], [0.90, 0.50],
-                                        [0.30, 0.70], [0.70, 0.70],
-                                        [0.50, 0.90],
-                                    ]
-                                    return (
-                                        <div className="mt-2 flex items-center gap-3">
-                                            <div style={{position: 'relative', width: 80, height: 70, flexShrink: 0}}>
-                                                {PIN_POS.map(([px, py], i) => {
-                                                    const ratio = counts[i] / maxCount
-                                                    const bg = ratio === 0
-                                                        ? 'transparent'
-                                                        : `color-mix(in srgb, var(--accent) ${Math.round(ratio * 100)}%, var(--surface-2))`
-                                                    return (
-                                                        <div key={i} style={{
-                                                            position: 'absolute',
-                                                            left: `${px * 100}%`, top: `${py * 100}%`,
-                                                            transform: 'translate(-50%, -50%)',
-                                                            width: 18, height: 18, borderRadius: '50%',
-                                                            background: bg,
-                                                            border: `2px solid ${ratio > 0 ? 'var(--accent)' : 'var(--line)'}`,
-                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                        }}>
-                                                            {counts[i] > 0 && (
-                                                                <span style={{
-                                                                    fontSize: 12,
-                                                                    fontWeight: 'bold',
-                                                                    color: ratio > 0.5 ? 'var(--on-accent)' : 'var(--accent)',
-                                                                }}>
-                                                                    {counts[i]}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    )
-                                                })}
-                                            </div>
-                                            <div className="text-xs text-muted">
-                                                {t('quickEntry.heatmapHint').replace('{n}', String(throwsWithPins.length))}
-                                            </div>
-                                        </div>
-                                    )
-                                })()}
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="mt-1 flex items-center justify-between gap-2 pb-1">
-                        <span className="font-bold text-accent-fg text-xs sm:text-sm">⚡ {t('quickEntry.title')}</span>
-                        {!showNewGame && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="xs"
-                                onClick={() => setShowNewGame(true)}
-                            >
-                                ＋ {t('quickEntry.newGame')}
-                            </Button>
-                        )}
-                    </div>
-                )}
-
-                {/* Drawer: finish game panel */}
-                {finishing && activeGame && (
-                    <div
-                        data-testid="finish-panel"
-                        className="mt-2 p-3 rounded-xl border border-line flex flex-col flex-1 min-h-0"
-                        style={{background: 'var(--surface-2)'}}
-                    >
-                        <div className="flex-shrink-0 text-xs font-bold text-ink mb-2">
-                            🏁 {activeGame.name} — {t('quickEntry.selectWinner')}
-                            {lastThrow?.cumulative != null && (
-                                <span className="text-muted font-normal ml-2">
-                                    {t('quickEntry.gameScore')}: <strong className="text-ink">{lastThrow.cumulative}</strong>
-                                </span>
-                            )}
-                        </div>
-                        <div data-testid="finish-panel-body" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                            <div className="flex flex-wrap gap-1.5 mb-2">
-                                {activeGame.winner_type === 'team' && evening!.teams.map(team => (
-                                    <button key={team.id} type="button"
-                                            className={`chip ${finishWinnerRef === `t:${team.id}` ? 'active' : ''}`}
-                                            onClick={() => setFinishWinnerRef(`t:${team.id}`)}>
-                                        {team.name}
-                                    </button>
-                                ))}
-                                {activeGame.winner_type === 'individual' && evening!.players.map(p => (
-                                    <button key={p.id} type="button"
-                                            className={`chip ${finishWinnerRef === `p:${p.id}` ? 'active' : ''}`}
-                                            onClick={() => setFinishWinnerRef(`p:${p.id}`)}>
-                                        {dn(p)}
-                                    </button>
-                                ))}
-                            </div>
-                            {/* Score inputs */}
-                            <div className="mb-2">
-                                <div className="text-xs text-muted mb-1">
-                                    {t('game.scores')}
-                                </div>
-                                {design === 'new' ? (
-                                    <ScoreEntry key={activeGame.id} values={finishScores}
-                                                rows={activeGame.winner_type === 'team'
-                                                    ? evening!.teams.map(team => ({key: `t:${team.id}`, label: team.name}))
-                                                    : evening!.players.map(p => ({key: `p:${p.id}`, label: dn(p)}))}
-                                                onChange={(key, value) => setFinishScores(prev => ({...prev, [key]: value}))}/>
-                                ) : <div className="flex flex-col gap-1">
-                                    {activeGame.winner_type === 'team'
-                                        ? evening!.teams.map(team => (
-                                            <div key={`t:${team.id}`} className="flex items-center gap-2">
-                                                <span className="text-xs text-ink flex-1">{team.name}</span>
-                                                <input
-                                                    className="kce-input"
-                                                    type="number" min="0"
-                                                    style={{width: 64}}
-                                                    value={finishScores[`t:${team.id}`] ?? ''}
-                                                    onChange={e => setFinishScores(prev => ({...prev, [`t:${team.id}`]: e.target.value}))}
-                                                    placeholder="0"
-                                                />
-                                            </div>
-                                        ))
-                                        : evening!.players.map(p => (
-                                            <div key={`p:${p.id}`} className="flex items-center gap-2">
-                                                <span className="text-xs text-ink flex-1">{dn(p)}</span>
-                                                <input
-                                                    className="kce-input"
-                                                    type="number" min="0"
-                                                    style={{width: 64}}
-                                                    value={finishScores[`p:${p.id}`] ?? ''}
-                                                    onChange={e => setFinishScores(prev => ({...prev, [`p:${p.id}`]: e.target.value}))}
-                                                    placeholder="0"
-                                                />
-                                            </div>
-                                        ))
-                                    }
-                                </div>}
-                            </div>
-                            {/* Loser penalty preview */}
-                            {finishWinnerRef && (
-                                <div
-                                    className="mb-2 px-2.5 py-2 rounded-lg border border-line"
-                                    style={{background: 'var(--surface)'}}
-                                >
-                                    <div className="text-xs font-bold text-muted mb-1">
-                                        {t('game.perPointPreview')}
-                                        {(activeGame.per_point_penalty ?? 0) > 0
-                                            ? ` (+${fe(activeGame.per_point_penalty)}/${t('game.perPointUnit')})`
-                                            : ''}
-                                    </div>
-                                    {(() => {
-                                        const base = activeGame.loser_penalty
-                                        const ppp = activeGame.per_point_penalty ?? 0
-                                        const wScore = parseFloat(finishScores[finishWinnerRef] ?? '') || 0
-                                        const isTeamGame = finishWinnerRef.startsWith('t:')
-                                        const losers = evening!.players.filter(p =>
-                                            `p:${p.id}` !== finishWinnerRef &&
-                                            (!p.team_id || `t:${p.team_id}` !== finishWinnerRef)
-                                        )
-                                        const seen = new Set<string>()
-                                        return losers.map(p => {
-                                            const ref = isTeamGame && p.team_id ? `t:${p.team_id}` : `p:${p.id}`
-                                            if (seen.has(ref)) return null
-                                            seen.add(ref)
-                                            const lScore = parseFloat(finishScores[ref] ?? '') || 0
-                                            const diff = Math.abs(wScore - lScore)
-                                            const total = base + diff * ppp
-                                            const label = isTeamGame && p.team_id
-                                                ? evening!.teams.find(t => t.id === p.team_id)?.name ?? p.name
-                                                : dn(p)
-                                            return (
-                                                <div key={ref} className="flex justify-between text-xs py-0.5">
-                                                    <span className="text-ink">{label}</span>
-                                                    <span className="font-bold text-danger-fg">{fe(total)}</span>
-                                                </div>
-                                            )
-                                        })
-                                    })()}
-                                </div>
-                            )}
-                        </div>
-                        <div className="flex-shrink-0 flex gap-2 pt-2">
-                            <Button variant="secondary" size="sm" style={{flex: 1}}
-                                    onClick={() => { setFinishGameOpen(false); setFinishWinnerRef(''); setFinishScores({}) }}>
-                                {t('action.cancel')}
-                            </Button>
-                            <Button variant="primary" size="sm" style={{flex: 1}}
-                                    disabled={!finishWinnerRef || finishSaving}
-                                    onClick={handleFinishGame}>
-                                ✓ {t('game.finish')}
-                            </Button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Drawer: new-game template picker */}
-                {showNewGame && !activeGame && (
-                    <div
-                        className="mt-2 p-2.5 rounded-xl border border-line"
-                        style={{background: 'var(--surface-2)'}}
-                    >
-                        <div className="field-label mb-1.5">{t('club.gameTemplates')}</div>
-                        <div className="flex flex-wrap gap-1.5 mb-2">
-                            {gameTemplates.map(tmpl => (
-                                <button
-                                    key={tmpl.id}
-                                    type="button"
-                                    className="chip"
-                                    disabled={creatingGame}
-                                    onClick={() => handleCreateGame(tmpl)}
-                                >
-                                    {tmpl.name}
-                                </button>
-                            ))}
-                        </div>
-                        <Button
-                            type="button"
-                            variant="secondary" size="xs"
-                            onClick={() => setShowNewGame(false)}
-                        >
-                            {t('action.cancel')}
-                        </Button>
-                    </div>
-                )}
-
-                {/* Mobile phone mode switcher (< lg): sleek segmented pill control inside the header */}
+                {/* Mobile phone mode switcher (< lg, classic design): segmented control inside the header */}
                 <div
-                    className={`lg:hidden mt-2 p-0.5 rounded-xl border border-line items-center gap-1 ${finishing || design === 'new' ? 'hidden' : 'flex'}`}
+                    className={`lg:hidden mt-2 p-0.5 rounded-xl border border-line items-center gap-1 ${design === 'new' ? 'hidden' : 'flex'}`}
                     style={{background: 'var(--surface-2)'}}
                 >
                     <button
@@ -1335,14 +841,14 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         data-testid="quick-entry-tab-book"
                         aria-pressed={mobilePane === 'book'}
                         onClick={() => setMobilePane('book')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 border"
+                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border"
                         style={{
                             background: mobilePane === 'book' ? 'var(--accent-tint)' : 'transparent',
                             borderColor: mobilePane === 'book' ? 'var(--accent)' : 'transparent',
                             color: mobilePane === 'book' ? 'var(--accent-fg)' : 'var(--muted)',
                         }}
                     >
-                        <span>⚡ {t('quickEntry.mobileBook')}</span>
+                        <span>{t('quickEntry.mobileBook')}</span>
                         {selectedPlayerIds.length > 0 && (
                             <span
                                 className="px-1.5 rounded-full text-xs font-extrabold"
@@ -1357,19 +863,55 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                         data-testid="quick-entry-tab-overview"
                         aria-pressed={mobilePane === 'overview'}
                         onClick={() => setMobilePane('overview')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 border"
+                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border"
                         style={{
                             background: mobilePane === 'overview' ? 'var(--accent-tint)' : 'transparent',
                             borderColor: mobilePane === 'overview' ? 'var(--accent)' : 'transparent',
                             color: mobilePane === 'overview' ? 'var(--accent-fg)' : 'var(--muted)',
                         }}
                     >
-                        <span>📊 {t('quickEntry.mobileOverview')}</span>
+                        <span>{t('quickEntry.mobileOverview')}</span>
                     </button>
                 </div>
             </header>
 
-            {design === 'new' && !finishing && evening && (
+            {runningGame && evening && (
+                <FinishGameSheet
+                    open={finishGameOpen}
+                    game={runningGame}
+                    teams={evening.teams}
+                    players={evening.players}
+                    winnerRef={finishWinnerRef}
+                    onWinner={setFinishWinnerRef}
+                    scores={finishScores}
+                    onScore={(key, value) => setFinishScores(prev => ({...prev, [key]: value}))}
+                    lastCumulative={lastThrow?.cumulative ?? null}
+                    saving={finishSaving}
+                    displayName={dn}
+                    money={fe}
+                    onClose={() => setFinishGameOpen(false)}
+                    onSubmit={() => { handleFinishGame().catch(() => {}) }}
+                />
+            )}
+            <Sheet open={showNewGame && !activeGame} onClose={() => setShowNewGame(false)} title={t('quickEntry.newGame')}>
+                <div className="field-label">{t('club.gameTemplates')}</div>
+                <div className="flex flex-wrap gap-2">
+                    {gameTemplates.map(tmpl => (
+                        <button key={tmpl.id} type="button" className="chip" disabled={creatingGame}
+                                onClick={() => { handleCreateGame(tmpl).catch(() => {}) }}>
+                            {tmpl.name}
+                        </button>
+                    ))}
+                </div>
+            </Sheet>
+            <ThrowSheet throw={pickedThrow} name={pickedThrow ? throwerName(pickedThrow.player_id) : null}
+                        canEdit={isAdmin(user)} onClose={() => setPickedThrowId(null)}
+                        onVoid={handleVoidThrow} onSave={handleSaveThrow}/>
+            <Sheet open={showHeatmap} onClose={() => setShowHeatmap(false)} title={t('quickEntry.heatmapTitle')}>
+                <PinHeatmap throws={liveThrows}/>
+            </Sheet>
+
+            {design === 'new' && evening && (
                 <CaptureBoard capture={capture} evening={evening} players={sortedPlayers}
                               penaltyGroups={penaltyGroups} penaltyTypes={penaltyTypes} overview={playerOverview}
                               currentPlayerId={throwTracking ? currentPlayer?.id ?? null : null}
@@ -1387,7 +929,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             )}
 
             {/* ── Three-column body on wide landscape tablets (`lg`), dedicated mobile phone layout below `lg` — respects side safe areas ── */}
-            {design === 'classic' && <div className={finishing ? 'hidden' : 'flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden'} style={{
+            {design === 'classic' && <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden" style={{
                 paddingLeft: 'env(safe-area-inset-left)',
                 paddingRight: 'env(safe-area-inset-right)',
             }}>
@@ -1644,7 +1186,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             </div>}
 
             {/* ── Recent entries bar — respects bottom + side safe areas ── */}
-            {design === 'classic' && !finishing && recentEvents.length > 0 && (
+            {design === 'classic' && recentEvents.length > 0 && (
                 <div
                     className="flex-shrink-0 px-3 pt-2"
                     style={{

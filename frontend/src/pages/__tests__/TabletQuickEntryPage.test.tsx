@@ -141,9 +141,12 @@ describe('TabletQuickEntryPage — basic rendering', () => {
         })
     })
 
-    it('shows quick entry title', async () => {
+    // Without a game the bar says so and offers one action; no heading repeats the page name
+    it('shows the no-game line with a new-game button', async () => {
         await renderTabletQuickEntry()
-        expect(screen.getByText(/quickEntry\.title/)).toBeInTheDocument()
+        expect(screen.getByText('quickEntry.noGame')).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: /quickEntry\.newGame/})).toBeInTheDocument()
+        expect(screen.queryByText(/quickEntry\.title/)).not.toBeInTheDocument()
     })
 
     it('shows select player prompt when no players selected', async () => {
@@ -151,11 +154,11 @@ describe('TabletQuickEntryPage — basic rendering', () => {
         expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
     })
 
-    it('shows close button', async () => {
+    it('closes from the icon button in the island band', async () => {
         const onClose = vi.fn()
         await renderTabletQuickEntry({ onClose })
-        // Close button is the ✕ in the header (no recent entries so it should be unique)
-        expect(screen.queryAllByText('✕').length).toBeGreaterThan(0)
+        fireEvent.click(screen.getByRole('button', {name: 'action.close'}))
+        expect(onClose).toHaveBeenCalled()
     })
 
     it('shows player list with names', async () => {
@@ -915,22 +918,18 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         })
     })
 
-    // With a full table the winner and score lists are taller than a tablet: they have to scroll
-    // while the confirm button stays put, and the capture columns give up their space meanwhile.
-    it('keeps the confirm button outside the scrolling lists and yields the screen to the panel', async () => {
+    // Finishing is a sheet like every other form: the header keeps its height and the capture
+    // columns stay where they are underneath.
+    it('finishes the game in a sheet that leaves the capture columns in place', async () => {
         await renderTabletQuickEntry()
-        expect(screen.getByText('penalty.who').closest('.hidden')).toBeNull()
-
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
-        const body = await screen.findByTestId('finish-panel-body')
-        expect(body).toHaveClass('overflow-y-auto', 'min-h-0')
-        expect(body).not.toContainElement(screen.getByText(/game\.finish/))
-        expect(screen.getByTestId('finish-panel')).toContainElement(screen.getByText(/game\.finish/))
-        expect(screen.getByText('penalty.who').closest('.hidden')).not.toBeNull()
-
-        fireEvent.click(screen.getByText('action.cancel'))
-        expect(screen.queryByTestId('finish-panel')).not.toBeInTheDocument()
+        const sheet = await screen.findByRole('dialog')
+        expect(sheet).toContainElement(screen.getByTestId('finish-panel'))
+        expect(within(sheet).getByRole('button', {name: /game\.finish/})).toHaveAttribute('type', 'submit')
         expect(screen.getByText('penalty.who').closest('.hidden')).toBeNull()
+
+        fireEvent.click(within(sheet).getByRole('button', {name: 'action.close'}))
+        expect(screen.queryByTestId('finish-panel')).not.toBeInTheDocument()
     })
 
     // Another device can finish the game while the panel is open here. Nothing of it may carry over.
@@ -1027,11 +1026,11 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         })
     })
 
-    it('closes finish panel when cancel clicked', async () => {
+    it('closes finish panel when its sheet is closed', async () => {
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
-        fireEvent.click(screen.getByText('action.cancel'))
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', {name: 'action.close'}))
         await waitFor(() => {
             expect(screen.queryByText(/quickEntry\.selectWinner/)).not.toBeInTheDocument()
         })
@@ -1353,11 +1352,20 @@ describe('TabletQuickEntryPage — throw strip', () => {
         vi.mocked(api.deleteCameraThrow).mockResolvedValue(undefined as any)
     })
 
-    it('shows throw numbers in strip', async () => {
+    it('shows the throws newest first, named after the thrower', async () => {
         await renderTabletQuickEntry()
-        // Throws strip shows #1, #2
-        expect(screen.getByText('#1')).toBeInTheDocument()
-        expect(screen.getByText('#2')).toBeInTheDocument()
+        const ribbon = screen.getByTestId('throw-ribbon')
+        const cells = within(ribbon).getAllByRole('button', {name: /^quickEntry\.throw /})
+        expect(cells.map(c => c.getAttribute('aria-label'))).toEqual([
+            'quickEntry.throw 2: Hansi, 5',
+            'quickEntry.throw 1: Admin, 7',
+        ])
+    })
+
+    it('carries no per-throw icon buttons in the strip', async () => {
+        await renderTabletQuickEntry()
+        expect(screen.queryByLabelText('quickEntry.voidThrow')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText('quickEntry.editThrow')).not.toBeInTheDocument()
     })
 
     it('shows pin counts in strip', async () => {
@@ -1367,15 +1375,61 @@ describe('TabletQuickEntryPage — throw strip', () => {
         expect(screen.getByText('5')).toBeInTheDocument()
     })
 
-    it('calls api.deleteCameraThrow when void button clicked', async () => {
+    it('voids a throw from its sheet', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // Each throw card has a ✕ void button; first is #2 (newest first), second is #1
-        const voidBtns = screen.getAllByLabelText('quickEntry.voidThrow')
-        fireEvent.click(voidBtns[0])
+        fireEvent.click(screen.getByRole('button', {name: /^quickEntry\.throw 2:/}))
+        const sheet = await screen.findByRole('dialog')
+        expect(within(sheet).getByText('quickEntry.throw 2 · Hansi')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByText('quickEntry.voidThrow'))
         await waitFor(() => {
-            expect(api.deleteCameraThrow).toHaveBeenCalledWith(42, 1, expect.any(Number))
+            expect(api.deleteCameraThrow).toHaveBeenCalledWith(42, 1, 2)
         })
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('keeps the throw sheet open when voiding fails', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { toastError } = await import('@/utils/error.ts')
+        vi.mocked(api.deleteCameraThrow).mockRejectedValueOnce(new Error('nope'))
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByRole('button', {name: /^quickEntry\.throw 2:/}))
+        fireEvent.click(within(await screen.findByRole('dialog')).getByText('quickEntry.voidThrow'))
+        await waitFor(() => expect(toastError).toHaveBeenCalled())
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('lets an admin correct a throw in its sheet', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateCameraThrow).mockResolvedValue(undefined as any)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByRole('button', {name: /^quickEntry\.throw 1:/}))
+        const sheet = await screen.findByRole('dialog')
+        fireEvent.click(within(sheet).getByText('quickEntry.editThrow'))
+        fireEvent.change(within(sheet).getByLabelText('quickEntry.pins'), {target: {value: '9'}})
+        fireEvent.change(within(sheet).getByLabelText('quickEntry.gameScore'), {target: {value: '9'}})
+        fireEvent.click(within(sheet).getByRole('button', {name: 'action.save'}))
+        await waitFor(() => {
+            expect(api.updateCameraThrow).toHaveBeenCalledWith(42, 1, 1, {pins: 9, cumulative: 9})
+        })
+    })
+
+    it('offers no correction to members', async () => {
+        const { isAdmin } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(false)
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByRole('button', {name: /^quickEntry\.throw 1:/}))
+        const sheet = await screen.findByRole('dialog')
+        expect(within(sheet).queryByText('quickEntry.editThrow')).not.toBeInTheDocument()
+        expect(within(sheet).getByText('quickEntry.voidThrow')).toBeInTheDocument()
+    })
+
+    it('opens the pin heatmap in a sheet', async () => {
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByRole('button', {name: 'quickEntry.heatmap'}))
+        const sheet = await screen.findByRole('dialog')
+        expect(within(sheet).getByText('quickEntry.heatmapHint')).toBeInTheDocument()
+        expect(within(sheet).getAllByTestId(/^heatmap-pin-/)).toHaveLength(9)
     })
 })
 
@@ -1639,9 +1693,9 @@ describe('TabletQuickEntryPage — start game blocked without teams', () => {
         vi.mocked(api.startGame).mockResolvedValue(undefined as any)
     })
 
-    it('shows the teams-required warning banner', async () => {
+    it('shows the missing teams in the game line', async () => {
         await renderTabletQuickEntry()
-        expect(screen.getByText('game.teamsRequired')).toBeInTheDocument()
+        expect(within(screen.getByTestId('game-bar')).getByText('quickEntry.noTeams')).toBeInTheDocument()
     })
 
     it('does not call api.startGame and shows a toast when start button clicked', async () => {
@@ -1688,9 +1742,9 @@ describe('TabletQuickEntryPage — start game blocked when players unassigned', 
         vi.mocked(api.startGame).mockResolvedValue(undefined as any)
     })
 
-    it('shows the unassigned-players warning banner', async () => {
+    it('shows the unassigned players in the game line', async () => {
         await renderTabletQuickEntry({ players: [{ ...PLAYERS[0], team_id: null }, { ...PLAYERS[1], team_id: null }] })
-        expect(screen.getByText(/team\.playersUnassigned/)).toBeInTheDocument()
+        expect(within(screen.getByTestId('game-bar')).getByText('quickEntry.unassigned')).toBeInTheDocument()
     })
 
     it('does not call api.startGame and shows a toast when start button clicked', async () => {
