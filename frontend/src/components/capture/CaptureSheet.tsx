@@ -12,6 +12,7 @@ import type {Evening, EveningPlayer} from '@/types.ts'
 import {PenaltyPad} from './PenaltyPad.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
+import {QuickSelectStrip, buildTeamChips} from './QuickSelectStrip.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 import {euro as money} from '@/lib/format.ts'
 
@@ -60,6 +61,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
         last.items.map(i => `${i.type.name}${i.count > 1 ? ` ×${i.count}` : ''}`).join(', ')}`
     // While a tray is being collected, discarding comes first; once handed out it can be taken back too
     const canUndo = !!last && (!collecting || applied.length > 0)
+    const teamChips = buildTeamChips(evening.teams, players)
 
     /** Collected penalties are not saved yet: ask before throwing them away. */
     const leave = (then: () => void) => collecting && !applied.length ? setLeaving(() => then) : then()
@@ -79,6 +81,14 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                 <div className="flex items-center justify-end pb-1 [&>label]:min-h-11">
                     <Switch checked={multi} onChange={capture.toggleMulti} label={t('capture.several')}/>
                 </div>
+                <QuickSelectStrip
+                    compact
+                    className="pb-2"
+                    teams={teamChips}
+                    selectedIds={selected}
+                    appliedIds={collecting ? applied : undefined}
+                    onTapTeam={capture.tapTeam}
+                />
                 <div role="group" aria-label={t('penalty.who')} className="grid grid-cols-3 gap-1.5 border-b border-line pb-3">
                     {players.map(p => {
                         const on = selected.includes(p.id)

@@ -133,3 +133,52 @@ describe('countTray', () => {
         expect(countTray([11, 10, 11])).toEqual([{penaltyTypeId: 11, count: 2}, {penaltyTypeId: 10, count: 1}])
     })
 })
+
+describe('team quick selection (players action)', () => {
+    it('replaces a single selection with the tapped team without forcing "several" mode on', () => {
+        const afterPerson = captureStep(EMPTY_CAPTURE, person(3))
+        expect(afterPerson.state).toMatchObject({selected: [3], multi: false})
+
+        const afterTeam = captureStep(afterPerson.state, {type: 'players', playerIds: [1, 2]})
+        expect(afterTeam.state.selected).toEqual([1, 2])
+        expect(afterTeam.state.multi).toBe(false)
+        expect(afterTeam.booking).toBeUndefined()
+
+        // Releasing or tapping a single person afterward stays in single-select mode
+        const afterNextPerson = captureStep(afterTeam.state, person(3))
+        expect(afterNextPerson.state.selected).toEqual([3])
+        expect(afterNextPerson.state.multi).toBe(false)
+
+        const released = captureStep(afterTeam.state, {type: 'release'})
+        expect(released.state.selected).toEqual([])
+        expect(released.state.multi).toBe(false)
+
+        // Tapping the exact same team again clears it
+        const toggledOff = captureStep(afterTeam.state, {type: 'players', playerIds: [1, 2]})
+        expect(toggledOff.state.selected).toEqual([])
+    })
+
+    it('adds and removes teams cleanly when "several" mode is already on', () => {
+        const teamA = captureStep({...EMPTY_CAPTURE, multi: true}, {type: 'players', playerIds: [1, 2]})
+        expect(teamA.state.selected).toEqual([1, 2])
+
+        const both = captureStep(teamA.state, {type: 'players', playerIds: [3, 4]})
+        expect(both.state.selected).toEqual([1, 2, 3, 4])
+
+        const withoutA = captureStep(both.state, {type: 'players', playerIds: [1, 2]})
+        expect(withoutA.state.selected).toEqual([3, 4])
+    })
+
+    it('hands a collected tray to all eligible members of a team at once', () => {
+        const single = play(tap(10), {type: 'players', playerIds: [1, 2]})
+        expect(single.bookings).toEqual([[[1, 2], [10]]])
+        expect(single.state.tray).toEqual([])
+
+        const multi = play({type: 'toggleMulti'}, tap(10), person(1), {type: 'players', playerIds: [1, 2]})
+        expect(multi.bookings).toEqual([
+            [[1], [10]],
+            [[2], [10]],
+        ])
+        expect(multi.state.applied).toEqual([1, 2])
+    })
+})

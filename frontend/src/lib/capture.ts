@@ -37,6 +37,7 @@ export const EMPTY_CAPTURE: CaptureState = {selected: [], multi: false, tray: []
 export type CaptureAction =
     | {type: 'penalty'; penaltyTypeId: number}
     | {type: 'player'; playerId: number}
+    | {type: 'players'; playerIds: number[]}
     | {type: 'toggleMulti'}
     | {type: 'release'}
     | {type: 'discard'}
@@ -83,6 +84,31 @@ export function captureStep(state: CaptureState, action: CaptureAction): Capture
             }
             if (state.selected.includes(id)) return {state: {...state, selected: state.selected.filter(p => p !== id)}}
             return {state: {...state, selected: state.multi ? [...state.selected, id] : [id]}}
+        }
+        case 'players': {
+            const ids = action.playerIds
+            if (!ids.length) return {state}
+            if (state.tray.length) {
+                const targets = state.multi ? ids.filter(id => !state.applied.includes(id)) : ids
+                if (!targets.length) return {state}
+                const booking = {playerIds: targets, penaltyTypeIds: state.tray, trayNo: state.trayNo}
+                return {
+                    state: state.multi
+                        ? {...state, applied: [...state.applied, ...targets]}
+                        : {...state, tray: [], applied: []},
+                    booking,
+                }
+            }
+            const allSelected = ids.every(id => state.selected.includes(id))
+            if (!state.multi) {
+                const sameExactTeam = allSelected && state.selected.length === ids.length
+                return {state: {...state, selected: sameExactTeam ? [] : [...ids]}}
+            }
+            if (allSelected) {
+                return {state: {...state, selected: state.selected.filter(id => !ids.includes(id))}}
+            }
+            const added = ids.filter(id => !state.selected.includes(id))
+            return {state: {...state, selected: [...state.selected, ...added]}}
         }
         case 'toggleMulti': {
             if (!state.multi) return {state: {...state, multi: true}}

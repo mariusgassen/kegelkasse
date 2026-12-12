@@ -1866,3 +1866,110 @@ describe('TabletQuickEntryPage — mobile layout and Dynamic Island notification
     })
 })
 
+describe('TabletQuickEntryPage — team quick-select & collapsible mobile cockpit (R67)', () => {
+    const RUNNING_GAME = {
+        id: 1, name: 'Hauptspiel', status: 'running', is_opener: true,
+        sort_order: 1, winner_ref: null, scores: {}, loser_penalty: 2.00,
+        per_point_penalty: 0, winner_type: 'individual', turn_mode: 'alternating',
+        started_at: '2026-01-10T20:30:00', finished_at: null,
+        note: '', is_deleted: false, game_players: [],
+        throws: [], active_player_id: null,
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        localStorage.clear()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const teamedPlayers = [
+            { id: 10, regular_member_id: 1, name: 'Admin', nickname: null, is_king: false, team_id: 1 },
+            { id: 11, regular_member_id: 2, name: 'Hansi', nickname: null, is_king: false, team_id: 1 },
+            { id: 12, regular_member_id: 3, name: 'Gerd', nickname: null, is_king: false, team_id: 2 },
+        ]
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: {
+                ...ACTIVE_EVENING,
+                teams: [{ id: 1, name: 'Team A' }, { id: 2, name: 'Team B' }],
+                players: teamedPlayers,
+                games: [RUNNING_GAME],
+            } as any,
+            invalidate: vi.fn(),
+        } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            return sel ? sel(store) : store
+        })
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.setActivePlayer).mockResolvedValue(undefined as any)
+        vi.mocked(api.addPenalty).mockResolvedValue([{ id: 91 }] as any)
+        const { buildTurnOrder } = await import('@/lib/turnOrder.ts')
+        vi.mocked(buildTurnOrder).mockReturnValue([teamedPlayers[1]] as any)
+        throwTrackingMock.mockReturnValue(true)
+    })
+
+    it('selects team or active thrower in one tap and books penalties cleanly', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderTabletQuickEntry()
+
+        // Tap active thrower chip (Hansi)
+        const currentChip = screen.getByTestId('quick-select-current')
+        expect(currentChip).toHaveTextContent('Hansi')
+        fireEvent.click(currentChip)
+        expect(currentChip).toHaveAttribute('aria-pressed', 'true')
+
+        // Tap Team A (selects missing Admin + keeps Hansi -> both selected)
+        const teamAChip = screen.getByTestId('quick-select-team-1')
+        fireEvent.click(teamAChip)
+        expect(teamAChip).toHaveAttribute('aria-pressed', 'true')
+
+        fireEvent.click(screen.getByText(/⚠️ Strafe/))
+        await waitFor(() => {
+            expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
+                player_ids: [11, 10],
+                penalty_type_name: 'Strafe',
+            }))
+        })
+    })
+
+    it('collapses and expands the mobile game cockpit, keeps switchTeam in block mode, and persists preference', async () => {
+        await renderTabletQuickEntry()
+
+        expect(screen.queryByTestId('game-bar-collapsed')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'quickEntry.collapseCockpit' }))
+
+        const collapsed = screen.getByTestId('game-bar-collapsed')
+        expect(collapsed).toBeInTheDocument()
+        expect(collapsed).toHaveTextContent('Hauptspiel')
+        expect(collapsed).toHaveTextContent('Hansi')
+        expect(localStorage.getItem('kegelkasse-qe-cockpit-collapsed')).toBe('true')
+        expect(screen.getByTestId('game-bar')).toHaveClass('hidden', 'lg:grid')
+
+        fireEvent.click(screen.getByRole('button', { name: 'quickEntry.expandCockpit' }))
+        expect(screen.queryByTestId('game-bar-collapsed')).not.toBeInTheDocument()
+        expect(localStorage.getItem('kegelkasse-qe-cockpit-collapsed')).toBe('false')
+    })
+
+    it('keeps switchTeam accessible in collapsed block-mode cockpit', async () => {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: {
+                ...ACTIVE_EVENING,
+                teams: [{ id: 1, name: 'Team A' }, { id: 2, name: 'Team B' }],
+                players: [
+                    { id: 10, regular_member_id: 1, name: 'Admin', nickname: null, is_king: false, team_id: 1 },
+                    { id: 11, regular_member_id: 2, name: 'Hansi', nickname: null, is_king: false, team_id: 1 },
+                    { id: 12, regular_member_id: 3, name: 'Gerd', nickname: null, is_king: false, team_id: 2 },
+                ],
+                games: [{ ...RUNNING_GAME, turn_mode: 'block' }],
+            } as any,
+            invalidate: vi.fn(),
+        } as any)
+        localStorage.setItem('kegelkasse-qe-cockpit-collapsed', 'true')
+
+        await renderTabletQuickEntry()
+        const collapsed = screen.getByTestId('game-bar-collapsed')
+        expect(within(collapsed).getByRole('button', { name: /quickEntry\.switchTeam/ })).toBeInTheDocument()
+    })
+})
+

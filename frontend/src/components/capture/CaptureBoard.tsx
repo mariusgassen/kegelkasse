@@ -13,6 +13,7 @@ import {DrinkPanel} from './DrinkPanel.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
 import {CustomPenaltySheet} from './CustomPenaltySheet.tsx'
+import {QuickSelectStrip, buildTeamChips} from './QuickSelectStrip.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 
 export interface PlayerOverview {
@@ -71,6 +72,8 @@ export function CaptureBoard({
     const toggleRound = (id: number) => setRound(r => r && ({
         ...r, without: r.without.includes(id) ? r.without.filter(x => x !== id) : [...r.without, id],
     }))
+    const teamChips = buildTeamChips(evening.teams, players)
+    const currentPlayerObj = currentPlayerId != null ? players.find(p => p.id === currentPlayerId) ?? null : null
 
     function startRound(kind: DrinkKind) {
         capture.release()
@@ -93,6 +96,16 @@ export function CaptureBoard({
                     </div>
                 )}
             </div>
+            {!round && (
+                <QuickSelectStrip
+                    teams={teamChips}
+                    currentPlayer={currentPlayerObj ? {id: currentPlayerObj.id, name: displayName(currentPlayerObj)} : null}
+                    selectedIds={selected}
+                    appliedIds={collecting ? applied : undefined}
+                    onTapCurrent={currentPlayerObj ? () => capture.tapPlayer(currentPlayerObj.id) : undefined}
+                    onTapTeam={capture.tapTeam}
+                />
+            )}
             <div className={`grid content-start gap-2 ${wide ? 'grid-cols-2' : 'grid-cols-3 sm:grid-cols-4'}`}>
                 {players.map(p => {
                     const o = overview.get(p.id)

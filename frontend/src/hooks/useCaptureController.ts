@@ -664,6 +664,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         session,
         tapPenalty: (penaltyTypeId: number) => dispatch({type: 'penalty', penaltyTypeId}),
         tapPlayer: (playerId: number) => dispatch({type: 'player', playerId}),
+        tapTeam: (playerIds: number[]) => dispatch({type: 'players', playerIds}),
         toggleMulti: () => dispatch({type: 'toggleMulti'}),
         release: () => dispatch({type: 'release'}),
         finish,

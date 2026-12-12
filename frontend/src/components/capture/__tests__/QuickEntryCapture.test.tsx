@@ -23,8 +23,9 @@ vi.mock('@/api/client.ts', () => ({
 vi.mock('@/offlineQueue.ts', () => ({offlineQueue: {getAll: vi.fn(), remove: vi.fn()}}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 vi.mock('@/components/ui/Toast.tsx', () => ({showToast: vi.fn()}))
+const throwTrackingMock = vi.fn(() => false)
 vi.mock('@/hooks/useClub.ts', () => ({
-    useThrowTracking: () => false,
+    useThrowTracking: () => throwTrackingMock(),
     useAudioCallouts: () => false,
     useCaptureHoldMs: () => HOLD_MS,
 }))
@@ -33,8 +34,8 @@ const evening = {
     id: 42, date: '2026-01-10T00:00:00', venue: 'Stammtisch', is_closed: false, teams: [], highlights: [],
     games: [] as object[],
     players: [
-        {id: 11, regular_member_id: 2, name: 'Hansi', nickname: null, is_king: false, team_id: null},
-        {id: 10, regular_member_id: 1, name: 'Admin', nickname: null, is_king: false, team_id: null},
+        {id: 11, regular_member_id: 2, name: 'Hansi', nickname: null, is_king: false, team_id: null as number | null},
+        {id: 10, regular_member_id: 1, name: 'Admin', nickname: null, is_king: false, team_id: null as number | null},
     ],
     penalty_log: [] as object[], drink_rounds: [] as object[],
 }
@@ -82,7 +83,10 @@ const sent = () => vi.mocked(api.addPenalty).mock.calls.map(([, body]) =>
 beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    throwTrackingMock.mockReturnValue(false)
     events.length = 0
+    evening.teams = []
+    evening.players.forEach(p => { p.team_id = null })
     evening.penalty_log = []
     evening.drink_rounds = []
     evening.games = []
@@ -102,6 +106,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+    evening.teams = []
+    evening.players.forEach(p => { p.team_id = null })
     window.removeEventListener(QUICK_ENTRY_EVENT, collect)
     useAppStore.setState({user: null, penaltyTypes: [], regularMembers: [], gameTemplates: []})
     vi.useRealTimers()
@@ -365,6 +371,57 @@ describe('quick entry — new design', () => {
         }]
         open()
         expect(screen.getByTestId('capture-total').textContent).toContain('0,30')
+    })
+
+    it('selects a whole team via one-tap chip and books a penalty to all its members (R67)', async () => {
+        evening.teams = [{id: 5, name: 'Bahn 1'}] as never
+        evening.players[0].team_id = 5
+        evening.players[1].team_id = 5
+        open()
+
+        const teamChip = screen.getByTestId('quick-select-team-5')
+        await tap(teamChip)
+        expect(teamChip).toHaveAttribute('aria-pressed', 'true')
+
+        await tap(penalty('Gosse'))
+        expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
+            player_ids: [10, 11],
+            penalty_type_name: 'Gosse',
+        }))
+
+        // Releasing/tapping the team again leaves single-select off ("several" stays unchecked)
+        await tap(teamChip)
+        expect(teamChip).toHaveAttribute('aria-pressed', 'false')
+        expect(screen.getByRole('switch', {name: 'capture.several'})).not.toBeChecked()
+    })
+
+    it('shows the active thrower chip in CaptureBoard when throw tracking is enabled and supports tray delivery (R67)', async () => {
+        throwTrackingMock.mockReturnValue(true)
+        evening.teams = [{id: 5, name: 'Bahn 1'}] as never
+        evening.players[0].team_id = 5
+        evening.players[1].team_id = 5
+        evening.games = [{
+            id: 3, name: 'Hauptspiel', status: 'running', winner_type: 'individual', turn_mode: 'alternating',
+            is_opener: false, loser_penalty: 0, per_point_penalty: 0, throws: [], active_player_id: 11,
+        }]
+        open()
+
+        const currentChip = screen.getByTestId('quick-select-current')
+        expect(currentChip).toHaveTextContent('Hansi')
+        await tap(currentChip)
+        expect(currentChip).toHaveAttribute('aria-pressed', 'true')
+
+        // Partial team selection: only Hansi (11) selected out of [10, 11] -> team chip has aria-pressed=false and partial styling
+        const teamChip = screen.getByTestId('quick-select-team-5')
+        expect(teamChip).toHaveAttribute('aria-pressed', 'false')
+        expect(teamChip.className).toContain('bg-accent-tint')
+
+        // Release selection, collect tray in Several mode, and hand it to Team 5 -> team chip shows delivered checkmark
+        await tap(currentChip)
+        await tap(screen.getByRole('switch', {name: 'capture.several'}))
+        await tap(penalty('Gosse'))
+        await tap(teamChip)
+        expect(teamChip).toHaveTextContent('✓')
     })
 })
 
