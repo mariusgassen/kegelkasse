@@ -271,7 +271,7 @@ class TestReportDataCapsAndActive:
         assert body["summary"]["total_payments"] == 10.0
         assert len(body["bookings"]) == 1
 
-    def test_kassenstand_is_cash_minus_expenses_like_the_kasse(self, client, admin_headers, db, club):
+    def test_kassenstand_is_cash_minus_expenses_and_member_credit_like_the_kasse(self, client, admin_headers, db, club):
         from models.payment import MemberPayment, ClubExpense
         m = RegularMember(club_id=club.id, name="Kassierer", is_active=True)
         db.add(m)
@@ -284,8 +284,10 @@ class TestReportDataCapsAndActive:
         ])
         db.commit()
         body = client.get("/api/v1/reports/data", headers=admin_headers).json()
-        # open penalties and write-offs are not cash: 100 paid in - 40 expenses
-        assert body["summary"]["kassenstand"] == 60.0
+        # 50 penalties, 100 cash + 30 write-off → 80 member credit; write-offs & credit are not club cash:
+        # 100 paid in - 80 credit - 40 expenses = -20.0
+        assert body["summary"]["total_credit"] == 80.0
+        assert body["summary"]["kassenstand"] == -20.0
         assert body["summary"]["total_payments"] == 100.0
         assert any(b["type"] == "Abschreibung" for b in body["bookings"])
 
@@ -352,3 +354,48 @@ class TestReportDataCapsAndActive:
         assert body["summary"]["total_penalties"] == 17.0
         db.delete(settings)
         db.commit()
+
+    def test_yearly_report_does_not_treat_prior_year_debt_payment_as_credit(self, client, admin_headers, db, club):
+        from datetime import date
+        import io
+        from openpyxl import load_workbook
+        from models.payment import MemberPayment
+        from models.penalty import PenaltyMode
+        m = RegularMember(club_id=club.id, name="Schuldner", is_active=True)
+        db.add(m)
+        db.flush()
+        # 2025: 50€ penalty (helper creates 2025-03-01 evening); 2024: another 50€ penalty, 0 paid → -50€ balance at end of 2024
+        self._evening_with_penalties(db, club, m, [50.0], day=1)
+        ev_2024 = Evening(club_id=club.id, date=datetime(2024, 11, 1), venue="Bahn", is_closed=True)
+        db.add(ev_2024)
+        db.flush()
+        ep_2024 = EveningPlayer(evening_id=ev_2024.id, regular_member_id=m.id, name=m.name)
+        db.add(ep_2024)
+        db.flush()
+        db.add(PenaltyLog(
+            evening_id=ev_2024.id, player_id=ep_2024.id, player_name=m.name,
+            penalty_type_name="Strafe", amount=50.0, unit_amount=50.0, mode=PenaltyMode.euro,
+            client_timestamp=1.0,
+        ))
+        # Pay 130€ in 2025: 50 settles 2024 debt, 50 settles 2025 penalty, 30 is real credit → bal_end = +30
+        db.add(MemberPayment(club_id=club.id, regular_member_id=m.id, amount=130.0, date=date(2025, 4, 1)))
+        db.commit()
+
+        # 2025 report: 50€ penalties in 2025, 130€ paid in 2025 (50 settled 2024 debt, 50 settled 2025 penalty, 30 is real credit)
+        body = client.get("/api/v1/reports/data?year=2025", headers=admin_headers).json()
+        assert body["summary"]["total_payments"] == 130.0
+        assert body["summary"]["total_credit"] == 30.0
+        assert body["summary"]["kassenstand"] == 100.0
+
+        # Excel overview: all-time uses "Mitgliederguthaben", year report uses "Guthaben-Veränderung"
+        r_all = client.get("/api/v1/reports/export?format=xlsx", headers=admin_headers)
+        wb = load_workbook(io.BytesIO(r_all.content))
+        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=10)}
+        assert overview["Mitgliederguthaben"] == "30,00 €"
+        assert overview["Kassenstand"] == "100,00 €"
+
+        r_year = client.get("/api/v1/reports/export?format=xlsx&year=2025", headers=admin_headers)
+        wb_year = load_workbook(io.BytesIO(r_year.content))
+        overview_year = {row[0].value: row[1].value for row in wb_year["Übersicht"].iter_rows(min_row=6, max_row=10)}
+        assert overview_year["Guthaben-Veränderung"] == "30,00 €"
+        assert overview_year["Kassenstand"] == "100,00 €"

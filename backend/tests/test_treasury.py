@@ -602,6 +602,63 @@ class TestTreasuryDebtTimeline:
         # Raw sum would be 7.0 — capped at the club's guest_penalty_cap of 5.0.
         assert data[-1]["total_debt"] == 5.0
 
+    def test_tracks_member_credit_and_uses_backdated_payment_date(
+        self, client: TestClient, db, club, regular_member, admin_user, auth_headers,
+    ):
+        from datetime import date
+        evening = Evening(club_id=club.id, date=datetime(2024, 5, 10, tzinfo=timezone.utc))
+        db.add(evening)
+        db.commit()
+        db.refresh(evening)
+        ep = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
+        db.add(ep)
+        db.commit()
+        db.refresh(ep)
+
+        # Backdated prepayment on May 1 (even though created_at is later), followed by penalty on May 10.
+        db.add(MemberPayment(
+            club_id=club.id, regular_member_id=regular_member.id, amount=50.0,
+            date=date(2024, 5, 1), created_by=admin_user.id,
+            created_at=datetime(2024, 6, 1, 10, 0, tzinfo=timezone.utc),
+        ))
+        db.add(PenaltyLog(
+            evening_id=evening.id, player_id=ep.id, player_name=regular_member.name,
+            penalty_type_name="Verspätet", icon="⏰", amount=20.0, mode=PenaltyMode.euro,
+            created_by=admin_user.id, client_timestamp=time.time(),
+            created_at=datetime(2024, 5, 10, 20, 0, tzinfo=timezone.utc),
+        ))
+        db.commit()
+
+        resp = client.get("/api/v1/club/treasury-debt-timeline", headers=auth_headers)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert [(row["ts"][:10], row["total_credit"], row["total_debt"]) for row in data] == [
+            ("2024-05-01", 50.0, 0.0),
+            ("2024-05-10", 30.0, 0.0),
+        ]
+
+    def test_excludes_guest_and_inactive_member_from_total_credit(
+        self, client: TestClient, db, club, admin_user, auth_headers,
+    ):
+        guest = RegularMember(club_id=club.id, name="Gast", is_active=True, is_guest=True)
+        inactive = RegularMember(club_id=club.id, name="Inaktiv", is_active=False, is_guest=False)
+        db.add_all([guest, inactive])
+        db.commit()
+        db.refresh(guest)
+        db.refresh(inactive)
+
+        db.add_all([
+            MemberPayment(club_id=club.id, regular_member_id=guest.id, amount=25.0,
+                          created_by=admin_user.id, created_at=datetime(2024, 5, 1, tzinfo=timezone.utc)),
+            MemberPayment(club_id=club.id, regular_member_id=inactive.id, amount=40.0,
+                          created_by=admin_user.id, created_at=datetime(2024, 5, 2, tzinfo=timezone.utc)),
+        ])
+        db.commit()
+
+        resp = client.get("/api/v1/club/treasury-debt-timeline", headers=auth_headers)
+        assert resp.status_code == 200
+        assert resp.json() == []
+
     def test_requires_auth(self, client: TestClient, regular_member):
         resp = client.get("/api/v1/club/treasury-debt-timeline")
         assert resp.status_code == 401

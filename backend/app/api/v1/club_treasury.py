@@ -418,6 +418,7 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
     member_ids = [m.id for m in members]
     name_by_id = {m.id: (m.nickname or m.name) for m in members}
     guest_ids = {m.id for m in members if m.is_guest}
+    active_non_guest_ids = {m.id for m in members if m.is_active and not m.is_guest}
     non_guest_ids = [mid for mid in member_ids if mid not in guest_ids]
 
     player_rows = (
@@ -448,6 +449,14 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
         MemberPayment.is_deleted == False,
     ).all()
 
+    def _aware_utc(dt: datetime) -> datetime:
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+    def _effective_payment_ts(p: MemberPayment) -> Optional[datetime]:
+        if p.date is not None:
+            return datetime(p.date.year, p.date.month, p.date.day, tzinfo=timezone.utc)
+        return _aware_utc(p.created_at) if p.created_at is not None else None
+
     # Merge penalties (signed debt increases) and payments (debt decreases) into one chronological stream.
     combined: list[tuple] = []
     for log in penalty_rows:
@@ -457,37 +466,50 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
             mid, eid = log.regular_member_id, log.evening_id
         if mid is None or log.created_at is None:
             continue
-        combined.append((log.created_at, mid, _penalty_euro(log), eid))
-    payment_events = [(p.created_at, p.regular_member_id, p.amount) for p in payments if p.created_at is not None]
+        combined.append((_aware_utc(log.created_at), mid, _penalty_euro(log), eid))
+    payment_events = []
+    for p in payments:
+        ts = _effective_payment_ts(p)
+        if ts is not None:
+            payment_events.append((ts, p.regular_member_id, p.amount))
     combined.sort(key=lambda row: row[0])
     payment_events.sort(key=lambda row: row[0])
 
     balances: dict[int, float] = {}
     guest_evening_raw: dict[tuple[int, int], float] = {}
     total_debt = 0.0
+    total_credit = 0.0
     checkpoints: list[dict] = []
-    prev_rounded: float | None = None
+    prev_rounded_debt = 0.0
+    prev_rounded_credit = 0.0
 
     def apply_delta(mid: int, raw_delta: float, ts):
-        nonlocal total_debt, prev_rounded
+        nonlocal total_debt, total_credit, prev_rounded_debt, prev_rounded_credit
         old_bal = balances.get(mid, 0.0)
         old_debt = max(0.0, -old_bal)
+        old_credit = max(0.0, old_bal)
         new_bal = old_bal + raw_delta
         balances[mid] = new_bal
         new_debt = max(0.0, -new_bal)
+        new_credit = max(0.0, new_bal)
         total_debt += (new_debt - old_debt)
-        rounded = round(total_debt, 2)
-        if rounded != prev_rounded:
-            # Attribute this checkpoint to the member whose outstanding debt just moved, so the
-            # club-scope overlay points can be labeled player-specific (the change in this member's
-            # debt equals the change in the club total, since only one member moves per event).
+        if mid in active_non_guest_ids:
+            total_credit += (new_credit - old_credit)
+        rounded_debt = round(total_debt, 2)
+        rounded_credit = round(total_credit, 2)
+        if rounded_debt != prev_rounded_debt or rounded_credit != prev_rounded_credit:
+            # Attribute this checkpoint to the member whose debt/credit just moved, so the
+            # club-scope curves can be labeled player-specific (the change in this member's
+            # debt/credit equals the change in the club total, since only one member moves per event).
             checkpoints.append({
                 "ts": ts.isoformat(),
-                "total_debt": rounded,
+                "total_debt": rounded_debt,
+                "total_credit": rounded_credit,
                 "member_id": mid,
                 "member_name": name_by_id.get(mid, ""),
             })
-            prev_rounded = rounded
+            prev_rounded_debt = rounded_debt
+            prev_rounded_credit = rounded_credit
 
     pi, qi = 0, 0
     while pi < len(combined) or qi < len(payment_events):

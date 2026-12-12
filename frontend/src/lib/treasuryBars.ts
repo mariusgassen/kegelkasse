@@ -7,12 +7,13 @@ export interface Segment<K extends string = string> {
 }
 
 /**
- * Where the money that came in went: spent, still in the till, and — appended — what is still owed.
- * Inflow = paid in + other income; the till holds inflow − expenses. Values are clamped at zero so a
- * till that is in the red simply shows everything as spent.
+ * Where the club's money went: spent, still in the till, and — appended — what is still owed.
+ * Member credit (`credit`) sits on personal accounts rather than in the club till, so effective
+ * club inflow is `paidIn − credit + otherIncome`. Values are clamped at zero so a till that is in
+ * the red simply shows everything as spent.
  */
-export function cashFlowSegments(s: Pick<TreasurySummary, 'paidIn' | 'otherIncome' | 'expensesGross' | 'outstanding'>): Segment<'expenses' | 'cash' | 'outstanding'>[] {
-    const inflow = Math.max(0, s.paidIn + s.otherIncome)
+export function cashFlowSegments(s: Pick<TreasurySummary, 'paidIn' | 'otherIncome' | 'expensesGross' | 'outstanding'> & { credit?: number }): Segment<'expenses' | 'cash' | 'outstanding'>[] {
+    const inflow = Math.max(0, s.paidIn - (s.credit ?? 0) + s.otherIncome)
     const spent = Math.min(Math.max(0, s.expensesGross), inflow)
     return [
         {key: 'expenses', value: spent},

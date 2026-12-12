@@ -32,13 +32,13 @@ export interface TreasurySummary {
     otherIncome: number
     /** Net club expenses: expensesGross minus otherIncome. Positive = money left the till. */
     expensesNet: number
-    /** Real money currently in the till: paidIn − expensesNet. */
+    /** Real money belonging to the club till: paidIn − credit − expensesNet. */
     cashOnHand: number
     /** Debts still owed to the till (members + guests with negative balance). */
     outstanding: number
     /** Number of member/guest accounts with outstanding debt. */
     outstandingCount: number
-    /** Prepaid credit held by members (positive balances). */
+    /** Prepaid credit held by members (positive balances) — sits on member accounts, not in the till. */
     credit: number
     /** Number of member accounts holding credit. */
     creditCount: number
@@ -59,13 +59,14 @@ export function treasurySummary(
     const expensesGross = expenses.filter(e => e.amount > 0).reduce((s, e) => s + e.amount, 0)
     const otherIncome = expenses.filter(e => e.amount < 0).reduce((s, e) => s + Math.abs(e.amount), 0)
     const expensesNet = expensesGross - otherIncome
-    const cashOnHand = paidIn - expensesNet
-
     const debtors = all.filter(b => b.balance < DEBT_EPS)
     const outstanding = debtors.reduce((s, b) => s + Math.abs(b.balance), 0)
 
+    // Only regular member accounts hold prepaid club credit (guests do not keep credit accounts).
     const creditors = memberBalances.filter(b => b.balance > CREDIT_EPS)
     const credit = creditors.reduce((s, b) => s + b.balance, 0)
+
+    const cashOnHand = paidIn - credit - expensesNet
 
     return {
         paidIn: round2(paidIn),
@@ -113,10 +114,10 @@ export function writeOffOutstandingDebt<T extends IdentifiedBalanceLike>(
 /**
  * Zeroes the already-paid contribution (`payments_total`) of the selected
  * members, simulating a refund: the money they paid in is treated as no longer
- * in the till. Fed into `treasurySummary()`, this lowers `paidIn`/`cashOnHand`
- * (and drops the members from the paid-in breakdown) by exactly that amount.
- * `balance` is left untouched — who owes/holds credit is a separate axis handled
- * by `writeOffOutstandingDebt`, so the two options compose without double counting.
+ * in the till. Fed into `treasurySummary()`, this lowers `paidIn` by that amount
+ * and clears any positive `balance` (member credit) so `credit` isn't subtracted
+ * a second time from `cashOnHand`. Negative `balance` (open debt) is left untouched —
+ * that separate axis is handled by `writeOffOutstandingDebt` without double counting.
  */
 export function refundPaidIn<T extends IdentifiedBalanceLike>(
     balances: T[],
@@ -124,7 +125,9 @@ export function refundPaidIn<T extends IdentifiedBalanceLike>(
 ): T[] {
     const idSet = ids instanceof Set ? ids : new Set(ids)
     if (idSet.size === 0) return balances
-    return balances.map(b => idSet.has(b.regular_member_id) ? {...b, payments_total: b.writeoff_total ?? 0} : b)
+    return balances.map(b => idSet.has(b.regular_member_id)
+        ? {...b, payments_total: b.writeoff_total ?? 0, balance: b.balance > 0 ? 0 : b.balance}
+        : b)
 }
 
 /**

@@ -582,7 +582,7 @@ export function TreasuryPage() {
                     <span className="text-right">
                         <span className="text-positive-fg">{fe(m.inflow)}</span>
                         {' · '}<span className="text-danger-fg">{fe(m.outflow)}</span>
-                        {' · '}{t('treasury.statements.closing')}: <span className="text-ink">{fe(m.closing)}</span>
+                        {' · '}{t('treasury.bookings.monthClosing')}: <span className="text-ink">{fe(m.closing)}</span>
                     </span>
                 )}
                 {m && monthBars(m.inflow, m.outflow, bookingMonthScale, 'booking-month-bars')}
@@ -1061,6 +1061,12 @@ export function TreasuryPage() {
                                 <span className="text-muted"><Deco>⬆ </Deco>{t('treasury.flow.paidIn')}</span>
                                 <span className="font-bold text-positive-fg" data-testid="glance-amount-paidIn">+<CountUp value={summary.paidIn} format={fe}/></span>
                             </div>
+                            {summary.credit > 0 && (
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted"><Deco>🪙 </Deco>{t('treasury.flow.credit')}</span>
+                                    <span className="font-bold text-danger-fg" data-testid="glance-amount-credit">{MINUS}<CountUp value={summary.credit} format={fe}/></span>
+                                </div>
+                            )}
                             <div className="flex items-center justify-between">
                                 <span className="text-muted"><Deco>⬇ </Deco>{t('treasury.flow.expenses')}</span>
                                 <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">{MINUS}<CountUp value={summary.expensesGross} format={fe}/></span>
@@ -1544,7 +1550,7 @@ export function TreasuryPage() {
             {/* ── Buchungen ── */}
             {tab === 'bookings' && isNewDesign && (
                 <BookingsNew
-                    cash={summary.cashOnHand} admin={admin} onAdd={openBookingSheet}
+                    cash={summary.cashOnHand} credit={summary.credit} admin={admin} onAdd={openBookingSheet}
                     search={bookingSearch} onSearch={setBookingSearch}
                     loading={(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0}
                     lines={bookingLines()} months={monthStatements}
@@ -1564,6 +1570,11 @@ export function TreasuryPage() {
                         <div>
                             <span className="text-xs text-muted">{t('treasury.bookings.saldo')}</span>
                             <div className={`font-bold text-sm ${summary.cashOnHand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>{fe(summary.cashOnHand)}</div>
+                            {summary.credit > 0 && (
+                                <div className="text-xs text-muted">
+                                    {fill(t('treasury.bookings.includingCredit'), {credit: fe(summary.credit), total: fe(summary.cashOnHand + summary.credit)})}
+                                </div>
+                            )}
                         </div>
                         {admin && (
                             <Button variant="primary" size="sm" onClick={openBookingSheet}>

@@ -49,10 +49,11 @@ Die Kassenstand-Karte zeigt nicht nur die große Zahl, sondern auch, wie sie zus
 
 | Zeile | Bedeutung |
 |-------|-----------|
-| ⬆ **Eingezahlt (Mitglieder + Gäste)** | Alles, was je real in die Kasse eingezahlt wurde |
+| ⬆ **Eingezahlt (Mitglieder + Gäste)** | Alles, was je real eingezahlt wurde |
+| 🪙 **Guthaben (Mitgliedskonten)** | Nur sichtbar, wenn vorhanden — Vorauszahlungen auf Mitgliedskonten (liegen noch nicht in der Vereinskasse) |
 | ⬇ **Ausgaben** | Echte Vereinsausgaben (Bahnmiete, Vereinsfahrt, …) |
 | ⬆ **Sonstige Einnahmen** | Nur sichtbar, wenn vorhanden — Einnahmen, die über das Ausgaben-Konto verbucht wurden (z. B. Sponsoring, Zuschuss), statt als Mitgliedseinzahlung |
-| 💰 **Kassenstand** | Eingezahlt minus Ausgaben plus Sonstige — echtes Geld in der Kasse |
+| 💰 **Kassenstand** | Eingezahlt minus Mitgliederguthaben minus Ausgaben plus Sonstige — echtes Vereinsgeld in der Kasse |
 | 🔴 **Offen** | Schulden, die der Kasse noch fehlen (Mitglieder + Gäste) |
 | → **Projiziert** | Kassenstand plus offene Beträge |
 
@@ -115,13 +116,13 @@ Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet
 
 ## Kassenbericht (Excel / PDF)
 
-Admins können oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). Der **Kassenstand** im Bericht ist derselbe wie in der Kasse: bar eingezahlt minus Ausgaben (offene Strafen und Abschreibungen sind kein Bargeld). Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** — Abende davor zählen ungedeckelt. Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
+Admins können oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). Der **Kassenstand** im Bericht ist derselbe wie in der Kasse: bar eingezahlt minus Mitgliederguthaben minus Ausgaben (offene Strafen, Guthaben auf Mitgliedskonten und Abschreibungen gehören nicht zum Kassenstand). Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** — Abende davor zählen ungedeckelt. Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
 
 ### Inhalte des Berichts
 
 | Blatt / Abschnitt | Inhalt |
 |---|---|
-| **Übersicht** | Vereinsname, Zeitraum, Strafen-/Zahlungs-/Ausgaben-Summe, Kassenstand, Abend- und Mitgliederanzahl |
+| **Übersicht** | Vereinsname, Zeitraum, Strafen-/Zahlungs-/Guthaben-/Ausgaben-Summe, Kassenstand, Abend- und Mitgliederanzahl |
 | **Mitglieder-Konten** | Pro Mitglied: Strafen, Einzahlungen, Saldo |
 | **Buchungen** | Alle Zahlungen und Ausgaben chronologisch |
 | **Strafen nach Person** | Pro Mitglied: Aufschlüsselung nach Strafen-Typ (Anzahl + Betrag) |
@@ -202,8 +203,8 @@ Im Kassenbuch und in der Konten-Historie sind die Monate einklappbar: Nur der ne
 
 Bei Gästen zählt pro Abend der gedeckelte Betrag, der tatsächlich im Saldo landet.
 
-:::info Guthaben ist kein „freies" Kassengeld
-Hat ein Mitglied Guthaben (mehr eingezahlt als Strafen), zählt dieser Betrag zwar zum Kassenstand (es ist reales, eingezahltes Geld), ist der Kasse aber im übertragenen Sinn „geschuldet" — er wird automatisch mit künftigen Strafen verrechnet (bzw. bei Austritt ausgezahlt). Es ist also kein frei verfügbares Vereinsgeld.
+:::info Guthaben zählt nicht zum Kassenstand
+Hat ein Mitglied Guthaben (mehr eingezahlt als Strafen), liegt dieses Geld zwar physisch mit auf dem Konto bzw. in der Kasse, gehört aber noch dem Mitglied und zählt **nicht** zum **Kassenstand** der Vereinskasse. Es wird automatisch mit künftigen Strafen verrechnet (und fließt erst dadurch in den Kassenstand) bzw. bei Austritt ausgezahlt.
 :::
 
 ### Übersicht & Anteil pro Spieler

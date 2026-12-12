@@ -12,7 +12,7 @@ import {useAppStore} from '@/store/app.ts'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonChart} from '@/components/ui/Skeleton.tsx'
-import {clubEventsFromBookings} from '@/lib/balanceHistory.ts'
+import {clubEventsFromBookings, creditEventsFromTimeline} from '@/lib/balanceHistory.ts'
 import {treasurySummary} from '@/lib/treasurySummary.ts'
 import {
     cashTrend, debtTiles, eveningBars, eventsInYear, flowTarget, formatTimeAxisTick, paidOpenSplit, resolveTimeClickIndex,
@@ -478,6 +478,7 @@ export function TreasuryCharts() {
     const handleSelect = useCallback((pick: Pick) => setSel(pick), [])
 
     const sPaidIn = t('treasury.charts.step.paidIn')
+    const sCredit = t('treasury.charts.step.credit')
     const sExpenses = t('treasury.charts.step.expenses')
     const sOtherIncome = t('treasury.charts.step.otherIncome')
     const sCash = t('treasury.charts.step.cash')
@@ -486,18 +487,20 @@ export function TreasuryCharts() {
     const sUnpaid = t('treasury.charts.step.unpaid')
     const stepLabels = useMemo<StepLabels>(() => ({
         paidIn: sPaidIn,
+        credit: sCredit,
         expenses: sExpenses,
         otherIncome: sOtherIncome,
         cash: sCash,
         outstanding: sOutstanding,
         projected: sProjected,
         unpaid: sUnpaid,
-    }), [sPaidIn, sExpenses, sOtherIncome, sCash, sOutstanding, sProjected, sUnpaid])
+    }), [sPaidIn, sCredit, sExpenses, sOtherIncome, sCash, sOutstanding, sProjected, sUnpaid])
 
     const {data: balances = [], isLoading: l1} = useQuery({queryKey: ['member-balances'], queryFn: api.getMemberBalances, staleTime: 30_000})
     const {data: guests = [], isLoading: l2} = useQuery({queryKey: ['guest-balances'], queryFn: api.getGuestBalances, staleTime: 30_000})
     const {data: expenses = [], isLoading: l3} = useQuery({queryKey: ['club-expenses'], queryFn: api.getExpenses, staleTime: 30_000})
     const {data: payments = []} = useQuery({queryKey: ['all-payments'], queryFn: api.getAllPayments, staleTime: 30_000})
+    const {data: debtTimeline = []} = useQuery({queryKey: ['treasury-debt-timeline'], queryFn: api.getTreasuryDebtTimeline, staleTime: 30_000})
     const {data: yearStats, isLoading: l5} = useQuery({queryKey: ['stats', year], queryFn: () => api.getYearStats(year), staleTime: 5 * 60_000})
 
     const summary = useMemo(() => treasurySummary(balances, guests, expenses), [balances, guests, expenses])
@@ -506,7 +509,10 @@ export function TreasuryCharts() {
     const bars = useMemo(() => eveningBars(yearStats?.evenings ?? []), [yearStats])
     const sankey = useMemo(() => sankeyGraph(summary), [summary])
     const split = useMemo(() => paidOpenSplit([...balances, ...guests]), [balances, guests])
-    const trend = useMemo(() => cashTrend(eventsInYear(clubEventsFromBookings(payments, expenses), period)), [payments, expenses, period])
+    const trend = useMemo(() => {
+        const events = [...clubEventsFromBookings(payments, expenses), ...creditEventsFromTimeline(debtTimeline)]
+        return cashTrend(eventsInYear(events, period))
+    }, [payments, expenses, debtTimeline, period])
 
     if (l1 || l2 || l3) return <SkeletonChart height="260px" data-testid="charts-loading"/>
 

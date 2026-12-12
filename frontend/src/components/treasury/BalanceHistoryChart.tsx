@@ -29,6 +29,7 @@ const KIND_META: Record<BalanceEvent['kind'], { icon: string; color: string }> =
     expense: {icon: '💸', color: 'var(--accent-deep)'},
     penalty: {icon: '⚠️', color: 'var(--danger-fg)'},
     debt: {icon: '📉', color: 'var(--accent-2-fg)'},
+    credit: {icon: '🪙', color: 'var(--muted)'},
 }
 
 const withAlpha = (col: string) => `color-mix(in srgb, ${col} 13%, transparent)`
@@ -150,6 +151,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
         expense: t('treasury.history.kindExpense'),
         penalty: t('treasury.history.kindPenalty'),
         debt: t('treasury.history.kindDebt'),
+        credit: t('treasury.history.kindCredit'),
     }
 
     function fDateTime(ts: number) {

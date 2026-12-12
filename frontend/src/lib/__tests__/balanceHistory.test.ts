@@ -4,6 +4,7 @@ import {
     bucketStart,
     clubEventsFromBookings,
     clusterPoints,
+    creditEventsFromTimeline,
     cumulativeBaseline,
     debtEventsFromTimeline,
     eventsInWindow,
@@ -375,5 +376,26 @@ describe('balanceAt / monthlyStatements', () => {
 
     it('returns nothing without events', () => {
         expect(monthlyStatements([], [])).toEqual([])
+    })
+
+    it('adjusts monthly inflow cleanly when creditEventsFromTimeline is included', () => {
+        const creditEvents = creditEventsFromTimeline([
+            {ts: '2026-01-10T12:00:00Z', total_debt: 0, total_credit: 60, member_id: 1, member_name: 'Anna'},
+            {ts: '2026-02-15T12:00:00Z', total_debt: 0, total_credit: 40, member_id: 1, member_name: 'Anna'},
+        ])
+        expect(creditEvents.map(e => e.delta)).toEqual([-60, 20])
+        const events = [
+            ...clubEventsFromBookings(
+                [{id: 1, regular_member_id: 1, member_name: 'Anna', amount: 100, note: null, created_at: '2026-01-10T12:00:00Z'}],
+                [{id: 2, amount: 10, description: 'Bälle', created_at: '2026-01-20T12:00:00Z', date: null}],
+            ),
+            ...creditEvents,
+        ]
+        const rows = monthlyStatements(events, [])
+        expect(rows).toHaveLength(2)
+        // Jan: 100 deposited, 60 stayed on Anna's account -> 40 club inflow, -10 expense -> closing 30
+        expect(rows[1]).toMatchObject({opening: 0, inflow: 40, outflow: -10, closing: 30})
+        // Feb: 20 of Anna's credit consumed by penalties -> +20 club inflow -> closing 50
+        expect(rows[0]).toMatchObject({opening: 30, inflow: 20, outflow: 0, closing: 50})
     })
 })

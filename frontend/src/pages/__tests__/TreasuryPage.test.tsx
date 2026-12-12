@@ -134,6 +134,7 @@ async function setupDefaultMocks() {
     vi.mocked(api.getAllPayments).mockResolvedValue([] as any)
     vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
     vi.mocked(api.getMemberPenalties).mockResolvedValue([] as any)
+    vi.mocked(api.getTreasuryDebtTimeline).mockResolvedValue([] as any)
 }
 
 async function setupWithData() {
@@ -147,6 +148,7 @@ async function setupWithData() {
     vi.mocked(api.getAllPayments).mockResolvedValue(PAYMENTS as any)
     vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
     vi.mocked(api.getMemberPenalties).mockResolvedValue([] as any)
+    vi.mocked(api.getTreasuryDebtTimeline).mockResolvedValue([] as any)
 }
 
 async function setupAsAdmin() {
@@ -217,7 +219,8 @@ describe('TreasuryPage — overview tab', () => {
         await renderTreasuryPage()
         await waitFor(() => {
             expect(screen.getAllByText('treasury.openLabel')[0]).toBeInTheDocument()
-            expect(screen.getByText('treasury.creditLabel')).toBeInTheDocument()
+            expect(screen.getAllByText('treasury.creditLabel')[0]).toBeInTheDocument()
+            expect(screen.getByTestId('glance-amount-credit')).toHaveTextContent('−10,00 €')
         })
     })
 
@@ -414,7 +417,8 @@ describe('TreasuryPage — bookings tab', () => {
         await waitFor(() => {
             const seps = screen.getAllByTestId('booking-month-sep')
             expect(seps.length).toBeGreaterThan(0)
-            expect(seps[0]).toHaveTextContent('treasury.statements.closing')
+            expect(seps[0]).toHaveTextContent('treasury.bookings.monthClosing')
+            expect(screen.getByText(/treasury\.bookings\.includingCredit/)).toBeInTheDocument()
         })
     })
 
@@ -1259,8 +1263,8 @@ describe('TreasuryPage — analysis tab', () => {
 
     it('shows the club cash figure the flow rows add up to', async () => {
         await renderTreasuryPage()
-        // paid-in 10,00 − expenses 20,00 = −10,00 €
-        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−10,00 €'))
+        // paid-in 10,00 − credit 10,00 − expenses 20,00 = −20,00 €
+        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−20,00 €'))
     })
 })
 

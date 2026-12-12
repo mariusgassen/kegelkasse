@@ -11,7 +11,7 @@ vi.mock('@/router', () => ({router: {navigate: vi.fn(() => Promise.resolve())}})
 vi.mock('@/api/client.ts', () => ({
     api: {
         getMemberBalances: vi.fn(), getGuestBalances: vi.fn(), getExpenses: vi.fn(),
-        getAllPayments: vi.fn(), getYearStats: vi.fn(),
+        getAllPayments: vi.fn(), getYearStats: vi.fn(), getTreasuryDebtTimeline: vi.fn(),
     },
 }))
 // jsdom has no layout, so give ResponsiveContainer concrete dimensions for Recharts SVG rendering.
@@ -49,6 +49,7 @@ describe('TreasuryCharts', () => {
         vi.mocked(api.getGuestBalances).mockResolvedValue([] as any)
         vi.mocked(api.getExpenses).mockResolvedValue([{id: 1, amount: 20, description: 'x', created_at: '2026-01-01T00:00:00', date: null}] as any)
         vi.mocked(api.getAllPayments).mockResolvedValue([] as any)
+        vi.mocked(api.getTreasuryDebtTimeline).mockResolvedValue([] as any)
         vi.mocked(api.getYearStats).mockResolvedValue({evenings: [{id: 1, date: '2026-01-10T20:00:00', venue: null, penalty_total: 30}]} as any)
     })
     afterEach(() => {

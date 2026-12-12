@@ -84,6 +84,8 @@ export function OverviewNew({
 
     const rows: Array<{ id: string; label: string; value: number; sign: string; color?: string }> = [
         {id: 'paidIn', label: t('treasury.flow.paidIn'), value: summary.paidIn, sign: '+'},
+        ...(summary.credit > 0
+            ? [{id: 'credit', label: t('treasury.flow.credit'), value: summary.credit, sign: '−', color: 'var(--muted)'}] : []),
         {id: 'expenses', label: t('treasury.flow.expenses'), value: summary.expensesGross, sign: '−', color: 'var(--muted)'},
         ...(summary.otherIncome > 0
             ? [{id: 'otherIncome', label: t('treasury.flow.otherIncome'), value: summary.otherIncome, sign: '+'}] : []),

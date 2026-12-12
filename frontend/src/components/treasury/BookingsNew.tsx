@@ -8,6 +8,7 @@ import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import type {MonthStatement} from '@/lib/balanceHistory.ts'
 import {groupByMonth} from '@/lib/monthGroups.ts'
+import {fill} from '@/lib/treasuryBars.ts'
 import {MonthHeader} from './MonthHeader.tsx'
 import {euro as money} from '@/lib/format.ts'
 
@@ -35,8 +36,9 @@ export interface BookingLine {
 }
 
 /** The new design's cash book: the till, then every booking month by month. */
-export function BookingsNew({cash, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
+export function BookingsNew({cash, credit = 0, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
     cash: number
+    credit?: number
     admin: boolean
     onAdd: () => void
     search: string
@@ -88,6 +90,11 @@ export function BookingsNew({cash, admin, onAdd, search, onSearch, loading, line
                 <div className="min-w-0">
                     <p className="text-sm text-muted">{t('treasury.cashOnHand')}</p>
                     <p className={`font-display text-3xl font-bold ${cash < 0 ? 'text-danger-fg' : ''}`}>{money(cash)}</p>
+                    {credit > 0 && (
+                        <p className="text-xs text-muted">
+                            {fill(t('treasury.bookings.includingCredit'), {credit: money(credit), total: money(cash + credit)})}
+                        </p>
+                    )}
                 </div>
                 {admin && <AddButton label={t('treasury.booking.add')} onClick={onAdd}/>}
             </div>
@@ -108,7 +115,7 @@ export function BookingsNew({cash, admin, onAdd, search, onSearch, loading, line
                                 <MonthHeader testId="booking-month-sep" date={group.date} open={open}
                                              onToggle={() => onToggle(group.key, open)}
                                              inflow={month?.inflow} outflow={month?.outflow} closing={month?.closing}
-                                             closingLabel={t('treasury.statements.closing')}
+                                             closingLabel={t('treasury.bookings.monthClosing')}
                                              bars={month && monthBars(month)}/>
                                 {open && group.items.map(row)}
                             </div>
