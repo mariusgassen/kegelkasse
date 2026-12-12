@@ -100,8 +100,7 @@ Wird eine Buchung aus der Anzahl-Erfassung **innerhalb einer Minute** gelöscht,
 
 ### Eigene Strafe oder Betrag
 
-Am Handy öffnet **Eigene oder Betrag** das ausführliche Formular für Strafen, die nicht in der Liste
-stehen, oder für einen Euro-Betrag.
+Mit **Eigene oder Betrag** buchst du einmalige Freitext- oder Betragsstrafen ohne Verlassen der **Schnellerfassung** (und Admins können sie zugleich als Vorlage speichern) — bereits angetippte Personen sind im Blatt direkt vorausgewählt, und die Buchung lässt sich über die Live-Insel wieder zurücknehmen. Im Eingabefenster des Protokolls am Handy öffnet der Knopf das ausführliche Strafenformular.
 
 ## Getränke
 

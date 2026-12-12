@@ -40,7 +40,13 @@ import {ThrowRibbon} from '@/components/capture/ThrowRibbon.tsx'
 import {ThrowSheet} from '@/components/capture/ThrowSheet.tsx'
 import {PinHeatmap} from '@/components/capture/PinHeatmap.tsx'
 import {FinishGameSheet} from '@/components/capture/FinishGameSheet.tsx'
-import {X} from 'lucide-react'
+import {CustomPenaltySheet} from '@/components/capture/CustomPenaltySheet.tsx'
+import {
+    formatCustomPenaltyReceipt,
+    saveCustomPenaltyTemplate,
+    type CustomPenaltyPayload,
+} from '@/lib/customPenalty.ts'
+import {Plus, X} from 'lucide-react'
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -86,6 +92,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
 
     // Penalty / drink state
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
+    const [customOpen, setCustomOpen] = useState(false)
     const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
     const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
     const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
@@ -637,6 +644,39 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
+    async function handleCustomPenalty(payload: CustomPenaltyPayload) {
+        try {
+            await api.addPenalty(eveningId, {
+                player_ids: payload.playerIds,
+                penalty_type_name: payload.name,
+                icon: payload.icon,
+                amount: payload.amount,
+                mode: payload.mode,
+                unit_amount: payload.unitAmount,
+                client_timestamp: Date.now(),
+            })
+        } catch (e: unknown) {
+            toastError(e)
+            throw e
+        }
+        if (payload.saveAsTemplate) {
+            void saveCustomPenaltyTemplate(payload, qc)
+        }
+        invalidate()
+        qc.invalidateQueries({queryKey: ['member-balances']})
+        qc.invalidateQueries({queryKey: ['guest-balances']})
+        const {title, badge, perPersonLabel} = formatCustomPenaltyReceipt(payload, fe)
+        setSelectedPlayerIds([])
+        flashBooked(payload.playerIds, perPersonLabel)
+        announceQuickEntryEvent({
+            kind: 'penalty',
+            icon: payload.icon,
+            title,
+            subtitle: playerNamesLabel(payload.playerIds),
+            badge,
+        })
+    }
+
     // Log a drink round for the currently selected players — same selection flow as penalties.
     async function logDrink(type: 'beer' | 'shots') {
         if (selectedPlayerIds.length === 0) return
@@ -927,6 +967,15 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                   onClose()
                               }}/>
             )}
+            <CustomPenaltySheet
+                open={design === 'classic' && customOpen}
+                onClose={() => setCustomOpen(false)}
+                players={sortedPlayers}
+                initialPlayerIds={selectedPlayerIds}
+                displayName={dn}
+                isMe={p => user?.regular_member_id != null && p.regular_member_id === user.regular_member_id}
+                onSubmit={handleCustomPenalty}
+            />
 
             {/* ── Three-column body on wide landscape tablets (`lg`), dedicated mobile phone layout below `lg` — respects side safe areas ── */}
             {design === 'classic' && <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden" style={{
@@ -1087,6 +1136,14 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                             </div>
                         </div>
                     ))}
+                    <button
+                        type="button"
+                        onClick={() => setCustomOpen(true)}
+                        className="w-full sm:w-auto px-4 py-3 rounded-xl border-2 border-dashed border-line font-bold text-sm text-muted flex items-center justify-center gap-1.5 transition active:scale-95"
+                    >
+                        <Plus size={18} strokeWidth={2} aria-hidden="true"/>
+                        <span>{t('capture.custom')}</span>
+                    </button>
                 </div>
 
                 {/* Column 3: Per-player overview — full-height when `Stand` tab is active on mobile, right column on `lg` tablets */}
