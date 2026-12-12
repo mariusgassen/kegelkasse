@@ -8,8 +8,10 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {withQueueLock} from '@/lib/queueLock.ts'
 import {deliverFile} from '@/lib/deliverFile'
 import {
+    ActiveSession,
     ReportData,
     UiDesign,
+    UserPasskey,
     AppIconSettings,
     AppIconVariant,
     Club,
@@ -140,6 +142,7 @@ interface RequestOptions {
     signal?: AbortSignal
     /** Skip offline queuing even if `isQueuableMutation` matches (e.g. right before a page reload). */
     noQueue?: boolean
+    headers?: Record<string, string>
 }
 
 type UnauthorizedCallback = () => void
@@ -361,8 +364,8 @@ async function enqueueOfflineMutation<T>(
 }
 
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-    const {replay = false, signal, noQueue = false} = options
-    const headers: Record<string, string> = {'Content-Type': 'application/json'}
+    const {replay = false, signal, noQueue = false, headers: extraHeaders} = options
+    const headers: Record<string, string> = {'Content-Type': 'application/json', ...extraHeaders}
 
     // Fast-path: if the browser already knows we're offline, skip the fetch entirely
     // so the UI never hangs waiting for a connection that won't come.
@@ -479,12 +482,56 @@ export const api = {
         current_password?: string;
         new_password?: string
     }) => {
-        const res = await request<User & { refresh_token?: string }>('PATCH', '/auth/profile', d)
+        const res = await request<User & { access_token?: string; refresh_token?: string }>('PATCH', '/auth/profile', d)
         // Changing the password revokes every session, so the server hands this
         // device a replacement — adopt it or the next refresh logs us out.
-        if (res?.refresh_token && _token) authState.setSession(_token, res.refresh_token)
+        if (res?.refresh_token) authState.setSession(res.access_token ?? _token ?? '', res.refresh_token)
         return res
     },
+    getActiveSessions: () => request<ActiveSession[]>('GET', '/auth/sessions'),
+    revokeSession: (familyId: string) =>
+        request<{ ok: boolean; revoked: number }>('DELETE', `/auth/sessions/${encodeURIComponent(familyId)}`),
+    revokeOtherSessions: () =>
+        request<{ ok: boolean; revoked: number }>('POST', '/auth/sessions/revoke-others',
+            _refreshToken ? {refresh_token: _refreshToken} : undefined),
+    listPasskeys: () => request<UserPasskey[]>('GET', '/auth/passkeys'),
+    beginPasskeyRegistration: (currentPassword?: string) =>
+        request<{ challenge_id: string; options: Record<string, unknown> }>(
+            'POST',
+            '/auth/passkeys/register/begin',
+            currentPassword !== undefined ? {current_password: currentPassword} : undefined,
+        ),
+    finishPasskeyRegistration: (
+        challengeId: string,
+        credential: Record<string, unknown>,
+        name?: string,
+        currentPassword?: string,
+    ) =>
+        request<UserPasskey>('POST', '/auth/passkeys/register/finish', {
+            challenge_id: challengeId,
+            credential,
+            ...(name ? {name} : {}),
+            ...(currentPassword !== undefined ? {current_password: currentPassword} : {}),
+        }),
+    renamePasskey: (id: number, name: string, currentPassword?: string) =>
+        request<UserPasskey>('PATCH', `/auth/passkeys/${id}`, {
+            name,
+            ...(currentPassword !== undefined ? {current_password: currentPassword} : {}),
+        }),
+    deletePasskey: (id: number, currentPassword?: string) =>
+        request<{ ok: boolean }>(
+            'DELETE',
+            `/auth/passkeys/${id}`,
+            undefined,
+            currentPassword !== undefined ? {headers: {'X-Current-Password': currentPassword}} : undefined,
+        ),
+    beginPasskeyLogin: () =>
+        request<{ challenge_id: string; options: Record<string, unknown> }>('POST', '/auth/passkeys/login/begin'),
+    finishPasskeyLogin: (challengeId: string, credential: Record<string, unknown>) =>
+        request<Session>('POST', '/auth/passkeys/login/finish', {
+            challenge_id: challengeId,
+            credential,
+        }),
     updateAvatar: (avatar: string | null) => request<User>('PATCH', '/auth/avatar', {avatar}),
     deleteAccount: () => request<void>('DELETE', '/auth/me'),
     createInvite: () => request<{ token: string; expires_at: string; invite_url: string }>('POST', '/auth/invite'),

@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client'
 import {useAppStore} from '@/store/app'
 import {useT} from '@/i18n'
@@ -12,6 +13,7 @@ import {toastError} from '@/utils/error'
  */
 export function useAccountForm(onSaved?: () => void) {
     const t = useT()
+    const qc = useQueryClient()
     const {user, setUser} = useAppStore()
     const [name, setName] = useState(user?.name || '')
     const [username, setUsername] = useState(user?.username || '')
@@ -65,6 +67,9 @@ export function useAccountForm(onSaved?: () => void) {
             if (Object.keys(payload).length) {
                 const updated = await api.updateProfile(payload)
                 setUser(updated)
+                if (payload.new_password) {
+                    await qc.invalidateQueries({queryKey: ['auth-sessions']})
+                }
             }
             setCurrentPw('')
             setNewPw('')

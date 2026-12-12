@@ -4,11 +4,12 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
-from api.deps import ensure_club_retains_admin, require_superadmin, get_db
-from core.security import create_access_token
+from api.deps import ensure_club_retains_admin, require_superadmin, get_db, security
+from core.security import create_access_token, decode_token
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
 from models.committee import ClubAnnouncement, ClubTrip
@@ -169,7 +170,9 @@ def delete_club(club_id: int, db: Session = Depends(get_db),
 
 
 @router.post("/switch-club/{club_id}")
-def switch_club(club_id: int, db: Session = Depends(get_db),
+def switch_club(club_id: int,
+                credentials: HTTPAuthorizationCredentials = Depends(security),
+                db: Session = Depends(get_db),
                 user: User = Depends(require_superadmin)):
     """Switch the superadmin's active club context. Returns a new token."""
     club = db.query(Club).filter(Club.id == club_id).first()
@@ -178,7 +181,13 @@ def switch_club(club_id: int, db: Session = Depends(get_db),
     user.club_id = club_id
     db.commit()
     logger.info("Superadmin %d switched to club %d (%r)", user.id, club_id, club.name)
-    token = create_access_token({"sub": str(user.id)})
+    payload = decode_token(credentials.credentials) or {}
+    claims: dict = {"sub": str(user.id)}
+    if payload.get("sid"):
+        claims["sid"] = payload["sid"]
+    if payload.get("auth_time") is not None:
+        claims["auth_time"] = payload["auth_time"]
+    token = create_access_token(claims)
     return {
         "access_token": token,
         "user": {

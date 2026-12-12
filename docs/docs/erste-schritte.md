@@ -24,14 +24,21 @@ Der Einladungslink ist ein Einmaltoken und verfällt nach der ersten Nutzung.
 ## Anmeldung
 
 1. Öffne die App im Browser oder starte sie vom Homescreen
-2. Gib deine **E-Mail-Adresse** und dein **Passwort** ein
-3. Klicke auf **Anmelden**
+2. Gib deine **E-Mail-Adresse** (oder deinen **Benutzernamen**) und dein **Passwort** ein und klicke auf **Einloggen** — oder tippe auf **Mit Passkey anmelden**, sobald du im Profil einen Passkey eingerichtet hast
 
 Die Sitzung bleibt für **ein Jahr** aktiv und verlängert sich bei jeder Nutzung im Hintergrund — du
 musst dich also praktisch nie neu anmelden, solange du die App gelegentlich öffnest. Erst nach einem
 ganzen Jahr ohne Nutzung ist eine erneute Anmeldung nötig.
 
-Über **Abmelden** im Profil wird die Sitzung auch auf dem Server beendet; andere Geräte, an denen du
+### Passkeys (FaceID / TouchID / Geräte-PIN)
+
+Im **Profil** (unter *Konto und Darstellung* bzw. *Einstellungen*) kannst du unter **Passkeys (FaceID / TouchID)** einen Passkey für dein Gerät hinterlegen, umbenennen oder entfernen. Danach meldest du dich auf der Login-Seite mit einem Tipp per FaceID, TouchID oder Geräte-PIN an, ohne Passwort.
+
+### Aktive Sitzungen verwalten
+
+Unter **Aktive Sitzungen** siehst du alle Geräte, auf denen dein Konto aktuell angemeldet ist (inklusive Markierung für **Dieses Gerät**). Einzelne Geräte lassen sich dort direkt abmelden, oder du beendest mit **Alle anderen abmelden** alle übrigen Sitzungen auf einmal.
+
+Über **Ausloggen** im Profil wird die Sitzung auch auf dem Server beendet; andere Geräte, an denen du
 angemeldet bist, bleiben davon unberührt. Änderst du dein Passwort (oder setzt es zurück), werden
 alle anderen Geräte automatisch abgemeldet — nur das Gerät, an dem du die Änderung vornimmst, bleibt
 angemeldet.

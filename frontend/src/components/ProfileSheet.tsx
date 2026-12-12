@@ -9,10 +9,12 @@ import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
 import {AccountActions} from '@/components/profile/AccountActions.tsx'
 import {AccountFields} from '@/components/profile/AccountFields.tsx'
+import {ActiveSessions} from '@/components/profile/ActiveSessions.tsx'
 import {AppearanceSettings} from '@/components/profile/AppearanceSettings.tsx'
 import {AvatarEditor} from '@/components/profile/AvatarEditor.tsx'
 import {HelpLinks, InstallRow, OperatorLink, VersionLine} from '@/components/profile/HelpLinks.tsx'
 import {NotificationSettings} from '@/components/profile/NotificationSettings.tsx'
+import {PasskeySettings} from '@/components/profile/PasskeySettings.tsx'
 import {SeasonSection} from '@/components/profile/SeasonSection.tsx'
 import {useAccountForm} from '@/components/profile/useAccountForm.ts'
 import {useNotificationSettings} from '@/components/profile/useNotificationSettings.ts'
@@ -98,6 +100,8 @@ function ProfileSheetBody({onClose, tab, setTab}: {
                     <Button type="submit" form={formId} variant="primary" block disabled={form.saving}>
                         {form.saving ? t('action.saving') : t('action.save')}
                     </Button>
+                    <PasskeySettings/>
+                    <ActiveSessions/>
                     <HelpLinks onWhatsNew={() => setWhatsNewOpen(true)} onLeave={onClose}/>
                     <OperatorLink onLeave={onClose}/>
                     <AccountActions/>

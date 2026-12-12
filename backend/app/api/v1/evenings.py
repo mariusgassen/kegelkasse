@@ -24,7 +24,7 @@ from models.game import Game, WinnerType, GameThrowLog
 from models.penalty import PenaltyLog, PenaltyMode
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
 from models.season import SeasonSnapshot
-from models.user import User, UserRole
+from models.user import RefreshToken, User, UserRole
 from decimal import ROUND_HALF_UP
 from services.treasury import CENT, ZERO, penalty_euro_decimal, round_money, to_decimal
 
@@ -1287,6 +1287,17 @@ async def stream_evening_events(
         user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
         if not user or not user.is_active or not user.club_id:
             raise HTTPException(status_code=401, detail="Unauthorized")
+        sid = payload.get("sid")
+        if sid:
+            live = (await db.execute(select(RefreshToken.id).where(
+                RefreshToken.user_id == user.id,
+                RefreshToken.family_id == str(sid),
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.rotated_at.is_(None),
+                RefreshToken.expires_at > datetime.now(UTC),
+            ))).scalar_one_or_none()
+            if not live:
+                raise HTTPException(status_code=401, detail="Session revoked")
         e = (await db.execute(select(Evening).where(Evening.id == eid, Evening.club_id == user.club_id))).scalar_one_or_none()
         if not e:
             raise HTTPException(status_code=404, detail="Evening not found")

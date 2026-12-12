@@ -29,6 +29,7 @@ pillow = ">=12.2,<14.0"
 anthropic = "^2.5.0"
 boto3 = "^1.40"
 mcp = ">=2.3,<3.0"
+webauthn = "^3.0.1"
 
 [tool.poetry.group.test.dependencies]
 pytest = "^9.0"

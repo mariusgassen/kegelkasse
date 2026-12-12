@@ -459,6 +459,12 @@ class RoadmapMcpASGI:
                 if not user:
                     await self._send_json_error(scope, receive, send, 401, "User not found", bearer_challenge=True)
                     return
+                sid = payload.get("sid")
+                if sid:
+                    from core.refresh import is_session_live
+                    if not is_session_live(db, user.id, str(sid)):
+                        await self._send_json_error(scope, receive, send, 401, "Session revoked", bearer_challenge=True)
+                        return
 
             mgr = _session_manager
             if mgr is None:
