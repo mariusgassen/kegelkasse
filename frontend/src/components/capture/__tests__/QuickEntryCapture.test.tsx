@@ -15,6 +15,7 @@ vi.mock('@/i18n', () => ({useT: () => (key: string) => key, t: (key: string) => 
 vi.mock('@/api/client.ts', () => ({
     api: {
         addPenalty: vi.fn(), deletePenalty: vi.fn(), addDrinkRound: vi.fn(), deleteDrinkRound: vi.fn(),
+        createPenaltyType: vi.fn(),
         getEvening: vi.fn(),
         setActivePlayer: vi.fn(() => Promise.resolve()), finishGame: vi.fn(() => Promise.resolve()),
     },
@@ -632,6 +633,132 @@ describe('quick entry — receipts', () => {
         await tap(penalty('Bande'))
         expect(status.getByText('Bande')).toBeInTheDocument()
         expect(status.queryByText('Gosse')).not.toBeInTheDocument()
+    })
+
+    it('books a custom penalty directly inside quick entry with undo and template saving', async () => {
+        useAppStore.setState({
+            user: {id: 1, role: 'admin', ui_design: 'new', regular_member_id: 1} as never,
+        })
+        vi.mocked(api.addPenalty).mockResolvedValueOnce([{id: 501}] as never)
+        vi.mocked(api.createPenaltyType).mockResolvedValueOnce({
+            id: 99, icon: '⚠️', name: 'Zu spät', default_amount: 2.5, sort_order: 99, mode: 'euro', sound_key: null,
+        } as never)
+        open()
+
+        // Pre-select a player, then tap "Eigene oder Betrag"
+        await tap(person('Hansi'))
+        await tap(board().getByRole('button', {name: /capture\.custom/}))
+
+        const sheet = screen.getByRole('dialog')
+        expect(within(sheet).getByRole('button', {name: /Hansi/})).toHaveClass('active')
+
+        fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), {target: {value: 'Zu spät'}})
+        fireEvent.change(within(sheet).getByPlaceholderText('0.00'), {target: {value: '2,50'}})
+        await tap(within(sheet).getByRole('button', {name: /penalty\.saveAsTemplate/}))
+        await act(async () => {
+            fireEvent.submit(within(sheet).getByRole('button', {name: 'penalty.confirm'}).closest('form')!)
+        })
+
+        expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
+            player_ids: [11],
+            penalty_type_name: 'Zu spät',
+            amount: 2.5,
+            mode: 'euro',
+        }))
+        expect(api.createPenaltyType).toHaveBeenCalledWith({
+            icon: '⚠️',
+            name: 'Zu spät',
+            default_amount: 2.5,
+        })
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Zu spät', subtitle: 'Hansi'})
+
+        // Island undo deletes the newly booked custom penalty
+        await undoReceipt()
+        expect(api.deletePenalty).toHaveBeenCalledWith(42, 501)
+    })
+
+    it('keeps custom penalty sheet open when booking fails', async () => {
+        vi.mocked(api.addPenalty).mockRejectedValueOnce(new Error('server error'))
+        open()
+        await tap(person('Hansi'))
+        await tap(board().getByRole('button', {name: /capture\.custom/}))
+
+        const sheet = screen.getByRole('dialog')
+        fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), {target: {value: 'Sonderfall'}})
+        fireEvent.change(within(sheet).getByPlaceholderText('0.00'), {target: {value: '3,00'}})
+        await act(async () => {
+            fireEvent.submit(within(sheet).getByRole('button', {name: 'penalty.confirm'}).closest('form')!)
+        })
+
+        expect(toastError).toHaveBeenCalled()
+        expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('closes sheet and shows receipt when booking succeeds even if saving template fails', async () => {
+        useAppStore.setState({
+            user: {id: 1, role: 'admin', ui_design: 'new', regular_member_id: 1} as never,
+        })
+        vi.mocked(api.addPenalty).mockResolvedValueOnce([{id: 502}] as never)
+        vi.mocked(api.createPenaltyType).mockRejectedValueOnce(new Error('network error'))
+        open()
+
+        await tap(person('Hansi'))
+        await tap(board().getByRole('button', {name: /capture\.custom/}))
+        const sheet = screen.getByRole('dialog')
+        fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), {target: {value: 'Fehlversuch'}})
+        fireEvent.change(within(sheet).getByPlaceholderText('0.00'), {target: {value: '4,00'}})
+        await tap(within(sheet).getByRole('button', {name: /penalty\.saveAsTemplate/}))
+        await act(async () => {
+            fireEvent.submit(within(sheet).getByRole('button', {name: 'penalty.confirm'}).closest('form')!)
+        })
+
+        expect(api.addPenalty).toHaveBeenCalledTimes(1)
+        expect(toastError).toHaveBeenCalled()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Fehlversuch', subtitle: 'Hansi'})
+    })
+
+    it('queues custom penalty offline, undoes it from the queue, and supports count mode + non-admin guard', async () => {
+        useAppStore.setState({
+            user: {id: 2, role: 'member', ui_design: 'new', regular_member_id: 2} as never,
+        })
+        vi.mocked(api.addPenalty).mockResolvedValue(null as never)
+        open()
+
+        await tap(person('Hansi'))
+        await tap(board().getByRole('button', {name: /capture\.custom/}))
+        const sheet = screen.getByRole('dialog')
+        // Non-admins do not see "Save as template"
+        expect(within(sheet).queryByRole('button', {name: /penalty\.saveAsTemplate/})).not.toBeInTheDocument()
+
+        // Switch to count mode; typing 0 disables submit, 3 submits with count badge
+        await tap(within(sheet).getByRole('button', {name: 'penalty.mode.count'}))
+        fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), {target: {value: 'Klingel'}})
+        const countInput = within(sheet).getByPlaceholderText('1')
+        fireEvent.change(countInput, {target: {value: '0'}})
+        expect(within(sheet).getByRole('button', {name: 'penalty.confirm'})).toBeDisabled()
+
+        fireEvent.change(countInput, {target: {value: '3'}})
+        await act(async () => {
+            fireEvent.submit(within(sheet).getByRole('button', {name: 'penalty.confirm'}).closest('form')!)
+        })
+
+        expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
+            player_ids: [11],
+            penalty_type_name: 'Klingel',
+            amount: 3,
+            mode: 'count',
+        }))
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Klingel ×3', badge: '3×'})
+
+        const stamp = vi.mocked(api.addPenalty).mock.calls[0][1].client_timestamp
+        vi.mocked(offlineQueue.getAll).mockResolvedValue([
+            {id: 19, method: 'POST', path: '/evening/42/penalties', body: {client_timestamp: stamp}, timestamp: 0},
+        ])
+        await undoReceipt()
+        expect(offlineQueue.remove).toHaveBeenCalledExactlyOnceWith(19)
+        expect(api.deletePenalty).not.toHaveBeenCalled()
     })
 
     it('does not announce "taken back" when undoing an in-flight booking that the server rejects (#47)', async () => {

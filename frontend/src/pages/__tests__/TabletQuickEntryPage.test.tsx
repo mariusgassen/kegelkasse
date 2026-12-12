@@ -31,6 +31,7 @@ vi.mock('@/api/client.ts', () => ({
     api: {
         addPenalty: vi.fn(),
         deletePenalty: vi.fn(),
+        createPenaltyType: vi.fn(),
         addDrinkRound: vi.fn(),
         deleteDrinkRound: vi.fn(),
         addGame: vi.fn(),
@@ -1819,6 +1820,44 @@ describe('TabletQuickEntryPage — mobile layout and Dynamic Island notification
                     icon: '🍺',
                     subtitle: 'Hansi',
                     badge: '1×',
+                }))
+            })
+        } finally {
+            window.removeEventListener(QUICK_ENTRY_EVENT, handler)
+        }
+    })
+
+    it('books a custom penalty directly from the classic quick entry view', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.addPenalty).mockResolvedValue([{ id: 77 }] as any)
+        const { QUICK_ENTRY_EVENT } = await import('@/lib/quickEntryEvents.ts')
+        const events: any[] = []
+        const handler = (ev: Event) => events.push((ev as CustomEvent).detail)
+        window.addEventListener(QUICK_ENTRY_EVENT, handler)
+        try {
+            await renderTabletQuickEntry()
+            fireEvent.click(screen.getAllByText('Hansi')[0])
+            fireEvent.click(screen.getByRole('button', { name: 'capture.custom' }))
+
+            const sheet = screen.getByRole('dialog')
+            expect(within(sheet).getByRole('button', { name: /Hansi/ })).toHaveClass('active')
+            fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), { target: { value: 'Bahn kaputt' } })
+            fireEvent.change(within(sheet).getByPlaceholderText('0.00'), { target: { value: '5,00' } })
+            await act(async () => {
+                fireEvent.submit(within(sheet).getByRole('button', { name: 'penalty.confirm' }).closest('form')!)
+            })
+
+            await waitFor(() => {
+                expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
+                    player_ids: [11],
+                    penalty_type_name: 'Bahn kaputt',
+                    amount: 5,
+                    mode: 'euro',
+                }))
+                expect(events).toContainEqual(expect.objectContaining({
+                    kind: 'penalty',
+                    title: 'Bahn kaputt',
+                    subtitle: 'Hansi',
                 }))
             })
         } finally {

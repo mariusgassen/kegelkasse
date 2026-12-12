@@ -12,6 +12,7 @@ import {RecentList} from './RecentList.tsx'
 import {DrinkPanel} from './DrinkPanel.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
+import {CustomPenaltySheet} from './CustomPenaltySheet.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 
 export interface PlayerOverview {
@@ -45,6 +46,7 @@ export function CaptureBoard({
     const wide = useMediaQuery('(min-width: 1024px)', true)
     // `null`: capturing penalties. Otherwise a drink round is being put together.
     const [round, setRound] = useState<{ kind: DrinkKind; without: number[] } | null>(null)
+    const [customOpen, setCustomOpen] = useState(false)
     const {selected, tray, applied, multi} = capture.state
     const collecting = !round && tray.length > 0
     const joining = round ? players.filter(p => !round.without.includes(p.id)) : []
@@ -206,7 +208,7 @@ export function CaptureBoard({
             </div>
             {/* On a phone the price sits on each button, which leaves room for three of them side by side */}
             <PenaltyPad layout={wide ? 'tablet' : 'phone'} groups={penaltyGroups} counts={counts} money={money}
-                        onTap={capture.tapPenalty}/>
+                        onTap={capture.tapPenalty} onCustom={() => setCustomOpen(true)}/>
         </div>
     )
 
@@ -248,6 +250,15 @@ export function CaptureBoard({
                     </section>
                 </>
             )}
+            <CustomPenaltySheet
+                open={customOpen}
+                onClose={() => setCustomOpen(false)}
+                players={players}
+                initialPlayerIds={selected}
+                displayName={displayName}
+                isMe={isMe}
+                onSubmit={capture.bookCustom}
+            />
         </div>
     )
 }
