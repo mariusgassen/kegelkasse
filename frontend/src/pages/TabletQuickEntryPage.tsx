@@ -36,6 +36,7 @@ import {CaptureBoard} from '@/components/capture/CaptureBoard.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {GameBar} from '@/components/capture/GameBar.tsx'
+import {QuickSelectStrip, buildTeamChips} from '@/components/capture/QuickSelectStrip.tsx'
 import {ThrowRibbon} from '@/components/capture/ThrowRibbon.tsx'
 import {ThrowSheet} from '@/components/capture/ThrowSheet.tsx'
 import {PinHeatmap} from '@/components/capture/PinHeatmap.tsx'
@@ -89,9 +90,34 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
 
     // Mobile phone pane switcher ('book' = players + drinks/penalties, 'overview' = standings)
     const [mobilePane, setMobilePane] = useState<'book' | 'overview'>('book')
+    const [cockpitCollapsed, setCockpitCollapsed] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem('kegelkasse-qe-cockpit-collapsed') === 'true'
+        } catch {
+            return false
+        }
+    })
+    function toggleCockpitCollapse() {
+        const next = !cockpitCollapsed
+        setCockpitCollapsed(next)
+        try {
+            localStorage.setItem('kegelkasse-qe-cockpit-collapsed', String(next))
+        } catch {
+            // Ignore unavailable localStorage.
+        }
+    }
 
     // Penalty / drink state
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
+    function toggleTeam(ids: number[]) {
+        if (!ids.length) return
+        setSelectedPlayerIds(prev => {
+            const allSelected = ids.every(id => prev.includes(id))
+            if (allSelected) return prev.filter(id => !ids.includes(id))
+            const added = ids.filter(id => !prev.includes(id))
+            return [...prev, ...added]
+        })
+    }
     const [customOpen, setCustomOpen] = useState(false)
     const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
     const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
@@ -848,6 +874,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     game={activeGame}
                     noTeams={teams.length === 0}
                     unassigned={unassignedPlayers.length}
+                    collapsed={cockpitCollapsed}
+                    onToggleCollapse={toggleCockpitCollapse}
                     onNewGame={() => setShowNewGame(true)}
                     onStart={() => { handleStartGame().catch(() => {}) }}
                     onFinish={() => setFinishGameOpen(true)}
@@ -1010,6 +1038,17 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                             {t('action.none')}
                         </Button>
                     </div>
+
+                    {/* Team & active-thrower one-tap quick select */}
+                    <QuickSelectStrip
+                        compact
+                        className="px-2.5 pb-1.5 flex-shrink-0"
+                        teams={buildTeamChips(teams, sortedPlayers)}
+                        currentPlayer={throwTracking && currentPlayer ? {id: currentPlayer.id, name: dn(currentPlayer)} : null}
+                        selectedIds={selectedPlayerIds}
+                        onTapCurrent={() => { if (currentPlayer) togglePlayer(currentPlayer.id) }}
+                        onTapTeam={toggleTeam}
+                    />
 
                     {/* ── Player list: 2-col grid on phones, 3-col on small tablets, 1-col vertical stack on lg tablets ── */}
                     <div className="flex-1 overflow-y-auto px-2.5 pb-2 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-1.5 content-start">

@@ -98,6 +98,10 @@ Zweifel hilft ein Blick ins Protokoll.
 Wird eine Buchung aus der Anzahl-Erfassung **innerhalb einer Minute** gelöscht, bekommt die Person
 **keine** Mitteilung „Strafe storniert“ — sie hat von der Buchung auch keine erhalten.
 
+### Schnellauswahl & einklappbares Cockpit
+
+Sind am Abend **Teams** angelegt oder ist die **Wurf-Erfassung** aktiv, erscheinen über der Personen-Auswahl der Schnellerfassung Ein-Tipp-Chips für ganze Teams (inklusive Mitgliederzahl) sowie für die Person **Am Zug** (im kompakten Eingabe-Blatt am Handy nur die Team-Chips). Ein Tipp wählt alle Spieler des Teams aus (oder übergibt eine bereits gesammelte Auswahl in der Ablage direkt an das ganze Team); ein zweiter Tipp nimmt das Team wieder aus der Auswahl (außer beim Verteilen gesammelter Strafen). Auf dem Smartphone (`< lg`) lässt sich das Spiel-Cockpit über dem Raster auf eine einzelne kompakte Zeile einklappen, sodass mehr Platz für Personen und Strafen bleibt.
+
 ### Eigene Strafe oder Betrag
 
 Mit **Eigene oder Betrag** buchst du einmalige Freitext- oder Betragsstrafen ohne Verlassen der **Schnellerfassung** (und Admins können sie zugleich als Vorlage speichern) — bereits angetippte Personen sind im Blatt direkt vorausgewählt, und die Buchung lässt sich über die Live-Insel wieder zurücknehmen. Im Eingabefenster des Protokolls am Handy öffnet der Knopf das ausführliche Strafenformular.
