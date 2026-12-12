@@ -1164,6 +1164,7 @@ export interface ReportData {
     summary: {
         total_penalties: number
         total_payments: number
+        total_credit?: number
         total_expenses: number
         kassenstand: number
         evenings: number

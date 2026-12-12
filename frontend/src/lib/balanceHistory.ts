@@ -1,7 +1,7 @@
 // Pure logic for the treasury balance-history graph (TreasuryPage's BalanceHistoryChart).
 // Mirrors the precedent of lib/stats.ts: no SVG, no i18n — just event construction + windowing math.
 
-export type BalanceEventKind = 'payment' | 'expense' | 'penalty' | 'debt'
+export type BalanceEventKind = 'payment' | 'expense' | 'penalty' | 'debt' | 'credit'
 
 export type BalanceEvent = {
     id: string
@@ -10,6 +10,7 @@ export type BalanceEvent = {
     kind: BalanceEventKind
     label: string
     icon?: string
+    memberId?: number
 }
 
 export type Granularity = 'month' | 'year' | 'all'
@@ -28,7 +29,7 @@ type MemberPenalty = {
     id: number; amount: number; icon: string; penalty_type_name: string
     evening_id: number; evening_date: string | null; is_absence: boolean; created_at: string | null
 }
-type DebtCheckpoint = { ts: string; total_debt: number; member_name?: string }
+type DebtCheckpoint = { ts: string; total_debt: number; total_credit?: number; member_id?: number; member_name?: string }
 
 function parseTs(iso: string | null): number | null {
     if (!iso) return null
@@ -101,7 +102,28 @@ export function debtEventsFromTimeline(checkpoints: DebtCheckpoint[]): BalanceEv
         if (ts === null) continue
         const delta = checkpoints[i].total_debt - prev
         prev = checkpoints[i].total_debt
+        if (Math.abs(delta) < 1e-6) continue
         events.push({id: `debt-${i}`, ts, delta, kind: 'debt', label: checkpoints[i].member_name ?? ''})
+    }
+    return events.sort(byTs)
+}
+
+/**
+ * Till-level adjustment for member prepaid credit (`total_credit`): when a member builds credit,
+ * that money stays on their account instead of entering the club till (negative delta); when
+ * penalties consume credit or credit is paid out, `total_credit` drops (positive delta).
+ */
+export function creditEventsFromTimeline(checkpoints: DebtCheckpoint[]): BalanceEvent[] {
+    const events: BalanceEvent[] = []
+    let prev = 0
+    for (let i = 0; i < checkpoints.length; i++) {
+        const ts = parseTs(checkpoints[i].ts)
+        if (ts === null) continue
+        const credit = checkpoints[i].total_credit ?? 0
+        const delta = -(credit - prev)
+        prev = credit
+        if (Math.abs(delta) < 1e-6) continue
+        events.push({id: `credit-${i}`, ts, delta, kind: 'credit', label: checkpoints[i].member_name ?? '', memberId: checkpoints[i].member_id})
     }
     return events.sort(byTs)
 }
@@ -269,11 +291,27 @@ export function monthlyStatements(actualEvents: BalanceEvent[], overlayEvents: B
         const inMonth = actualEvents.filter(e => e.ts >= start && e.ts < end)
         const opening = cumulativeBaseline(actualEvents, start)
         const closing = opening + inMonth.reduce((s, e) => s + e.delta, 0)
+        const rawInflow = inMonth.filter(e => e.kind !== 'credit' && e.delta > 0).reduce((s, e) => s + e.delta, 0)
+        const rawOutflow = inMonth.filter(e => e.kind !== 'credit' && e.delta < 0).reduce((s, e) => s + e.delta, 0)
+        const creditAdj = inMonth.filter(e => e.kind === 'credit').reduce((s, e) => s + e.delta, 0)
+        let inflow = rawInflow
+        let outflow = rawOutflow
+        if (creditAdj < 0) {
+            const net = rawInflow + creditAdj
+            inflow = Math.max(0, net)
+            outflow = rawOutflow + Math.min(0, net)
+        } else if (creditAdj > 0) {
+            // Releasing credit offsets member payouts in the same month before adding net inflow (penalties paid from credit).
+            const paymentOut = inMonth.filter(e => e.kind !== 'expense' && e.kind !== 'credit' && e.delta < 0).reduce((s, e) => s + e.delta, 0)
+            const repay = Math.min(creditAdj, -paymentOut)
+            outflow = rawOutflow + repay
+            inflow = rawInflow + (creditAdj - repay)
+        }
         return {
             start,
             opening,
-            inflow: inMonth.filter(e => e.delta > 0).reduce((s, e) => s + e.delta, 0),
-            outflow: inMonth.filter(e => e.delta < 0).reduce((s, e) => s + e.delta, 0),
+            inflow,
+            outflow,
             closing,
             closingVirtual: closing + cumulativeBaseline(overlayEvents, end),
         }

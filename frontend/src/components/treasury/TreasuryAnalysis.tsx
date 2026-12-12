@@ -11,6 +11,7 @@ import {BalanceHistoryChart} from '@/components/treasury/BalanceHistoryChart.tsx
 import {MonthlyStatementsChart} from '@/components/treasury/MonthlyStatementsChart.tsx'
 import {
     clubEventsFromBookings,
+    creditEventsFromTimeline,
     debtEventsFromTimeline,
     balanceAt,
     monthlyStatements,
@@ -111,7 +112,7 @@ export function TreasuryAnalysis() {
     const user = useAppStore(s => s.user)
     const myRegularMemberId = user?.regular_member_id
 
-    const [flowDetail, setFlowDetail] = useState<'paidIn' | 'expenses' | 'otherIncome' | 'outstanding' | null>(null)
+    const [flowDetail, setFlowDetail] = useState<'paidIn' | 'credit' | 'expenses' | 'otherIncome' | 'outstanding' | null>(null)
     const [balanceFilterIds, setBalanceFilterIds] = useState<Set<number>>(new Set())
     // View scope: restrict every filtered figure to just the selected members.
     const [balanceOnlySelected, setBalanceOnlySelected] = useState(false)
@@ -211,6 +212,10 @@ export function TreasuryAnalysis() {
         .filter(b => Math.abs(cashPaidIn(b)) > 0.001)
         .map(b => ({id: b.regular_member_id, label: b.nickname || b.name, amount: cashPaidIn(b)}))
         .sort((a, b) => b.amount - a.amount)
+    const creditBreakdown = effectiveBalances
+        .filter(b => b.balance > 0.01)
+        .map(b => ({id: b.regular_member_id, label: b.nickname || b.name, amount: b.balance}))
+        .sort((a, b) => b.amount - a.amount)
     const expensesBreakdown = (expenses as Expense[])
         .filter(e => e.amount > 0)
         .map(e => ({id: e.id, label: e.description, amount: e.amount, date: e.date ?? e.created_at}))
@@ -236,8 +241,12 @@ export function TreasuryAnalysis() {
         ? (allPayments as Payment[]).filter(p => guestIds.has(p.regular_member_id) || balanceFilterIds.has(p.regular_member_id))
         : (allPayments as Payment[])
     const filteredClubExpenses = onlySelectedActive ? [] : (expenses as Expense[])
+    const allCreditEvents = creditEventsFromTimeline(debtTimeline)
+    const filteredCreditEvents = onlySelectedActive
+        ? allCreditEvents.filter(e => e.memberId != null && balanceFilterIds.has(e.memberId))
+        : allCreditEvents
     const historyActualEvents = historyScope === 'club'
-        ? clubEventsFromBookings(filteredClubPayments, filteredClubExpenses)
+        ? [...clubEventsFromBookings(filteredClubPayments, filteredClubExpenses), ...filteredCreditEvents].sort((a, b) => a.ts - b.ts)
         : memberPaymentEvents(historyMemberPayments as MemberPayment[])
     const historyOverlayEvents = historyScope === 'club'
         ? debtEventsFromTimeline(debtTimeline)
@@ -355,6 +364,15 @@ export function TreasuryAnalysis() {
                         items={paidInBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
                         testId="flow-amount-paidIn"
                     />
+                    {summary.credit > 0 && (
+                        <FlowRow
+                            icon="🪙" label={t('treasury.flow.credit')}
+                            amountLabel={`${MINUS}${fe(summary.credit)}`} colorClass="text-danger-fg"
+                            open={flowDetail === 'credit'} onToggle={() => setFlowDetail(flowDetail === 'credit' ? null : 'credit')}
+                            items={creditBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
+                            testId="flow-amount-credit"
+                        />
+                    )}
                     <FlowRow
                         icon="⬇" label={t('treasury.flow.expenses')}
                         amountLabel={`${MINUS}${fe(summary.expensesGross)}`} colorClass="text-danger-fg"

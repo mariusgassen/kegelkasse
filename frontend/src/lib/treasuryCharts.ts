@@ -5,7 +5,7 @@ import type {BalanceLike, IdentifiedBalanceLike, TreasurySummary} from '@/lib/tr
 export type WaterfallKind = 'in' | 'out' | 'total'
 
 export interface WaterfallStep {
-    key: 'paidIn' | 'expenses' | 'otherIncome' | 'cash' | 'outstanding' | 'projected'
+    key: 'paidIn' | 'credit' | 'expenses' | 'otherIncome' | 'cash' | 'outstanding' | 'projected'
     kind: WaterfallKind
     /** Signed change (in/out) or absolute level (total). */
     amount: number
@@ -13,7 +13,7 @@ export interface WaterfallStep {
     range: [number, number]
 }
 
-/** Waterfall from the money-flow summary: paid in − expenses + other income = cash, + open debt = projected. */
+/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income = cash, + open debt = projected. */
 export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
     const steps: WaterfallStep[] = []
     // Every bar starts at the 0 baseline (magnitude only); colour carries in/out/total. Negative totals extend left.
@@ -22,6 +22,7 @@ export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
         steps.push({key, kind, amount, range})
     }
     push('paidIn', 'in', s.paidIn)
+    if (s.credit > 0) push('credit', 'out', -s.credit)
     push('expenses', 'out', -s.expensesGross)
     if (s.otherIncome > 0) push('otherIncome', 'in', s.otherIncome)
     push('cash', 'total', s.cashOnHand)
@@ -79,18 +80,21 @@ export interface SankeyGraph {
     links: {source: number; target: number; value: number}[]
 }
 
-/** Where the money comes from (paid in, other income) and where it goes (expenses, till). Open debt is shown as its own flow. */
+/** Where the money comes from (paid in, other income) and where it goes (member credit, expenses, till). Open debt is shown as its own flow. */
 export function sankeyGraph(s: TreasurySummary): SankeyGraph {
-    const keys = ['paidIn', 'otherIncome', 'outstanding', 'expenses', 'cash', 'unpaid'] as const
+    const keys = ['paidIn', 'otherIncome', 'outstanding', 'credit', 'expenses', 'cash', 'unpaid'] as const
     const idx = Object.fromEntries(keys.map((k, i) => [k, i])) as Record<(typeof keys)[number], number>
-    const paidToExpenses = Math.min(s.paidIn, s.expensesGross)
-    const otherToExpenses = Math.min(s.otherIncome, Math.max(0, s.expensesGross - paidToExpenses))
+    const creditHeld = Math.min(Math.max(0, s.paidIn), Math.max(0, s.credit))
+    const paidForClub = Math.max(0, s.paidIn - creditHeld)
+    const paidToExpenses = Math.min(paidForClub, Math.max(0, s.expensesGross))
+    const otherToExpenses = Math.min(Math.max(0, s.otherIncome), Math.max(0, s.expensesGross - paidToExpenses))
     const raw: [(typeof keys)[number], (typeof keys)[number], number][] = [
+        ['paidIn', 'credit', creditHeld],
         ['paidIn', 'expenses', paidToExpenses],
-        ['paidIn', 'cash', s.paidIn - paidToExpenses],
+        ['paidIn', 'cash', paidForClub - paidToExpenses],
         ['otherIncome', 'expenses', otherToExpenses],
-        ['otherIncome', 'cash', s.otherIncome - otherToExpenses],
-        ['outstanding', 'unpaid', s.outstanding],
+        ['otherIncome', 'cash', Math.max(0, s.otherIncome) - otherToExpenses],
+        ['outstanding', 'unpaid', Math.max(0, s.outstanding)],
     ]
     const links = raw
         .filter(([, , v]) => v > 0.005)
@@ -143,6 +147,7 @@ export function flowTarget(key: string): ChartTarget | null {
         case 'expenses':
         case 'otherIncome':
             return {tab: 'bookings'}
+        case 'credit':
         case 'outstanding':
         case 'unpaid':
             return {tab: 'accounts'}

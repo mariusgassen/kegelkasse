@@ -96,6 +96,21 @@ describe('treasurySummary', () => {
         expect(s.creditCount).toBe(0)
     })
 
+    it('excludes member credit from cashOnHand and projectedCash', () => {
+        // Member 1 paid 100 for 40 penalties (+60 credit); Member 2 paid 20 for 60 penalties (-40 debt); 10 expense.
+        // Club cashOnHand = (120 - 60) - 10 = 50; projectedCash = 50 + 40 = 90.
+        const s = treasurySummary(
+            [bal(60, 100, 40), bal(-40, 20, 60)],
+            [],
+            [{amount: 10}],
+        )
+        expect(s.paidIn).toBe(120)
+        expect(s.credit).toBe(60)
+        expect(s.cashOnHand).toBe(50)
+        expect(s.outstanding).toBe(40)
+        expect(s.projectedCash).toBe(90)
+    })
+
     it('projects cash as cash on hand plus outstanding', () => {
         const s = treasurySummary(
             [bal(-10, 5, 15), bal(0, 20, 20)],
@@ -185,20 +200,29 @@ describe('refundPaidIn', () => {
         expect(refundPaidIn(balances, new Set())).toBe(balances)
     })
 
-    it('zeroes the selected members payments_total, leaving balance untouched', () => {
+    it('zeroes the selected members payments_total and clears positive balance (credit), keeping debt untouched', () => {
         const result = refundPaidIn([mbal(1, 5, 10, 5), mbal(2, -3, 2, 5)], [1])
         expect(result.find(b => b.regular_member_id === 1)?.payments_total).toBe(0)
-        expect(result.find(b => b.regular_member_id === 1)?.balance).toBe(5)
+        expect(result.find(b => b.regular_member_id === 1)?.balance).toBe(0)
         expect(result.find(b => b.regular_member_id === 2)?.payments_total).toBe(2)
+
+        const debtPreserved = refundPaidIn([mbal(1, -6, 4, 10)], [1])
+        expect(debtPreserved[0].payments_total).toBe(0)
+        expect(debtPreserved[0].balance).toBe(-6)
     })
 
-    it('lowers paidIn/cashOnHand by the refunded amount when fed into treasurySummary', () => {
+    it('lowers paidIn/cashOnHand without double-counting member credit when fed into treasurySummary', () => {
+        // Member 1 had 10 paid (5 penalties, 5 credit) → club cash contribution was 5; Member 2 had 4 paid (0 balance).
+        // Before refund: paidIn 14, credit 5, cashOnHand 9. After refunding member 1: paidIn 4, credit 0, cashOnHand 4.
         const balances = [mbal(1, 5, 10, 5), mbal(2, 0, 4, 4)]
         const before = treasurySummary(balances, [], [])
         const after = treasurySummary(refundPaidIn(balances, [1]), [], [])
         expect(before.paidIn).toBe(14)
+        expect(before.cashOnHand).toBe(9)
         expect(after.paidIn).toBe(4)
-        expect(before.cashOnHand - after.cashOnHand).toBe(10)
+        expect(after.credit).toBe(0)
+        expect(after.cashOnHand).toBe(4)
+        expect(before.cashOnHand - after.cashOnHand).toBe(5)
     })
 
     it('composes with writeOffOutstandingDebt without double counting', () => {

@@ -407,7 +407,13 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
                             <KpiTile label="Ausgaben" value={reportEuro(s.total_expenses)}/>
                         </View>
                         <Text style={{fontFamily: 'Helvetica', fontSize: 9, color: MUTED}}>
-                            {`${s.evenings} Abende · ${s.members} aktive Mitglieder`}
+                            {`${s.evenings} Abende · ${s.members} aktive Mitglieder${
+                                (s.total_credit ?? 0) > 0
+                                    ? ` · ${reportEuro(s.total_credit!)} ${data.period_label === 'Gesamt' ? 'Mitgliederguthaben' : 'Guthaben-Zuwachs'}`
+                                    : (s.total_credit ?? 0) < 0
+                                        ? ` · ${reportEuro(-s.total_credit!)} aus Guthaben verrechnet`
+                                        : ''
+                            }`}
                         </Text>
                     </Section>
 

@@ -30,6 +30,13 @@ describe('waterfallSteps', () => {
         const s = treasurySummary([bal(1, 10, 10)], [], [{amount: -20}])
         expect(waterfallSteps(s).map(x => x.key)).toContain('otherIncome')
     })
+    it('adds a credit deduction step when members hold prepaid credit', () => {
+        const s = treasurySummary([bal(1, 40, 100)], [], [{amount: 10}])
+        const steps = waterfallSteps(s)
+        expect(steps.map(x => x.key)).toEqual(['paidIn', 'credit', 'expenses', 'cash'])
+        expect(steps[1]).toMatchObject({kind: 'out', amount: -60, range: [0, 60]})
+        expect(steps[3]).toMatchObject({kind: 'total', amount: 30, range: [0, 30]})
+    })
 })
 
 describe('debtTiles', () => {
@@ -75,6 +82,13 @@ describe('sankeyGraph', () => {
     it('is empty without money', () => {
         expect(sankeyGraph(treasurySummary([], [], [])).links).toEqual([])
     })
+    it('routes prepaid member credit out of paidIn separately from expenses and cash', () => {
+        const s = treasurySummary([bal(1, 40, 100)], [], [{amount: 10}])
+        const g = sankeyGraph(s)
+        const keyOf = (i: number) => g.nodes[i].key
+        const flow = g.links.map(l => `${keyOf(l.source)}>${keyOf(l.target)}:${l.value}`).sort()
+        expect(flow).toEqual(['paidIn>cash:30', 'paidIn>credit:60', 'paidIn>expenses:10'])
+    })
 })
 
 describe('paidOpenSplit', () => {
@@ -101,6 +115,7 @@ describe('flowTarget / eventsInYear', () => {
     it('maps flows to the matching Kasse tab', () => {
         expect(flowTarget('paidIn')).toEqual({tab: 'bookings'})
         expect(flowTarget('expenses')).toEqual({tab: 'bookings'})
+        expect(flowTarget('credit')).toEqual({tab: 'accounts'})
         expect(flowTarget('outstanding')).toEqual({tab: 'accounts'})
         expect(flowTarget('unpaid')).toEqual({tab: 'accounts'})
         expect(flowTarget('cash')).toBeNull()

@@ -44,4 +44,17 @@ describe('OverviewNew — order of "my account" and the till', () => {
         renderOverview(false)
         expect(screen.getAllByText('treasury.position')).toHaveLength(1)
     })
+
+    it('shows the member credit deduction row when credit > 0', () => {
+        const withCredit: TreasurySummary = { ...summary, credit: 25, creditCount: 1, cashOnHand: 55, projectedCash: 65 }
+        render(
+            <OverviewNew
+                requests={null} admin={true} myMemberId={7} summary={withCredit} mine={mine}
+                myDetails={null} myDetailsOpen={false} onToggleMyDetails={vi.fn()} myPayment={null}
+                debtors={[mine]} credits={[]} settled={[]} guests={[]} loading={false}
+                avatarOf={() => null} onExport={vi.fn()} onAnalysis={vi.fn()} onSettle={vi.fn()}
+                onTransfer={vi.fn()} onRemind={vi.fn()} reminding={false}/>,
+        )
+        expect(screen.getByTestId('glance-amount-credit')).toHaveTextContent('−25,00 €')
+    })
 })

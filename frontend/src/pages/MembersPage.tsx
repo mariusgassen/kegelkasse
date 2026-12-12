@@ -8,6 +8,7 @@ import {SkeletonRows} from '@/components/ui/Skeleton'
 import {isAdmin, useAppStore} from '@/store/app.ts'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useT} from '@/i18n'
+import {treasurySummary} from '@/lib/treasurySummary.ts'
 import {api} from '@/api/client.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ActionItem, CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
@@ -295,12 +296,20 @@ export function MembersPage() {
         setPromoteConfirm(m)
         setPromoteEntryFee('')
         try {
-            const balances = await api.getMemberBalances()
+            const [balances, guests, expenses] = await Promise.all([
+                api.getMemberBalances(),
+                api.getGuestBalances(),
+                api.getExpenses(),
+            ])
             const memberCount = balances.length
             if (memberCount > 0) {
-                // Treasury incl. open debts: sum of all current member balances
-                const treasuryTotal = balances.reduce((sum, b) => sum + b.balance, 0)
-                const entryFee = Math.max(0, treasuryTotal / memberCount)
+                // Keep the promoted guest's real paid-in cash, but drop their own open debt (they still owe it).
+                const guestsWithoutOwnDebt = guests.map(g =>
+                    g.regular_member_id === m.id ? {...g, balance: Math.max(0, g.balance)} : g,
+                )
+                // Share of the club treasury (cash on hand excluding member credit, plus open debts).
+                const {projectedCash} = treasurySummary(balances, guestsWithoutOwnDebt, expenses)
+                const entryFee = Math.max(0, projectedCash / memberCount)
                 if (entryFee > 0.01) {
                     setPromoteEntryFee(entryFee.toFixed(2))
                 }

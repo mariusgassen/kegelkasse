@@ -17,6 +17,14 @@ describe('cashFlowSegments', () => {
             {key: 'outstanding', value: 0},
         ])
     })
+
+    it('subtracts member credit from club inflow so cash matches cashOnHand', () => {
+        expect(cashFlowSegments({paidIn: 300, credit: 50, otherIncome: 0, expensesGross: 100, outstanding: 20})).toEqual([
+            {key: 'expenses', value: 100},
+            {key: 'cash', value: 150},
+            {key: 'outstanding', value: 20},
+        ])
+    })
 })
 
 describe('penaltySegments', () => {

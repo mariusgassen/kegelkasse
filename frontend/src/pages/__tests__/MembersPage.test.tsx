@@ -55,6 +55,7 @@ vi.mock('@/api/client.ts', () => ({
         createInvite: vi.fn(),
         getMemberBalances: vi.fn().mockResolvedValue([]),
         getGuestBalances: vi.fn().mockResolvedValue([]),
+        getExpenses: vi.fn().mockResolvedValue([]),
         createMemberPayment: vi.fn().mockResolvedValue(undefined),
         treasuryPayout: vi.fn().mockResolvedValue(undefined),
     },
@@ -826,27 +827,28 @@ describe('MembersPage — guest members actions', () => {
         expect(within(guestRow).queryByTitle('member.removeFromClub')).not.toBeInTheDocument()
     })
 
-    it('opens promote confirmation sheet with prefilled pro-rata entry fee', async () => {
+    it('opens promote confirmation sheet with prefilled pro-rata entry fee from club treasury (excl. member credit)', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
             { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 40, balance: 60 },
             { regular_member_id: 2, name: 'Franz Schmidt', nickname: null, payments_total: 20, penalty_total: 60, balance: -40 },
         ] as any)
+        vi.mocked(api.getExpenses).mockResolvedValueOnce([{ id: 1, amount: 20, description: 'Bahn' }] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Gast Franz')
         fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
         await waitFor(() => screen.getByText('member.promoteConfirm'))
-        // treasury = 60 + (-40) = 20, x = 2 existing members → 10.00 entry fee
+        // paidIn = 120, credit = 60, expenses = 20 → cashOnHand = 40, outstanding = 40 → projected = 80; x = 2 → 40.00 entry fee
         const input = screen.getByPlaceholderText('0,00') as HTMLInputElement
-        await waitFor(() => expect(input.value).toBe('10.00'))
+        await waitFor(() => expect(input.value).toBe('40.00'))
     })
 
     it('calls api.reactivateRegularMember and logs entry fee debt on confirm', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
-            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 0, balance: 100 },
+            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 100, balance: 0 },
         ] as any)
         vi.mocked(api.reactivateRegularMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
@@ -866,11 +868,36 @@ describe('MembersPage — guest members actions', () => {
         })
     })
 
+    it('excludes the promoted guest\'s own debt but keeps their paid-in cash, other guests and other income in the entry fee', async () => {
+        await setupAdmin()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
+            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 100, balance: 0 },
+            { regular_member_id: 2, name: 'Franz Schmidt', nickname: null, payments_total: 50, penalty_total: 50, balance: 0 },
+        ] as any)
+        // Gast Franz (id=3) paid 20 (stays in till) and owes 30 (excluded!); another guest (id=9) owes 20 (included).
+        vi.mocked(api.getGuestBalances).mockResolvedValueOnce([
+            { regular_member_id: 3, name: 'Gast Franz', nickname: null, payments_total: 20, penalty_total: 50, balance: -30 },
+            { regular_member_id: 9, name: 'Anderer Gast', nickname: null, payments_total: 0, penalty_total: 20, balance: -20 },
+        ] as any)
+        // Negative expense = +30 other income.
+        vi.mocked(api.getExpenses).mockResolvedValueOnce([
+            { id: 1, amount: -30, description: 'Zuschuss' },
+        ] as any)
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Gast Franz')
+        fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
+        await waitFor(() => screen.getByText('member.promoteConfirm'))
+        // cashOnHand = 150 + 20 (Gast Franz paid) + 30 (other income) = 200; other guest outstanding = 20 → projected = 220; x = 2 → 110.00
+        const input = screen.getByPlaceholderText('0,00') as HTMLInputElement
+        await waitFor(() => expect(input.value).toBe('110.00'))
+    })
+
     it('does not log an entry fee when amount is cleared before confirming', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
-            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 0, balance: 100 },
+            { regular_member_id: 1, name: 'Hans Müller', nickname: 'Hansi', payments_total: 100, penalty_total: 100, balance: 0 },
         ] as any)
         vi.mocked(api.reactivateRegularMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()

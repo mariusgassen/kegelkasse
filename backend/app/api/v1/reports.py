@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_treasurer
@@ -26,7 +26,7 @@ from models.game import Game
 from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog
 from models.user import User
-from services.treasury import before_leave as _before_leave, penalty_euro as _penalty_euro
+from services.treasury import PENALTY_EURO_SQL, before_leave as _before_leave, penalty_euro as _penalty_euro
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,65 @@ def _fmt_euro(v: float) -> str:
     return f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months'}
+_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_credit', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months'}
+
+
+def _member_credit_before(db: Session, club_id: int, member_ids: list[int], cutoff_year: int) -> float:
+    """Sum of positive cumulative member balances (prepaid credit) strictly before ``cutoff_year``."""
+    if not member_ids:
+        return 0.0
+    cutoff_dt = datetime(cutoff_year, 1, 1, tzinfo=timezone.utc)
+    cutoff_d = date(cutoff_year, 1, 1)
+
+    player_pen = dict(
+        db.query(EveningPlayer.regular_member_id, func.sum(PENALTY_EURO_SQL))
+        .join(PenaltyLog, PenaltyLog.player_id == EveningPlayer.id)
+        .join(Evening, Evening.id == EveningPlayer.evening_id)
+        .filter(
+            Evening.club_id == club_id,
+            Evening.date < cutoff_dt,
+            EveningPlayer.regular_member_id.in_(member_ids),
+            PenaltyLog.is_deleted == False,
+        )
+        .group_by(EveningPlayer.regular_member_id)
+        .all()
+    )
+    absence_pen = dict(
+        db.query(PenaltyLog.regular_member_id, func.sum(PENALTY_EURO_SQL))
+        .join(Evening, Evening.id == PenaltyLog.evening_id)
+        .filter(
+            Evening.club_id == club_id,
+            Evening.date < cutoff_dt,
+            PenaltyLog.player_id.is_(None),
+            PenaltyLog.regular_member_id.in_(member_ids),
+            PenaltyLog.is_deleted == False,
+        )
+        .group_by(PenaltyLog.regular_member_id)
+        .all()
+    )
+    pay_by_member = dict(
+        db.query(MemberPayment.regular_member_id, func.sum(MemberPayment.amount))
+        .filter(
+            MemberPayment.club_id == club_id,
+            MemberPayment.regular_member_id.in_(member_ids),
+            MemberPayment.is_deleted == False,
+            or_(
+                and_(MemberPayment.date.isnot(None), MemberPayment.date < cutoff_d),
+                and_(MemberPayment.date.is_(None), MemberPayment.created_at < cutoff_dt),
+            ),
+        )
+        .group_by(MemberPayment.regular_member_id)
+        .all()
+    )
+
+    total = 0.0
+    for mid in member_ids:
+        pen = float(player_pen.get(mid) or 0.0) + float(absence_pen.get(mid) or 0.0)
+        pay = float(pay_by_member.get(mid) or 0.0)
+        bal = round(pay - pen, 2)
+        if bal > 0.01:
+            total += bal
+    return round(total, 2)
 
 
 def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNamespace:
@@ -251,10 +309,28 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     # Cash actually paid in: write-offs settle a balance without any money moving.
     total_payments = round(sum(p.amount for p in payments if not p.is_writeoff), 2)
     total_expenses = round(sum(e.amount for e in expenses), 2)
-    # Same definition as the Kasse: real money in the till (cash paid in − expenses). Open penalties
-    # are not cash.
-    kassenstand = round(total_payments - total_expenses, 2)
     regular_members = [m for m in members if not m.is_guest]
+    # Prepaid member credits sit on personal member accounts, not in the club till.
+    # For a single-year report, only the *net change* in cumulative member credit during that year
+    # shifts money between member accounts and the club till (avoiding false "credit" from paying
+    # off prior-year debts).
+    if year is not None:
+        regular_ids = [m.id for m in regular_members]
+        credit_start = _member_credit_before(db, user.club_id, regular_ids, year)
+        credit_end = _member_credit_before(db, user.club_id, regular_ids, year + 1)
+        total_credit = round(credit_end - credit_start, 2)
+    else:
+        total_credit = round(
+            sum(
+                bal
+                for m in regular_members
+                for bal in [round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)]
+                if bal > 0.01
+            ),
+            2,
+        )
+    # Same definition as the Kasse: real money belonging to the club till (cash paid in − member credit − expenses).
+    kassenstand = round(total_payments - total_credit - total_expenses, 2)
 
     # Bookings: payments + expenses merged and sorted by date
     booking_rows: list[tuple[Optional[datetime], str, str, float, str]] = []
@@ -397,6 +473,7 @@ def report_data(
         "summary": {
             "total_penalties": d.total_penalties,
             "total_payments": d.total_payments,
+            "total_credit": d.total_credit,
             "total_expenses": d.total_expenses,
             "kassenstand": d.kassenstand,
             "evenings": len(d.evenings),
@@ -446,6 +523,7 @@ def export_report(
     period_label = d.period_label
     total_penalties = d.total_penalties
     total_payments = d.total_payments
+    total_credit = d.total_credit
     total_expenses = d.total_expenses
     kassenstand = d.kassenstand
     regular_members = d.regular_members
@@ -484,9 +562,11 @@ def export_report(
     ws1.cell(4, 2, datetime.now().strftime("%d.%m.%Y %H:%M"))
     ws1.cell(5, 1, "")
 
+    credit_label = "Guthaben-Veränderung" if year is not None else "Mitgliederguthaben"
     stats = [
         ("Strafen (gesamt)", _fmt_euro(total_penalties)),
         ("Einzahlungen (gesamt)", _fmt_euro(total_payments)),
+        (credit_label, _fmt_euro(total_credit)),
         ("Ausgaben (gesamt)", _fmt_euro(total_expenses)),
         ("Kassenstand", _fmt_euro(kassenstand)),
         ("", ""),
