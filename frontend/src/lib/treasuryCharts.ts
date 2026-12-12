@@ -5,7 +5,7 @@ import type {BalanceLike, IdentifiedBalanceLike, TreasurySummary} from '@/lib/tr
 export type WaterfallKind = 'in' | 'out' | 'total'
 
 export interface WaterfallStep {
-    key: 'paidIn' | 'credit' | 'expenses' | 'otherIncome' | 'cash' | 'outstanding' | 'projected'
+    key: 'paidIn' | 'credit' | 'expenses' | 'otherIncome' | 'outstanding' | 'cash'
     kind: WaterfallKind
     /** Signed change (in/out) or absolute level (total). */
     amount: number
@@ -13,7 +13,7 @@ export interface WaterfallStep {
     range: [number, number]
 }
 
-/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income = cash, + open debt = projected. */
+/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income + open debt = Kassenstand. */
 export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
     const steps: WaterfallStep[] = []
     // Every bar starts at the 0 baseline (magnitude only); colour carries in/out/total. Negative totals extend left.
@@ -25,11 +25,8 @@ export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
     if (s.credit > 0) push('credit', 'out', -s.credit)
     push('expenses', 'out', -s.expensesGross)
     if (s.otherIncome > 0) push('otherIncome', 'in', s.otherIncome)
+    if (s.outstanding > 0) push('outstanding', 'in', s.outstanding)
     push('cash', 'total', s.cashOnHand)
-    if (s.outstanding > 0) {
-        push('outstanding', 'in', s.outstanding)
-        push('projected', 'total', s.projectedCash)
-    }
     return steps
 }
 
@@ -80,9 +77,9 @@ export interface SankeyGraph {
     links: {source: number; target: number; value: number}[]
 }
 
-/** Where the money comes from (paid in, other income) and where it goes (member credit, expenses, till). Open debt is shown as its own flow. */
+/** Where the money comes from (paid in, other income, open debt) and where it goes (member credit, expenses, Kassenstand). */
 export function sankeyGraph(s: TreasurySummary): SankeyGraph {
-    const keys = ['paidIn', 'otherIncome', 'outstanding', 'credit', 'expenses', 'cash', 'unpaid'] as const
+    const keys = ['paidIn', 'otherIncome', 'outstanding', 'credit', 'expenses', 'cash'] as const
     const idx = Object.fromEntries(keys.map((k, i) => [k, i])) as Record<(typeof keys)[number], number>
     const creditHeld = Math.min(Math.max(0, s.paidIn), Math.max(0, s.credit))
     const paidForClub = Math.max(0, s.paidIn - creditHeld)
@@ -94,7 +91,7 @@ export function sankeyGraph(s: TreasurySummary): SankeyGraph {
         ['paidIn', 'cash', paidForClub - paidToExpenses],
         ['otherIncome', 'expenses', otherToExpenses],
         ['otherIncome', 'cash', Math.max(0, s.otherIncome) - otherToExpenses],
-        ['outstanding', 'unpaid', Math.max(0, s.outstanding)],
+        ['outstanding', 'cash', Math.max(0, s.outstanding)],
     ]
     const links = raw
         .filter(([, , v]) => v > 0.005)
@@ -149,7 +146,6 @@ export function flowTarget(key: string): ChartTarget | null {
             return {tab: 'bookings'}
         case 'credit':
         case 'outstanding':
-        case 'unpaid':
             return {tab: 'accounts'}
         default:
             return null

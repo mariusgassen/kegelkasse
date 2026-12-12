@@ -10,15 +10,14 @@ const bal = (id: number, penalty: number, paid: number, name = `M${id}`) => ({
 })
 
 describe('waterfallSteps', () => {
-    it('chains paid in, expenses, cash, open debt and projected', () => {
+    it('chains paid in, expenses, outstanding and cash', () => {
         const s = treasurySummary([bal(1, 100, 60), bal(2, 50, 50)], [], [{amount: 30}])
         const steps = waterfallSteps(s)
-        expect(steps.map(x => x.key)).toEqual(['paidIn', 'expenses', 'cash', 'outstanding', 'projected'])
+        expect(steps.map(x => x.key)).toEqual(['paidIn', 'expenses', 'outstanding', 'cash'])
         expect(steps[0].range).toEqual([0, 110])
         expect(steps[1].range).toEqual([0, 30])
-        expect(steps[2]).toMatchObject({kind: 'total', amount: 80, range: [0, 80]})
-        expect(steps[3].range).toEqual([0, 40])
-        expect(steps[4].amount).toBe(120)
+        expect(steps[2].range).toEqual([0, 40])
+        expect(steps[3]).toMatchObject({kind: 'total', amount: 120, range: [0, 120]})
     })
     it('skips other income and open debt when zero and keeps negative cash drawable', () => {
         const s = treasurySummary([bal(1, 10, 10)], [], [{amount: 25}])
@@ -65,12 +64,12 @@ describe('eveningBars', () => {
 })
 
 describe('sankeyGraph', () => {
-    it('routes paid in to expenses and cash and open debt to unpaid', () => {
+    it('routes paid in and open debt to expenses and cash', () => {
         const s = treasurySummary([bal(1, 100, 60)], [], [{amount: 20}])
         const g = sankeyGraph(s)
         const keyOf = (i: number) => g.nodes[i].key
         const flow = g.links.map(l => `${keyOf(l.source)}>${keyOf(l.target)}:${l.value}`).sort()
-        expect(flow).toEqual(['outstanding>unpaid:40', 'paidIn>cash:40', 'paidIn>expenses:20'])
+        expect(flow).toEqual(['outstanding>cash:40', 'paidIn>cash:40', 'paidIn>expenses:20'])
     })
     it('lets other income cover expenses beyond paid in', () => {
         const s = treasurySummary([bal(1, 5, 5)], [], [{amount: 8}, {amount: -10}])
@@ -117,7 +116,6 @@ describe('flowTarget / eventsInYear', () => {
         expect(flowTarget('expenses')).toEqual({tab: 'bookings'})
         expect(flowTarget('credit')).toEqual({tab: 'accounts'})
         expect(flowTarget('outstanding')).toEqual({tab: 'accounts'})
-        expect(flowTarget('unpaid')).toEqual({tab: 'accounts'})
         expect(flowTarget('cash')).toBeNull()
     })
     it('filters events by calendar year, null keeps all', () => {

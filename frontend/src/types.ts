@@ -249,6 +249,7 @@ export interface RegularMember {
     roles?: UserRole[]
     avatar: string | null
     deactivated_at: string | null
+    joined_at?: string | null
     evening_count?: number
     /** The person's one address — the login address when they have an account; club admins only */
     email?: string | null
@@ -1165,6 +1166,7 @@ export interface ReportData {
         total_penalties: number
         total_payments: number
         total_credit?: number
+        total_outstanding?: number
         total_expenses: number
         kassenstand: number
         evenings: number

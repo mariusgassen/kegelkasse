@@ -418,7 +418,7 @@ describe('TreasuryPage — bookings tab', () => {
             const seps = screen.getAllByTestId('booking-month-sep')
             expect(seps.length).toBeGreaterThan(0)
             expect(seps[0]).toHaveTextContent('treasury.bookings.monthClosing')
-            expect(screen.getByText(/treasury\.bookings\.includingCredit/)).toBeInTheDocument()
+            expect(screen.getByText(/treasury\.bookings\.bookBalance/)).toBeInTheDocument()
         })
     })
 
@@ -572,20 +572,18 @@ describe('TreasuryPage — overview clarity sections', () => {
         await waitFor(() => {
             expect(screen.getByText(/treasury\.flow\.paidIn/)).toBeInTheDocument()
             expect(screen.getByText(/treasury\.flow\.expenses/)).toBeInTheDocument()
-            // Hansi owes 5.50 → outstanding + projected rows are visible
+            // Hansi owes 5.50 → outstanding row is visible and adds to Kassenstand
             expect(screen.getByText(/treasury\.flow\.outstanding/)).toBeInTheDocument()
-            expect(screen.getByText(/treasury\.flow\.projected/)).toBeInTheDocument()
         })
     })
 
-    it('hides outstanding/projected rows when nobody owes anything', async () => {
+    it('hides outstanding row when nobody owes anything', async () => {
         await setupDefaultMocks()
         await renderTreasuryPage()
         await waitFor(() => {
             expect(screen.getByText(/treasury\.flow\.paidIn/)).toBeInTheDocument()
         })
         expect(screen.queryByText(/treasury\.flow\.outstanding/)).not.toBeInTheDocument()
-        expect(screen.queryByText(/treasury\.flow\.projected/)).not.toBeInTheDocument()
     })
 
     it('shows the My-account card with debt state for the current member', async () => {
@@ -1263,8 +1261,8 @@ describe('TreasuryPage — analysis tab', () => {
 
     it('shows the club cash figure the flow rows add up to', async () => {
         await renderTreasuryPage()
-        // paid-in 10,00 − credit 10,00 − expenses 20,00 = −20,00 €
-        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−20,00 €'))
+        // paid-in 10,00 − credit 10,00 − expenses 20,00 + outstanding 5,50 = −14,50 €
+        await waitFor(() => expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−14,50 €'))
     })
 })
 
@@ -2444,7 +2442,6 @@ describe('TreasuryPage — new design', () => {
         await open()
         expect(screen.getByTestId('glance-amount-expenses').textContent).toContain('−')
         expect(screen.getByTestId('glance-amount-outstanding')).toBeInTheDocument()
-        expect(screen.getByTestId('glance-amount-projected')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'treasury.bar.flowAria' }))
         expect(setTab).toHaveBeenCalledWith('analysis')
         fireEvent.click(screen.getByRole('button', { name: 'report.export' }))

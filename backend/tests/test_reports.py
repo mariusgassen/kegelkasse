@@ -4,7 +4,7 @@ Tests for the report export endpoint:
   GET /reports/data   (JSON the app renders into its PDF)
 """
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from core.security import create_access_token, get_password_hash
@@ -355,6 +355,54 @@ class TestReportDataCapsAndActive:
         db.delete(settings)
         db.commit()
 
+    def test_kassenstand_includes_outstanding_debt(self, client, admin_headers, db, club):
+        from models.payment import MemberPayment
+        debtor = RegularMember(club_id=club.id, name="Schuldner", is_active=True)
+        db.add(debtor)
+        db.flush()
+        self._evening_with_penalties(db, club, debtor, [50.0])
+        db.add(MemberPayment(club_id=club.id, regular_member_id=debtor.id, amount=20.0))
+        db.commit()
+        body = client.get("/api/v1/reports/data", headers=admin_headers).json()
+        # 20 paid + 30 open = 50
+        assert body["summary"]["total_payments"] == 20.0
+        assert body["summary"]["total_outstanding"] == 30.0
+        assert body["summary"]["kassenstand"] == 50.0
+
+    def test_guest_cap_preserved_before_joined_at(self, client, admin_headers, db, club):
+        from models.club import ClubSettings
+        from models.penalty import PenaltyMode
+        settings = db.query(ClubSettings).filter(ClubSettings.club_id == club.id).first()
+        if settings is None:
+            settings = ClubSettings(club_id=club.id, extra={})
+            db.add(settings)
+        settings.extra = {**(settings.extra or {}), "guest_penalty_cap": 5.0}
+        promoted = RegularMember(
+            club_id=club.id, name="Neumitglied", is_active=True, is_guest=False,
+            joined_at=datetime(2025, 3, 5, tzinfo=timezone.utc),
+        )
+        db.add(promoted)
+        db.commit()
+        # Before join (Mar 1): 12€ regular penalties (capped to 5€) + 3€ absence penalty (ignored)
+        self._evening_with_penalties(db, club, promoted, [4.0, 4.0, 4.0], day=1)
+        ev_pre = db.query(Evening).filter(Evening.club_id == club.id).order_by(Evening.id.desc()).first()
+        db.add(PenaltyLog(
+            evening_id=ev_pre.id, player_id=None, regular_member_id=promoted.id,
+            player_name=promoted.name, penalty_type_name="Abwesenheit",
+            amount=3.0, unit_amount=3.0, mode=PenaltyMode.euro, client_timestamp=1.0,
+        ))
+        db.commit()
+        # After join (Mar 10): 12€ counted in full
+        self._evening_with_penalties(db, club, promoted, [4.0, 4.0, 4.0], day=10)
+        try:
+            body = client.get("/api/v1/reports/data?year=2025", headers=admin_headers).json()
+            assert body["summary"]["total_penalties"] == 17.0
+            acct = next(a for a in body["accounts"] if a["name"] == "Neumitglied")
+            assert acct["penalties"] == 17.0
+        finally:
+            db.delete(settings)
+            db.commit()
+
     def test_yearly_report_does_not_treat_prior_year_debt_payment_as_credit(self, client, admin_headers, db, club):
         from datetime import date
         import io
@@ -381,21 +429,29 @@ class TestReportDataCapsAndActive:
         db.add(MemberPayment(club_id=club.id, regular_member_id=m.id, amount=130.0, date=date(2025, 4, 1)))
         db.commit()
 
-        # 2025 report: 50€ penalties in 2025, 130€ paid in 2025 (50 settled 2024 debt, 50 settled 2025 penalty, 30 is real credit)
+        # 2024: 50€ open debt already counts into 2024 Kassenstand (50€).
+        # 2025: 130€ paid − 30€ credit − 50€ settled prior-year open debt = 50€; sum across years = 100€ (all-time).
+        body_2024 = client.get("/api/v1/reports/data?year=2024", headers=admin_headers).json()
+        assert body_2024["summary"]["total_outstanding"] == 50.0
+        assert body_2024["summary"]["kassenstand"] == 50.0
+
         body = client.get("/api/v1/reports/data?year=2025", headers=admin_headers).json()
         assert body["summary"]["total_payments"] == 130.0
         assert body["summary"]["total_credit"] == 30.0
-        assert body["summary"]["kassenstand"] == 100.0
+        assert body["summary"]["total_outstanding"] == -50.0
+        assert body["summary"]["kassenstand"] == 50.0
 
-        # Excel overview: all-time uses "Mitgliederguthaben", year report uses "Guthaben-Veränderung"
+        # Excel overview: all-time vs year report labels and Kassenstand
         r_all = client.get("/api/v1/reports/export?format=xlsx", headers=admin_headers)
         wb = load_workbook(io.BytesIO(r_all.content))
-        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=10)}
+        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=11)}
         assert overview["Mitgliederguthaben"] == "30,00 €"
+        assert overview["Offen"] == "0,00 €"
         assert overview["Kassenstand"] == "100,00 €"
 
         r_year = client.get("/api/v1/reports/export?format=xlsx&year=2025", headers=admin_headers)
         wb_year = load_workbook(io.BytesIO(r_year.content))
-        overview_year = {row[0].value: row[1].value for row in wb_year["Übersicht"].iter_rows(min_row=6, max_row=10)}
+        overview_year = {row[0].value: row[1].value for row in wb_year["Übersicht"].iter_rows(min_row=6, max_row=11)}
         assert overview_year["Guthaben-Veränderung"] == "30,00 €"
-        assert overview_year["Kassenstand"] == "100,00 €"
+        assert overview_year["Offene Schulden-Veränderung"] == "-50,00 €"
+        assert overview_year["Kassenstand"] == "50,00 €"

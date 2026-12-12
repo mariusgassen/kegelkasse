@@ -75,11 +75,11 @@ describe('renderReportPdf', () => {
         expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
     })
 
-    it('renders member credit reconciliation for positive and negative total_credit', async () => {
+    it('renders member credit and outstanding reconciliation for positive and negative values', async () => {
         for (const total_credit of [25, -10]) {
             const bytes = await renderReportPdf({
                 ...DATA,
-                summary: {...DATA.summary, total_credit},
+                summary: {...DATA.summary, total_credit, total_outstanding: total_credit},
             })
             expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
         }

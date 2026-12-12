@@ -16,6 +16,7 @@ from api.deps import (
     require_club_member,
     require_club_admin,
 )
+from core.clubtime import wall_now
 from core.database import get_db
 from core.email import normalize_contact_email, set_person_email
 from models.bowling import BowlingScore
@@ -196,6 +197,7 @@ def _member_dict(
         "roles": sorted(u_roles) if (linked_user and linked_user.is_active and is_active_member) else [],
         "avatar": resolved_avatar,
         "deactivated_at": m.deactivated_at.isoformat() if m.deactivated_at else None,
+        "joined_at": m.joined_at.isoformat() if m.joined_at else None,
         "evening_count": evening_count,
     }
 
@@ -241,6 +243,18 @@ class RegularMemberCreate(TrimmedModel):
     is_guest: bool = False
     # Admin-only; omitted = unchanged, empty = remove
     email: Optional[str] = None
+    # Admin-only; ISO date/datetime when a promoted guest joined (empty = clear)
+    joined_at: Optional[str] = None
+
+
+def _parse_optional_dt(raw: str) -> datetime:
+    try:
+        dt = datetime.fromisoformat(raw)
+    except ValueError:
+        raise HTTPException(400, "Ungültiges Datum")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 def _apply_email(db: Session, m: RegularMember, data: RegularMemberCreate, user: User,
@@ -276,6 +290,8 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
     m.is_guest = data.is_guest
     by_rm = _linked_users_by_member_id(db, user.club_id)
     _apply_email(db, m, data, user, by_rm.get(m.id))
+    if "joined_at" in data.model_fields_set and user.has_role(UserRole.admin):
+        m.joined_at = _parse_optional_dt(data.joined_at) if data.joined_at else None
     db.commit()
     count = (
         db.query(func.count(func.distinct(EveningPlayer.evening_id)))
@@ -314,12 +330,7 @@ def deactivate_regular_member(mid: int, data: Optional[DeactivateRegularMemberBo
         raise HTTPException(400, "Mitglied ist bereits deaktiviert")
     deactivated_at = datetime.now(timezone.utc)
     if data and data.deactivated_at:
-        try:
-            deactivated_at = datetime.fromisoformat(data.deactivated_at)
-        except ValueError:
-            raise HTTPException(400, "Ungültiges Datum")
-        if deactivated_at.tzinfo is None:
-            deactivated_at = deactivated_at.replace(tzinfo=timezone.utc)
+        deactivated_at = _parse_optional_dt(data.deactivated_at)
     linked_user = db.query(User).filter(User.regular_member_id == mid, User.club_id == user.club_id).first()
     if linked_user:
         ensure_club_retains_admin(db, linked_user, will_be_active=False)
@@ -402,13 +413,30 @@ def delete_regular_member(mid: int, db: Session = Depends(get_db),
     return {"ok": True}
 
 
+class ReactivateRegularMemberBody(TrimmedModel):
+    # ISO date (club wall-clock day) a guest becomes a member; earlier evenings keep the guest cap
+    joined_at: Optional[str] = None
+
+
 @router.patch("/regular-members/{mid}/reactivate")
-def reactivate_regular_member(mid: int, db: Session = Depends(get_db),
-                               user: User = Depends(require_club_admin)):
+def reactivate_regular_member(mid: int, data: Optional[ReactivateRegularMemberBody] = None,
+                              db: Session = Depends(get_db),
+                              user: User = Depends(require_club_admin)):
     """Admin only: promote a guest back to regular member, or undo a deactivation — either way
     restores their linked user account and clears any deactivation marker."""
     m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
     if not m: raise HTTPException(404)
+    # Only a pure guest gets a join date: evenings from that day on count as member evenings. A former
+    # member coming back keeps their history (and any earlier join date) instead of being capped retroactively.
+    # Members removed before exit dates were recorded have no deactivated_at; their absence penalties
+    # (only ever logged for members) still mark them as former members.
+    was_member = m.deactivated_at is not None or db.query(PenaltyLog.id).filter(
+        PenaltyLog.regular_member_id == m.id, PenaltyLog.player_id.is_(None)).first() is not None
+    if m.is_guest and not was_member and m.joined_at is None:
+        if data and data.joined_at:
+            m.joined_at = _parse_optional_dt(data.joined_at)
+        else:
+            m.joined_at = wall_now().replace(hour=0, minute=0, second=0, microsecond=0)
     m.is_guest = False
     m.is_active = True
     m.deactivated_at = None
