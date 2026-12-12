@@ -1,6 +1,169 @@
 {
   "releases": [
     {
+      "version": "1.86.0",
+      "date": "2026-12-12",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "8ac1eaa",
+              "pr": 739,
+              "sha": "8ac1eaa",
+              "text": {
+                "en": "Eigene Strafen und Beträge direkt in der Schnellerfassung buchen",
+                "de": "Eigene Strafen und Beträge direkt in der Schnellerfassung buchen"
+              }
+            },
+            {
+              "key": "403e52c",
+              "pr": 729,
+              "sha": "403e52c",
+              "text": {
+                "en": "Gäste-Erinnerung per E-Mail, E-Mail-Adressen für Gäste und Betreiber-Übersicht mit Gästen",
+                "de": "Gäste-Erinnerung per E-Mail, E-Mail-Adressen für Gäste und Betreiber-Übersicht mit Gästen"
+              }
+            },
+            {
+              "key": "21a9037",
+              "pr": 740,
+              "sha": "21a9037",
+              "text": {
+                "en": "Nutzer zur Einrichtung von Passkeys einladen",
+                "de": "Nutzer zur Einrichtung von Passkeys einladen"
+              }
+            },
+            {
+              "key": "eb4290b",
+              "pr": 738,
+              "sha": "eb4290b",
+              "text": {
+                "en": "Passkeys (FaceID / TouchID) und aktive Sitzungen verwalten",
+                "de": "Passkeys (FaceID / TouchID) und aktive Sitzungen verwalten"
+              }
+            },
+            {
+              "key": "6e668a5",
+              "pr": 737,
+              "sha": "6e668a5",
+              "text": {
+                "en": "ruhige Kopfzeile in der Schnellerfassung",
+                "de": "Ruhige Kopfzeile in der Schnellerfassung"
+              }
+            },
+            {
+              "key": "5aacd19",
+              "pr": 734,
+              "sha": "5aacd19",
+              "text": {
+                "en": "Schnellerfassung mit Fertig-Knopf zum sofortigen Bestätigen",
+                "de": "Schnellerfassung mit Fertig-Knopf zum sofortigen Bestätigen"
+              }
+            },
+            {
+              "key": "a1aa7c2",
+              "pr": 741,
+              "sha": "a1aa7c2",
+              "text": {
+                "en": "Team-Schnellauswahl und einklappbares Spiel-Cockpit in der Schnellerfassung",
+                "de": "Team-Schnellauswahl und einklappbares Spiel-Cockpit in der Schnellerfassung"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "16f1f80",
+              "pr": 742,
+              "sha": "16f1f80",
+              "text": {
+                "en": "exclude member credit from cash balance and fix buy-in fee calculation",
+                "de": "Guthaben der Mitglieder zählt nicht mehr zum Kassenstand, Berechnung der Einstandsgebühr korrigiert"
+              }
+            },
+            {
+              "key": "92116c8",
+              "pr": 735,
+              "sha": "92116c8",
+              "text": {
+                "en": "Fertig-Knopf in der Schnellerfassung bleibt bei vielen Strafen sichtbar",
+                "de": "Der Fertig-Knopf in der Schnellerfassung bleibt auch bei vielen Strafen sichtbar"
+              }
+            },
+            {
+              "key": "d82c3cf",
+              "pr": 731,
+              "sha": "d82c3cf",
+              "text": {
+                "en": "Genau eine E-Mail-Adresse pro Person, keine Platzhalter-Adressen mehr",
+                "de": "Genau eine E-Mail-Adresse pro Person, keine Platzhalter-Adressen mehr"
+              }
+            },
+            {
+              "key": "d528838",
+              "pr": 730,
+              "sha": "d528838",
+              "text": {
+                "en": "Nur noch eine E-Mail-Adresse pro Person in der Mitgliederverwaltung",
+                "de": "Nur noch eine E-Mail-Adresse pro Person in der Mitgliederverwaltung"
+              }
+            },
+            {
+              "key": "cc612b9",
+              "pr": 733,
+              "sha": "cc612b9",
+              "text": {
+                "en": "Server startet wieder und Betreiber kann sich weiter anmelden",
+                "de": "Der Server startet wieder und der Betreiber kann sich weiter anmelden"
+              }
+            },
+            {
+              "key": "82e6df8",
+              "pr": 743,
+              "sha": "82e6df8",
+              "text": {
+                "en": "Strafen vor dem Eintritt bleiben gedeckelt, Kassenstand zeigt offene Schulden",
+                "de": "Strafen vor dem Eintritt bleiben gedeckelt, die Kasse zeigt offene Schulden"
+              }
+            },
+            {
+              "key": "de65a51",
+              "pr": 736,
+              "sha": "de65a51",
+              "text": {
+                "en": "Strafen-Chips am Handy bleiben eine Zeile und schieben nichts mehr weg",
+                "de": "Strafen-Chips bleiben am Handy in einer Zeile und schieben nichts mehr weg"
+              }
+            }
+          ]
+        },
+        {
+          "type": "deps",
+          "items": [
+            {
+              "key": "8306959",
+              "pr": 727,
+              "sha": "8306959",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 6 updates"
+              }
+            },
+            {
+              "key": "fc52f99",
+              "pr": 726,
+              "sha": "fc52f99",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 2 updates"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.85.0",
       "date": "2026-12-03",
       "sections": [
