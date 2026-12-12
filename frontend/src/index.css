@@ -798,6 +798,50 @@ html {
         border-color: var(--line) !important;
         border-radius: 12px !important;
     }
+
+    /* Quick entry game bar: game, turn and throws stacked on a phone, one line on a landscape tablet.
+       Missing parts leave their row empty, so rows carry their own spacing instead of a row gap. */
+    .qe-gamebar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'game action'
+            'turn turn'
+            'ribbon ribbon';
+        align-items: center;
+        column-gap: 8px;
+
+        > [data-area='game'] { grid-area: game; }
+        > [data-area='action'] { grid-area: action; }
+        > [data-area='turn'] { grid-area: turn; }
+        > [data-area='ribbon'] { grid-area: ribbon; }
+
+        > [data-area='turn'],
+        > [data-area='ribbon'] {
+            margin-top: 8px;
+        }
+
+        [data-testid='throw-ribbon'] {
+            scrollbar-width: none;
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .qe-gamebar {
+            grid-template-columns: auto auto minmax(0, 1fr) auto;
+            grid-template-areas: 'game turn ribbon action';
+            column-gap: 16px;
+
+            > [data-area='turn'],
+            > [data-area='ribbon'] {
+                margin-top: 0;
+            }
+        }
+    }
 }
 
 /* ── View transitions (#72) ─────────────────────────────────────────────────────
