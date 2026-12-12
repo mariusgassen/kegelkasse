@@ -17,13 +17,13 @@ export const NOTIFICATION_PROMPT_KEY = 'kce_notification_prompt_done'
  * settings, where each category can be switched on or off. Declining is final: no re-prompt;
  * the profile settings remain the place to opt in later.
  */
-export function NotificationPrompt() {
+export function NotificationPrompt({onPhaseChange}: {onPhaseChange?: (phase: 'pending' | 'open' | 'done') => void} = {}) {
     const t = useT()
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
 
     const supported = pushSupported()
-    const {data: status} = useQuery({
+    const {data: status, isError} = useQuery({
         queryKey: ['push-status'],
         queryFn: api.getPushStatus,
         enabled: supported && localStorage.getItem(NOTIFICATION_PROMPT_KEY) !== 'true',
@@ -40,6 +40,25 @@ export function NotificationPrompt() {
         }
         setOpen(true)
     }, [status])
+
+    useEffect(() => {
+        if (!onPhaseChange) return
+        if (open) {
+            onPhaseChange('open')
+            return
+        }
+        const done = localStorage.getItem(NOTIFICATION_PROMPT_KEY) === 'true'
+        if (!supported || done || isError) {
+            onPhaseChange('done')
+            return
+        }
+        if (!status) {
+            onPhaseChange('pending')
+            return
+        }
+        const willOpen = status.configured && !status.subscribed && Notification.permission === 'default'
+        onPhaseChange(willOpen ? 'pending' : 'done')
+    }, [onPhaseChange, open, supported, isError, status])
 
     function finish() {
         localStorage.setItem(NOTIFICATION_PROMPT_KEY, 'true')

@@ -106,6 +106,7 @@ describe('LoginPage — login mode', () => {
             user: { id: 1, email: 'u@e.de', name: 'U', username: null, role: 'member', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: null },
         })
         const onLogin = vi.fn()
+        sessionStorage.clear()
         await renderLoginPage({ onLogin })
 
         fireEvent.change(screen.getByPlaceholderText('auth.emailPlaceholder'), {
@@ -116,9 +117,11 @@ describe('LoginPage — login mode', () => {
         })
         fireEvent.submit(screen.getByText('auth.loginButton').closest('form')!)
 
+        const { hasPasswordLoginForPasskeyPrompt } = await import('@/lib/passkeyOnboarding')
         await waitFor(() => {
             expect(authState.setSession).toHaveBeenCalledWith('tok-123', 'refresh-tok-123')
             expect(onLogin).toHaveBeenCalledOnce()
+            expect(hasPasswordLoginForPasskeyPrompt()).toBe(true)
         })
     })
 
@@ -671,11 +674,13 @@ describe('LoginPage — passkey login', () => {
         await renderLoginPage({ onLogin })
 
         fireEvent.click(screen.getByRole('button', { name: /auth\.passkey\.button/ }))
+        const { hasPasswordLoginForPasskeyPrompt } = await import('@/lib/passkeyOnboarding')
         await waitFor(() => {
             expect(api.finishPasskeyLogin).toHaveBeenCalledWith('ch-1', expect.objectContaining({ id: 'cred-1' }))
             expect(authState.setSession).toHaveBeenCalledWith('pk-tok', 'pk-ref')
             expect(mockSetLocale).toHaveBeenCalledWith('en')
             expect(onLogin).toHaveBeenCalled()
+            expect(hasPasswordLoginForPasskeyPrompt()).toBe(false)
         })
     })
 

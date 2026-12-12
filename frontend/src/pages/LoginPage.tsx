@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react'
 import {Fingerprint} from 'lucide-react'
 import {api, authState, HttpError, UnauthorizedError} from '@/api/client.ts'
+import {clearPasswordLoginForPasskeyPrompt, markPasswordLoginForPasskeyPrompt} from '@/lib/passkeyOnboarding'
 import {getPasskeyCredential, isPasskeyCancelledError, isPasskeySupported} from '@/lib/webauthn.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useI18n, useT} from '@/i18n'
@@ -65,7 +66,9 @@ export function LoginPage({onLogin}: LoginPageProps) {
         setError('');
         setLoading(true)
         try {
-            applyLoginSession(await api.login(email, pw))
+            const session = await api.login(email, pw)
+            markPasswordLoginForPasskeyPrompt()
+            applyLoginSession(session)
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : t('auth.error.invalid'))
         } finally {
@@ -77,10 +80,12 @@ export function LoginPage({onLogin}: LoginPageProps) {
         setError('');
         setLoading(true)
         try {
-            applyLoginSession(await api.login(
+            const session = await api.login(
                 import.meta.env.VITE_DEV_EMAIL ?? 'admin@kegelkasse.de',
                 import.meta.env.VITE_DEV_PASSWORD ?? 'change_after_first_login',
-            ))
+            )
+            markPasswordLoginForPasskeyPrompt()
+            applyLoginSession(session)
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : t('auth.error.invalid'))
         } finally {
@@ -94,7 +99,9 @@ export function LoginPage({onLogin}: LoginPageProps) {
         try {
             const {challenge_id, options} = await api.beginPasskeyLogin()
             const credential = await getPasskeyCredential(options)
-            applyLoginSession(await api.finishPasskeyLogin(challenge_id, credential))
+            const session = await api.finishPasskeyLogin(challenge_id, credential)
+            clearPasswordLoginForPasskeyPrompt()
+            applyLoginSession(session)
         } catch (e: unknown) {
             if (isPasskeyCancelledError(e)) {
                 setError(t('auth.passkey.cancelled'))
@@ -114,6 +121,7 @@ export function LoginPage({onLogin}: LoginPageProps) {
         setLoading(true)
         try {
             const res = await api.register(inviteToken, pw, username, prefilledName ? undefined : name)
+            markPasswordLoginForPasskeyPrompt()
             authState.setSession(res.access_token, res.refresh_token)
             clearAuthParams()
             setUser(res.user)

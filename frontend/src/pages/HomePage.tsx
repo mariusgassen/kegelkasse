@@ -21,6 +21,7 @@ import {InlineMarkdown} from '@/components/ui/Markdown'
 import {useRsvp} from '@/hooks/useRsvp.ts'
 import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
 import {HomeNew} from '@/components/home/HomeNew.tsx'
+import {PasskeyNudgeCard} from '@/components/home/PasskeyNudgeCard.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from '@/components/home/community.ts'
 import type {ScheduledEvening} from '@/types.ts'
 import {
@@ -332,6 +333,8 @@ export function HomePage() {
                     <ChevronRight size={16} strokeWidth={2.5} className="text-accent-fg flex-shrink-0"/>
                 </button>
             )}
+
+            <PasskeyNudgeCard variant="classic"/>
 
             {/* Next appointment */}
             <Section icon="📅" title={t('home.nextAppointment')} action={t('home.allDates')}

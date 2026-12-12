@@ -13,6 +13,7 @@ import {
 } from '@/lib/dashboard.ts'
 import type {ScheduledEvening} from '@/types.ts'
 import {LiveEveningHero} from './LiveEveningHero.tsx'
+import {PasskeyNudgeCard} from './PasskeyNudgeCard.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from './community.ts'
 import {euro as money} from '@/lib/format.ts'
 
@@ -75,6 +76,8 @@ export function HomeNew({
             {activeEveningId
                 ? <LiveEveningHero eveningId={activeEveningId}/>
                 : <h1 className="pt-1 font-display text-2xl font-bold">{dateTitle(locale)}</h1>}
+
+            <PasskeyNudgeCard variant="new"/>
 
             {(memberId != null || seasonAverage != null) && <LedgerHeading title={t('home.forYou')}/>}
             {memberId != null && (
