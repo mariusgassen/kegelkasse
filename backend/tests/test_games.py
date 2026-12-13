@@ -137,6 +137,16 @@ class TestCreateGame:
         assert resp.status_code == 200
         assert db.query(Game).filter(Game.id == resp.json()["id"]).first().manual_penalties is True
 
+    def test_winner_from_score_flags_are_stored_on_game(self, client: TestClient, db, evening, auth_headers):
+        resp = client.post(f"/api/v1/evening/{evening.id}/games", json={
+            "name": "Wenigste", "winner_from_score": True, "lower_score_wins": True, "client_timestamp": _ts(),
+        }, headers=auth_headers)
+        assert resp.status_code == 200
+        game = db.query(Game).filter(Game.id == resp.json()["id"]).first()
+        assert (game.winner_from_score, game.lower_score_wins) == (True, True)
+        listed = client.get(f"/api/v1/evening/{evening.id}", headers=auth_headers).json()["games"]
+        assert [(g["winner_from_score"], g["lower_score_wins"]) for g in listed] == [(True, True)]
+
     def test_opener_with_team_winner_type_rejected(self, client: TestClient, evening, auth_headers):
         # König-Spiel is always individual.
         resp = client.post(f"/api/v1/evening/{evening.id}/games", json={

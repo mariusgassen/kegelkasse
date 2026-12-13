@@ -74,6 +74,20 @@ export function manualPenaltyPayload(inputs: Record<string, string>): Record<str
     return out
 }
 
+/**
+ * The winner the scores point to: the single best of the scores typed so far (lowest when
+ * `lowerWins`), or `null` while nothing is typed or the best is shared — then a person decides.
+ */
+export function scoreLeader(scores: Record<string, string>, refs: string[], lowerWins: boolean): string | null {
+    const typed = refs
+        .filter(ref => (scores[ref] ?? '').trim() !== '')
+        .map(ref => ({ref, score: parseAmount(scores[ref])}))
+    if (typed.length === 0) return null
+    const best = lowerWins ? Math.min(...typed.map(s => s.score)) : Math.max(...typed.map(s => s.score))
+    const leaders = typed.filter(s => s.score === best)
+    return leaders.length === 1 ? leaders[0].ref : null
+}
+
 /** Whether finishing `game` with `winnerRef` crowns (or re-crowns) the evening's king. */
 export function shouldCelebrateKing(
     evening: Pick<Evening, 'players' | 'games'> | null | undefined,

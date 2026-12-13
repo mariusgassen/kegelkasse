@@ -1519,6 +1519,51 @@ describe('GamesPage — manual penalties on the number pad (new design)', () => 
     })
 })
 
+describe('GamesPage — winner preselected from the scores', () => {
+    async function show(game: Record<string, unknown>) {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [{...RUNNING_GAME, is_opener: false, ...game}]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    async function typeScores(lower: boolean) {
+        await show({ winner_from_score: true, lower_score_wins: lower })
+        await renderGamesPage()
+        fireEvent.click(screen.getAllByText(/game\.finish/)[0])
+        const sheet = await screen.findByTestId('sheet')
+        const pad = within(sheet).getByRole('group', { name: 'game.scores' })
+        for (const key of ['1', '2', 'score.next', '3', '0']) fireEvent.click(within(pad).getByRole('button', { name: key }))
+        return sheet
+    }
+
+    it('preselects the best score and still lets a person change it', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValue(undefined as any)
+        const sheet = await typeScores(false)
+        // Hans 12, Franz 30 → Franz leads
+        expect(within(sheet).getByRole('button', { name: 'Franz' })).toHaveClass('active')
+        expect(within(sheet).getByText('game.winnerFromScoreHint')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Hans' }))
+        expect(within(sheet).getByRole('button', { name: 'Hans' })).toHaveClass('active')
+        expect(within(sheet).queryByText('game.winnerFromScoreHint')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).winner_ref).toBe('p:1')
+    })
+
+    it('preselects the lowest score when fewer points win', async () => {
+        const sheet = await typeScores(true)
+        expect(within(sheet).getByRole('button', { name: 'Hans' })).toHaveClass('active')
+    })
+})
+
 describe('GamesPage — correcting the penalty mode of a finished game', () => {
     const FINISHED_GAME = {...RUNNING_GAME, status: 'finished', winner_ref: 'p:1', manual_penalties: false}
 

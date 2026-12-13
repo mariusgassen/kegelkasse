@@ -1660,6 +1660,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
     const [penalty, setPenalty] = useState('0')
     const [perPoint, setPerPoint] = useState('0')
     const [manualPenalties, setManualPenalties] = useState(false)
+    const [winnerFromScore, setWinnerFromScore] = useState(false)
+    const [lowerScoreWins, setLowerScoreWins] = useState(false)
 
     const openNew = () => {
         setEditing(null);
@@ -1671,6 +1673,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
         setPenalty('0');
         setPerPoint('0');
         setManualPenalties(false);
+        setWinnerFromScore(false);
+        setLowerScoreWins(false);
         setSheet(true)
     }
     const openEdit = (gt: GameTemplate) => {
@@ -1683,6 +1687,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
         setPenalty(String(gt.default_loser_penalty));
         setPerPoint(String(gt.per_point_penalty ?? 0));
         setManualPenalties(!!gt.manual_penalties);
+        setWinnerFromScore(!!gt.winner_from_score);
+        setLowerScoreWins(!!gt.lower_score_wins);
         setSheet(true)
     }
 
@@ -1693,7 +1699,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
             turn_mode: wtype === 'team' ? tmMode : null,
             is_opener: isOpener,
             default_loser_penalty: parseAmount(penalty),
-            per_point_penalty: parseAmount(perPoint), manual_penalties: manualPenalties, sort_order: 0
+            per_point_penalty: parseAmount(perPoint), manual_penalties: manualPenalties,
+            winner_from_score: winnerFromScore, lower_score_wins: winnerFromScore && lowerScoreWins, sort_order: 0
         }
         try {
             if (editing) await api.updateGameTemplate(editing.id, d)
@@ -1786,6 +1793,22 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
                             {t('game.manualPenalties')}
                         </label>
                     </div>
+                    <div className="flex items-center gap-3">
+                        <input type="checkbox" id="tmpl-winner-from-score" checked={winnerFromScore}
+                               onChange={e => setWinnerFromScore(e.target.checked)}/>
+                        <label htmlFor="tmpl-winner-from-score" className="text-sm font-bold cursor-pointer">
+                            {t('club.template.winnerFromScore')}
+                        </label>
+                    </div>
+                    {winnerFromScore && (
+                        <div className="flex items-center gap-3 pl-7">
+                            <input type="checkbox" id="tmpl-lower-score-wins" checked={lowerScoreWins}
+                                   onChange={e => setLowerScoreWins(e.target.checked)}/>
+                            <label htmlFor="tmpl-lower-score-wins" className="text-sm font-bold cursor-pointer">
+                                {t('club.template.lowerScoreWins')}
+                            </label>
+                        </div>
+                    )}
                     {!manualPenalties && <>
                     <Field label={t('club.template.loserPenalty')}>
                         <input className="kce-input" type="text" inputMode="decimal" value={penalty}

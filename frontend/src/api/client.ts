@@ -775,6 +775,8 @@ export const api = {
         default_loser_penalty: number;
         per_point_penalty: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
         sort_order: number
     }) =>
         request<GameTemplate>('POST', '/club/game-templates', d),
@@ -786,6 +788,8 @@ export const api = {
         default_loser_penalty: number;
         per_point_penalty: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
         sort_order: number
     }) =>
         request<GameTemplate>('PUT', `/club/game-templates/${id}`, d),
@@ -851,6 +855,8 @@ export const api = {
         loser_penalty?: number;
         per_point_penalty?: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
         note?: string;
         sort_order?: number;
         client_timestamp: number

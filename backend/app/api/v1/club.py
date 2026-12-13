@@ -340,6 +340,8 @@ class GameTemplateCreate(TrimmedModel):
     default_loser_penalty: float = 0
     per_point_penalty: float = 0
     manual_penalties: bool = False
+    winner_from_score: bool = False
+    lower_score_wins: bool = False
     sort_order: int = 0
 
 
@@ -352,6 +354,8 @@ def _template_dict(gt: GameTemplate) -> dict:
         "default_loser_penalty": gt.default_loser_penalty,
         "per_point_penalty": gt.per_point_penalty,
         "manual_penalties": gt.manual_penalties,
+        "winner_from_score": gt.winner_from_score,
+        "lower_score_wins": gt.lower_score_wins,
     }
 
 
@@ -369,6 +373,8 @@ def create_game_template(data: GameTemplateCreate, db: Session = Depends(get_db)
         default_loser_penalty=data.default_loser_penalty,
         per_point_penalty=data.per_point_penalty,
         manual_penalties=data.manual_penalties,
+        winner_from_score=data.winner_from_score,
+        lower_score_wins=data.lower_score_wins,
         sort_order=data.sort_order
     )
     db.add(gt)
@@ -392,6 +398,8 @@ def update_game_template(gtid: int, data: GameTemplateCreate, db: Session = Depe
     gt.default_loser_penalty = data.default_loser_penalty
     gt.per_point_penalty = data.per_point_penalty
     gt.manual_penalties = data.manual_penalties
+    gt.winner_from_score = data.winner_from_score
+    gt.lower_score_wins = data.lower_score_wins
     gt.sort_order = data.sort_order
     db.commit()
     return _template_dict(gt)
@@ -838,6 +846,8 @@ class ConfigGameTemplate(TrimmedModel):
     default_loser_penalty: float = 0
     per_point_penalty: float = 0
     manual_penalties: bool = False
+    winner_from_score: bool = False
+    lower_score_wins: bool = False
     sort_order: int = 0
 
 
@@ -920,7 +930,8 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
                 name=gt.name, description=gt.description, winner_type=gt.winner_type,
                 turn_mode=gt.turn_mode, is_opener=gt.is_opener, is_president_game=gt.is_president_game,
                 default_loser_penalty=gt.default_loser_penalty, per_point_penalty=gt.per_point_penalty,
-                manual_penalties=gt.manual_penalties, sort_order=gt.sort_order,
+                manual_penalties=gt.manual_penalties, winner_from_score=gt.winner_from_score,
+                lower_score_wins=gt.lower_score_wins, sort_order=gt.sort_order,
             )
             for gt in game_templates
         ],
@@ -981,7 +992,8 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
             winner_type=WinnerType(wt), turn_mode=gt.turn_mode if wt == "team" else None,
             is_opener=gt.is_opener, is_president_game=gt.is_president_game,
             default_loser_penalty=gt.default_loser_penalty, per_point_penalty=gt.per_point_penalty,
-            manual_penalties=gt.manual_penalties, sort_order=gt.sort_order,
+            manual_penalties=gt.manual_penalties, winner_from_score=gt.winner_from_score,
+            lower_score_wins=gt.lower_score_wins, sort_order=gt.sort_order,
         ))
     for t in data.teams:
         db.add(ClubTeam(club_id=user.club_id, name=t.name, sort_order=t.sort_order))

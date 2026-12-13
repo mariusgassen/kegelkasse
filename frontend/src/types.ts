@@ -543,6 +543,8 @@ export interface GameTemplate {
     default_loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     sort_order: number
 }
 
@@ -588,6 +590,8 @@ export interface ClubConfigGameTemplate {
     default_loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     sort_order: number
 }
 
@@ -778,6 +782,8 @@ export interface Game {
     loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     note: string | null
     sort_order: number
     status: GameStatus

@@ -1661,6 +1661,22 @@ describe('ClubAdminPage — game template sheet field interactions', () => {
         expect((vi.mocked(api.updateGameTemplate).mock.calls[0][1] as any).manual_penalties).toBe(true)
     })
 
+    it('saves the winner preselection options of a template', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateGameTemplate).mockResolvedValue({} as any)
+        await renderClubAdminPage()
+        await waitFor(() => screen.getByText('Warmup'))
+        await clickCardAction('action.edit', 0)
+        await waitFor(() => screen.getByTestId('sheet'))
+        expect(screen.queryByLabelText('club.template.lowerScoreWins')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByLabelText('club.template.winnerFromScore'))
+        fireEvent.click(screen.getByLabelText('club.template.lowerScoreWins'))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updateGameTemplate).toHaveBeenCalled())
+        const body = vi.mocked(api.updateGameTemplate).mock.calls[0][1] as any
+        expect([body.winner_from_score, body.lower_score_wins]).toEqual([true, true])
+    })
+
     it('changes description input in template sheet', async () => {
         await renderClubAdminPage()
         await waitFor(() => screen.getByText('Warmup'))
