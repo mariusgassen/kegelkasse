@@ -1270,7 +1270,7 @@ describe('TabletQuickEntryPage — new game auto-start', () => {
                 name: 'Hauptspiel',
                 template_id: 5,
             }))
-            expect(api.startGame).toHaveBeenCalledWith(42, 99)
+            expect(api.startGame).toHaveBeenCalledWith(42, 99, undefined)
         })
     })
 })
@@ -1640,12 +1640,19 @@ describe('TabletQuickEntryPage — start game', () => {
         expect(screen.getByText(/game\.start/)).toBeInTheDocument()
     })
 
+    it('marks the game bar while the game has not been started', async () => {
+        await renderTabletQuickEntry()
+        const bar = screen.getByTestId('game-bar')
+        expect(bar).toHaveClass('bg-accent-tint')
+        expect(within(bar).getByText('quickEntry.notStarted')).toBeInTheDocument()
+    })
+
     it('calls api.startGame when start button clicked', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/game\.start/))
         await waitFor(() => {
-            expect(api.startGame).toHaveBeenCalledWith(42, 3)
+            expect(api.startGame).toHaveBeenCalledWith(42, 3, undefined)
         })
     })
 
@@ -1655,8 +1662,77 @@ describe('TabletQuickEntryPage — start game', () => {
         const {requestQuickEntryGameAction} = await import('@/lib/quickEntryEvents.ts')
         act(() => requestQuickEntryGameAction())
         await waitFor(() => {
-            expect(api.startGame).toHaveBeenCalledWith(42, 3)
+            expect(api.startGame).toHaveBeenCalledWith(42, 3, undefined)
         })
+    })
+})
+
+describe('TabletQuickEntryPage — penalty booked while no game runs', () => {
+    const OPEN_GAME = {
+        id: 3, name: 'Eröffnungsspiel', status: 'open', is_opener: false,
+        sort_order: 1, winner_ref: null, scores: {}, loser_penalty: 0,
+        per_point_penalty: 0, winner_type: 'individual', turn_mode: 'alternating',
+        started_at: null, finished_at: null,
+        note: '', is_deleted: false, game_players: [], throws: [], active_player_id: null,
+    }
+    const penaltyAt = (client_timestamp: number) => ({
+        id: client_timestamp, player_id: 10, team_id: null, regular_member_id: 1, game_id: null,
+        player_name: 'Admin', penalty_type_name: 'Bier', icon: '🍺', amount: 1, mode: 'count',
+        unit_amount: 1, client_timestamp,
+    })
+
+    async function showEvening(evening: Record<string, unknown>) {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: evening as any, invalidate: vi.fn() } as any)
+    }
+
+    async function renderAndBook(games: unknown[]) {
+        await showEvening({ ...ACTIVE_EVENING, games, penalty_log: [penaltyAt(Date.now() - 60_000)] })
+        const { TabletQuickEntryPage } = await import('../TabletQuickEntryPage')
+        const element = () => <TabletQuickEntryPage eveningId={42} players={PLAYERS as any} onClose={vi.fn()}/>
+        const view = render(element(), { wrapper: makeWrapper() })
+        // Penalties from before the quick entry opened never ask
+        expect(screen.queryByTestId('no-game-prompt')).not.toBeInTheDocument()
+        const bookedAt = Date.now() + 1000
+        await showEvening({ ...ACTIVE_EVENING, games, penalty_log: [penaltyAt(bookedAt)] })
+        view.rerender(element())
+        return { view, element, bookedAt }
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null, gameTemplates: [] }
+            return sel ? sel(store) : store
+        })
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.startGame).mockResolvedValue(undefined as any)
+    })
+
+    it('asks to start the open game and starts it at the booked penalty', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { bookedAt } = await renderAndBook([OPEN_GAME])
+        const prompt = await screen.findByTestId('no-game-prompt')
+        fireEvent.click(within(prompt).getByRole('button', { name: 'quickEntry.noGamePrompt.start' }))
+        await waitFor(() => expect(api.startGame).toHaveBeenCalledWith(42, 3, bookedAt))
+    })
+
+    it('offers a new game when none is set up', async () => {
+        await renderAndBook([])
+        const prompt = await screen.findByTestId('no-game-prompt')
+        expect(within(prompt).getByText('quickEntry.noGamePrompt.newMessage')).toBeInTheDocument()
+        expect(within(prompt).getByText(/quickEntry\.newGame/)).toBeInTheDocument()
+    })
+
+    it('does not ask again for this game once declined', async () => {
+        const { view, element } = await renderAndBook([OPEN_GAME])
+        fireEvent.click(within(await screen.findByTestId('no-game-prompt')).getByText('quickEntry.noGamePrompt.withoutGame'))
+        await waitFor(() => expect(screen.queryByTestId('no-game-prompt')).not.toBeInTheDocument())
+        await showEvening({ ...ACTIVE_EVENING, games: [OPEN_GAME], penalty_log: [penaltyAt(Date.now() + 5000)] })
+        view.rerender(element())
+        expect(screen.queryByTestId('no-game-prompt')).not.toBeInTheDocument()
     })
 })
 

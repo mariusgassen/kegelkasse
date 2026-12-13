@@ -29,6 +29,9 @@ interface GameBarProps {
     onToggleCollapse?: () => void
 }
 
+/** No game running: the bar stands out until one is started. */
+const IDLE = 'rounded-xl border border-accent bg-accent-tint px-3 py-2'
+
 /**
  * The quick entry's game zone under the island: one line for the game and its single action, then
  * whose turn it is and the throws. On a landscape tablet all of it shares one line (`.qe-gamebar`).
@@ -53,15 +56,20 @@ export function GameBar({
 
     if (!game) {
         return (
-            <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-muted">{t('quickEntry.noGame')}</span>
-                <Button type="button" variant="secondary" size="sm" onClick={onNewGame}>
+            <div className={`flex items-center justify-between gap-2 ${IDLE}`} data-testid="game-bar-idle">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-bold text-accent-tint-fg">
+                    <TriangleAlert size={16} strokeWidth={2} className="flex-shrink-0" aria-hidden="true"/>
+                    <span className="truncate">{t('quickEntry.noGame')}</span>
+                </span>
+                <Button type="button" variant="primary" size="sm" onClick={onNewGame}>
                     <Plus size={18} strokeWidth={2} aria-hidden="true"/>{t('quickEntry.newGame')}
                 </Button>
             </div>
         )
     }
 
+    // Not started yet: tinted like the empty bar, so nobody books a whole game against it unnoticed
+    const notStarted = game.status === 'open'
     const warning = noTeams
         ? t('quickEntry.noTeams')
         : unassigned > 0 ? t('quickEntry.unassigned').replace('{n}', String(unassigned)) : null
@@ -77,7 +85,7 @@ export function GameBar({
     return (
         <>
             {collapsed && onToggleCollapse && (
-                <div className="flex lg:hidden items-center gap-2 min-w-0" data-testid="game-bar-collapsed">
+                <div className={`flex lg:hidden items-center gap-2 min-w-0 ${notStarted ? IDLE : ''}`} data-testid="game-bar-collapsed">
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         {warning && (
                             <>
@@ -141,7 +149,7 @@ export function GameBar({
 
             <div
                 id={gameBarId}
-                className={`${collapsed && onToggleCollapse ? 'hidden lg:grid' : ''} qe-gamebar`}
+                className={`${collapsed && onToggleCollapse ? 'hidden lg:grid' : ''} qe-gamebar ${notStarted ? IDLE : ''}`}
                 data-testid="game-bar"
             >
                 {/* A warning gets its own line on a phone, so the game's name keeps its room */}
@@ -149,6 +157,11 @@ export function GameBar({
                     <span className="min-w-0 truncate text-base font-bold text-ink">{game.name}</span>
                     {game.turn_mode && (
                         <span className="flex-shrink-0 text-sm text-muted">{t(`game.turnMode.${game.turn_mode}`)}</span>
+                    )}
+                    {notStarted && !warning && (
+                        <span className="inline-flex flex-shrink-0 items-center gap-1 text-sm font-bold text-accent-tint-fg">
+                            <TriangleAlert size={16} strokeWidth={2} aria-hidden="true"/>{t('quickEntry.notStarted')}
+                        </span>
                     )}
                     {warning && (
                         <span className="inline-flex min-w-0 basis-full items-center gap-1 text-sm text-danger-fg lg:basis-auto lg:self-center">

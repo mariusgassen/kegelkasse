@@ -856,8 +856,9 @@ export const api = {
         client_timestamp: number
     }) =>
         request<{ id: number; name: string }>('POST', `/evening/${eid}/games`, d),
-    startGame: (eid: number, gid: number) =>
-        request<void>('POST', `/evening/${eid}/games/${gid}/start`, {client_timestamp: Date.now()}),
+    /** `startedAt` (ms) backdates the start, e.g. to the penalty that showed the game was already on. */
+    startGame: (eid: number, gid: number, startedAt?: number) =>
+        request<void>('POST', `/evening/${eid}/games/${gid}/start`, {client_timestamp: startedAt ?? Date.now()}),
     finishGame: (eid: number, gid: number, d: {
         winner_ref?: string;
         winner_name?: string;

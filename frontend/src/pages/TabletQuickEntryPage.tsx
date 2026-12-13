@@ -19,7 +19,7 @@ import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {playSound} from '@/lib/soundboard'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes'
-import {hasOpenerGame, manualPenaltyPayload, shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {hasOpenerGame, manualPenaltyPayload, penaltiesWithoutGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
@@ -47,7 +47,7 @@ import {
     saveCustomPenaltyTemplate,
     type CustomPenaltyPayload,
 } from '@/lib/customPenalty.ts'
-import {Plus, X} from 'lucide-react'
+import {Play, Plus, X} from 'lucide-react'
 
 function fe(v: number) {
     return v.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})
@@ -191,6 +191,14 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     // New-game creation (admin-only, shown when no active game)
     const [showNewGame, setShowNewGame] = useState(false)
     const [creatingGame, setCreatingGame] = useState(false)
+    // Set when the new game is picked from the "no game running" question: it starts at that penalty
+    const [newGameStartAt, setNewGameStartAt] = useState<number | null>(null)
+
+    // "No game running" question after a penalty: only for bookings made since the quick entry opened,
+    // asked again after the next booking when closed, not again for this game when declined
+    const [openedAt] = useState(() => Date.now())
+    const [noGameHandledUntil, setNoGameHandledUntil] = useState(0)
+    const [noGameDeclinedKey, setNoGameDeclinedKey] = useState<string | null>(null)
 
     // Auto-advance refs — track game + throw count to detect new arrivals without false-positives
     const autoGameIdRef = useRef<number | undefined>(undefined)   // undefined = uninitialized
@@ -384,6 +392,13 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     // Keep `runningGame` as alias for the finish-game actions (only valid when actually running)
     const runningGame = activeGame?.status === 'running' ? activeGame : undefined
 
+    // Penalties booked while no game runs usually mean nobody pressed start: ask right after the booking.
+    // The key changes with the next game or the next finished one, so declining holds until then.
+    const noGameKey = `${activeGame?.id ?? 'none'}:${evening?.games.filter(g => g.status === 'finished').length ?? 0}`
+    const unstartedPenalties = noGameDeclinedKey === noGameKey ? null
+        : penaltiesWithoutGame(evening, Math.max(openedAt, noGameHandledUntil))
+    const settleNoGamePrompt = () => { if (unstartedPenalties) setNoGameHandledUntil(unstartedPenalties.latest) }
+
     // A half-filled finish panel belongs to one game. Another device can finish or delete that game,
     // and its winner and scores must not reappear for whatever is running next. A game started offline
     // changes from its temporary (negative) id to the real one when it syncs — that is the same game.
@@ -487,7 +502,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         setCurrentTurnIdx(0)
     }
 
-    async function handleStartGame() {
+    /** `startedAt` backdates the start, so penalties booked before anyone pressed start count for the game. */
+    async function handleStartGame(startedAt?: number) {
         if (!activeGame || activeGame.status !== 'open' || !evening) return
         if (teams.length === 0) {
             showToast(t('game.teamsRequired'), 'error')
@@ -498,7 +514,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             return
         }
         try {
-            await api.startGame(evening.id, activeGame.id)
+            await api.startGame(evening.id, activeGame.id, startedAt)
             invalidate()
             announceQuickEntryEvent({
                 kind: 'game',
@@ -546,10 +562,11 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             } else if (unassignedPlayers.length > 0) {
                 showToast(t('team.cannotStartUnassigned'), 'error')
             } else {
-                await api.startGame(eveningId, game.id)
+                await api.startGame(eveningId, game.id, newGameStartAt ?? undefined)
             }
             invalidate()
             setShowNewGame(false)
+            setNewGameStartAt(null)
             announceQuickEntryEvent({
                 kind: 'game',
                 icon: '🎳',
@@ -967,7 +984,39 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     onSubmit={() => { handleFinishGame().catch(() => {}) }}
                 />
             )}
-            <Sheet open={showNewGame && !activeGame} onClose={() => setShowNewGame(false)} title={t('quickEntry.newGame')}>
+            <Sheet open={!!unstartedPenalties && !showNewGame} onClose={settleNoGamePrompt}
+                   title={t('quickEntry.noGamePrompt.title')}>
+                <div className="flex flex-col gap-3" data-testid="no-game-prompt">
+                    <p className="text-sm text-muted">
+                        {activeGame
+                            ? t('quickEntry.noGamePrompt.startMessage').replace('{name}', activeGame.name)
+                            : t('quickEntry.noGamePrompt.newMessage')}
+                    </p>
+                    {activeGame ? (
+                        <Button type="button" variant="primary" block onClick={() => {
+                            const from = unstartedPenalties?.first
+                            settleNoGamePrompt()
+                            handleStartGame(from).catch(() => {})
+                        }}>
+                            <Play size={18} strokeWidth={2} aria-hidden="true"/>
+                            {t('quickEntry.noGamePrompt.start').replace('{name}', activeGame.name)}
+                        </Button>
+                    ) : (
+                        <Button type="button" variant="primary" block onClick={() => {
+                            setNewGameStartAt(unstartedPenalties?.first ?? null)
+                            settleNoGamePrompt()
+                            setShowNewGame(true)
+                        }}>
+                            <Plus size={18} strokeWidth={2} aria-hidden="true"/>{t('quickEntry.newGame')}
+                        </Button>
+                    )}
+                    <Button type="button" variant="secondary" block onClick={() => setNoGameDeclinedKey(noGameKey)}>
+                        {t('quickEntry.noGamePrompt.withoutGame')}
+                    </Button>
+                </div>
+            </Sheet>
+            <Sheet open={showNewGame && !activeGame} onClose={() => { setShowNewGame(false); setNewGameStartAt(null) }}
+                   title={t('quickEntry.newGame')}>
                 <div className="field-label">{t('club.gameTemplates')}</div>
                 <div className="flex flex-wrap gap-2">
                     {gameTemplates.map(tmpl => (
