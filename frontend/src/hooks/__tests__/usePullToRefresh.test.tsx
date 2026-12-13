@@ -32,6 +32,17 @@ function TestHarness({onRefresh}: { onRefresh: () => void | Promise<void> }) {
                 <div data-no-ptr data-testid="no-ptr-box">
                     <button data-testid="no-ptr-target">no-ptr</button>
                 </div>
+                <div className="bottom-sheet" data-testid="sheet">
+                    <div className="sheet-panel">
+                        <div data-testid="sheet-target">sheet</div>
+                    </div>
+                </div>
+                <div role="dialog" aria-modal="true" data-testid="dialog">
+                    <div data-testid="dialog-target">dialog</div>
+                </div>
+                <div data-testid="nested-scroller">
+                    <div data-testid="nested-target">nested</div>
+                </div>
             </div>
             <div data-testid="state">{JSON.stringify({pullDistance, dragging, refreshing})}</div>
         </div>
@@ -228,6 +239,51 @@ describe('usePullToRefresh', () => {
         expect(readState().pullDistance).toBe(0)
 
         await act(async () => { target.dispatchEvent(touchEvent('touchend', 180)) })
+        expect(onRefresh).not.toHaveBeenCalled()
+    })
+
+    it('does not trigger pull to refresh when scrolling/dragging inside a sheet (.bottom-sheet)', async () => {
+        const onRefresh = vi.fn()
+        render(<TestHarness onRefresh={onRefresh}/>)
+        const sheetTarget = screen.getByTestId('sheet-target')
+
+        await act(async () => { sheetTarget.dispatchEvent(touchEvent('touchstart', 100)) })
+        await act(async () => { sheetTarget.dispatchEvent(touchEvent('touchmove', 190)) })
+        expect(readState().pullDistance).toBe(0)
+        expect(readState().dragging).toBe(false)
+
+        await act(async () => { sheetTarget.dispatchEvent(touchEvent('touchend', 190)) })
+        expect(onRefresh).not.toHaveBeenCalled()
+        expect(readState().pullDistance).toBe(0)
+    })
+
+    it('does not trigger pull to refresh when scrolling/dragging inside a modal dialog', async () => {
+        const onRefresh = vi.fn()
+        render(<TestHarness onRefresh={onRefresh}/>)
+        const dialogTarget = screen.getByTestId('dialog-target')
+
+        await act(async () => { dialogTarget.dispatchEvent(touchEvent('touchstart', 100)) })
+        await act(async () => { dialogTarget.dispatchEvent(touchEvent('touchmove', 190)) })
+        expect(readState().pullDistance).toBe(0)
+        expect(readState().dragging).toBe(false)
+
+        await act(async () => { dialogTarget.dispatchEvent(touchEvent('touchend', 190)) })
+        expect(onRefresh).not.toHaveBeenCalled()
+    })
+
+    it('ignores drags inside a nested scrollable container that is already scrolled down', async () => {
+        const onRefresh = vi.fn()
+        render(<TestHarness onRefresh={onRefresh}/>)
+        const nestedScroller = screen.getByTestId('nested-scroller') as HTMLDivElement
+        const nestedTarget = screen.getByTestId('nested-target')
+        nestedScroller.scrollTop = 40
+
+        await act(async () => { nestedTarget.dispatchEvent(touchEvent('touchstart', 100)) })
+        await act(async () => { nestedTarget.dispatchEvent(touchEvent('touchmove', 190)) })
+        expect(readState().pullDistance).toBe(0)
+        expect(readState().dragging).toBe(false)
+
+        await act(async () => { nestedTarget.dispatchEvent(touchEvent('touchend', 190)) })
         expect(onRefresh).not.toHaveBeenCalled()
     })
 })
