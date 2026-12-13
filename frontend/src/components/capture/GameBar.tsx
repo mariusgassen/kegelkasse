@@ -24,7 +24,7 @@ interface GameBarProps {
     }
     /** The throws of the game, see `ThrowRibbon`. */
     ribbon?: ReactNode
-    /** Collapse the mobile (< lg) cockpit down to a single line for more booking space. */
+    /** Collapse the mobile (< lg) cockpit down to a single line for more booking space; only offered with a turn or throws. */
     collapsed?: boolean
     onToggleCollapse?: () => void
 }
@@ -74,6 +74,10 @@ export function GameBar({
         ? t('quickEntry.noTeams')
         : unassigned > 0 ? t('quickEntry.unassigned').replace('{n}', String(unassigned)) : null
 
+    // Only whose turn it is and the throws fold away; without throw tracking the bar is one line already
+    const collapsible = !!onToggleCollapse && (!!turn || !!ribbon)
+    const isCollapsed = collapsible && collapsed
+
     function handleToggle() {
         onToggleCollapse?.()
         requestAnimationFrame(() => {
@@ -84,7 +88,7 @@ export function GameBar({
 
     return (
         <>
-            {collapsed && onToggleCollapse && (
+            {isCollapsed && (
                 <div className={`flex lg:hidden items-center gap-2 min-w-0 ${notStarted ? IDLE : ''}`} data-testid="game-bar-collapsed">
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         {warning && (
@@ -93,9 +97,9 @@ export function GameBar({
                                 <span className="sr-only">{warning}</span>
                             </>
                         )}
-                        <span className="min-w-0 truncate text-sm font-bold text-ink">{game.name}</span>
+                        <span className="min-w-0 truncate text-base font-bold text-ink">{game.name}</span>
                         {turn?.current && (
-                            <span className="min-w-0 max-w-[42%] truncate text-xs font-extrabold text-accent-fg flex-shrink-0">
+                            <span className="min-w-0 max-w-[42%] truncate text-base font-extrabold text-accent-fg flex-shrink-0">
                                 <span aria-hidden="true">🎳 </span>{turn.current}
                             </span>
                         )}
@@ -149,15 +153,12 @@ export function GameBar({
 
             <div
                 id={gameBarId}
-                className={`${collapsed && onToggleCollapse ? 'hidden lg:grid' : ''} qe-gamebar ${notStarted ? IDLE : ''}`}
+                className={`${isCollapsed ? 'hidden lg:grid' : ''} qe-gamebar ${notStarted ? IDLE : ''}`}
                 data-testid="game-bar"
             >
                 {/* A warning gets its own line on a phone, so the game's name keeps its room */}
                 <div data-area="game" className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:max-w-sm lg:flex-nowrap">
                     <span className="min-w-0 truncate text-base font-bold text-ink">{game.name}</span>
-                    {game.turn_mode && (
-                        <span className="flex-shrink-0 text-sm text-muted">{t(`game.turnMode.${game.turn_mode}`)}</span>
-                    )}
                     {notStarted && !warning && (
                         <span className="inline-flex flex-shrink-0 items-center gap-1 text-sm font-bold text-accent-tint-fg">
                             <TriangleAlert size={16} strokeWidth={2} aria-hidden="true"/>{t('quickEntry.notStarted')}
@@ -181,7 +182,7 @@ export function GameBar({
                             <Flag size={18} strokeWidth={2} aria-hidden="true"/>{t('quickEntry.finishGame')}
                         </Button>
                     )}
-                    {onToggleCollapse && (
+                    {collapsible && (
                         <Button
                             ref={collapseBtnRef}
                             type="button"
