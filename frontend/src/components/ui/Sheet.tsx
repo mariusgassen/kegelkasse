@@ -141,6 +141,7 @@ export function Sheet({open, onClose, title, icon, header, children, onSubmit, o
 
     return (
         <div className="bottom-sheet"
+             data-no-ptr
              style={viewport ? {top: viewport.top, bottom: 'auto', height: viewport.height} : undefined}
              onClick={e => {
             if (e.target === e.currentTarget) onClose()

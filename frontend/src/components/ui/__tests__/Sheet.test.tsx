@@ -55,6 +55,12 @@ describe('Sheet — rendering', () => {
         const form = document.querySelector('form')
         expect(form).toBeNull()
     })
+
+    it('opts out of delegated pull-to-refresh via data-no-ptr', () => {
+        renderSheet({ open: true })
+        const backdrop = document.querySelector('.bottom-sheet')
+        expect(backdrop).toHaveAttribute('data-no-ptr')
+    })
 })
 
 describe('Sheet — close interactions', () => {

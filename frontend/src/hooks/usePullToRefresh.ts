@@ -52,10 +52,15 @@ export function usePullToRefresh(onRefresh: () => Promise<void> | void): PullToR
             if (e.touches.length !== 1) return
             const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement
             if (!target) return
-            // Maps (Leaflet, etc.) or interactive widgets opting out of delegated pull-to-refresh
-            if (target.closest('.leaflet-container, [data-no-ptr], [data-prevent-ptr]')) return
+            // Maps (Leaflet, etc.), modal sheets/dialogs, or interactive widgets opting out of delegated pull-to-refresh
+            if (target.closest('.leaflet-container, .bottom-sheet, [role="dialog"], [aria-modal="true"], [data-no-ptr], [data-prevent-ptr]')) return
             const scroller = target.closest('.page-scroll') ?? null
-            if (!scroller || scroller.scrollTop > 0) return
+            if (!scroller) return
+            // Don't start pull-to-refresh if the page itself or any nested scrollable container is scrolled down
+            for (let cur: Element | null = target; cur; cur = cur.parentElement) {
+                if (cur.scrollTop > 0) return
+                if (cur === scroller) break
+            }
             startX.current = e.touches[0].clientX
             startY.current = e.touches[0].clientY
         }
