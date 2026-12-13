@@ -17,6 +17,7 @@ import type {ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {AddGuestForm} from './AddGuestForm.tsx'
 import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
+import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 
 /** Who comes along to a date: remove a guest or add one. */
 function GuestSheet({se, title, labels, onClose}: {
@@ -88,7 +89,14 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
     const regularMembers = useAppStore(s => s.regularMembers)
     const labels = scheduledGuestLabels(se.guests, regularMembers)
     const [guestsOpen, setGuestsOpen] = useState(false)
+    const [tipOpen, setTipOpen] = useState(false)
     const isAlreadyStarted = se.evening_id !== null
+    const tipCount = se.king_tip_count ?? 0
+    const tipValue = se.my_king_prediction
+        ? se.my_king_prediction.predicted_name
+        : tipCount > 0
+            ? (tipCount === 1 ? t('kingTip.tipCountOne') : t('kingTip.tipCount').replace('{n}', String(tipCount)))
+            : t('kingTip.pickAction')
     // Read now, not when the app was opened: it may have stayed open past midnight
     const isDue = se.scheduled_at.slice(0, 10) <= todayDateInput()
 
@@ -132,6 +140,21 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
             </button>
 
             {guestsOpen && <GuestSheet se={se} title={title} labels={labels} onClose={() => setGuestsOpen(false)}/>}
+            {(!se.king_prediction_locked || tipCount > 0) && (
+                <button type="button" onClick={() => setTipOpen(true)}
+                        className="flex !min-h-12 w-full items-center gap-2 border-b border-line/70 text-left text-sm">
+                    <span className="font-bold text-muted">{t('kingTip.title')}</span>
+                    <span className="min-w-0 flex-1 truncate text-right text-ink">{tipValue}</span>
+                    <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="flex-shrink-0 text-muted"/>
+                </button>
+            )}
+            <KingPredictionSheet
+                open={tipOpen}
+                onClose={() => setTipOpen(false)}
+                eveningId={se.evening_id}
+                scheduledEveningId={se.id}
+                title={title}
+            />
         </article>
     )
 }

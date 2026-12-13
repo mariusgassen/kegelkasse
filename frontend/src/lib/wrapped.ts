@@ -100,6 +100,18 @@ export function buildWrappedCards(
         })
     }
 
+    if ((s.prediction_hits ?? 0) > 0) {
+        cards.push({
+            id: 'prediction',
+            emoji: '🔮',
+            headlineKey: 'wrapped.card.prediction',
+            value: `+${s.prediction_points ?? 0}`,
+            subtextKey: 'wrapped.card.prediction.sub',
+            subtextValue: `${s.prediction_hits}/${s.prediction_tips ?? s.prediction_hits}`,
+            accent: 'amber',
+        })
+    }
+
     if (s.game_wins > 0) {
         cards.push({
             id: 'wins',

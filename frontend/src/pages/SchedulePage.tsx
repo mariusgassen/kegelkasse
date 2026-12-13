@@ -37,6 +37,7 @@ import {scheduledGuestLabels} from '@/lib/guestNames'
 import {appendPendingScheduleGuest, mergeQueuedScheduleGuests, removePendingScheduleGuest, useQueuedScheduleItems} from '@/lib/scheduleGuests.ts'
 import {SYNC_FLUSHED_EVENT} from '@/offlineQueue.ts'
 import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
+import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
 import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
@@ -518,6 +519,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
     const [showGuests, setShowGuests] = useState(false)
     const [addingGuest, setAddingGuest] = useState(false)
     const [startSheet, setStartSheet] = useState(false)
+    const [tipSheetOpen, setTipSheetOpen] = useState(false)
 
     const isAlreadyStarted = se.evening_id !== null
     // Read now, not when the app was opened: it may have stayed open past midnight
@@ -612,6 +614,34 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                 )}
             </div>
 
+            {/* Königs-Tippspiel row */}
+            {(!se.king_prediction_locked || (se.king_tip_count ?? 0) > 0) && (
+                <div className="mt-2.5 pt-2.5 border-t border-surface-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0 text-xs text-muted truncate">
+                        <span className="font-extrabold text-ink"><Deco>👑 </Deco>{t('kingTip.title')}</span>
+                        {se.my_king_prediction && (
+                            <span className="ml-1.5 text-accent-fg font-bold">
+                                · {se.my_king_prediction.predicted_name}
+                            </span>
+                        )}
+                        {(se.king_tip_count ?? 0) > 0 && (
+                            <span className="ml-1.5">
+                                ({se.king_tip_count === 1
+                                    ? t('kingTip.tipCountOne')
+                                    : t('kingTip.tipCount').replace('{n}', String(se.king_tip_count))})
+                            </span>
+                        )}
+                    </div>
+                    <Button variant="secondary" size="xs" onClick={() => setTipSheetOpen(true)}>
+                        {se.king_prediction_locked
+                            ? t('kingTip.viewResults')
+                            : se.my_king_prediction
+                                ? t('kingTip.change')
+                                : t('kingTip.pickAction')}
+                    </Button>
+                </div>
+            )}
+
             {/* Starting (any club member — a kegelabend shouldn't be blocked just because no admin is
                 present) is offered from the day itself; before that there is nothing to press */}
             {(isAlreadyStarted || isDue) && (
@@ -642,6 +672,13 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
                     }}
                 />
             )}
+            <KingPredictionSheet
+                open={tipSheetOpen}
+                onClose={() => setTipSheetOpen(false)}
+                eveningId={se.evening_id}
+                scheduledEveningId={se.id}
+                title={fDateTimeLong(se.scheduled_at)}
+            />
         </div>
     )
 }

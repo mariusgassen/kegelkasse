@@ -48,6 +48,7 @@ vi.mock('@/api/client.ts', () => ({
         getEveningCorrelation: vi.fn(),
         getClubRecords: vi.fn(),
         listSeasonSnapshots: vi.fn(),
+        getKingPredictionLeaderboard: vi.fn(),
     },
 }))
 
@@ -247,6 +248,7 @@ async function setupDefaultMocks() {
     } as any)
     vi.mocked(api.getClubRecords).mockResolvedValue({ records: [], seasons: [] } as any)
     vi.mocked(api.listSeasonSnapshots).mockResolvedValue([] as any)
+    vi.mocked(api.getKingPredictionLeaderboard).mockResolvedValue({ year: 2026, points_per_hit: 3, leaderboard: [] } as any)
 }
 
 async function setupWithEvenings() {
@@ -970,5 +972,33 @@ describe('StatsPage — new design pickers', () => {
         await renderStatsPage('year')
         expect(screen.getByRole('button', { name: /stats\.pickYear/ }))
             .toHaveTextContent(String(new Date().getFullYear()))
+    })
+})
+
+describe('StatsPage — Königs-Tippspiel leaderboard', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        storeState.user = { ...CLASSIC_USER, regular_member_id: 2 }
+        await setupWithEvenings()
+    })
+    afterEach(() => { storeState.user = { ...CLASSIC_USER } })
+
+    it('renders the king prediction leaderboard in the year tab when entries exist', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getKingPredictionLeaderboard).mockResolvedValue({
+            year: 2026,
+            points_per_hit: 3,
+            leaderboard: [
+                { regular_member_id: 2, name: 'Franzi', tips: 4, hits: 2, points: 6, longest_streak: 2 },
+                { regular_member_id: 1, name: 'Hans', tips: 4, hits: 1, points: 3, longest_streak: 1 },
+            ],
+        } as any)
+        await renderStatsPage('year')
+        const board = await screen.findByTestId('king-prediction-leaderboard')
+        expect(board).toHaveTextContent('Franzi')
+        expect(board).toHaveTextContent('common.me')
+        expect(board).toHaveTextContent('+6')
+        expect(board).toHaveTextContent('Hans')
+        expect(board).toHaveTextContent('+3')
     })
 })

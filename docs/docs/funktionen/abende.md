@@ -124,6 +124,14 @@ Falls Vereins-Teams hinterlegt sind:
 
 Tippe auf ein Team → **Löschen**
 
+## Königs-Tippspiel 👑
+
+Bereits vorab auf der Termin-Karte (**Termine**) sowie am laufenden Abend im **Live**-Cockpit und im Reiter **Spiele** können Mitglieder bis zum Start des Eröffnungsspiels tippen, wer der nächste Kegelkönig wird:
+
+- Bis zum Start des Eröffnungsspiels sieht man nur seinen eigenen Tipp und die Anzahl der abgegebenen Tipps.
+- Sobald das Eröffnungsspiel startet (oder abgeschlossen ist), sind Tipps gesperrt und alle Tipps werden enthüllt.
+- Jeder richtige Tipp bringt **+3 Extrapunkte** im **Jahresrückblick (Wrapped)**, zählt in der Saison-Rangliste (**Statistiken → Jahr**) und schaltet die Auszeichnungen **Hellseher** und **Königs-Orakel** frei.
+
 ## Abend schließen & archivieren
 
 Wenn der Abend beendet ist:

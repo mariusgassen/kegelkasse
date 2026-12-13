@@ -24,6 +24,7 @@ import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {CountUp} from '@/components/ui/CountUp.tsx'
 import {EventTicker} from './EventTicker.tsx'
 import {LiveRanking} from './LiveRanking.tsx'
+import {KingPredictionCard} from './KingPredictionPanel.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
 
@@ -328,6 +329,8 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
                 <QuickAction emoji="✨" label={t('live.action.highlight')} onClick={onGoHighlights}/>
                 <QuickAction emoji="🏆" label={t('nav.games')} onClick={onGoGames}/>
             </div>
+
+            <KingPredictionCard evening={evening}/>
 
             <LiveRanking rows={ranking} format={fe}/>
 

@@ -159,6 +159,13 @@ describe('isQueuableMutation', () => {
         expect(isQueuableMutation('POST', '/club/member-payments')).toBe(false)
         expect(isQueuableMutation('POST', '/club/expenses')).toBe(false)
     })
+
+    it('blocks king prediction endpoints because they lock when the opener starts', () => {
+        expect(isQueuableMutation('PUT', '/evening/1/king-prediction')).toBe(false)
+        expect(isQueuableMutation('DELETE', '/evening/1/king-prediction')).toBe(false)
+        expect(isQueuableMutation('PUT', '/schedule/5/king-prediction')).toBe(false)
+        expect(isQueuableMutation('DELETE', '/schedule/5/king-prediction')).toBe(false)
+    })
 })
 
 describe('SYNC_FLUSHED_EVENT', () => {

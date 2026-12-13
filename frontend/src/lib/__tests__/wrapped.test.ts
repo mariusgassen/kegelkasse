@@ -116,6 +116,16 @@ describe('buildWrappedCards', () => {
         expect(finale.subtextKey).toBe('wrapped.title.sinner')
     })
 
+    it('includes prediction card only when prediction_hits > 0', () => {
+        expect(ids(stats({prediction_tips: 4, prediction_hits: 0, prediction_points: 0}))).not.toContain('prediction')
+        const cards = buildWrappedCards(stats({prediction_tips: 4, prediction_hits: 2, prediction_points: 6}), fe)
+        const pred = cards.find(c => c.id === 'prediction')!
+        expect(pred).toBeDefined()
+        expect(pred.emoji).toBe('🔮')
+        expect(pred.value).toBe('+6')
+        expect(pred.subtextValue).toBe('2/4')
+    })
+
     it('preserves card order (intro, attendance, penalties, ...)', () => {
         const s = stats({
             evenings_attended: 5, total_evenings: 6,

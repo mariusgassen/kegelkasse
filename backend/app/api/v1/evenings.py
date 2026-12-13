@@ -26,6 +26,11 @@ from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
 from models.season import SeasonSnapshot
 from models.user import RefreshToken, User, UserRole
 from decimal import ROUND_HALF_UP
+from services.king_predictions import (
+    build_prediction_context,
+    remove_king_prediction,
+    upsert_king_prediction,
+)
 from services.treasury import CENT, ZERO, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -1260,6 +1265,63 @@ def delete_highlight(eid: int, hid: int, db: Session = Depends(get_db),
         raise HTTPException(404, "Highlight not found")
     db.delete(h)
     db.commit()
+
+
+# ── King Predictions (Königs-Tippspiel) ──
+
+class KingPredictionSet(TrimmedModel):
+    predicted_member_id: int
+
+
+@router.get("/{eid}/king-prediction")
+def get_evening_king_predictions(
+    eid: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    e = get_club_evening(eid, user, db)
+    return build_prediction_context(
+        db, club_id=user.club_id, my_member_id=user.regular_member_id, evening=e,
+    )
+
+
+@router.put("/{eid}/king-prediction")
+def set_evening_king_prediction(
+    eid: int,
+    data: KingPredictionSet,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    e = get_club_evening(eid, user, db)
+    res = upsert_king_prediction(
+        db,
+        club_id=user.club_id,
+        predictor_member_id=user.regular_member_id,
+        predicted_member_id=data.predicted_member_id,
+        user_id=user.id,
+        evening=e,
+    )
+    background_tasks.add_task(event_bus.publish, e.id)
+    return res
+
+
+@router.delete("/{eid}/king-prediction")
+def delete_evening_king_prediction(
+    eid: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    e = get_club_evening(eid, user, db)
+    res = remove_king_prediction(
+        db,
+        club_id=user.club_id,
+        predictor_member_id=user.regular_member_id,
+        evening=e,
+    )
+    background_tasks.add_task(event_bus.publish, e.id)
+    return res
 
 
 @router.get("/{eid}/events")

@@ -1312,6 +1312,12 @@ export function StatsPage() {
         staleTime: 1000 * 60 * 5,
     })
 
+    const {data: predBoard} = useQuery({
+        queryKey: ['king-prediction-leaderboard', year],
+        queryFn: () => api.getKingPredictionLeaderboard(year),
+        staleTime: 1000 * 60 * 5,
+    })
+
     const {data: pins = []} = useQuery({
         queryKey: ['pins'],
         queryFn: api.listPins,
@@ -1673,6 +1679,44 @@ export function StatsPage() {
                                 onClick={() => setShowAllMembers(v => !v)}>
                             {showAllMembers ? <><span aria-hidden="true">▲</span> <span>{t('stats.showLess')}</span></> : <><span aria-hidden="true">▼</span> <span>{t('stats.showAllMembers')}</span> ({filteredPlayers.length})</>}
                         </button>
+                    )}
+
+                    {predBoard && predBoard.leaderboard.length > 0 && (
+                        <div className="mt-4" data-testid="king-prediction-leaderboard">
+                            <div className="text-xs font-extrabold text-muted uppercase mb-2">
+                                <Deco>🔮 </Deco>{t('kingTip.leaderboardTitle')}
+                            </div>
+                            <div className="space-y-1.5">
+                                {predBoard.leaderboard.map((row, idx) => {
+                                    const isMe = row.regular_member_id === user?.regular_member_id
+                                    const medals = ['🥇', '🥈', '🥉']
+                                    return (
+                                        <div
+                                            key={row.regular_member_id}
+                                            className={`kce-card p-3 flex items-center gap-2 ${isMe ? 'ring-1 ring-accent/40' : ''}`}
+                                        >
+                                            <span className="text-base w-6 text-center flex-shrink-0">
+                                                {medals[idx] ?? <span className="text-xs text-muted font-bold">{idx + 1}.</span>}
+                                            </span>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <span className="text-sm font-bold text-ink truncate">{row.name}</span>
+                                                    {isMe && <MeBadge/>}
+                                                </div>
+                                                <div className="text-xs text-muted">
+                                                    {t('kingTip.hitsOf')
+                                                        .replace('{hits}', String(row.hits))
+                                                        .replace('{tips}', String(row.tips))}
+                                                </div>
+                                            </div>
+                                            <div className="text-sm font-extrabold text-accent-fg flex-shrink-0">
+                                                +{row.points} {t('kingTip.pointsSuffix')}
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
                     )}
                 </>
             )}

@@ -1,6 +1,7 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {act, render, screen, fireEvent} from '@testing-library/react'
 import React from 'react'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {Evening} from '@/types.ts'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
@@ -12,6 +13,7 @@ vi.mock('@/api/client.ts', () => ({
         applyClubTeamsToEvening: vi.fn(() => Promise.resolve({})),
         shuffleTeamPlayers: vi.fn(() => Promise.resolve({})),
         updatePlayer: vi.fn(() => Promise.resolve({})),
+        getEveningKingPrediction: vi.fn(() => new Promise(() => {})),
     },
 }))
 
@@ -46,10 +48,18 @@ beforeEach(() => {
     throwTrackingMock.mockReturnValue(true)
 })
 
+function makeWrapper() {
+    const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
+    return function Wrapper({children}: { children: React.ReactNode }) {
+        return <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    }
+}
+
 function renderView(ev: Evening, quick: (() => void) | undefined = onQuickEntry) {
     return render(
         <LiveEveningView evening={ev} onQuickEntry={quick}
                          onGoHighlights={onGoHighlights} onGoGames={onGoGames}/>,
+        {wrapper: makeWrapper()},
     )
 }
 
@@ -107,6 +117,7 @@ describe('LiveEveningView', () => {
         render(
             <LiveEveningView evening={evening()} onQuickEntry={undefined}
                              onGoHighlights={onGoHighlights} onGoGames={onGoGames}/>,
+            {wrapper: makeWrapper()},
         )
         const btn = screen.getByText('live.action.penalty').closest('button')!
         expect(btn).toBeDisabled()
@@ -202,6 +213,7 @@ describe('LiveEveningView', () => {
         render(
             <LiveEveningView evening={evening()} onQuickEntry={undefined}
                              onGoHighlights={onGoHighlights} onGoGames={onGoGames}/>,
+            {wrapper: makeWrapper()},
         )
         expect(screen.getByTestId('live-quick-entry-cta')).toBeDisabled()
     })
@@ -323,6 +335,7 @@ describe('LiveEveningView — visuals', () => {
                 onGoManage={onGoManage}
                 onUpdated={onUpdated}
             />,
+            {wrapper: makeWrapper()},
         )
         expect(screen.getByTestId('live-no-game-alert')).toBeInTheDocument()
         expect(screen.getByTestId('live-team-setup')).toBeInTheDocument()
@@ -352,6 +365,7 @@ describe('LiveEveningView — visuals', () => {
                 onGoHighlights={onGoHighlights}
                 onGoGames={onGoGames}
             />,
+            {wrapper: makeWrapper()},
         )
         await act(async () => {
             fireEvent.click(screen.getByRole('button', {name: /team\.randomizeShort/}))

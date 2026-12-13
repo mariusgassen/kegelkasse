@@ -94,4 +94,9 @@ describe('WrappedDeck', () => {
         render(<WrappedDeck open onClose={onClose} stats={stats({avg_pins: 6.4, best_avg_pins: 8.1})}/>)
         expect(screen.getByRole('button', {name: 'wrapped.card.throws'})).toBeTruthy()
     })
+
+    it('renders the king prediction card when prediction_hits > 0', () => {
+        render(<WrappedDeck open onClose={onClose} stats={stats({prediction_tips: 5, prediction_hits: 3, prediction_points: 9})}/>)
+        expect(screen.getByRole('button', {name: 'wrapped.card.prediction'})).toBeTruthy()
+    })
 })

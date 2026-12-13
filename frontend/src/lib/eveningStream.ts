@@ -45,7 +45,10 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
             backoff = 1000
         }
         es.onmessage = e => {
-            if (e.data === 'updated') queryClient.invalidateQueries({queryKey: ['evening', eveningId]})
+            if (e.data === 'updated') {
+                queryClient.invalidateQueries({queryKey: ['evening', eveningId]})
+                queryClient.invalidateQueries({queryKey: ['king-prediction', 'evening', eveningId]})
+            }
         }
         es.onerror = () => {
             es.close()

@@ -17,17 +17,24 @@ from core.clubtime import wall_to_utc, wall_now
 from api.v1.evenings import _parse_date, _do_calculate_absence_penalties
 from core.database import get_db
 from core.email import email_theme
+from core.events import event_bus
 from core.i18n import t as tr
 from core.push import push_to_regular_member, push_to_club
 from models.bowling import BowlingScore
 from models.club import Club, ClubSettings, ClubPin
 from models.committee import ClubTrip
-from models.evening import RegularMember, Evening, EveningPlayer
+from models.evening import RegularMember, Evening, EveningPlayer, KingPrediction
 from models.penalty import PenaltyLog
 from models.payment import MemberPayment, PaymentRequest
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus, ScheduledEveningGuest
 from models.season import SeasonSnapshot
 from models.user import InviteToken, User
+from services.king_predictions import (
+    batch_prediction_summaries_for_schedules,
+    build_prediction_context,
+    remove_king_prediction,
+    upsert_king_prediction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,20 +46,35 @@ def _serialize_guest(g: ScheduledEveningGuest) -> dict:
     return {"id": g.id, "name": g.name, "regular_member_id": g.regular_member_id}
 
 
-def _serialize_scheduled_evening(se: ScheduledEvening, my_regular_member_id: Optional[int], db=None) -> dict:
-    rsvps = se.rsvps
-    absent_ids = {r.regular_member_id for r in rsvps if r.status == RsvpStatus.absent}
-    if db is not None:
-        # Current members only (left, guest or deactivated members don't count — same roster as the
-        # RSVP sheet, list_rsvps). No RSVP counts as participation: everyone except those who declined.
-        current = {m_id for (m_id,) in db.query(RegularMember.id).filter(
-            RegularMember.club_id == se.club_id,
+def _active_member_ids_for_club(db: Session, club_id: int) -> set[int]:
+    return {
+        m_id for (m_id,) in db.query(RegularMember.id).filter(
+            RegularMember.club_id == club_id,
             RegularMember.is_active == True,
             RegularMember.is_guest == False,
             RegularMember.deactivated_at.is_(None),
-        )}
-        attending_count = len(current - absent_ids)
-        absent_count = len(current & absent_ids)
+        )
+    }
+
+
+def _serialize_scheduled_evening(
+    se: ScheduledEvening,
+    my_regular_member_id: Optional[int],
+    db=None,
+    *,
+    active_member_ids: Optional[set[int]] = None,
+    prediction_summary: Optional[dict] = None,
+) -> dict:
+    rsvps = se.rsvps
+    absent_ids = {r.regular_member_id for r in rsvps if r.status == RsvpStatus.absent}
+    current_ids = active_member_ids
+    if current_ids is None and db is not None:
+        # Current members only (left, guest or deactivated members don't count — same roster as the
+        # RSVP sheet, list_rsvps). No RSVP counts as participation: everyone except those who declined.
+        current_ids = _active_member_ids_for_club(db, se.club_id)
+    if current_ids is not None:
+        attending_count = len(current_ids - absent_ids)
+        absent_count = len(current_ids & absent_ids)
     else:
         attending_count = len([r for r in rsvps if r.status == RsvpStatus.attending])
         absent_count = len(absent_ids)
@@ -63,14 +85,32 @@ def _serialize_scheduled_evening(se: ScheduledEvening, my_regular_member_id: Opt
                 my_rsvp = r.status
                 break
     sa_utc = se.scheduled_at.astimezone(UTC) if se.scheduled_at.tzinfo else se.scheduled_at.replace(tzinfo=UTC)
-    # Find the linked Evening (non-closed takes priority, else any linked)
-    linked_evening_id = None
-    if db is not None:
-        linked = db.query(Evening).filter(
-            Evening.scheduled_evening_id == se.id,
-        ).order_by(Evening.is_closed).first()
-        if linked:
-            linked_evening_id = linked.id
+    if prediction_summary is not None:
+        linked_evening_id = prediction_summary["evening_id"]
+        king_tip_count = prediction_summary["king_tip_count"]
+        my_king_prediction = prediction_summary["my_king_prediction"]
+        king_prediction_locked = prediction_summary["king_prediction_locked"]
+    else:
+        linked_evening_id = None
+        king_tip_count = 0
+        my_king_prediction = None
+        king_prediction_locked = False
+        if db is not None:
+            linked = db.query(Evening).filter(
+                Evening.scheduled_evening_id == se.id,
+            ).order_by(Evening.is_closed, Evening.id.desc()).first()
+            if linked:
+                linked_evening_id = linked.id
+            pred_ctx = build_prediction_context(
+                db,
+                club_id=se.club_id,
+                my_member_id=my_regular_member_id,
+                evening=linked,
+                scheduled_evening=None if linked else se,
+            )
+            king_tip_count = pred_ctx["total_tips"]
+            my_king_prediction = pred_ctx["my_prediction"]
+            king_prediction_locked = pred_ctx["locked"]
     return {
         "id": se.id,
         "scheduled_at": sa_utc.strftime('%Y-%m-%dT%H:%M'),
@@ -83,6 +123,9 @@ def _serialize_scheduled_evening(se: ScheduledEvening, my_regular_member_id: Opt
         "guests": [_serialize_guest(g) for g in se.guests],
         "evening_id": linked_evening_id,
         "guest_requests_enabled": bool(se.guest_requests_enabled),
+        "king_tip_count": king_tip_count,
+        "my_king_prediction": my_king_prediction,
+        "king_prediction_locked": king_prediction_locked,
     }
 
 
@@ -107,7 +150,23 @@ def list_scheduled_evenings(
         ScheduledEvening.club_id == user.club_id,
         ScheduledEvening.is_deleted == False,
     ).order_by(ScheduledEvening.scheduled_at).all()
-    return [_serialize_scheduled_evening(se, user.regular_member_id, db) for se in items]
+    active_ids = _active_member_ids_for_club(db, user.club_id)
+    pred_summaries = batch_prediction_summaries_for_schedules(
+        db,
+        club_id=user.club_id,
+        schedule_ids=[se.id for se in items],
+        my_member_id=user.regular_member_id,
+    )
+    return [
+        _serialize_scheduled_evening(
+            se,
+            user.regular_member_id,
+            db,
+            active_member_ids=active_ids,
+            prediction_summary=pred_summaries.get(se.id),
+        )
+        for se in items
+    ]
 
 
 class ScheduledEveningCreate(TrimmedModel):
@@ -411,6 +470,12 @@ def start_evening(
             name=guest.name,
         ))
         added_member_ids.add(rm_id)
+
+    # Carry forward pre-evening Königs-Tippspiel predictions onto the started evening.
+    db.query(KingPrediction).filter(
+        KingPrediction.scheduled_evening_id == se.id,
+        KingPrediction.evening_id.is_(None),
+    ).update({"evening_id": ev.id}, synchronize_session=False)
 
     db.commit()
     db.refresh(ev)
@@ -838,3 +903,80 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
         media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="kegeltermine.ics"'},
     )
+
+
+# ── King Predictions (pre-evening Königs-Tippspiel) ─────────────────────────
+
+class ScheduleKingPredictionSet(TrimmedModel):
+    predicted_member_id: int
+
+
+def _linked_evening_for_schedule(db: Session, scheduled_evening_id: int) -> Optional[Evening]:
+    return (
+        db.query(Evening)
+        .filter(Evening.scheduled_evening_id == scheduled_evening_id)
+        .order_by(Evening.is_closed.asc(), Evening.id.desc())
+        .first()
+    )
+
+
+@router.get("/{sid}/king-prediction")
+def get_schedule_king_predictions(
+    sid: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    se = _get_se(sid, user.club_id, db)
+    linked = _linked_evening_for_schedule(db, se.id)
+    return build_prediction_context(
+        db,
+        club_id=user.club_id,
+        my_member_id=user.regular_member_id,
+        evening=linked,
+        scheduled_evening=None if linked else se,
+    )
+
+
+@router.put("/{sid}/king-prediction")
+def set_schedule_king_prediction(
+    sid: int,
+    data: ScheduleKingPredictionSet,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    se = _get_se(sid, user.club_id, db)
+    linked = _linked_evening_for_schedule(db, se.id)
+    res = upsert_king_prediction(
+        db,
+        club_id=user.club_id,
+        predictor_member_id=user.regular_member_id,
+        predicted_member_id=data.predicted_member_id,
+        user_id=user.id,
+        evening=linked,
+        scheduled_evening=None if linked else se,
+    )
+    if linked:
+        background_tasks.add_task(event_bus.publish, linked.id)
+    return res
+
+
+@router.delete("/{sid}/king-prediction")
+def delete_schedule_king_prediction(
+    sid: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    se = _get_se(sid, user.club_id, db)
+    linked = _linked_evening_for_schedule(db, se.id)
+    res = remove_king_prediction(
+        db,
+        club_id=user.club_id,
+        predictor_member_id=user.regular_member_id,
+        evening=linked,
+        scheduled_evening=None if linked else se,
+    )
+    if linked:
+        background_tasks.add_task(event_bus.publish, linked.id)
+    return res

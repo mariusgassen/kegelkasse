@@ -1,7 +1,7 @@
 # Re-exported for Alembic autogenerate — imports register models with SQLAlchemy's mapper
 from models.club import Club, ClubSettings, ClubPin  # noqa: F401
 from models.drink import DrinkRound  # noqa: F401
-from models.evening import Evening, EveningPlayer, Team  # noqa: F401
+from models.evening import Evening, EveningPlayer, Team, KingPrediction  # noqa: F401
 from models.game import GameTemplate, Game  # noqa: F401
 from models.payment import MemberPayment  # noqa: F401
 from models.penalty import PenaltyType, PenaltyLog  # noqa: F401
