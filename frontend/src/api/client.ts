@@ -1016,6 +1016,24 @@ export const api = {
     startEveningFromSchedule: (sid: number, d: { member_ids: number[] }) =>
         request<{ id: number; date: string; venue: string | null }>('POST', `/schedule/${sid}/start`, d),
 
+    // Königs-Tippspiel (king predictions)
+    getEveningKingPrediction: (eid: number) =>
+        request<import('../types').KingPredictionContext>('GET', `/evening/${eid}/king-prediction`),
+    setEveningKingPrediction: (eid: number, predictedMemberId: number) =>
+        request<import('../types').KingPredictionContext>('PUT', `/evening/${eid}/king-prediction`, {
+            predicted_member_id: predictedMemberId,
+        }),
+    deleteEveningKingPrediction: (eid: number) =>
+        request<import('../types').KingPredictionContext>('DELETE', `/evening/${eid}/king-prediction`),
+    getScheduleKingPrediction: (sid: number) =>
+        request<import('../types').KingPredictionContext>('GET', `/schedule/${sid}/king-prediction`),
+    setScheduleKingPrediction: (sid: number, predictedMemberId: number) =>
+        request<import('../types').KingPredictionContext>('PUT', `/schedule/${sid}/king-prediction`, {
+            predicted_member_id: predictedMemberId,
+        }),
+    deleteScheduleKingPrediction: (sid: number) =>
+        request<import('../types').KingPredictionContext>('DELETE', `/schedule/${sid}/king-prediction`),
+
     // Pins
     listPins: () => request<ClubPin[]>('GET', '/club/pins'),
     createPin: (d: { name: string; icon?: string }) =>
@@ -1086,6 +1104,8 @@ export const api = {
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),
+    getKingPredictionLeaderboard: (year: number) =>
+        request<import('../types').KingPredictionLeaderboardResponse>('GET', `/stats/king-predictions/${year}`),
 
     // Sync
     sync: (payload: { client_id: string; last_sync?: number; changes: any[] }) =>

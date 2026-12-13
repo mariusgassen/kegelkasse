@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -92,3 +92,22 @@ class EveningHighlight(Base):
     created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     evening = relationship("Evening", back_populates="highlights")
+
+
+class KingPrediction(Base):
+    """A member's prediction for who will be crowned Kegelkönig before the opening game starts."""
+    __tablename__ = "king_prediction"
+    id = Column(Integer, primary_key=True, index=True)
+    club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False, index=True)
+    scheduled_evening_id = Column(Integer, ForeignKey("scheduled_evening.id", ondelete="CASCADE"), nullable=True, index=True)
+    evening_id = Column(Integer, ForeignKey("evening.id", ondelete="CASCADE"), nullable=True, index=True)
+    predictor_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="CASCADE"), nullable=False, index=True)
+    predicted_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="CASCADE"), nullable=False)
+    created_by_user_id = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("evening_id", "predictor_member_id", name="uq_king_pred_evening_member"),
+        UniqueConstraint("scheduled_evening_id", "predictor_member_id", name="uq_king_pred_schedule_member"),
+    )

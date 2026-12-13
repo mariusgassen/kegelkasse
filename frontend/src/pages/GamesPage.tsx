@@ -21,6 +21,7 @@ import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
 import {CameraCapturePage} from '@/pages/CameraCapturePage.tsx'
+import {KingPredictionCard} from '@/components/evening/KingPredictionPanel.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
@@ -365,6 +366,10 @@ export function GamesPage() {
                         <Camera size={16} strokeWidth={2} aria-hidden="true"/>
                     </Button>
                 )}
+            </div>
+
+            <div className="mb-3">
+                <KingPredictionCard evening={evening}/>
             </div>
 
             {games.length === 0

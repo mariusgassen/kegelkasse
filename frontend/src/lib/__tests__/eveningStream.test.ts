@@ -38,7 +38,9 @@ describe('watchEvening', () => {
         const stops = [watchEvening(7, client), watchEvening(7, client), watchEvening(7, client)]
         expect(FakeSource.all).toHaveLength(1)
         last().onmessage!({data: 'updated'})
-        expect(client.invalidateQueries).toHaveBeenCalledExactlyOnceWith({queryKey: ['evening', 7]})
+        expect(client.invalidateQueries).toHaveBeenCalledTimes(2)
+        expect(client.invalidateQueries).toHaveBeenNthCalledWith(1, {queryKey: ['evening', 7]})
+        expect(client.invalidateQueries).toHaveBeenNthCalledWith(2, {queryKey: ['king-prediction', 'evening', 7]})
         stops[0]()
         stops[1]()
         expect(last().close).not.toHaveBeenCalled()

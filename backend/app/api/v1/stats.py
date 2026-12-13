@@ -1,6 +1,7 @@
 """Statistics and analysis endpoints."""
 import math
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.database import get_db
-from models.evening import Evening, EveningPlayer, RegularMember
+from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
 from models.season import SeasonSnapshot
 from models.user import User
+from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
 from services.treasury import penalty_euro as _penalty_euro
 
 router = APIRouter(prefix="/stats", tags=["stats"])
@@ -270,7 +272,8 @@ def _longest_run(flags: list[bool]) -> int:
     return best
 
 
-def _compute_achievements(evenings: list, member_id: int) -> list[dict]:
+def _compute_achievements(evenings: list, member_id: int,
+                          predictions: Iterable[KingPrediction] = ()) -> list[dict]:
     """Career-wide badge set for a member, derived purely from evening data.
 
     Evenings may be passed in any order; sorted chronologically here so that
@@ -338,6 +341,8 @@ def _compute_achievements(evenings: list, member_id: int) -> list[dict]:
 
     longest_attendance_streak = _longest_run(attendance_flags)
     longest_king_streak = _longest_run(king_flags)
+    evenings_by_id = {e.id: e for e in ordered}
+    pred_stats = compute_member_prediction_stats(predictions, evenings_by_id, member_id)
 
     def badge(key: str, icon: str, state: dict) -> dict:
         return {"key": key, "icon": icon, **state}
@@ -348,6 +353,8 @@ def _compute_achievements(evenings: list, member_id: int) -> list[dict]:
         badge("streak", "🔥", _tiered(longest_attendance_streak, (3, 5, 10))),
         badge("king", "👑", _tiered(king_count, (1, 5, 10))),
         badge("hattrick", "🃏", _binary(longest_king_streak >= 3)),
+        badge("king_tipper", "🔮", _tiered(pred_stats["hits"], (1, 5, 10))),
+        badge("oracle_streak", "✨", _binary(pred_stats["longest_streak"] >= 3)),
         badge("president", "🎯", _binary(won_president)),
         badge("champion", "🏆", _tiered(game_wins, (10, 25, 50))),
         badge("allnine", "9️⃣", _binary(threw_all_nine)),
@@ -358,8 +365,16 @@ def _compute_achievements(evenings: list, member_id: int) -> list[dict]:
     ]
 
 
+def _member_predictions(db: Session, club_id: int, member_id: int) -> list[KingPrediction]:
+    return db.query(KingPrediction).filter(
+        KingPrediction.club_id == club_id,
+        KingPrediction.predictor_member_id == member_id,
+    ).all()
+
+
 def _compute_wrapped(evenings: list, member_id: int, year: int,
-                     year_penalty_by_member: dict) -> dict:
+                     year_penalty_by_member: dict,
+                     predictions: Iterable[KingPrediction] = ()) -> dict:
     """Personal 'Kegel-Wrapped' year recap for a member — funny derived stats.
 
     ``year_penalty_by_member`` maps regular_member_id → penalty € total for the
@@ -453,6 +468,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
 
     attendance_pct = round(100 * attended / total_evenings) if total_evenings else 0
     avg_pins = round(total_pins / throw_count, 1) if throw_count > 0 else None
+    evenings_by_id = {e.id: e for e in ordered}
+    pred_stats = compute_member_prediction_stats(predictions, evenings_by_id, member_id)
 
     # Derived "personality" title — returned as a stable key the frontend localizes.
     if penalty_rank == 1 and penalty_total > 0:
@@ -465,6 +482,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
         title_key, title_icon = "champion", "🏆"
     elif attendance_pct >= 90 and attended >= 5:
         title_key, title_icon = "loyal", "🎖️"
+    elif pred_stats["hits"] >= 3:
+        title_key, title_icon = "oracle", "🔮"
     elif attended > 0 and penalty_total == 0:
         title_key, title_icon = "saint", "😇"
     else:
@@ -473,7 +492,7 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     return {
         "year": year,
         "regular_member_id": member_id,
-        "has_data": attended > 0 or penalty_count > 0,
+        "has_data": attended > 0 or penalty_count > 0 or pred_stats["tips"] > 0,
         "evenings_attended": attended,
         "total_evenings": total_evenings,
         "attendance_pct": attendance_pct,
@@ -482,6 +501,9 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
         "biggest_penalty": biggest_penalty,
         "top_penalty_type": top_penalty_type,
         "king_count": king_count,
+        "prediction_tips": pred_stats["tips"],
+        "prediction_hits": pred_stats["hits"],
+        "prediction_points": pred_stats["points"],
         "game_wins": game_wins,
         "total_beers": total_beers,
         "total_shots": total_shots,
@@ -655,6 +677,21 @@ def get_club_records(db: Session = Depends(get_db), user: User = Depends(require
     return _compute_club_records(evenings, closed_years)
 
 
+@router.get("/king-predictions/{year}")
+def get_king_prediction_leaderboard(
+    year: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Yearly club ranking for Königs-Tippspiel bonus points."""
+    evenings = db.query(Evening).filter(
+        Evening.club_id == user.club_id,
+        Evening.date >= datetime(year, 1, 1),
+        Evening.date < datetime(year + 1, 1, 1),
+    ).all()
+    return compute_king_prediction_leaderboard(db, club_id=user.club_id, year=year, evenings=evenings)
+
+
 # NOTE: /me/achievements must be registered BEFORE /me/{year} so FastAPI does
 # not try to parse "achievements" as an integer year.
 @router.get("/me/achievements")
@@ -664,7 +701,8 @@ def get_my_achievements(db: Session = Depends(get_db), user: User = Depends(requ
     if not mid:
         return {"regular_member_id": None, "achievements": _compute_achievements([], 0)}
     evenings = db.query(Evening).filter(Evening.club_id == user.club_id).all()
-    return {"regular_member_id": mid, "achievements": _compute_achievements(evenings, mid)}
+    preds = _member_predictions(db, user.club_id, mid)
+    return {"regular_member_id": mid, "achievements": _compute_achievements(evenings, mid, preds)}
 
 
 @router.get("/members/{member_id}/achievements")
@@ -681,7 +719,8 @@ def get_member_achievements(
     if not member:
         raise HTTPException(status_code=404, detail="Member not found")
     evenings = db.query(Evening).filter(Evening.club_id == user.club_id).all()
-    return {"regular_member_id": member_id, "achievements": _compute_achievements(evenings, member_id)}
+    preds = _member_predictions(db, user.club_id, member_id)
+    return {"regular_member_id": member_id, "achievements": _compute_achievements(evenings, member_id, preds)}
 
 
 @router.get("/me/wrapped/{year}")
@@ -695,7 +734,8 @@ def get_my_wrapped(year: int, db: Session = Depends(get_db), user: User = Depend
     ).all()
     if not mid:
         return _compute_wrapped([], 0, year, {})
-    return _compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings))
+    preds = _member_predictions(db, user.club_id, mid)
+    return _compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings), preds)
 
 
 @router.get("/members/{member_id}/wrapped/{year}")
@@ -717,7 +757,8 @@ def get_member_wrapped(
         Evening.date >= datetime(year, 1, 1),
         Evening.date < datetime(year + 1, 1, 1),
     ).all()
-    return _compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings))
+    preds = _member_predictions(db, user.club_id, member_id)
+    return _compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings), preds)
 
 
 @router.get("/me/{year}")

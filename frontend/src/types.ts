@@ -108,6 +108,48 @@ export interface ScheduledEveningGuest {
     regular_member_id: number | null
 }
 
+export interface KingPredictionSummary {
+    predicted_member_id: number
+    predicted_name: string
+    is_correct: boolean | null
+}
+
+export interface KingPredictionEntry {
+    id: number
+    predictor_member_id: number
+    predictor_name: string
+    predicted_member_id: number
+    predicted_name: string
+    is_correct: boolean | null
+}
+
+export interface KingPredictionContext {
+    evening_id: number | null
+    scheduled_evening_id: number | null
+    locked: boolean
+    points_per_hit: number
+    total_tips: number
+    my_prediction: KingPredictionSummary | null
+    actual_king_member_id: number | null
+    actual_king_name: string | null
+    predictions: KingPredictionEntry[]
+}
+
+export interface KingPredictionLeaderboardEntry {
+    regular_member_id: number
+    name: string
+    tips: number
+    hits: number
+    points: number
+    longest_streak: number
+}
+
+export interface KingPredictionLeaderboardResponse {
+    year: number
+    points_per_hit: number
+    leaderboard: KingPredictionLeaderboardEntry[]
+}
+
 export interface ScheduledEvening {
     id: number
     scheduled_at: string  // YYYY-MM-DDTHH:MM (UTC)
@@ -121,6 +163,9 @@ export interface ScheduledEvening {
     evening_id: number | null  // linked Evening id if already started
     // Public "Gastkegeln anfragen" link on the club website for this evening
     guest_requests_enabled: boolean
+    king_tip_count?: number
+    my_king_prediction?: KingPredictionSummary | null
+    king_prediction_locked?: boolean
 }
 
 export type GuestRequestStatus = 'pending' | 'approved' | 'rejected'
@@ -706,6 +751,9 @@ export interface WrappedStats {
     biggest_penalty: { amount: number; name: string; icon: string; date: string } | null
     top_penalty_type: { name: string; icon: string; count: number } | null
     king_count: number
+    prediction_tips?: number
+    prediction_hits?: number
+    prediction_points?: number
     game_wins: number
     total_beers: number
     total_shots: number

@@ -165,6 +165,8 @@ export const offlineQueue = {
  */
 export function isQueuableMutation(method: string, path: string): boolean {
     if (method === 'GET') return false
+    // King predictions lock when the opener starts; queuing offline could falsely show saved and reject with 409 on replay.
+    if (/^\/evening\/-?\d+\/king-prediction$/.test(path)) return false
     return (
         // Create an ad-hoc evening (creates temp evening ID)
         (method === 'POST' && /^\/evening$/.test(path)) ||
