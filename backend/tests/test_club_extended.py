@@ -748,6 +748,16 @@ class TestGameTemplates:
         assert resp.status_code == 200
         assert resp.json()["name"] == "Eröffnung"
 
+    def test_winner_from_score_flags_roundtrip(self, client: TestClient, admin_headers: dict):
+        resp = client.post("/api/v1/club/game-templates", headers=admin_headers,
+                           json={"name": "Wenigste", "winner_from_score": True, "lower_score_wins": True})
+        assert resp.status_code == 200
+        assert (resp.json()["winner_from_score"], resp.json()["lower_score_wins"]) == (True, True)
+        gid = resp.json()["id"]
+        resp = client.put(f"/api/v1/club/game-templates/{gid}", headers=admin_headers,
+                          json={"name": "Wenigste", "winner_from_score": True})
+        assert (resp.json()["winner_from_score"], resp.json()["lower_score_wins"]) == (True, False)
+
     def test_manual_penalties_flag_roundtrip(self, client: TestClient, admin_headers: dict):
         resp = client.post("/api/v1/club/game-templates", headers=admin_headers,
                            json={"name": "Strafenspiel", "manual_penalties": True})

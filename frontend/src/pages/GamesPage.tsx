@@ -18,7 +18,8 @@ import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {
-    bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing,
+    bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, manualPenaltyRefs,
+    scoreLeader, shouldCelebrateKing,
 } from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount, showAmountEntry} from '@/utils/parse.ts'
@@ -68,7 +69,9 @@ export function GamesPage() {
 
     // ── Finish sheet (also used for re-editing finished games) ──
     const [finishTarget, setFinishTarget] = useState<Game | null>(null)
-    const [winnerRef, setWinnerRef] = useState('')
+    // The winner picked by hand; with `winner_from_score` the scores preselect it until someone picks
+    const [pickedWinner, setPickedWinner] = useState('')
+    const [winnerPicked, setWinnerPicked] = useState(false)
     const [scoresInput, setScoresInput] = useState<Record<string, string>>({})
     const [finishPenalty, setFinishPenalty] = useState('')
     const [templateManualPenalties, setTemplateManualPenalties] = useState(false)
@@ -149,7 +152,11 @@ export function GamesPage() {
 
     function openFinishSheet(game: Game) {
         setFinishTarget(game)
-        setWinnerRef(game.winner_ref ?? '')
+        setPickedWinner(game.winner_ref ?? '')
+        // A finished game whose winner is not the score leader was overruled by hand: keep that choice
+        const savedScores = Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)]))
+        setWinnerPicked(!!game.winner_ref && game.winner_ref !== scoreLeader(
+            savedScores, manualPenaltyRefs(game, players, teams), !!game.lower_score_wins))
         setScoresInput(Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)])))
         setFinishPenalty(String(game.loser_penalty))
         setFinishManual(!!game.manual_penalties)
@@ -191,6 +198,7 @@ export function GamesPage() {
 
     async function submitAdd() {
         if (!gameName.trim()) return
+        const selectedTemplate = gameTemplates.find(tmpl => tmpl.id === templateId)
         setSaving(true)
         try {
             await api.addGame(evening!.id, {
@@ -202,6 +210,8 @@ export function GamesPage() {
                 loser_penalty: parseAmount(loserPenalty),
                 per_point_penalty: parseAmount(perPointPenalty),
                 manual_penalties: templateManualPenalties || undefined,
+                winner_from_score: selectedTemplate?.winner_from_score || undefined,
+                lower_score_wins: selectedTemplate?.lower_score_wins || undefined,
                 note: gameNote.trim() || undefined,
                 sort_order: games.length,
                 client_timestamp: Date.now(),
@@ -247,6 +257,14 @@ export function GamesPage() {
     const resultRows = finishTarget?.winner_type === 'team'
         ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
         : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))
+    const scoreLeaderRef = finishTarget?.winner_from_score
+        ? scoreLeader(scoresInput, resultRows.map(r => r.key), !!finishTarget.lower_score_wins) : null
+    const winnerPreselected = !!finishTarget?.winner_from_score && !winnerPicked
+    const winnerRef = winnerPreselected ? scoreLeaderRef ?? '' : pickedWinner
+    function pickWinner(ref: string) {
+        setPickedWinner(ref)
+        setWinnerPicked(true)
+    }
     const finishBlocked = finishManual && !manualPenaltiesComplete(resultRows.map(r => r.key), playerPenaltyInput)
 
     async function submitFinish() {
@@ -608,6 +626,9 @@ export function GamesPage() {
                         {/* Winner selection */}
                         {<div>
                             <div className="field-label">{t('game.winner')}</div>
+                            {winnerPreselected && winnerRef && (
+                                <p className="text-xs text-muted mb-1">{t('game.winnerFromScoreHint')}</p>
+                            )}
                             {canPickTeam && teams.length > 0 && (
                                 <div className="mb-2">
                                     <div className="text-xs text-muted mb-1">{t('game.winnerType.team')}</div>
@@ -615,7 +636,7 @@ export function GamesPage() {
                                         {teams.map(team => (
                                             <button key={`t:${team.id}`} type="button"
                                                     className={`chip ${winnerRef === `t:${team.id}` ? 'active' : ''}`}
-                                                    onClick={() => setWinnerRef(`t:${team.id}`)}>
+                                                    onClick={() => pickWinner(`t:${team.id}`)}>
                                                 {team.name}
                                             </button>
                                         ))}
@@ -630,7 +651,7 @@ export function GamesPage() {
                                         {players.map(p => (
                                             <button key={`p:${p.id}`} type="button"
                                                     className={`chip ${winnerRef === `p:${p.id}` ? 'active' : ''}`}
-                                                    onClick={() => setWinnerRef(`p:${p.id}`)}>
+                                                    onClick={() => pickWinner(`p:${p.id}`)}>
                                                 {playerLabel(p)}
                                             </button>
                                         ))}

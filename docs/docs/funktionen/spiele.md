@@ -63,6 +63,14 @@ mit manuellen Strafen gibt es für die Strafbeträge dasselbe Zahlenfeld — noc
 „–“, damit ein vergessener Betrag nicht wie 0 aussieht. Oben im Dialog stehen die **Beschreibung
 der Spielvorlage** und die **Notiz des Spiels** — dort steht z. B., wer welche Strafe bekommt.
 
+## Gewinner aus den Punkten vorauswählen
+
+In der **Spielvorlage** wählt **„Gewinner aus den Punkten vorauswählen"** beim Eintragen der Punkte
+automatisch den Gewinner vor: das beste Ergebnis, mit **„Weniger Punkte gewinnen"** das niedrigste.
+Ein Hinweis zeigt, dass der Gewinner vorausgewählt ist; ein Tipp auf einen anderen Spieler bzw. ein
+anderes Team ändert ihn. Bei Gleichstand wählst du den Gewinner selbst. Für Spiele ohne echte Punkte
+bleibt der Schalter aus — dann wählst du den Gewinner wie gewohnt von Hand.
+
 ## Strafen manuell festlegen
 
 In der **Spielvorlage** (Verein → Spielvorlagen) schaltet **„Strafen manuell festlegen"** die automatische Berechnung ab: Der Gewinner (Team oder Einzelspieler) bleibt, aber im Beenden-Dialog trägst du den Strafbetrag (€) selbst ein, statt Verlierer- und Punktestrafe berechnen zu lassen: bei Einzelspielen **pro Spieler**, bei Teamspielen **pro Team** — den Betrag eines Teams zahlt dann jedes Teammitglied, wie bei einer Teamstrafe. Beenden lässt sich das Spiel erst, wenn in **jedem** Feld ein Betrag steht — wer nichts zahlt, bekommt eine **0**. So kann kein Feld vergessen werden. Die Beträge werden als Spielstrafen gebucht; beim erneuten Bearbeiten ersetzen die neuen Beträge die alten. Das gilt im normalen Beenden-Dialog ebenso wie in der Tablet-Schnellerfassung. Wird ein solches Spiel über die Kamera-Erfassung beendet, wird zunächst keine Strafe gebucht — die Beträge trägst du danach über **✏️ Ergebnis bearbeiten** ein.

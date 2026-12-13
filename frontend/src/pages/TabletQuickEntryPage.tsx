@@ -19,7 +19,9 @@ import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {playSound} from '@/lib/soundboard'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes'
-import {hasOpenerGame, manualPenaltyPayload, penaltiesWithoutGame, shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {
+    hasOpenerGame, manualPenaltyPayload, manualPenaltyRefs, penaltiesWithoutGame, scoreLeader, shouldCelebrateKing,
+} from '@/lib/liveEvening.ts'
 import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
 import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
@@ -180,7 +182,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
 
     // Finish game state
     const [finishGameOpen, setFinishGameOpen] = useState(false)
-    const [finishWinnerRef, setFinishWinnerRef] = useState('')
+    // Picked by hand; with `winner_from_score` the scores preselect the winner until someone picks
+    const [finishPickedWinner, setFinishPickedWinner] = useState('')
     const [finishScores, setFinishScores] = useState<Record<string, string>>({})
     const [finishPlayerPenalties, setFinishPlayerPenalties] = useState<Record<string, string>>({})
     const [finishSaving, setFinishSaving] = useState(false)
@@ -410,7 +413,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         finishGameIdRef.current = id
         if (previous === null || previous === id || previous < 0) return
         setFinishGameOpen(false)
-        setFinishWinnerRef('')
+        setFinishPickedWinner('')
         setFinishScores({})
     }, [runningGame?.id])
 
@@ -418,6 +421,11 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const teams = evening?.teams ?? []
     // Players without a team assignment — a game can't start until every player is on a team
     const unassignedPlayers = teams.length > 0 ? players.filter(p => p.team_id === null) : []
+
+    const finishWinnerPreselected = !!runningGame?.winner_from_score && !finishPickedWinner
+    const finishWinnerRef = runningGame && finishWinnerPreselected
+        ? scoreLeader(finishScores, manualPenaltyRefs(runningGame, evening?.players ?? [], teams), !!runningGame.lower_score_wins) ?? ''
+        : finishPickedWinner
     const gameTurnMode = activeGame?.turn_mode ?? 'alternating'
     const turnOrder = useMemo(() =>
         buildTurnOrder(players, teams, gameTurnMode, blockTeamIdx),
@@ -555,6 +563,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 loser_penalty: tmpl.default_loser_penalty,
                 per_point_penalty: tmpl.per_point_penalty,
                 manual_penalties: tmpl.manual_penalties || undefined,
+                winner_from_score: tmpl.winner_from_score || undefined,
+                lower_score_wins: tmpl.lower_score_wins || undefined,
                 client_timestamp: Date.now(),
             })
             if (teams.length === 0) {
@@ -819,7 +829,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 badge: '✓',
             })
             setFinishGameOpen(false)
-            setFinishWinnerRef('')
+            setFinishPickedWinner('')
             setFinishScores({})
             setFinishPlayerPenalties({})
             resetTurn()
@@ -971,7 +981,8 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     teams={evening.teams}
                     players={evening.players}
                     winnerRef={finishWinnerRef}
-                    onWinner={setFinishWinnerRef}
+                    onWinner={setFinishPickedWinner}
+                    winnerPreselected={finishWinnerPreselected && !!finishWinnerRef}
                     scores={finishScores}
                     onScore={(key, value) => setFinishScores(prev => ({...prev, [key]: value}))}
                     playerPenalties={finishPlayerPenalties}

@@ -17,6 +17,8 @@ interface FinishGameSheetProps {
     /** `p:<id>` or `t:<id>`; empty until a winner is picked. */
     winnerRef: string
     onWinner: (ref: string) => void
+    /** The winner was preselected from the scores (`winner_from_score`) and nobody has picked one yet. */
+    winnerPreselected?: boolean
     scores: Record<string, string>
     onScore: (ref: string, value: string) => void
     /** Manual-penalties game: the amount typed per `p:<id>` (per `t:<id>` in team games), booked instead of the loser penalty. */
@@ -33,7 +35,7 @@ interface FinishGameSheetProps {
 
 /** Winner, scores and the penalties that follow (calculated or typed per player), for the game running in the quick entry. */
 export function FinishGameSheet({
-    open, game, teams, players, winnerRef, onWinner, scores, onScore, playerPenalties, onPlayerPenalty, lastCumulative, saving, displayName, money,
+    open, game, teams, players, winnerRef, onWinner, winnerPreselected, scores, onScore, playerPenalties, onPlayerPenalty, lastCumulative, saving, displayName, money,
     onClose, onSubmit,
 }: FinishGameSheetProps) {
     const t = useT()
@@ -57,6 +59,7 @@ export function FinishGameSheet({
                                 <span className="text-xs text-muted">{t('quickEntry.gameScore')}: {lastCumulative}</span>
                             )}
                         </div>
+                        {winnerPreselected && <p className="mb-1 text-xs text-muted">{t('game.winnerFromScoreHint')}</p>}
                         <div className="flex flex-wrap gap-2">
                             {rows.map(row => (
                                 <button key={row.key} type="button"
