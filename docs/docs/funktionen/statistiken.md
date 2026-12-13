@@ -39,6 +39,10 @@ Die Tabs **Abend** und **Jahr** beantworten auf einen Blick „was ist passiert"
 
 Einzelne Spieler können ein- und ausgeklappt werden, um die Detailwerte zu sehen oder die Übersicht zu komprimieren.
 
+## PräsidentInnen-Historie
+
+Unter dem Jahresranking (nach der Tippspiel-Rangliste) stehen alle beendeten [PräsidentInnenspiele](praesidenten.md) mit Datum, Spiel und Gewinner, die neuesten zuerst. Der oberste Eintrag ist als **PräsidentIn amtierend** markiert.
+
 ## 🙈 Halle der Schande
 
 Direkt unter dem Jahres-Podium zeigt die **Halle der Schande** vier augenzwinkernde „Worst of"-Auszeichnungen der Saison, abgeleitet aus denselben Jahreswerten wie das Jahresranking:

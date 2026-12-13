@@ -821,6 +821,10 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
             invalidate()
             qc.invalidateQueries({queryKey: ['member-balances']})
             qc.invalidateQueries({queryKey: ['guest-balances']})
+            if (runningGame.is_president_game) {
+                qc.invalidateQueries({queryKey: ['pins']})
+                qc.invalidateQueries({queryKey: ['president-history']})
+            }
             announceQuickEntryEvent({
                 kind: 'game',
                 icon: '🏁',

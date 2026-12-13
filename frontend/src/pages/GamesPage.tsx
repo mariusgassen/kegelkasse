@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import {Camera} from 'lucide-react'
 import {router} from '@/router'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
@@ -32,6 +33,7 @@ import {AddButton} from '@/components/ui/AddButton.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
+import {usePresidentIcon} from '@/hooks/usePresidentIcon'
 
 function fTime(iso: string) {
     return new Date(iso).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
@@ -52,6 +54,13 @@ export function GamesPage() {
     const t = useT()
     const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
     const isNewDesign = useUiDesign() === 'new'
+    const qc = useQueryClient()
+    const presidentIcon = usePresidentIcon()
+    // A president game hands over the president pin, shown next to names everywhere
+    const refreshPresident = () => {
+        qc.invalidateQueries({queryKey: ['pins']})
+        qc.invalidateQueries({queryKey: ['president-history']})
+    }
     const gameTemplates = useAppStore(s => s.gameTemplates)
     const user = useAppStore(s => s.user)
 
@@ -60,6 +69,7 @@ export function GamesPage() {
     const [templateId, setTemplateId] = useState<number | null>(null)
     const [gameName, setGameName] = useState('')
     const [isOpener, setIsOpener] = useState(false)
+    const [isPresidentGame, setIsPresidentGame] = useState(false)
     const [winnerType, setWinnerType] = useState<WinnerType>('individual')
     const [turnMode, setTurnMode] = useState<TurnMode>('alternating')
     const [loserPenalty, setLoserPenalty] = useState('0')
@@ -84,6 +94,7 @@ export function GamesPage() {
     const [editTarget, setEditTarget] = useState<Game | null>(null)
     const [editName, setEditName] = useState('')
     const [editIsOpener, setEditIsOpener] = useState(false)
+    const [editIsPresidentGame, setEditIsPresidentGame] = useState(false)
     const [editWinnerType, setEditWinnerType] = useState<WinnerType>('individual')
     const [editTurnMode, setEditTurnMode] = useState<TurnMode>('alternating')
     const [editLoserPenalty, setEditLoserPenalty] = useState('0')
@@ -128,6 +139,7 @@ export function GamesPage() {
         setGameName(tmpl.name)
         const isOpenerFromTmpl = tmpl.is_opener && !hasOpener
         setIsOpener(isOpenerFromTmpl)
+        setIsPresidentGame(false)
         setLoserPenalty(String(tmpl.default_loser_penalty))
         setPerPointPenalty(String(tmpl.per_point_penalty ?? 0))
         setTemplateManualPenalties(!!tmpl.manual_penalties)
@@ -141,6 +153,7 @@ export function GamesPage() {
         setTemplateId(null);
         setGameName('');
         setIsOpener(false)
+        setIsPresidentGame(false)
         setWinnerType('individual');
         setTurnMode('alternating');
         setLoserPenalty('0');
@@ -168,6 +181,7 @@ export function GamesPage() {
         setEditTarget(game)
         setEditName(game.name)
         setEditIsOpener(game.is_opener)
+        setEditIsPresidentGame(!!game.is_president_game)
         setEditWinnerType((game.winner_type === 'team' || game.winner_type === 'individual') ? game.winner_type : 'individual')
         setEditTurnMode(game.turn_mode ?? 'alternating')
         setEditLoserPenalty(String(game.loser_penalty))
@@ -205,6 +219,7 @@ export function GamesPage() {
                 name: gameName.trim(),
                 template_id: templateId ?? undefined,
                 is_opener: isOpener,
+                is_president_game: isPresidentGame || undefined,
                 winner_type: winnerType,
                 turn_mode: winnerType === 'team' ? turnMode : null,
                 loser_penalty: parseAmount(loserPenalty),
@@ -287,6 +302,7 @@ export function GamesPage() {
                 celebrate('king', `👑 ${t('celebration.king')}`)
             }
             invalidate()
+            if (finishTarget.is_president_game) refreshPresident()
             setFinishTarget(null)
         } catch (e: unknown) {
             toastError(e)
@@ -302,6 +318,7 @@ export function GamesPage() {
             await api.updateGame(evening!.id, editTarget.id, {
                 name: editName.trim() || undefined,
                 is_opener: editIsOpener,
+                is_president_game: editIsPresidentGame,
                 winner_type: editWinnerType,
                 turn_mode: editWinnerType === 'team' ? editTurnMode : null,
                 loser_penalty: parseAmount(editLoserPenalty),
@@ -309,6 +326,7 @@ export function GamesPage() {
                 note: editNote.trim() || undefined,
             })
             invalidate()
+            if (editIsPresidentGame || editTarget.is_president_game) refreshPresident()
             setEditTarget(null)
         } catch (e: unknown) {
             toastError(e)
@@ -398,7 +416,7 @@ export function GamesPage() {
                             <span
                                 className={`w-2 h-2 rounded-full flex-shrink-0 ${STATUS_COLOR[game.status] ?? 'bg-muted'}`}/>
                             <span className="text-sm font-bold flex-1 truncate">
-                                {game.is_opener ? '👑 ' : ''}{game.name}
+                                {game.is_opener ? '👑 ' : ''}{game.is_president_game ? `${presidentIcon} ` : ''}{game.name}
                             </span>
                             {game.id < 0 && (
                                 <span className="text-xs px-1.5 py-0.5 rounded font-bold flex-shrink-0"
@@ -543,6 +561,11 @@ export function GamesPage() {
                             {t('game.isOpener')}
                         </button>
                     )}
+                    <PresidentGameToggle on={isPresidentGame} onToggle={next => {
+                        setIsPresidentGame(next)
+                        // The president is played out in a game of its own: the king game stays a separate one
+                        if (next) { setIsOpener(false); setWinnerType('individual') }
+                    }}/>
 
                     {/* Winner type — opener (König-Spiel) is always individual */}
                     <div>
@@ -826,6 +849,10 @@ export function GamesPage() {
                             {t('game.isOpener')}
                         </button>
                     )}
+                    <PresidentGameToggle on={editIsPresidentGame} onToggle={next => {
+                        setEditIsPresidentGame(next)
+                        if (next) { setEditIsOpener(false); setEditWinnerType('individual') }
+                    }}/>
 
                     {/* Winner type — opener (König-Spiel) is always individual */}
                     <div>
@@ -905,5 +932,18 @@ export function GamesPage() {
             </Sheet>
 
         </div>
+    )
+}
+
+/** Marks a game as the one that decides the president; its winner takes over the president pin. */
+function PresidentGameToggle({on, onToggle}: { on: boolean; onToggle: (next: boolean) => void }) {
+    const t = useT()
+    const icon = usePresidentIcon()
+    return (
+        <button type="button" aria-pressed={on} onClick={() => onToggle(!on)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${on ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}>
+            <span>{on ? '✓' : '+'}</span>
+            <Deco>{icon} </Deco>{t('game.presidentGameLabel')}
+        </button>
     )
 }

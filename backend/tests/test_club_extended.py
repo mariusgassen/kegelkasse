@@ -1177,6 +1177,16 @@ class TestClubPins:
         assert resp.status_code == 201
         assert resp.json()["name"] == "Gold Pin"
 
+    def test_only_one_president_pin(self, client: TestClient, admin_headers: dict):
+        first = client.post("/api/v1/club/pins", headers=admin_headers,
+                            json={"name": "Präsident", "is_president_pin": True}).json()
+        assert first["is_president_pin"] is True
+        second = client.post("/api/v1/club/pins", headers=admin_headers, json={"name": "Neu"}).json()
+        resp = client.put(f"/api/v1/club/pins/{second['id']}", headers=admin_headers, json={"is_president_pin": True})
+        assert resp.json()["is_president_pin"] is True
+        pins = {p["id"]: p["is_president_pin"] for p in client.get("/api/v1/club/pins", headers=admin_headers).json()}
+        assert pins[first["id"]] is False and pins[second["id"]] is True
+
     def test_member_cannot_create(self, client: TestClient, auth_headers: dict):
         resp = client.post("/api/v1/club/pins", headers=auth_headers, json={"name": "X"})
         assert resp.status_code == 403

@@ -736,7 +736,15 @@ def _pin_dict(p: ClubPin) -> dict:
         "holder_regular_member_id": p.holder_regular_member_id,
         "holder_name": p.holder_name,
         "assigned_at": p.assigned_at.isoformat() if p.assigned_at else None,
+        "is_president_pin": p.is_president_pin,
     }
+
+
+def _make_president_pin(pin: ClubPin, db: Session):
+    """A club has one president pin: marking one unmarks the others."""
+    db.query(ClubPin).filter(ClubPin.club_id == pin.club_id, ClubPin.id != pin.id).update(
+        {"is_president_pin": False}, synchronize_session=False)
+    pin.is_president_pin = True
 
 
 @router.get("/pins")
@@ -749,6 +757,7 @@ def list_pins(db: Session = Depends(get_db), user: User = Depends(require_club_m
 class PinCreate(TrimmedModel):
     name: str
     icon: Optional[str] = "📌"
+    is_president_pin: bool = False
 
 
 @router.post("/pins", status_code=201)
@@ -760,6 +769,9 @@ def create_pin(data: PinCreate, db: Session = Depends(get_db),
         icon=data.icon or "📌",
     )
     db.add(pin)
+    db.flush()
+    if data.is_president_pin:
+        _make_president_pin(pin, db)
     db.commit()
     db.refresh(pin)
     return _pin_dict(pin)
@@ -770,6 +782,7 @@ class PinUpdate(TrimmedModel):
     icon: Optional[str] = None
     holder_regular_member_id: Optional[int] = None  # None = clear holder
     assigned_at: Optional[str] = None  # ISO date string to override assignment date
+    is_president_pin: Optional[bool] = None
 
 
 @router.put("/pins/{pid}")
@@ -782,6 +795,10 @@ def update_pin(pid: int, data: PinUpdate, db: Session = Depends(get_db),
         pin.name = data.name
     if data.icon is not None:
         pin.icon = data.icon
+    if data.is_president_pin is True:
+        _make_president_pin(pin, db)
+    elif data.is_president_pin is False:
+        pin.is_president_pin = False
     # Assign / clear holder (explicit None clears, missing key = no change)
     payload = data.model_dump(exclude_unset=True)
     if "holder_regular_member_id" in payload:
@@ -859,6 +876,7 @@ class ConfigTeam(TrimmedModel):
 class ConfigPin(TrimmedModel):
     name: str
     icon: str = "📌"
+    is_president_pin: bool = False
 
 
 class ConfigSettings(TrimmedModel):
@@ -936,7 +954,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
             for gt in game_templates
         ],
         teams=[ConfigTeam(name=t.name, sort_order=t.sort_order) for t in teams],
-        pins=[ConfigPin(name=p.name, icon=p.icon) for p in pins],
+        pins=[ConfigPin(name=p.name, icon=p.icon, is_president_pin=p.is_president_pin) for p in pins],
     )
 
 
@@ -997,8 +1015,11 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
         ))
     for t in data.teams:
         db.add(ClubTeam(club_id=user.club_id, name=t.name, sort_order=t.sort_order))
+    president_pin_set = False
     for p in data.pins:
-        db.add(ClubPin(club_id=user.club_id, name=p.name, icon=p.icon or "📌"))
+        db.add(ClubPin(club_id=user.club_id, name=p.name, icon=p.icon or "📌",
+                       is_president_pin=p.is_president_pin and not president_pin_set))
+        president_pin_set = president_pin_set or p.is_president_pin
 
     db.commit()
     return {

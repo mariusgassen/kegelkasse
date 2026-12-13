@@ -1299,6 +1299,19 @@ describe('ClubAdminPage — pins CRUD extended', () => {
         })
     })
 
+    it('marks a pin as the president pin', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.createPin).mockResolvedValueOnce({} as any)
+        await renderClubAdminPage()
+        await waitFor(() => screen.getByText(/pin\.add/))
+        fireEvent.click(screen.getByText(/pin\.add/))
+        await waitFor(() => screen.getByTestId('sheet'))
+        fireEvent.change(screen.getByPlaceholderText('z.B. Vereinsnadel'), { target: { value: 'Präsidentennadel' } })
+        fireEvent.click(screen.getByLabelText('pin.isPresidentPin'))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createPin).toHaveBeenCalledWith(expect.objectContaining({ is_president_pin: true })))
+    })
+
     it('opens edit pin sheet when ✏️ clicked', async () => {
         await renderClubAdminPage()
         await waitFor(() => screen.getByText('Silbernadel'))

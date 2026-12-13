@@ -49,6 +49,7 @@ vi.mock('@/api/client.ts', () => ({
         getClubRecords: vi.fn(),
         listSeasonSnapshots: vi.fn(),
         getKingPredictionLeaderboard: vi.fn(),
+        getPresidentHistory: vi.fn(),
     },
 }))
 
@@ -249,6 +250,7 @@ async function setupDefaultMocks() {
     vi.mocked(api.getClubRecords).mockResolvedValue({ records: [], seasons: [] } as any)
     vi.mocked(api.listSeasonSnapshots).mockResolvedValue([] as any)
     vi.mocked(api.getKingPredictionLeaderboard).mockResolvedValue({ year: 2026, points_per_hit: 3, leaderboard: [] } as any)
+    vi.mocked(api.getPresidentHistory).mockResolvedValue([] as any)
 }
 
 async function setupWithEvenings() {
@@ -1000,5 +1002,18 @@ describe('StatsPage — Königs-Tippspiel leaderboard', () => {
         expect(board).toHaveTextContent('+6')
         expect(board).toHaveTextContent('Hans')
         expect(board).toHaveTextContent('+3')
+    })
+
+    it('lists the presidents, newest first and marked as current', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getPresidentHistory).mockResolvedValue([
+            { evening_id: 9, game_id: 2, game_name: 'Neujahrskegeln', date: '2027-01-08T22:00:00+00:00', winner_name: 'Franzi', regular_member_id: 2 },
+            { evening_id: 3, game_id: 1, game_name: 'Neujahrskegeln', date: '2026-01-09T22:00:00+00:00', winner_name: 'Hans', regular_member_id: 1 },
+        ] as any)
+        await renderStatsPage('year')
+        const history = await screen.findByTestId('president-history')
+        expect(history.textContent!.indexOf('Franzi')).toBeLessThan(history.textContent!.indexOf('Hans'))
+        expect(history).toHaveTextContent('president.current')
+        expect(history).toHaveTextContent('08.01.27')
     })
 })

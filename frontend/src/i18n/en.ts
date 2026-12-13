@@ -1314,6 +1314,8 @@ export const en = {
     "pin.clearHolder": "Remove holder",
     "pin.holderSince": "since",
     "pin.assignedAt": "Assigned on",
+    "pin.isPresidentPin": "President pin – goes to the winner of the president game",
+    "pin.presidentPin": "President pin",
     "pin.missingPenalty": "Pins not brought",
     "pin.missingPenaltyConfirm": "Record penalty for missing pins?",
     "pin.brought": "Brought",

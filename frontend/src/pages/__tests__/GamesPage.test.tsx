@@ -29,6 +29,7 @@ vi.mock('@/api/client.ts', () => ({
         updateGame: vi.fn(),
         deleteGame: vi.fn(),
         updateEvening: vi.fn(),
+        listPins: vi.fn(() => Promise.resolve([])),
     },
 }))
 
@@ -323,6 +324,28 @@ describe('GamesPage — add game sheet', () => {
         await waitFor(() => {
             expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({ name: 'Testspiel' }))
         })
+    })
+
+    it('adds a president game that is not the king game, without touching the template', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { useAppStore } = await import('@/store/app.ts')
+        const templates = [
+            { id: 1, name: 'Königsspiel', is_opener: true, default_loser_penalty: 0, winner_type: 'individual', turn_mode: null, per_point_penalty: 0 },
+        ]
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: templates, regularMembers: [] }))
+        vi.mocked(api.listPins).mockResolvedValue([{ id: 5, name: 'Präsidentennadel', icon: '🎩', holder_regular_member_id: null, holder_name: null, assigned_at: null, is_president_pin: true }])
+        vi.mocked(api.addGame).mockResolvedValueOnce({} as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getByText(/game\.add/))
+        fireEvent.click(await screen.findByText(/Königsspiel/))
+        // The toggle carries the icon of the club's president pin
+        const toggle = screen.getByRole('button', { name: /game\.presidentGameLabel/ })
+        await waitFor(() => expect(toggle).toHaveTextContent('🎩'))
+        fireEvent.click(toggle)
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.addGame).toHaveBeenCalled())
+        const body = vi.mocked(api.addGame).mock.calls[0][1] as any
+        expect([body.template_id, body.is_president_game, body.is_opener]).toEqual([1, true, false])
     })
 
     it('shows turn mode chips when team winner type selected', async () => {

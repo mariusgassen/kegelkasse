@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from api.deps import require_club_member
 from core.database import get_db
 from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
+from models.game import Game
 from models.season import SeasonSnapshot
 from models.user import User
 from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
@@ -675,6 +676,27 @@ def get_club_records(db: Session = Depends(get_db), user: User = Depends(require
         s.year for s in db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == user.club_id).all()
     }
     return _compute_club_records(evenings, closed_years)
+
+
+@router.get("/presidents")
+def get_president_history(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """Every finished president game of the club, newest first: who won it and when."""
+    rows = db.query(Game, Evening).join(Evening, Game.evening_id == Evening.id).filter(
+        Evening.club_id == user.club_id, Game.is_president_game == True,
+        Game.status == "finished", Game.is_deleted == False,
+    ).all()
+    history = []
+    for g, e in rows:
+        member_id = None
+        if (g.winner_ref or "").startswith("p:"):
+            player = next((p for p in e.players if f"p:{p.id}" == g.winner_ref), None)
+            member_id = player.regular_member_id if player else None
+        history.append({
+            "evening_id": e.id, "game_id": g.id, "game_name": g.name,
+            "date": (g.finished_at or e.date).isoformat(),
+            "winner_name": g.winner_name, "regular_member_id": member_id,
+        })
+    return sorted(history, key=lambda h: h["date"], reverse=True)
 
 
 @router.get("/king-predictions/{year}")
