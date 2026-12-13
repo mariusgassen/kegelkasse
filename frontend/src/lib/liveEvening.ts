@@ -13,7 +13,7 @@
  * in the scoreboard header, which answers "what's the score" while the ticker answers "what just
  * happened".
  */
-import type {Evening, EveningPlayer, Game} from '../types'
+import type {Evening, EveningPlayer, Game, Team} from '../types'
 import { gameBandIndex } from './protocolTimeline'
 import {buildTurnOrder} from './turnOrder'
 import {parseAmount} from '../utils/parse'
@@ -29,21 +29,47 @@ export function hasOpenerGame(evening: Pick<Evening, 'games'> | null | undefined
 }
 
 /**
- * Manual-penalties game: whether every player has an amount typed in (0 counts), so a game
- * is never finished with fields nobody filled in.
+ * Manual-penalties game: the amounts are typed per team in a team game (each member pays it, as with
+ * any team penalty) and per player otherwise. Returns the `t:<id>` / `p:<id>` key of every field.
  */
-export function manualPenaltiesComplete(
-    players: Pick<EveningPlayer, 'id'>[], inputs: Record<number, string>,
-): boolean {
-    return players.every(p => (inputs[p.id] ?? '').trim() !== '')
+export function manualPenaltyRefs(
+    game: Pick<Game, 'winner_type'>, players: Pick<EveningPlayer, 'id'>[], teams: Pick<Team, 'id'>[],
+): string[] {
+    return game.winner_type === 'team' ? teams.map(t => `t:${t.id}`) : players.map(p => `p:${p.id}`)
+}
+
+/**
+ * The amounts already booked for a manual-penalties game, keyed like `manualPenaltyRefs`. A finished
+ * game was already settled, so a field without a booked penalty starts at 0.
+ */
+export function bookedManualPenalties(
+    game: Pick<Game, 'id' | 'winner_type' | 'status'>,
+    evening: Pick<Evening, 'players' | 'teams' | 'penalty_log'>,
+): Record<string, string> {
+    const teamOf = new Map(evening.players.map(p => [p.id, p.team_id]))
+    const out: Record<string, string> = game.status === 'finished'
+        ? Object.fromEntries(manualPenaltyRefs(game, evening.players, evening.teams).map(ref => [ref, '0']))
+        : {}
+    for (const l of evening.penalty_log ?? []) {
+        if (l.game_id !== game.id || l.player_id == null) continue
+        const teamId = l.team_id ?? teamOf.get(l.player_id) ?? null
+        const ref = game.winner_type === 'team' ? (teamId != null ? `t:${teamId}` : null) : `p:${l.player_id}`
+        if (ref) out[ref] = String(l.amount)
+    }
+    return out
+}
+
+/** Whether every field has an amount typed in (0 counts), so a game is never finished with fields nobody filled in. */
+export function manualPenaltiesComplete(refs: string[], inputs: Record<string, string>): boolean {
+    return refs.every(ref => (inputs[ref] ?? '').trim() !== '')
 }
 
 /** The `player_penalties` payload for finishing a manual-penalties game; zero amounts are left out. */
-export function manualPenaltyPayload(inputs: Record<number, string>): Record<string, number> {
+export function manualPenaltyPayload(inputs: Record<string, string>): Record<string, number> {
     const out: Record<string, number> = {}
-    for (const [id, v] of Object.entries(inputs)) {
+    for (const [ref, v] of Object.entries(inputs)) {
         const amount = parseAmount(v)
-        if (amount > 0) out[`p:${id}`] = amount
+        if (amount > 0) out[ref] = amount
     }
     return out
 }

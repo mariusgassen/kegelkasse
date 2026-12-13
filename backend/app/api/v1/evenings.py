@@ -944,7 +944,8 @@ class GameFinish(TrimmedModel):
     winner_ref: str = ""   # "p:{player_id}" or "t:{team_id}"
     winner_name: str = ""
     scores: dict = {}
-    # Manual penalties: {"p:{player_id}": amount}. Replaces the calculated loser/per-point penalties.
+    # Manual penalties: {"p:{player_id}": amount} or, in team games, {"t:{team_id}": amount} booked for
+    # every member of the team. Replaces the calculated loser/per-point penalties.
     player_penalties: Optional[dict[str, float]] = None
     loser_penalty: Optional[float] = None  # override game default
     client_timestamp: Optional[int] = None  # ms since epoch; used to preserve the true offline finish time
@@ -1006,21 +1007,25 @@ def _apply_player_penalties(e: Evening, g: Game, amounts: dict, db: Session, use
     ).update({"is_deleted": True})
     db.flush()
     now_ts = _as_utc(g.finished_at or datetime.now(UTC)).timestamp() * 1000
-    by_ref = {f"p:{p.id}": p for p in e.players}
+    by_ref = {f"p:{p.id}": [p] for p in e.players}
+    # A team's amount is what each of its members pays, as with any team penalty
+    by_ref.update({f"t:{t.id}": [p for p in e.players if p.team_id == t.id] for t in e.teams})
     for ref, amount in amounts.items():
-        p = by_ref.get(ref)
-        if p is None:
-            raise HTTPException(status_code=400, detail=f"Unknown player {ref}")
+        members = by_ref.get(ref)
+        if members is None:
+            raise HTTPException(status_code=400, detail=f"Unknown player or team {ref}")
         if amount is None or amount < 0:
             raise HTTPException(status_code=400, detail="Penalty must not be negative")
         if amount == 0:
             continue
-        db.add(PenaltyLog(
-            evening_id=e.id, player_id=p.id, player_name=p.name,
-            penalty_type_name="Spielstrafe", icon="🏆",
-            amount=amount, mode=PenaltyMode.euro,
-            game_id=g.id, client_timestamp=now_ts, created_by=user.id,
-        ))
+        team_id = int(ref[2:]) if ref.startswith("t:") else None
+        for p in members:
+            db.add(PenaltyLog(
+                evening_id=e.id, player_id=p.id, team_id=team_id, player_name=p.name,
+                penalty_type_name="Spielstrafe", icon="🏆",
+                amount=amount, mode=PenaltyMode.euro,
+                game_id=g.id, client_timestamp=now_ts, created_by=user.id,
+            ))
 
 
 @router.post("/{eid}/games/{gid}/finish")

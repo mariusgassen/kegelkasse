@@ -16,7 +16,9 @@ import {toDateTimeInput} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
-import {hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing} from '@/lib/liveEvening.ts'
+import {
+    bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing,
+} from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
@@ -69,7 +71,8 @@ export function GamesPage() {
     const [scoresInput, setScoresInput] = useState<Record<string, string>>({})
     const [finishPenalty, setFinishPenalty] = useState('')
     const [templateManualPenalties, setTemplateManualPenalties] = useState(false)
-    const [playerPenaltyInput, setPlayerPenaltyInput] = useState<Record<number, string>>({})
+    // Keyed `p:<id>`, or `t:<id>` in team games
+    const [playerPenaltyInput, setPlayerPenaltyInput] = useState<Record<string, string>>({})
     const [finishManual, setFinishManual] = useState(false)
 
 
@@ -149,14 +152,8 @@ export function GamesPage() {
         setScoresInput(Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)])))
         setFinishPenalty(String(game.loser_penalty))
         setFinishManual(!!game.manual_penalties)
-        // Prefill the penalties booked so far, also for switching a finished game to manual penalties.
-        // A finished game was already settled, so a player without a booked penalty owes 0.
-        const booked = new Map((evening?.penalty_log ?? [])
-            .filter(l => l.game_id === game.id && l.player_id != null)
-            .map(l => [l.player_id as number, String(l.amount)]))
-        setPlayerPenaltyInput(game.status === 'finished'
-            ? Object.fromEntries((evening?.players ?? []).map(p => [p.id, booked.get(p.id) ?? '0']))
-            : Object.fromEntries(booked))
+        // Prefill the penalties booked so far, also for switching a finished game to manual penalties
+        setPlayerPenaltyInput(evening ? bookedManualPenalties(game, evening) : {})
     }
 
     function openEditSheet(game: Game) {
@@ -245,7 +242,11 @@ export function GamesPage() {
         }
     }
 
-    const finishBlocked = finishManual && !manualPenaltiesComplete(players, playerPenaltyInput)
+    // One amount per team in team games (each member pays it), else one per player
+    const manualRows = finishTarget?.winner_type === 'team'
+        ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
+        : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))
+    const finishBlocked = finishManual && !manualPenaltiesComplete(manualRows.map(r => r.key), playerPenaltyInput)
 
     async function submitFinish() {
         if (!finishTarget || !winnerRef || finishBlocked) return
@@ -739,17 +740,19 @@ export function GamesPage() {
 
                         {finishManual && (
                             <div>
-                                <div className="field-label">{t('game.manualPenaltiesHint')}</div>
+                                <div className="field-label">
+                                    {t(finishTarget.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
+                                </div>
                                 <div className="flex flex-col gap-1.5">
-                                    {players.map(p => (
-                                        <div key={p.id} className="flex items-center gap-2">
-                                            <span className="text-xs text-ink flex-1">{playerLabel(p)}</span>
+                                    {manualRows.map(row => (
+                                        <div key={row.key} className="flex items-center gap-2">
+                                            <span className="text-xs text-ink flex-1">{row.label}</span>
                                             <span className="text-muted font-bold text-sm">€</span>
                                             <input className="kce-input w-24" type="text" inputMode="decimal"
-                                                   aria-label={`${t('game.manualPenalties')}: ${playerLabel(p)}`}
-                                                   value={playerPenaltyInput[p.id] ?? ''}
+                                                   aria-label={`${t('game.manualPenalties')}: ${row.label}`}
+                                                   value={playerPenaltyInput[row.key] ?? ''}
                                                    onChange={e => setPlayerPenaltyInput(prev => ({
-                                                       ...prev, [p.id]: e.target.value
+                                                       ...prev, [row.key]: e.target.value
                                                    }))}
                                                    placeholder="0"/>
                                         </div>

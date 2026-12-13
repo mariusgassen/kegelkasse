@@ -1463,6 +1463,34 @@ describe('GamesPage — manual-penalties finish', () => {
     })
 })
 
+describe('GamesPage — manual penalties in a team game', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [{...RUNNING_GAME, is_opener: false, winner_type: 'team', manual_penalties: true}]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    it('asks one amount per team and sends it for the team', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValueOnce(undefined as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getAllByText(/game\.finish/)[0])
+        const sheet = await screen.findByTestId('sheet')
+        expect(within(sheet).getByText('game.manualPenaltiesHintTeam')).toBeInTheDocument()
+        expect(within(sheet).getAllByLabelText(/^game\.manualPenalties: /).map(i => i.getAttribute('aria-label')))
+            .toEqual(['game.manualPenalties: Team A'])
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Team A' }))
+        fireEvent.change(within(sheet).getByLabelText('game.manualPenalties: Team A'), { target: { value: '2' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'t:1': 2})
+    })
+})
+
 describe('GamesPage — correcting the penalty mode of a finished game', () => {
     const FINISHED_GAME = {...RUNNING_GAME, status: 'finished', winner_ref: 'p:1', manual_penalties: false}
 
