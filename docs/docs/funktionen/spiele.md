@@ -57,7 +57,10 @@ Strafe. Siehe [Strafen → Audio-Ansagen](strafen.md#audio-ansagen-).
 ## Ergebnisse eintragen
 
 Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Im [neuen Design](./neues-design)
-erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur.
+erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur; **Nächster** springt zur nächsten
+Zeile, und die gerade bearbeitete Zeile rückt bei vielen Spielern automatisch ins Bild. Bei Spielen
+mit manuellen Strafen gibt es für die Strafbeträge dasselbe Zahlenfeld — noch leere Felder zeigen
+„–“, damit ein vergessener Betrag nicht wie 0 aussieht.
 
 ## Strafen manuell festlegen
 
