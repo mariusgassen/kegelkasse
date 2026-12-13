@@ -17,9 +17,9 @@ interface FinishGameSheetProps {
     onWinner: (ref: string) => void
     scores: Record<string, string>
     onScore: (ref: string, value: string) => void
-    /** Manual-penalties game: the amount typed per player id, booked instead of the loser penalty. */
-    playerPenalties: Record<number, string>
-    onPlayerPenalty: (playerId: number, value: string) => void
+    /** Manual-penalties game: the amount typed per `p:<id>` (per `t:<id>` in team games), booked instead of the loser penalty. */
+    playerPenalties: Record<string, string>
+    onPlayerPenalty: (ref: string, value: string) => void
     /** The camera's running total, shown while picking the winner. */
     lastCumulative: number | null
     saving: boolean
@@ -39,8 +39,9 @@ export function FinishGameSheet({
     const rows = game.winner_type === 'team'
         ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
         : players.map(p => ({key: `p:${p.id}`, label: displayName(p)}))
-    // Manual penalties: every player needs an amount, 0 included, before the game can be finished
-    const canFinish = !!winnerRef && !saving && (!game.manual_penalties || manualPenaltiesComplete(players, playerPenalties))
+    // Manual penalties: every player (every team in team games) needs an amount, 0 included, before the game can be finished
+    const canFinish = !!winnerRef && !saving
+        && (!game.manual_penalties || manualPenaltiesComplete(rows.map(row => row.key), playerPenalties))
 
     return (
         <Sheet open={open} onClose={onClose} title={game.name} onSubmit={() => { if (canFinish) onSubmit() }}>
@@ -85,16 +86,18 @@ export function FinishGameSheet({
 
                     {game.manual_penalties ? (
                         <div>
-                            <div className="field-label">{t('game.manualPenaltiesHint')}</div>
+                            <div className="field-label">
+                                {t(game.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
+                            </div>
                             <div className="flex flex-col gap-2">
-                                {players.map(p => (
-                                    <div key={p.id} className="flex items-center gap-2">
-                                        <span className="flex-1 text-sm text-ink">{displayName(p)}</span>
+                                {rows.map(row => (
+                                    <div key={row.key} className="flex items-center gap-2">
+                                        <span className="flex-1 text-sm text-ink">{row.label}</span>
                                         <span className="text-sm font-bold text-muted">€</span>
                                         <input className="kce-input w-24" type="text" inputMode="decimal" placeholder="0"
-                                               aria-label={`${t('game.manualPenalties')}: ${displayName(p)}`}
-                                               value={playerPenalties[p.id] ?? ''}
-                                               onChange={e => onPlayerPenalty(p.id, e.target.value)}/>
+                                               aria-label={`${t('game.manualPenalties')}: ${row.label}`}
+                                               value={playerPenalties[row.key] ?? ''}
+                                               onChange={e => onPlayerPenalty(row.key, e.target.value)}/>
                                     </div>
                                 ))}
                             </div>

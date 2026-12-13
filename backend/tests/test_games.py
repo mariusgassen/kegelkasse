@@ -295,6 +295,26 @@ class TestFinishGame:
         logs = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False).all()
         assert [(l.player_id, l.amount) for l in logs] == [(player2.id, 2.0)]
 
+    def test_manual_penalties_per_team_book_every_member(self, client: TestClient, db, evening, player, player2, auth_headers):
+        team_a, team_b = Team(evening_id=evening.id, name="A"), Team(evening_id=evening.id, name="B")
+        db.add_all([team_a, team_b])
+        db.flush()
+        player3 = EveningPlayer(evening_id=evening.id, name="Third", team_id=team_b.id)
+        player.team_id, player2.team_id = team_a.id, team_b.id
+        db.add(player3)
+        db.commit()
+        gid = self._create_and_start_game(client, evening, auth_headers)
+        url = f"/api/v1/evening/{evening.id}/games/{gid}/finish"
+        resp = client.post(url, json={"winner_ref": f"t:{team_a.id}", "winner_name": "A",
+                                      "player_penalties": {f"t:{team_a.id}": 0, f"t:{team_b.id}": 1.5}},
+                           headers=auth_headers)
+        assert resp.status_code == 200
+        logs = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False).all()
+        assert sorted((l.player_id, l.team_id, l.amount) for l in logs) == sorted(
+            [(player2.id, team_b.id, 1.5), (player3.id, team_b.id, 1.5)])
+        assert client.post(url, json={"winner_ref": f"t:{team_a.id}", "player_penalties": {"t:999999": 1}},
+                           headers=auth_headers).status_code == 400
+
     def test_manual_penalties_reject_unknown_player_and_negative(self, client: TestClient, evening, player, auth_headers):
         gid = self._create_and_start_game(client, evening, auth_headers)
         url = f"/api/v1/evening/{evening.id}/games/{gid}/finish"

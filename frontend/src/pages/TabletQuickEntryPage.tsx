@@ -182,7 +182,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [finishGameOpen, setFinishGameOpen] = useState(false)
     const [finishWinnerRef, setFinishWinnerRef] = useState('')
     const [finishScores, setFinishScores] = useState<Record<string, string>>({})
-    const [finishPlayerPenalties, setFinishPlayerPenalties] = useState<Record<number, string>>({})
+    const [finishPlayerPenalties, setFinishPlayerPenalties] = useState<Record<string, string>>({})
     const [finishSaving, setFinishSaving] = useState(false)
 
     // The throw tapped in the ribbon, corrected or voided in its sheet
@@ -975,7 +975,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     scores={finishScores}
                     onScore={(key, value) => setFinishScores(prev => ({...prev, [key]: value}))}
                     playerPenalties={finishPlayerPenalties}
-                    onPlayerPenalty={(id, value) => setFinishPlayerPenalties(prev => ({...prev, [id]: value}))}
+                    onPlayerPenalty={(ref, value) => setFinishPlayerPenalties(prev => ({...prev, [ref]: value}))}
                     lastCumulative={lastThrow?.cumulative ?? null}
                     saving={finishSaving}
                     displayName={dn}

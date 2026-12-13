@@ -13,6 +13,8 @@ import {
     shouldCelebrateKing,
     manualPenaltiesComplete,
     manualPenaltyPayload,
+    manualPenaltyRefs,
+    bookedManualPenalties,
     penaltiesWithoutGame,
 } from '../liveEvening'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry, DrinkRound, GameThrowLog} from '../../types'
@@ -445,16 +447,39 @@ describe('hasOpenerGame & shouldCelebrateKing', () => {
 
 
 describe('manual penalties', () => {
-    it('is complete only when every player has an amount, 0 included', () => {
+    it('has one field per team in team games and one per player otherwise', () => {
         const players = [{id: 1}, {id: 2}]
-        expect(manualPenaltiesComplete(players, {})).toBe(false)
-        expect(manualPenaltiesComplete(players, {1: '2,5', 2: ' '})).toBe(false)
-        expect(manualPenaltiesComplete(players, {1: '2,5', 2: '0'})).toBe(true)
+        const teams = [{id: 7}]
+        expect(manualPenaltyRefs({winner_type: 'team'}, players, teams)).toEqual(['t:7'])
+        expect(manualPenaltyRefs({winner_type: 'individual'}, players, teams)).toEqual(['p:1', 'p:2'])
+    })
+
+    it('is complete only when every field has an amount, 0 included', () => {
+        const refs = ['p:1', 'p:2']
+        expect(manualPenaltiesComplete(refs, {})).toBe(false)
+        expect(manualPenaltiesComplete(refs, {'p:1': '2,5', 'p:2': ' '})).toBe(false)
+        expect(manualPenaltiesComplete(refs, {'p:1': '2,5', 'p:2': '0'})).toBe(true)
         expect(manualPenaltiesComplete([], {})).toBe(true)
     })
 
     it('builds the payload with comma decimals and without zero amounts', () => {
-        expect(manualPenaltyPayload({1: '2,5', 2: '0', 3: ''})).toEqual({'p:1': 2.5})
+        expect(manualPenaltyPayload({'p:1': '2,5', 'p:2': '0', 't:3': '1', 'p:4': ''})).toEqual({'p:1': 2.5, 't:3': 1})
+    })
+
+    it('prefills the booked amounts, per team in team games and 0 for the rest of a finished game', () => {
+        const pl = (id: number, team_id: number | null) => ({...player(id, `P${id}`, team_id)})
+        const log = (player_id: number, amount: number, team_id: number | null = null, game_id = 5) =>
+            ({player_id, amount, team_id, game_id}) as PenaltyLogEntry
+        const ev = {
+            players: [pl(1, 7), pl(2, 8), pl(3, 8)],
+            teams: [{id: 7, name: 'A'}, {id: 8, name: 'B'}],
+            penalty_log: [log(2, 1.5, 8), log(3, 1.5, 8), log(1, 9, null, 6)],
+        }
+        expect(bookedManualPenalties({id: 5, winner_type: 'team', status: 'finished'}, ev)).toEqual({'t:7': '0', 't:8': '1.5'})
+        expect(bookedManualPenalties({id: 5, winner_type: 'individual', status: 'finished'}, ev))
+            .toEqual({'p:1': '0', 'p:2': '1.5', 'p:3': '1.5'})
+        expect(bookedManualPenalties({id: 5, winner_type: 'individual', status: 'running'}, ev))
+            .toEqual({'p:2': '1.5', 'p:3': '1.5'})
     })
 })
 
