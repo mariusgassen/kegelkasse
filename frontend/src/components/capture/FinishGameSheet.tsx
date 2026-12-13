@@ -4,6 +4,7 @@ import {useUiDesign} from '@/lib/design'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {GameRules} from '@/components/evening/GameRules.tsx'
 import {manualPenaltiesComplete} from '@/lib/liveEvening.ts'
 import {showAmountEntry} from '@/utils/parse.ts'
 import type {EveningPlayer, Game, Team} from '@/types.ts'
@@ -48,6 +49,7 @@ export function FinishGameSheet({
         <Sheet open={open} onClose={onClose} title={game.name} onSubmit={() => { if (canFinish) onSubmit() }}>
             <div data-testid="finish-panel" className="flex flex-col gap-4">
                 <div data-testid="finish-panel-body" className="flex flex-col gap-4">
+                    <GameRules game={game}/>
                     <div>
                         <div className="field-label flex items-baseline justify-between gap-2">
                             <span>{t('quickEntry.selectWinner')}</span>

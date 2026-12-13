@@ -4,6 +4,7 @@ import {router} from '@/router'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useUiDesign} from '@/lib/design'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {GameRules} from '@/components/evening/GameRules.tsx'
 import {useAppStore, isAdmin} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -603,6 +604,7 @@ export function GamesPage() {
                    onSubmit={submitFinish}>
                 {finishTarget && (
                     <div className="flex flex-col gap-3">
+                        <GameRules game={finishTarget}/>
                         {/* Winner selection */}
                         {<div>
                             <div className="field-label">{t('game.winner')}</div>
