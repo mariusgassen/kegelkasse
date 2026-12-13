@@ -26,6 +26,7 @@ from models.payment import MemberPayment, PaymentRequest
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, ScheduledEveningGuest
 from models.user import User, UserRole, InviteToken, CLUB_ASSIGNABLE_ROLES, normalize_roles
+from services.audit_log import record_audit, snapshot_regular_member
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,20 @@ def _set_club_member_roles(db: Session, actor: User, member_id: int, requested_r
 
     normalized = normalize_roles(requested_roles)
     ensure_club_retains_admin(db, target, new_roles=normalized)
+    before_roles = sorted(list(target.all_roles))
     target.roles = normalized
+    record_audit(
+        db,
+        club_id=actor.club_id,
+        user=actor,
+        category="member",
+        action="member.roles_update",
+        entity_type="user",
+        entity_id=target.id,
+        summary=f"Rollen für {target.name}: {', '.join(sorted(list(target.all_roles)))}",
+        before={"roles": before_roles},
+        after={"roles": sorted(list(target.all_roles))},
+    )
     db.commit()
     db.refresh(target)
     logger.info("Member roles updated: user=%d new_roles=%r by admin=%d", member_id, target.roles, actor.id)
@@ -118,8 +132,21 @@ def deactivate_member(member_id: int, db: Session = Depends(get_db),
     if target.id == user.id:
         raise HTTPException(400, "Verwende 'Konto löschen' im eigenen Profil")
     ensure_club_retains_admin(db, target, will_be_active=False)
+    before_user = {"is_active": bool(target.is_active), "roles": sorted(list(target.all_roles))}
     target.is_active = False
     target.set_roles([UserRole.member])
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="user.deactivate",
+        entity_type="user",
+        entity_id=target.id,
+        summary=f"Benutzerkonto deaktiviert: {target.name}",
+        before=before_user,
+        after={"is_active": False, "roles": sorted(list(target.all_roles))},
+    )
     db.commit()
     # Drop the sessions too, so a later reactivation doesn't silently revive a
     # refresh token that has been sitting on an old device for months.
@@ -135,7 +162,20 @@ def reactivate_member(member_id: int, db: Session = Depends(get_db),
     """Admin only: reactivate a previously deactivated member."""
     target = db.query(User).filter(User.id == member_id, User.club_id == user.club_id).first()
     if not target: raise HTTPException(404)
+    before_active = bool(target.is_active)
     target.is_active = True
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="user.reactivate",
+        entity_type="user",
+        entity_id=target.id,
+        summary=f"Benutzerkonto reaktiviert: {target.name}",
+        before={"is_active": before_active},
+        after={"is_active": True},
+    )
     db.commit()
     return {"ok": True}
 
@@ -156,7 +196,20 @@ def link_user_to_roster(member_id: int, data: LinkRosterRequest, db: Session = D
             RegularMember.club_id == user.club_id
         ).first()
         if not member: raise HTTPException(404, "Roster-Eintrag nicht gefunden")
+    before_rm_id = target.regular_member_id
     target.regular_member_id = data.regular_member_id
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="user.link_roster",
+        entity_type="user",
+        entity_id=target.id,
+        summary=f"Kontoverknüpfung {target.name}: Roster #{data.regular_member_id}",
+        before={"regular_member_id": before_rm_id},
+        after={"regular_member_id": target.regular_member_id},
+    )
     db.commit()
     return {"ok": True}
 
@@ -308,6 +361,18 @@ def create_regular_member(data: RegularMemberCreate, db: Session = Depends(get_d
         if "birthday_opt_out" in data.model_fields_set and data.birthday_opt_out is not None:
             m.birthday_opt_out = bool(data.birthday_opt_out)
     db.add(m)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.create",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"{'Gast' if m.is_guest else 'Stammspieler'} angelegt: {m.nickname or m.name}",
+        after=snapshot_regular_member(m),
+    )
     db.commit()
     db.refresh(m)
     return _member_dict(m, include_email=is_admin_user, include_private=is_admin_user)
@@ -318,11 +383,14 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
                           user: User = Depends(require_club_member)):
     m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
     if not m: raise HTTPException(404)
+    before_m = snapshot_regular_member(m)
+    before_email = m.email
     m.name = data.name
     m.nickname = data.nickname
     m.is_guest = data.is_guest
     by_rm = _linked_users_by_member_id(db, user.club_id)
     _apply_email(db, m, data, user, by_rm.get(m.id))
+    before_birth_date = m.birth_date
     is_admin_user = user.has_role(UserRole.admin)
     if is_admin_user:
         if "joined_at" in data.model_fields_set:
@@ -331,6 +399,27 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
             m.birth_date = _parse_optional_date(data.birth_date) if data.birth_date else None
         if "birthday_opt_out" in data.model_fields_set and data.birthday_opt_out is not None:
             m.birthday_opt_out = bool(data.birthday_opt_out)
+    db.flush()
+    email_changed = m.email != before_email
+    birth_date_changed = m.birth_date != before_birth_date
+    after_m = snapshot_regular_member(m)
+    if email_changed:
+        after_m["email_changed"] = True
+    if birth_date_changed:
+        after_m["birth_date_changed"] = True
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.update",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"Mitglied bearbeitet: {m.nickname or m.name}",
+        before=before_m,
+        after=after_m,
+        skip_noop=not (email_changed or birth_date_changed),
+    )
     db.commit()
     count = (
         db.query(func.count(func.distinct(EveningPlayer.evening_id)))
@@ -374,10 +463,23 @@ def deactivate_regular_member(mid: int, data: Optional[DeactivateRegularMemberBo
     linked_user = db.query(User).filter(User.regular_member_id == mid, User.club_id == user.club_id).first()
     if linked_user:
         ensure_club_retains_admin(db, linked_user, will_be_active=False)
+    before_m = snapshot_regular_member(m)
     m.deactivated_at = deactivated_at
     if linked_user:
         linked_user.is_active = False
         linked_user.set_roles([UserRole.member])
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.deactivate",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"Mitglied deaktiviert: {m.nickname or m.name}",
+        before=before_m,
+        after=snapshot_regular_member(m),
+    )
     db.commit()
     db.refresh(m)
     if linked_user:
@@ -418,6 +520,17 @@ def purge_penalties_since_deactivation(mid: int, db: Session = Depends(get_db),
     )
     for row in rows:
         row.is_deleted = True
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="penalty",
+        action="penalty.purge",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"{len(rows)} Strafen seit Deaktivierung für {m.nickname or m.name} bereinigt",
+        after={"removed": len(rows), "member_id": m.id},
+    )
     db.commit()
     logger.info("Purged %d penalt(y/ies) since deactivation: member=%d by admin=%d", len(rows), mid, user.id)
     return {"ok": True, "removed": len(rows)}
@@ -435,6 +548,7 @@ def delete_regular_member(mid: int, db: Session = Depends(get_db),
     if linked_user:
         ensure_club_retains_admin(db, linked_user, will_be_active=False)
     # Regular member leaving — convert to guest so they can still play, block login, clear pins
+    before_m = snapshot_regular_member(m)
     m.is_guest = True
     if m.deactivated_at is None:
         m.deactivated_at = datetime.now(timezone.utc)  # exit date: the guest cap applies from here on
@@ -445,6 +559,18 @@ def delete_regular_member(mid: int, db: Session = Depends(get_db),
     if linked_user:
         linked_user.is_active = False
         linked_user.set_roles([UserRole.member])
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.remove",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"Stammspieler aus Verein entfernt (Gast-Status): {m.nickname or m.name}",
+        before=before_m,
+        after=snapshot_regular_member(m),
+    )
     db.commit()
     if linked_user:
         from core.refresh import revoke_all_for_user
@@ -472,6 +598,7 @@ def reactivate_regular_member(mid: int, data: Optional[ReactivateRegularMemberBo
     # (only ever logged for members) still mark them as former members.
     was_member = m.deactivated_at is not None or db.query(PenaltyLog.id).filter(
         PenaltyLog.regular_member_id == m.id, PenaltyLog.player_id.is_(None)).first() is not None
+    before_m = snapshot_regular_member(m)
     if m.is_guest and not was_member and m.joined_at is None:
         if data and data.joined_at:
             m.joined_at = _parse_optional_dt(data.joined_at)
@@ -483,6 +610,18 @@ def reactivate_regular_member(mid: int, data: Optional[ReactivateRegularMemberBo
     linked_user = db.query(User).filter(User.regular_member_id == mid, User.club_id == user.club_id).first()
     if linked_user:
         linked_user.is_active = True
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.reactivate",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"Mitglied reaktiviert / aufgenommen: {m.nickname or m.name}",
+        before=before_m,
+        after=snapshot_regular_member(m),
+    )
     db.commit()
     return {"ok": True}
 
@@ -549,6 +688,18 @@ def merge_regular_members(discard_id: int, keep_id: int, db: Session = Depends(g
     keep.birthday_opt_out = bool(keep.birthday_opt_out) or bool(discard.birthday_opt_out)
     # Soft-delete the discarded entry
     discard.is_active = False
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.merge",
+        entity_type="regular_member",
+        entity_id=keep.id,
+        summary=f"Mitglieder zusammengeführt: {discard.nickname or discard.name} → {keep.nickname or keep.name}",
+        before={"discard_id": discard.id, "discard_name": discard.nickname or discard.name},
+        after={"keep_id": keep.id, "keep_name": keep.nickname or keep.name},
+    )
     db.commit()
     return {"ok": True, "kept_id": keep_id}
 
@@ -570,6 +721,18 @@ def create_member_invite(mid: int, db: Session = Depends(get_db),
         regular_member_id=mid,
     )
     db.add(invite)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.invite_create",
+        entity_type="regular_member",
+        entity_id=m.id,
+        summary=f"Einladungslink erstellt für {m.nickname or m.name}",
+        after={"regular_member_id": m.id, "member_name": m.nickname or m.name},
+    )
     db.commit()
     return {"token": token_val, "invite_url": f"/join?token={token_val}", "member_name": m.name}
 
@@ -589,5 +752,19 @@ def set_committee_member(
 ):
     """Toggle the committee role for a regular member's linked user (admin only)."""
     from api.deps import toggle_regular_member_role
-    member = toggle_regular_member_role(db, user.club_id, mid, UserRole.committee, data.is_committee)
+    member = toggle_regular_member_role(
+        db, user.club_id, mid, UserRole.committee, data.is_committee, commit=False
+    )
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.committee_toggle",
+        entity_type="regular_member",
+        entity_id=member.id,
+        summary=f"Vergnügungsausschuss für {member.nickname or member.name}: {'aktiv' if data.is_committee else 'entfernt'}",
+        after={"regular_member_id": member.id, "is_committee": data.is_committee},
+    )
+    db.commit()
     return {"id": member.id, "is_committee": data.is_committee}

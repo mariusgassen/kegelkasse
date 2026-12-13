@@ -16,6 +16,7 @@ from models.payment import MemberPayment
 from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
+from services.audit_log import record_audit
 from services.treasury import ZERO, compute_member_balances, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -168,7 +169,19 @@ def reopen_season(
         ),
     ).delete(synchronize_session=False)
 
+    before_snap = {"id": snap.id, "year": snap.year, "carry_over_count": snap.carry_over_count}
     db.delete(snap)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="season.reopen",
+        entity_type="season_snapshot",
+        entity_id=snap.id,
+        summary=f"Saison {year} wiedereröffnet",
+        before=before_snap,
+    )
     db.commit()
     logger.info("Season %d reopened by user %d (club %d)", year, user.id, user.club_id)
 
@@ -286,6 +299,25 @@ def close_season(
         notes=data.notes,
     )
     db.add(snap)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="season.close",
+        entity_type="season_snapshot",
+        entity_id=snap.id,
+        summary=f"Saison {data.year} abgeschlossen ({carry_over_count} Überträge)",
+        after={
+            "year": snap.year,
+            "member_count": snap.member_count,
+            "evening_count": snap.evening_count,
+            "carry_over_count": snap.carry_over_count,
+            "total_penalties": snap.total_penalties,
+            "total_payments": snap.total_payments,
+        },
+    )
     db.commit()
     db.refresh(snap)
 

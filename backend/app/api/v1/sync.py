@@ -12,6 +12,7 @@ from models.drink import DrinkRound, DrinkType
 from models.evening import Evening, EveningPlayer
 from models.penalty import PenaltyLog, PenaltyMode
 from models.user import User
+from services.audit_log import record_audit, snapshot_penalty
 
 router = APIRouter(prefix="/sync", tags=["sync"])
 
@@ -60,6 +61,18 @@ def _apply_add_penalty(data: Any, user: User, db: Session) -> None:
             created_by=user.id,
         )
         db.add(log)
+        db.flush()
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.create",
+            entity_type="penalty_log",
+            entity_id=log.id,
+            summary=f"Strafe {log.penalty_type_name} für {log.player_name} (Sync)",
+            after=snapshot_penalty(log),
+        )
 
 
 def _apply_delete_penalty(data: Any, user: User, db: Session) -> None:
@@ -69,8 +82,21 @@ def _apply_delete_penalty(data: Any, user: User, db: Session) -> None:
     log = db.query(PenaltyLog).filter(
         PenaltyLog.id == penalty_id, PenaltyLog.evening_id == e.id
     ).first()
-    if log:
+    if log and not log.is_deleted:
+        before_pen = snapshot_penalty(log)
         log.is_deleted = True
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.delete",
+            entity_type="penalty_log",
+            entity_id=log.id,
+            summary=f"Strafe {log.penalty_type_name} ({log.player_name}) storniert (Sync)",
+            before=before_pen,
+            after=snapshot_penalty(log),
+        )
 
 
 def _apply_add_drink(data: Any, user: User, db: Session) -> None:

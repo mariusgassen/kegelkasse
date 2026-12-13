@@ -116,6 +116,8 @@ def toggle_regular_member_role(
     mid: int,
     role: UserRole,
     enabled: bool,
+    *,
+    commit: bool = True,
 ) -> RegularMember:
     """Toggle a club role in ``User.roles`` for the user linked to ``RegularMember(id=mid)``."""
     from models.evening import RegularMember
@@ -145,7 +147,10 @@ def toggle_regular_member_role(
     else:
         current.discard(role.value)
     target_user.roles = normalize_roles(current)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return member
 
 

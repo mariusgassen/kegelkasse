@@ -22,6 +22,14 @@ from models.evening import RegularMember, EveningPlayer, Evening
 from models.payment import MemberPayment, ClubExpense, PaymentRequest, PaymentRequestStatus
 from models.penalty import PenaltyLog
 from models.user import User
+from services.audit_log import (
+    eur,
+    record_audit,
+    signed_eur,
+    snapshot_expense,
+    snapshot_payment,
+    snapshot_payment_request,
+)
 from services.treasury import (
     compute_guest_balances,
     compute_member_balances,
@@ -248,12 +256,40 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         is_writeoff=data.is_writeoff,
     )
     db.add(payment)
+    expense_row = None
     if group_id:
         # Paired club expense keeps the treasury correct: the member is credited, the club paid the bill.
-        db.add(ClubExpense(
+        expense_row = ClubExpense(
             club_id=user.club_id, amount=data.amount, description=data.note,
             created_by=user.id, date=parsed_date, transfer_group_id=group_id, trip_id=trip_id,
-        ))
+        )
+        db.add(expense_row)
+    db.flush()
+    m_name = member.nickname or member.name
+    kind_label = "Abschreibung" if data.is_writeoff else "Buchung"
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment.create",
+        entity_type="member_payment",
+        entity_id=payment.id,
+        summary=f"{kind_label} {m_name}: {signed_eur(payment.amount)}",
+        after=snapshot_payment(payment),
+    )
+    if expense_row is not None:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="expense.create",
+            entity_type="club_expense",
+            entity_id=expense_row.id,
+            summary=f"Vereinsausgabe (Auslage {m_name}): {eur(expense_row.amount)}",
+            after=snapshot_expense(expense_row),
+        )
     db.commit()
     db.refresh(payment)
     logger.info("member payment created: id=%s member=%s amount=%.2f by user=%s",
@@ -274,6 +310,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
+    before_payment = snapshot_payment(p)
     old_amount = p.amount
     if data.amount is not None:
         if data.amount == 0:
@@ -292,6 +329,9 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
     p.updated_at = datetime.now(timezone.utc)
     p.updated_by = user.id
     twin = _linked_expense(db, user.club_id, p.transfer_group_id)
+    before_twin = snapshot_expense(twin) if twin else None
+    twin_created = False
+    twin_unlinked = False
     if data.as_club_expense is True and not twin:
         err = None
         if p.amount < 0 or p.is_writeoff:
@@ -310,14 +350,15 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
             trip_id=_check_trip(db, user.club_id, data.trip_id),
         )
         db.add(twin)
+        twin_created = True
     elif data.as_club_expense is False and twin:
         twin.is_deleted = True
         twin.deleted_at = p.updated_at
         twin.deleted_by = user.id
         twin.delete_reason = "Nicht mehr als Vereinsausgabe verbucht"
         p.transfer_group_id = None
-        twin = None
-    if twin:
+        twin_unlinked = True
+    if twin and not twin_unlinked:
         twin.amount = p.amount
         twin.date = p.date
         if p.note:
@@ -326,6 +367,49 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         twin.updated_by = user.id
         if data.trip_id is not None:
             twin.trip_id = _check_trip(db, user.club_id, data.trip_id)
+    db.flush()
+    m_obj = db.query(RegularMember).filter(RegularMember.id == p.regular_member_id).first()
+    m_name = (m_obj.nickname or m_obj.name) if m_obj else f"#{p.regular_member_id}"
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment.update",
+        entity_type="member_payment",
+        entity_id=p.id,
+        summary=f"Buchung {m_name} geändert: {eur(old_amount)} → {eur(p.amount)}",
+        before=before_payment,
+        after=snapshot_payment(p),
+    )
+    if twin_unlinked and before_twin is not None:
+        # twin variable was kept to emit its soft-delete audit entry
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="expense.delete",
+            entity_type="club_expense",
+            entity_id=twin.id,
+            summary=f"Verknüpfte Ausgabe aufgehoben ({eur(twin.amount)})",
+            before=before_twin,
+            after=snapshot_expense(twin),
+        )
+        twin = None
+    elif twin is not None:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="expense.create" if twin_created else "expense.update",
+            entity_type="club_expense",
+            entity_id=twin.id,
+            summary=f"Verknüpfte Ausgabe ({m_name}): {eur(twin.amount)}",
+            before=None if twin_created else before_twin,
+            after=snapshot_expense(twin),
+        )
     db.commit()
     db.refresh(p)
     logger.info("member payment updated: id=%s member=%s amount=%.2f→%.2f by user=%s",
@@ -348,16 +432,45 @@ def delete_member_payment(pid: int, background_tasks: BackgroundTasks, reason: O
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
+    before_payment = snapshot_payment(p)
     p.is_deleted = True
     p.deleted_at = datetime.now(timezone.utc)
     p.deleted_by = user.id
     p.delete_reason = reason
     twin = _linked_expense(db, user.club_id, p.transfer_group_id)
+    before_twin = snapshot_expense(twin) if twin else None
     if twin:
         twin.is_deleted = True
         twin.deleted_at = p.deleted_at
         twin.deleted_by = user.id
         twin.delete_reason = reason
+    m_obj = db.query(RegularMember).filter(RegularMember.id == p.regular_member_id).first()
+    m_name = (m_obj.nickname or m_obj.name) if m_obj else f"#{p.regular_member_id}"
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment.delete",
+        entity_type="member_payment",
+        entity_id=p.id,
+        summary=f"Buchung {m_name} storniert ({eur(p.amount)})",
+        before=before_payment,
+        after=snapshot_payment(p),
+    )
+    if twin:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="expense.delete",
+            entity_type="club_expense",
+            entity_id=twin.id,
+            summary=f"Verknüpfte Ausgabe storniert ({eur(twin.amount)})",
+            before=before_twin,
+            after=snapshot_expense(twin),
+        )
     db.commit()
     logger.info("member payment deleted: id=%s member=%s amount=%.2f by user=%s reason=%s",
                 p.id, p.regular_member_id, p.amount, user.id, reason)
@@ -599,6 +712,18 @@ def transfer_guest_costs(data: GuestCostTransfer, db: Session = Depends(get_db),
         transfer_group_id=transfer_group_id,
     )
     db.add_all([guest_payment, target_payment])
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="guest_transfer.create",
+        entity_type="member_payment",
+        entity_id=target_payment.id,
+        summary=f"Gastkosten übertragen: {guest.nickname or guest.name} → {target.nickname or target.name} ({eur(data.amount)})",
+        after={"guest_payment": snapshot_payment(guest_payment), "target_payment": snapshot_payment(target_payment)},
+    )
     db.commit()
     db.refresh(guest_payment)
     db.refresh(target_payment)
@@ -651,6 +776,18 @@ def create_treasury_payout(data: TreasuryPayout, db: Session = Depends(get_db),
             created_by=user.id,
         ))
     db.add_all(payments)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payout.create",
+        entity_type="member_payment",
+        entity_id=payments[0].id if payments else None,
+        summary=f"Auszahlung an {len(payments)} Mitglieder ({eur(sum(abs(e.amount) for e in entries))})",
+        after={"count": len(payments), "note": note_text, "payments": [snapshot_payment(p) for p in payments]},
+    )
     db.commit()
     logger.info("Treasury payout: %d entries, total=%.2f by admin=%d",
                 len(payments), sum(abs(e.amount) for e in entries), user.id)
@@ -725,6 +862,18 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
         trip_id=_check_trip(db, user.club_id, data.trip_id),
     )
     db.add(expense)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.create",
+        entity_type="club_expense",
+        entity_id=expense.id,
+        summary=f"Vereinsausgabe: {expense.description} ({eur(expense.amount)})",
+        after=snapshot_expense(expense),
+    )
     db.commit()
     db.refresh(expense)
     logger.info("club expense created: id=%s amount=%.2f by user=%s", expense.id, data.amount, user.id)
@@ -739,6 +888,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     ).first()
     if not expense:
         raise HTTPException(404)
+    before_exp = snapshot_expense(expense)
     old_amount = expense.amount
     if data.amount is not None:
         if data.amount == 0:
@@ -761,11 +911,38 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     expense.updated_at = datetime.now(timezone.utc)
     expense.updated_by = user.id
     twin = _linked_payment(db, user.club_id, expense.transfer_group_id)
+    before_twin = snapshot_payment(twin) if twin else None
     if twin:
         twin.amount = expense.amount
         twin.date = expense.date
         twin.updated_at = expense.updated_at
         twin.updated_by = user.id
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.update",
+        entity_type="club_expense",
+        entity_id=expense.id,
+        summary=f"Vereinsausgabe geändert: {expense.description} ({eur(old_amount)} → {eur(expense.amount)})",
+        before=before_exp,
+        after=snapshot_expense(expense),
+    )
+    if twin is not None:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.update",
+            entity_type="member_payment",
+            entity_id=twin.id,
+            summary=f"Verknüpfte Buchung aktualisiert ({eur(twin.amount)})",
+            before=before_twin,
+            after=snapshot_payment(twin),
+        )
     db.commit()
     db.refresh(expense)
     logger.info("club expense updated: id=%s amount=%.2f→%.2f by user=%s",
@@ -781,16 +958,43 @@ def delete_expense(eid: int, reason: Optional[str] = None, db: Session = Depends
     ).first()
     if not expense:
         raise HTTPException(404)
+    before_exp = snapshot_expense(expense)
     expense.is_deleted = True
     expense.deleted_at = datetime.now(timezone.utc)
     expense.deleted_by = user.id
     expense.delete_reason = reason
     twin = _linked_payment(db, user.club_id, expense.transfer_group_id)
+    before_twin = snapshot_payment(twin) if twin else None
     if twin:
         twin.is_deleted = True
         twin.deleted_at = expense.deleted_at
         twin.deleted_by = user.id
         twin.delete_reason = reason
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.delete",
+        entity_type="club_expense",
+        entity_id=expense.id,
+        summary=f"Vereinsausgabe storniert: {expense.description} ({eur(expense.amount)})",
+        before=before_exp,
+        after=snapshot_expense(expense),
+    )
+    if twin:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.delete",
+            entity_type="member_payment",
+            entity_id=twin.id,
+            summary=f"Verknüpfte Buchung storniert ({eur(twin.amount)})",
+            before=before_twin,
+            after=snapshot_payment(twin),
+        )
     db.commit()
     logger.info("club expense deleted: id=%s amount=%.2f by user=%s reason=%s",
                 expense.id, expense.amount, user.id, reason)
@@ -912,6 +1116,7 @@ def confirm_payment_request(rid: int, background_tasks: BackgroundTasks,
         raise HTTPException(404)
     if req.status != PaymentRequestStatus.pending:
         raise HTTPException(400, "Anfrage bereits bearbeitet")
+    before_req = snapshot_payment_request(req)
     payment = MemberPayment(
         club_id=user.club_id,
         regular_member_id=req.regular_member_id,
@@ -923,10 +1128,23 @@ def confirm_payment_request(rid: int, background_tasks: BackgroundTasks,
     req.status = PaymentRequestStatus.confirmed
     req.resolved_at = datetime.now(timezone.utc)
     req.resolved_by = user.id
-    db.commit()
-    db.refresh(req)
+    db.flush()
     member = db.query(RegularMember).filter(RegularMember.id == req.regular_member_id).first()
     member_name = (member.nickname or member.name) if member else ""
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment_request.confirm",
+        entity_type="payment_request",
+        entity_id=req.id,
+        summary=f"Zahlungsanfrage bestätigt ({member_name}: {eur(req.amount)})",
+        before=before_req,
+        after=snapshot_payment_request(req),
+    )
+    db.commit()
+    db.refresh(req)
     fee = f"{req.amount:.2f}".replace('.', ',')
     background_tasks.add_task(
         push_to_regular_member, db, req.regular_member_id, "✅ Zahlung bestätigt",
@@ -947,13 +1165,26 @@ def reject_payment_request(rid: int, background_tasks: BackgroundTasks,
         raise HTTPException(404)
     if req.status != PaymentRequestStatus.pending:
         raise HTTPException(400, "Anfrage bereits bearbeitet")
+    before_req = snapshot_payment_request(req)
     req.status = PaymentRequestStatus.rejected
     req.resolved_at = datetime.now(timezone.utc)
     req.resolved_by = user.id
-    db.commit()
-    db.refresh(req)
     member = db.query(RegularMember).filter(RegularMember.id == req.regular_member_id).first()
     member_name = (member.nickname or member.name) if member else ""
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment_request.reject",
+        entity_type="payment_request",
+        entity_id=req.id,
+        summary=f"Zahlungsanfrage abgelehnt ({member_name}: {eur(req.amount)})",
+        before=before_req,
+        after=snapshot_payment_request(req),
+    )
+    db.commit()
+    db.refresh(req)
     background_tasks.add_task(
         push_to_regular_member, db, req.regular_member_id, "❌ Zahlung abgelehnt",
         f"Deine Zahlungsanfrage über {req.amount:.2f}€ wurde abgelehnt.",

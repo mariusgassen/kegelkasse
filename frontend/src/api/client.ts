@@ -9,6 +9,8 @@ import {withQueueLock} from '@/lib/queueLock.ts'
 import {deliverFile} from '@/lib/deliverFile'
 import {
     ActiveSession,
+    AuditLogFilters,
+    AuditLogListResponse,
     ReportData,
     UiDesign,
     UserPasskey,
@@ -466,6 +468,21 @@ export async function uploadMedia(file: File): Promise<string> {
         }
         throw e
     }
+}
+
+function buildAuditLogParams(filters: AuditLogFilters, withPagination: boolean): string {
+    const params = new URLSearchParams()
+    if (filters.category) params.set('category', filters.category)
+    if (filters.action) params.set('action', filters.action)
+    if (filters.actor_user_id != null) params.set('actor_user_id', String(filters.actor_user_id))
+    if (filters.search?.trim()) params.set('search', filters.search.trim())
+    if (filters.date_from) params.set('date_from', filters.date_from)
+    if (filters.date_to) params.set('date_to', filters.date_to)
+    if (withPagination) {
+        if (filters.limit != null) params.set('limit', String(filters.limit))
+        if (filters.offset != null) params.set('offset', String(filters.offset))
+    }
+    return params.toString()
 }
 
 export const api = {
@@ -1208,6 +1225,23 @@ export const api = {
     deletePoll: (id: number) => request<void>('DELETE', `/committee/polls/${id}`),
     castVote: (pollId: number, optionIds: number[]) => request<void>('POST', `/committee/polls/${pollId}/vote`, { option_ids: optionIds }),
     retractVote: (pollId: number) => request<void>('DELETE', `/committee/polls/${pollId}/vote`),
+
+    // Admin Audit Log (R6)
+    listAuditLog: (filters: AuditLogFilters = {}) => {
+        const qs = buildAuditLogParams(filters, true)
+        return request<AuditLogListResponse>('GET', `/audit-log${qs ? `?${qs}` : ''}`)
+    },
+    exportAuditLog: async (filters: AuditLogFilters = {}): Promise<void> => {
+        const qs = buildAuditLogParams(filters, false)
+        const res = await authedFetch(`${API_BASE}/audit-log/export${qs ? `?${qs}` : ''}`, {headers: {}})
+        if (res.status === 401) { authState._fireUnauthorized(); throw new UnauthorizedError() }
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            throw new Error((err as {detail?: string}).detail ?? `HTTP ${res.status}`)
+        }
+        const blob = await res.blob()
+        deliverFile(blob, 'audit-log.csv')
+    },
 
     // Kassenprüfung (treasury audit)
     listTreasuryAudits: () => request<TreasuryAuditList>('GET', '/treasury-audits/'),

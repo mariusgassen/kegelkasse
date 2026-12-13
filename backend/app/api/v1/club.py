@@ -29,6 +29,15 @@ from models.game import GameTemplate, WinnerType
 from models.penalty import PenaltyType, SOUND_PRESET_KEYS
 from models.user import User
 from services.celebrations import club_celebrations_summary
+from services.audit_log import (
+    eur,
+    record_audit,
+    snapshot_club_pin,
+    snapshot_club_settings,
+    snapshot_club_team,
+    snapshot_game_template,
+    snapshot_penalty_type,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -152,11 +161,11 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
         raise HTTPException(400, "Invalid map style")
     if "capture_hold_seconds" in payload:
         _validate_capture_hold_seconds(payload["capture_hold_seconds"])
-    if "name" in payload:
-        club = db.query(Club).filter(Club.id == user.club_id).first()
-        if club:
-            club.name = payload["name"]
+    club = db.query(Club).filter(Club.id == user.club_id).first()
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
+    before_settings = snapshot_club_settings(club, s)
+    if "name" in payload and club:
+        club.name = payload["name"]
     if not s:
         s = ClubSettings(club_id=user.club_id)
         db.add(s)
@@ -171,6 +180,19 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
     if extra_changed:
         s.extra = extra
         flag_modified(s, "extra")
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="settings.update",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Vereinseinstellungen aktualisiert",
+        before=before_settings,
+        after=snapshot_club_settings(club, s),
+    )
     db.commit()
     return {"ok": True}
 
@@ -186,6 +208,17 @@ def regenerate_ical_token(db: Session = Depends(get_db), user: User = Depends(re
     extra = dict(s.extra or {})
     extra["ical_token"] = str(uuid.uuid4())
     s.extra = extra
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="settings.ical_token_rotated",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Vereins-iCal-Token erneuert",
+    )
     db.commit()
     return {"ical_token": extra["ical_token"]}
 
@@ -201,6 +234,17 @@ def regenerate_scoreboard_token(db: Session = Depends(get_db), user: User = Depe
     extra = dict(s.extra or {})
     extra["scoreboard_token"] = str(uuid.uuid4())
     s.extra = extra
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="settings.scoreboard_token_rotated",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="TV-Scoreboard-Token erneuert",
+    )
     db.commit()
     return {"scoreboard_token": extra["scoreboard_token"]}
 
@@ -244,7 +288,21 @@ async def upload_club_logo(
     if old_key:
         storage.delete(old_key)
 
+    old_logo = s.logo_url
     s.logo_url = url_for_key(key)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="settings.logo_update",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Vereinslogo hochgeladen",
+        before={"logo_url": old_logo},
+        after={"logo_url": s.logo_url},
+    )
     db.commit()
     logger.info("Logo uploaded: club=%d key=%s", user.club_id, key)
     return {"logo_url": s.logo_url}
@@ -256,10 +314,23 @@ def delete_club_logo(db: Session = Depends(get_db), user: User = Depends(require
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
     if not s:
         raise HTTPException(404)
+    old_logo = s.logo_url
     old_key = key_from_url(s.logo_url)
     if old_key:
         get_storage().delete(old_key)
     s.logo_url = None
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="settings.logo_delete",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Vereinslogo entfernt",
+        before={"logo_url": old_logo},
+        after={"logo_url": None},
+    )
     db.commit()
     logger.info("Logo deleted: club=%d user=%d", user.club_id, user.id)
     return {"ok": True}
@@ -294,6 +365,18 @@ def create_penalty_type(data: PenaltyTypeCreate, db: Session = Depends(get_db),
     payload["sound_key"] = _clean_sound_key(payload.get("sound_key"))
     pt = PenaltyType(club_id=user.club_id, **payload)
     db.add(pt)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="penalty_type.create",
+        entity_type="penalty_type",
+        entity_id=pt.id,
+        summary=f"Strafenart angelegt: {pt.name} ({eur(pt.default_amount)})",
+        after=snapshot_penalty_type(pt),
+    )
     db.commit()
     db.refresh(pt)
     return pt
@@ -304,9 +387,23 @@ def update_penalty_type(ptid: int, data: PenaltyTypeCreate, db: Session = Depend
                         user: User = Depends(require_club_admin)):
     pt = db.query(PenaltyType).filter(PenaltyType.id == ptid, PenaltyType.club_id == user.club_id).first()
     if not pt: raise HTTPException(404)
+    before_pt = snapshot_penalty_type(pt)
     payload = data.model_dump()
     payload["sound_key"] = _clean_sound_key(payload.get("sound_key"))
     for k, v in payload.items(): setattr(pt, k, v)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="penalty_type.update",
+        entity_type="penalty_type",
+        entity_id=pt.id,
+        summary=f"Strafenart geändert: {pt.name} ({eur(pt.default_amount)})",
+        before=before_pt,
+        after=snapshot_penalty_type(pt),
+    )
     db.commit()
     db.refresh(pt)
     return pt
@@ -317,7 +414,20 @@ def delete_penalty_type(ptid: int, db: Session = Depends(get_db),
                         user: User = Depends(require_club_admin)):
     pt = db.query(PenaltyType).filter(PenaltyType.id == ptid, PenaltyType.club_id == user.club_id).first()
     if not pt: raise HTTPException(404)
+    before_pt = snapshot_penalty_type(pt)
     pt.is_active = False
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="penalty_type.delete",
+        entity_type="penalty_type",
+        entity_id=pt.id,
+        summary=f"Strafenart deaktiviert: {pt.name}",
+        before=before_pt,
+        after=snapshot_penalty_type(pt),
+    )
     db.commit()
     return {"ok": True}
 
@@ -379,6 +489,18 @@ def create_game_template(data: GameTemplateCreate, db: Session = Depends(get_db)
         sort_order=data.sort_order
     )
     db.add(gt)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="game_template.create",
+        entity_type="game_template",
+        entity_id=gt.id,
+        summary=f"Spielvorlage angelegt: {gt.name}",
+        after=snapshot_game_template(gt),
+    )
     db.commit()
     db.refresh(gt)
     return _template_dict(gt)
@@ -389,6 +511,7 @@ def update_game_template(gtid: int, data: GameTemplateCreate, db: Session = Depe
                          user: User = Depends(require_club_admin)):
     gt = db.query(GameTemplate).filter(GameTemplate.id == gtid, GameTemplate.club_id == user.club_id).first()
     if not gt: raise HTTPException(404)
+    before_gt = snapshot_game_template(gt)
     wt = data.winner_type if data.winner_type in ("team", "individual") else "individual"
     gt.name = data.name
     gt.description = data.description
@@ -402,6 +525,19 @@ def update_game_template(gtid: int, data: GameTemplateCreate, db: Session = Depe
     gt.winner_from_score = data.winner_from_score
     gt.lower_score_wins = data.lower_score_wins
     gt.sort_order = data.sort_order
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="game_template.update",
+        entity_type="game_template",
+        entity_id=gt.id,
+        summary=f"Spielvorlage geändert: {gt.name}",
+        before=before_gt,
+        after=snapshot_game_template(gt),
+    )
     db.commit()
     return _template_dict(gt)
 
@@ -411,7 +547,20 @@ def delete_game_template(gtid: int, db: Session = Depends(get_db),
                          user: User = Depends(require_club_admin)):
     gt = db.query(GameTemplate).filter(GameTemplate.id == gtid, GameTemplate.club_id == user.club_id).first()
     if not gt: raise HTTPException(404)
+    before_gt = snapshot_game_template(gt)
     gt.is_active = False
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="game_template.delete",
+        entity_type="game_template",
+        entity_id=gt.id,
+        summary=f"Spielvorlage deaktiviert: {gt.name}",
+        before=before_gt,
+        after=snapshot_game_template(gt),
+    )
     db.commit()
     return {"ok": True}
 
@@ -440,6 +589,18 @@ def create_club_team(data: ClubTeamUpsert, db: Session = Depends(get_db),
                      user: User = Depends(require_club_admin)):
     team = ClubTeam(club_id=user.club_id, name=data.name, sort_order=data.sort_order)
     db.add(team)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_team.create",
+        entity_type="club_team",
+        entity_id=team.id,
+        summary=f"Vereinsteam angelegt: {team.name}",
+        after=snapshot_club_team(team),
+    )
     db.commit()
     db.refresh(team)
     return _team_dict(team)
@@ -450,8 +611,22 @@ def update_club_team(tid: int, data: ClubTeamUpsert, db: Session = Depends(get_d
                      user: User = Depends(require_club_admin)):
     team = db.query(ClubTeam).filter(ClubTeam.id == tid, ClubTeam.club_id == user.club_id).first()
     if not team: raise HTTPException(404)
+    before_team = snapshot_club_team(team)
     team.name = data.name
     team.sort_order = data.sort_order
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_team.update",
+        entity_type="club_team",
+        entity_id=team.id,
+        summary=f"Vereinsteam geändert: {team.name}",
+        before=before_team,
+        after=snapshot_club_team(team),
+    )
     db.commit()
     return _team_dict(team)
 
@@ -461,7 +636,20 @@ def delete_club_team(tid: int, db: Session = Depends(get_db),
                      user: User = Depends(require_club_admin)):
     team = db.query(ClubTeam).filter(ClubTeam.id == tid, ClubTeam.club_id == user.club_id).first()
     if not team: raise HTTPException(404)
+    before_team = snapshot_club_team(team)
     team.is_active = False
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_team.delete",
+        entity_type="club_team",
+        entity_id=team.id,
+        summary=f"Vereinsteam deaktiviert: {team.name}",
+        before=before_team,
+        after=snapshot_club_team(team),
+    )
     db.commit()
     return {"ok": True}
 
@@ -499,6 +687,7 @@ def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends
         s = ClubSettings(club_id=user.club_id)
         db.add(s)
     extra = dict(s.extra or {})
+    before_reminders = merge_reminder_settings(extra)
     saved = dict(extra.get("reminders", {}))
     payload = data.model_dump(exclude_none=True)
     for key, value in payload.items():
@@ -513,6 +702,19 @@ def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends
             saved[key] = existing
     extra["reminders"] = saved
     s.extra = extra
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="reminder_settings.update",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Erinnerungs-Einstellungen aktualisiert",
+        before=before_reminders,
+        after=merge_reminder_settings(extra),
+    )
     db.commit()
     return {"ok": True}
 
@@ -571,24 +773,64 @@ def update_email_settings(data: EmailSettingsUpdate, db: Session = Depends(get_d
     from core.crypto import encrypt_secret
     extra = dict(s.extra or {})
     cfg = dict(extra.get("email", {}))
+    before_email = {
+        "enabled": bool(cfg.get("enabled", False)),
+        "use_tls": bool(cfg.get("use_tls", True)),
+        "use_ssl": bool(cfg.get("use_ssl", False)),
+        "port": cfg.get("port", 587),
+        "password_set": bool(cfg.get("password")),
+        "host_set": bool(cfg.get("host")),
+        "username_set": bool(cfg.get("username")),
+        "from_address_set": bool(cfg.get("from_address")),
+    }
     payload = data.model_dump(exclude_unset=True)
     landing = payload.get("landing_url")
     if landing and not landing.lower().startswith(("http://", "https://")):
         raise HTTPException(400, "Landing-Page-URL muss mit http:// oder https:// beginnen.")
+    changed_sensitive: list[str] = []
     for key, value in payload.items():
         if key == "password":
             if value:  # only overwrite when a non-empty password is supplied — encrypted at rest
                 cfg["password"] = encrypt_secret(value)
+                changed_sensitive.append("password")
             continue
+        if key in ("host", "username", "from_address", "from_name", "base_url", "landing_url") and cfg.get(key) != value:
+            changed_sensitive.append(key)
         cfg[key] = value
     extra["email"] = cfg
     s.extra = extra
-    db.commit()
+    db.flush()
     result = dict(_EMAIL_DEFAULTS)
     for key in _EMAIL_DEFAULTS:
         if key in cfg:
             result[key] = cfg[key]
     result["password_set"] = bool(cfg.get("password"))
+    after_email = {
+        "enabled": bool(cfg.get("enabled", False)),
+        "use_tls": bool(cfg.get("use_tls", True)),
+        "use_ssl": bool(cfg.get("use_ssl", False)),
+        "port": cfg.get("port", 587),
+        "password_set": bool(cfg.get("password")),
+        "host_set": bool(cfg.get("host")),
+        "username_set": bool(cfg.get("username")),
+        "from_address_set": bool(cfg.get("from_address")),
+    }
+    if changed_sensitive:
+        after_email["updated_fields"] = sorted(changed_sensitive)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="email_settings.update",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="E-Mail-Einstellungen aktualisiert",
+        before=before_email,
+        after=after_email,
+        skip_noop=not changed_sensitive,
+    )
+    db.commit()
     return result
 
 
@@ -670,6 +912,10 @@ def update_telegram_settings(data: TelegramSettingsUpdate, db: Session = Depends
         db.add(s)
     extra = dict(s.extra or {})
     cfg = dict(extra.get("telegram", {}))
+    before_tg = {
+        "enabled": bool(cfg.get("enabled", False)),
+        "bot_token_set": bool(cfg.get("bot_token")),
+    }
 
     if bot_info is not None:
         cfg["bot_token"] = encrypt_secret(data.bot_token)
@@ -679,6 +925,26 @@ def update_telegram_settings(data: TelegramSettingsUpdate, db: Session = Depends
         cfg["enabled"] = data.enabled
     extra["telegram"] = cfg
     s.extra = extra
+    db.flush()
+    after_tg: dict[str, object] = {
+        "enabled": bool(cfg.get("enabled", False)),
+        "bot_token_set": bool(cfg.get("bot_token")),
+    }
+    if bot_info is not None:
+        after_tg["bot_token_changed"] = True
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="telegram_settings.update",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary="Telegram-Einstellungen aktualisiert",
+        before=before_tg,
+        after=after_tg,
+        skip_noop=bot_info is None,
+    )
     db.commit()
 
     # Best-effort webhook (de)registration — never blocks saving the settings themselves.
@@ -784,6 +1050,18 @@ def create_pin(data: PinCreate, db: Session = Depends(get_db),
     db.flush()
     if data.is_president_pin:
         _make_president_pin(pin, db)
+        db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_pin.create",
+        entity_type="club_pin",
+        entity_id=pin.id,
+        summary=f"Vereinsnadel angelegt: {pin.name}",
+        after=snapshot_club_pin(pin),
+    )
     db.commit()
     db.refresh(pin)
     return _pin_dict(pin)
@@ -803,6 +1081,7 @@ def update_pin(pid: int, data: PinUpdate, db: Session = Depends(get_db),
     pin = db.query(ClubPin).filter(ClubPin.id == pid, ClubPin.club_id == user.club_id).first()
     if not pin:
         raise HTTPException(404)
+    before_pin = snapshot_club_pin(pin)
     if data.name is not None:
         pin.name = data.name
     if data.icon is not None:
@@ -834,6 +1113,19 @@ def update_pin(pid: int, data: PinUpdate, db: Session = Depends(get_db),
             pin.assigned_at = datetime.fromisoformat(data.assigned_at).replace(tzinfo=timezone.utc)
         except ValueError:
             pass
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_pin.update",
+        entity_type="club_pin",
+        entity_id=pin.id,
+        summary=f"Vereinsnadel geändert: {pin.name}",
+        before=before_pin,
+        after=snapshot_club_pin(pin),
+    )
     db.commit()
     return _pin_dict(pin)
 
@@ -844,6 +1136,18 @@ def delete_pin(pid: int, db: Session = Depends(get_db),
     pin = db.query(ClubPin).filter(ClubPin.id == pid, ClubPin.club_id == user.club_id).first()
     if not pin:
         raise HTTPException(404)
+    before_pin = snapshot_club_pin(pin)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="club_pin.delete",
+        entity_type="club_pin",
+        entity_id=pin.id,
+        summary=f"Vereinsnadel gelöscht: {pin.name}",
+        before=before_pin,
+    )
     db.delete(pin)
     db.commit()
 
@@ -1033,6 +1337,23 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
                        is_president_pin=p.is_president_pin and not president_pin_set))
         president_pin_set = president_pin_set or p.is_president_pin
 
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="settings",
+        action="config.import",
+        entity_type="club_settings",
+        entity_id=s.id,
+        summary=f"Vereinskonfiguration importiert ({len(data.penalty_types)} Strafen, {len(data.game_templates)} Vorlagen)",
+        after={
+            "penalty_types": len(data.penalty_types),
+            "game_templates": len(data.game_templates),
+            "teams": len(data.teams),
+            "pins": len(data.pins),
+        },
+    )
     db.commit()
     return {
         "ok": True,
