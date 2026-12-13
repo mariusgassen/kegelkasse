@@ -1044,6 +1044,8 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
             datetime.fromtimestamp(data.client_timestamp / 1000, tz=UTC)
             if data.client_timestamp else datetime.now(UTC)
         )
+    # The penalties sent decide the game's mode, so a result booked the wrong way can be corrected afterwards.
+    g.manual_penalties = data.player_penalties is not None
     if data.player_penalties is not None:
         _apply_player_penalties(e, g, data.player_penalties, db, user)
     else:

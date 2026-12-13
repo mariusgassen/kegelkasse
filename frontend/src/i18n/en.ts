@@ -283,7 +283,7 @@ export const en = {
     "game.autoAddTeams": "Automatically add standard teams",
     "game.loserPenalty": "Loser penalty (€)",
     "game.manualPenalties": "Set penalties manually (not calculated from points)",
-    "game.manualPenaltiesHint": "Penalty per player (€)",
+    "game.manualPenaltiesHint": "Penalty per player (€) – required for everyone, 0 if none",
     "game.loserNote": "→ Applied to all except the winner.",
     "game.perPointPenalty": "Penalty per point diff (€)",
     "game.perPointNote": "→ Added on top of base penalty, based on point difference to winner.",

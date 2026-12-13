@@ -16,6 +16,7 @@
 import type {Evening, EveningPlayer, Game} from '../types'
 import { gameBandIndex } from './protocolTimeline'
 import {buildTurnOrder} from './turnOrder'
+import {parseAmount} from '../utils/parse'
 
 /** Euro value of a penalty log entry (count-mode = count × unit_amount, euro-mode = amount). */
 export function penaltyEuro(unit_amount: number | null, amount: number): number {
@@ -25,6 +26,26 @@ export function penaltyEuro(unit_amount: number | null, amount: number): number 
 /** Whether the evening already has a non-deleted opener (König) game. */
 export function hasOpenerGame(evening: Pick<Evening, 'games'> | null | undefined): boolean {
     return (evening?.games ?? []).some(g => g.is_opener && !g.is_deleted)
+}
+
+/**
+ * Manual-penalties game: whether every player has an amount typed in (0 counts), so a game
+ * is never finished with fields nobody filled in.
+ */
+export function manualPenaltiesComplete(
+    players: Pick<EveningPlayer, 'id'>[], inputs: Record<number, string>,
+): boolean {
+    return players.every(p => (inputs[p.id] ?? '').trim() !== '')
+}
+
+/** The `player_penalties` payload for finishing a manual-penalties game; zero amounts are left out. */
+export function manualPenaltyPayload(inputs: Record<number, string>): Record<string, number> {
+    const out: Record<string, number> = {}
+    for (const [id, v] of Object.entries(inputs)) {
+        const amount = parseAmount(v)
+        if (amount > 0) out[`p:${id}`] = amount
+    }
+    return out
 }
 
 /** Whether finishing `game` with `winnerRef` crowns (or re-crowns) the evening's king. */

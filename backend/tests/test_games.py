@@ -274,6 +274,27 @@ class TestFinishGame:
         logs = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False).all()
         assert [(l.player_id, l.amount) for l in logs] == [(player2.id, 4)]
 
+    def test_finish_switches_penalty_mode_for_corrections(self, client: TestClient, db, evening, player, player2, auth_headers):
+        gid = self._create_and_start_game(client, evening, auth_headers, loser_penalty=1.0)
+        url = f"/api/v1/evening/{evening.id}/games/{gid}/finish"
+        win = {"winner_ref": f"p:{player.id}", "winner_name": player.name}
+        client.post(url, json={**win, "loser_penalty": 1.0}, headers=auth_headers)
+        game = db.query(Game).filter(Game.id == gid).first()
+        assert game.manual_penalties is False
+        # Re-edit with per-player penalties turns the game into a manual-penalties game
+        assert client.post(url, json={**win, "player_penalties": {f"p:{player2.id}": 3}},
+                           headers=auth_headers).status_code == 200
+        db.refresh(game)
+        assert game.manual_penalties is True
+        logs = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False).all()
+        assert [(l.player_id, l.amount) for l in logs] == [(player2.id, 3)]
+        # ...and back to the calculated loser penalty
+        client.post(url, json={**win, "loser_penalty": 2.0}, headers=auth_headers)
+        db.refresh(game)
+        assert game.manual_penalties is False
+        logs = db.query(PenaltyLog).filter(PenaltyLog.game_id == gid, PenaltyLog.is_deleted == False).all()
+        assert [(l.player_id, l.amount) for l in logs] == [(player2.id, 2.0)]
+
     def test_manual_penalties_reject_unknown_player_and_negative(self, client: TestClient, evening, player, auth_headers):
         gid = self._create_and_start_game(client, evening, auth_headers)
         url = f"/api/v1/evening/{evening.id}/games/{gid}/finish"

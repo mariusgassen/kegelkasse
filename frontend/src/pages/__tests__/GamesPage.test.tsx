@@ -1446,13 +1446,53 @@ describe('GamesPage — manual-penalties finish', () => {
         await waitFor(() => screen.getByTestId('sheet'))
         expect(screen.queryByText('game.loserPenalty')).not.toBeInTheDocument()
         fireEvent.click(screen.getAllByRole('button', { name: 'Hans' })[0])
-        fireEvent.change(screen.getAllByLabelText(/^game\.manualPenalties: /)[0], { target: { value: '2,5' } })
+        const inputs = screen.getAllByLabelText(/^game\.manualPenalties: /)
+        fireEvent.change(inputs[0], { target: { value: '2,5' } })
+        // Every player needs an amount (0 included) before the game can be finished
+        expect(within(screen.getByTestId('sheet')).getByRole('button', { name: 'game.finish' })).toBeDisabled()
+        fireEvent.click(screen.getByText('submit-sheet'))
+        expect(api.finishGame).not.toHaveBeenCalled()
+        fireEvent.change(inputs[1], { target: { value: '0' } })
+        expect(within(screen.getByTestId('sheet')).getByRole('button', { name: 'game.finish' })).not.toBeDisabled()
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
         const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
         expect(body.winner_ref).toBe('p:1')
         expect(body.loser_penalty).toBeUndefined()
         expect(Object.values(body.player_penalties)).toEqual([2.5])
+    })
+})
+
+describe('GamesPage — correcting the penalty mode of a finished game', () => {
+    const FINISHED_GAME = {...RUNNING_GAME, status: 'finished', winner_ref: 'p:1', manual_penalties: false}
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [FINISHED_GAME]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    it('switches to manual penalties in "edit result" and sends per-player penalties', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValueOnce(undefined as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getByText(/game\.editResult/))
+        await waitFor(() => screen.getByTestId('sheet'))
+        expect(screen.getByText('game.loserPenalty')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('checkbox', { name: 'game.manualPenalties' }))
+        expect(screen.queryByText('game.loserPenalty')).not.toBeInTheDocument()
+        // A finished game was already settled: players without a booked penalty start at 0
+        expect(screen.getAllByLabelText(/^game\.manualPenalties: /).map(i => (i as HTMLInputElement).value)).toEqual(['0', '0'])
+        fireEvent.change(screen.getAllByLabelText(/^game\.manualPenalties: /)[0], { target: { value: '3' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
+        expect(body.loser_penalty).toBeUndefined()
+        expect(Object.values(body.player_penalties)).toEqual([3])
     })
 })
 

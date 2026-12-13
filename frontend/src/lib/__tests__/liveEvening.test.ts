@@ -11,6 +11,8 @@ import {
     canStartGameInEvening,
     hasOpenerGame,
     shouldCelebrateKing,
+    manualPenaltiesComplete,
+    manualPenaltyPayload,
 } from '../liveEvening'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry, DrinkRound, GameThrowLog} from '../../types'
 
@@ -440,3 +442,17 @@ describe('hasOpenerGame & shouldCelebrateKing', () => {
     })
 })
 
+
+describe('manual penalties', () => {
+    it('is complete only when every player has an amount, 0 included', () => {
+        const players = [{id: 1}, {id: 2}]
+        expect(manualPenaltiesComplete(players, {})).toBe(false)
+        expect(manualPenaltiesComplete(players, {1: '2,5', 2: ' '})).toBe(false)
+        expect(manualPenaltiesComplete(players, {1: '2,5', 2: '0'})).toBe(true)
+        expect(manualPenaltiesComplete([], {})).toBe(true)
+    })
+
+    it('builds the payload with comma decimals and without zero amounts', () => {
+        expect(manualPenaltyPayload({1: '2,5', 2: '0', 3: ''})).toEqual({'p:1': 2.5})
+    })
+})
