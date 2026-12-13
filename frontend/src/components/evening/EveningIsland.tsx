@@ -60,6 +60,7 @@ import {useIdleIslandStore, useIslandBusyStore, useIslandFullscreenStore} from '
 import {showToast, subscribeToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {Island, IslandProvider, useIsland, useIslandActions} from '@/lib/island'
+import {useIslandContext} from '@/lib/island/context'
 import {Glyph} from '@/components/islandcn/glyph'
 import {BellGlyph, CheckCircleGlyph, glyphFrom, SparkleGlyph, UploadGlyph, WarningGlyph} from '@/components/islandcn/glyphs'
 import {ExpandedBottom, SensorRow} from '@/components/islandcn/island-layout'
@@ -718,24 +719,40 @@ function PaymentRequestActivity() {
 function QuickEntryActivity() {
     const t = useT()
     const island = useIslandActions()
+    const islandContext = useIslandContext()
     const [active, setActive] = useState<QuickEntryEventDetail | null>(null)
-    const timerRef = useRef<number | null>(null)
 
     useEffect(() => {
         const onEvent = (e: Event) => {
             const detail = (e as CustomEvent<QuickEntryEventDetail>).detail
             if (!detail) return
-            setActive(detail)
-            if (timerRef.current) window.clearTimeout(timerRef.current)
-            // A receipt that can be undone stays long enough to be read and tapped
-            timerRef.current = window.setTimeout(() => setActive(null), detail.undo ? UNDO_RECEIPT_MS : 2600)
+            setActive({...detail})
         }
         window.addEventListener(QUICK_ENTRY_EVENT, onEvent)
-        return () => {
-            window.removeEventListener(QUICK_ENTRY_EVENT, onEvent)
-            if (timerRef.current) window.clearTimeout(timerRef.current)
-        }
+        return () => window.removeEventListener(QUICK_ENTRY_EVENT, onEvent)
     }, [])
+
+    useEffect(() => {
+        if (!active) return
+        const store = islandContext?.store
+        const ms = active.undo ? UNDO_RECEIPT_MS : 2600
+        let expanded = store?.getSnapshot().expanded?.id === QUICK_ENTRY_ID
+        let timer = expanded ? 0 : window.setTimeout(() => setActive(null), ms)
+        const unsub = store?.subscribe(() => {
+            const nextExpanded = store.getSnapshot().expanded?.id === QUICK_ENTRY_ID
+            if (nextExpanded === expanded) return
+            expanded = nextExpanded
+            window.clearTimeout(timer)
+            // Pause auto-dismiss while expanded so the user can read and tap Undo
+            if (!expanded) {
+                timer = window.setTimeout(() => setActive(null), ms)
+            }
+        })
+        return () => {
+            window.clearTimeout(timer)
+            unsub?.()
+        }
+    }, [active, islandContext])
 
     useEffect(() => {
         if (!active) {
@@ -763,9 +780,9 @@ function QuickEntryActivity() {
         island.start({
             id: QUICK_ENTRY_ID,
             priority: 2,
-            // Opens by itself when there is something to do about it
-            alert: !!undo,
+            // Stay compact after confirmation; tapping the pill opens the full receipt & undo action
             label,
+            onPress: () => island.expand(QUICK_ENTRY_ID),
             compact: {
                 leading: leadingIcon,
                 trailing: (

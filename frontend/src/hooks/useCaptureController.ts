@@ -386,13 +386,18 @@ export function useCaptureController(options: CaptureControllerOptions) {
         if (names.length) showToast(`${tRef.current('capture.lost')}: ${names.join(', ')}`, 'error')
     }, [])
 
-    // One timer for the whole screen: it releases the selection and sums up what was booked
-    const waiting = state.selected.length > 0 || summing
+    // One timer for the whole screen: starts only after the first penalty is booked (not merely on
+    // selecting a person, so scrolling to find a penalty on mobile never times out), then summarises
+    // and releases the selection.
+    const waiting = summing
+    const holdActive = state.selected.length > 0 && session.length > 0
     useEffect(() => {
         if (!waiting) return
         const timer = setTimeout(() => {
             summariseRef.current(optionsRef.current.receiptUndo !== false)
-            if (stateRef.current.selected.length) dispatch({type: 'release'})
+            if (stateRef.current.selected.length && sessionRef.current.length > 0) {
+                dispatch({type: 'release'})
+            }
         }, holdMs)
         return () => clearTimeout(timer)
     }, [waiting, holdKey, holdMs, dispatch])
@@ -659,6 +664,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         state,
         holdKey,
         holdMs,
+        holdActive,
         waiting,
         saving,
         session,

@@ -110,8 +110,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                 {/* The pseudo-element covers the panel's bottom padding, where the pad would show through */}
                 <div className="sticky bottom-0 -mx-4 border-t border-line bg-surface after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-surface after:content-['']"
                      data-testid="capture-footer">
-                    <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
-                    <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="px-4 pt-2"/>
+                    <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={capture.holdActive}/>
                     <div className="flex flex-wrap items-center gap-2 px-4 py-3">
                     <p className="min-w-0 flex-1" aria-live="polite">
                         <span className="block truncate font-extrabold">{title}</span>
@@ -138,6 +137,7 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                             : <Button type="button" onClick={capture.discard}>{t('capture.discard')}</Button>
                     )}
                     </div>
+                    <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="px-4 pb-2"/>
                 </div>
             </Sheet>
             {leaving && (
