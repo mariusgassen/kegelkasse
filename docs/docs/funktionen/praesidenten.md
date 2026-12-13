@@ -6,32 +6,31 @@ sidebar_label: Präsident
 
 # Präsident
 
-Das **Präsidentenspiel** ist ein jährliches Sonderspiel, das den Vereinspräsidenten für das laufende Jahr bestimmt. Der Gewinner erhält eine besondere Auszeichnung in der App.
+Das **PräsidentInnenspiel** bestimmt, wer den Verein als PräsidentIn vertritt. Meist wird es einmal im Jahr gespielt, zum Beispiel beim Neujahrskegeln. Der Gewinner bekommt automatisch den **PräsidentInnen-Pin**.
 
-## Präsidentenspiel erfassen
+## PräsidentInnenspiel anlegen
 
-Das Präsidentenspiel wird wie ein normales Spiel angelegt, jedoch mit dem **Präsidenten-Flag** aktiviert:
+Jedes Spiel kann zum PräsidentInnenspiel werden. Die Spielvorlage muss dafür nicht geändert werden, du kannst also auch das Spiel nehmen, das sonst den König bestimmt:
 
-1. Navigiere zu **Spiele** am aktiven Abend
-2. Lege ein neues Spiel an oder nutze eine entsprechende Spielvorlage
-3. Aktiviere die Option **Präsidentenspiel** (🎯) im Spiel-Formular
-4. Trage den Gewinner ein und schließe das Spiel ab
+1. Öffne am aktiven Abend **Spiele** und lege ein neues Spiel an, mit oder ohne Vorlage.
+2. Tippe auf **PräsidentInnenspiel**. Das Spiel ist dann kein Eröffnungsspiel, der König wird an diesem Abend mit einem anderen Spiel ausgekegelt. Der Gewinner wird pro Person ermittelt.
+3. Spiele das Spiel wie gewohnt und schließe es mit dem Gewinner ab.
 
-:::info
-Pro Jahr kann nur ein Spiel als Präsidentenspiel markiert werden. Der Gewinner wird automatisch als Vereinspräsident für das jeweilige Jahr gespeichert.
-:::
+Auch ein schon beendetes Spiel lässt sich über **Ergebnis bearbeiten** nachträglich als PräsidentInnenspiel markieren. In der Spieleliste steht vor einem PräsidentInnenspiel das Icon des PräsidentInnen-Pins.
 
-## Präsidentenliste
+Soll ein Spiel immer das PräsidentInnenspiel sein, kann der Admin unter **Verein** → **Spielvorlagen** auch eine Vorlage mit dieser Markierung anlegen.
 
-Die komplette Präsidentenhistorie ist unter **Verein** → **Präsidenten**-Tab einsehbar:
+## PräsidentInnen-Pin
 
-- Jahresübersicht mit Name des Präsidenten
-- Hervorhebung des aktuellen Präsidenten
+Unter **Verein** → **Nadeln** markiert der Admin einen Pin als **PräsidentInnen-Pin** (siehe [Vereinsnadeln](pins.md)). Ein Verein hat höchstens einen solchen Pin.
 
-## Präsidenten-Badge in der Historie
+- Wird ein PräsidentInnenspiel mit einem Mitglied als Gewinner beendet, geht der Pin an dieses Mitglied. Als Datum der Übergabe gilt das Spielende.
+- Gewinnt ein Gast, bleibt der Pin bei der bisherigen Person.
+- Wird ein älteres PräsidentInnenspiel nachträglich bearbeitet, bleibt der Pin beim Gewinner des neuesten Spiels.
+- Der Pin lässt sich wie jeder andere Pin weiterhin von Hand vergeben, etwa für Präsidenten aus der Zeit vor der App.
 
-Abende, an denen ein Präsidentenspiel stattgefunden hat, sind in der **Historie** mit einem 🎯-Badge markiert.
+Das Icon des PräsidentInnen-Pins kennzeichnet in der App alles, was mit dem Präsidenten zu tun hat. Ohne PräsidentInnen-Pin erscheint 🎯.
 
-## Spielvorlage konfigurieren *(Admin)*
+## PräsidentInnen-Historie
 
-Um das Präsidentenspiel bequem anlegen zu können, kann der Admin unter **Verein** → **Spielvorlagen** eine Vorlage mit gesetztem **Präsidenten-Flag** anlegen. Diese Vorlage erscheint dann beim Anlegen eines Spiels hervorgehoben.
+Unter **Statistiken** zeigt die **PräsidentInnen-Historie** alle beendeten PräsidentInnenspiele, die neuesten zuerst, mit Datum, Spiel und Gewinner. Der oberste Eintrag ist als **PräsidentIn amtierend** markiert.

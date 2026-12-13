@@ -18,7 +18,7 @@ from core.security import decode_token
 from core.database import get_db, AsyncSessionLocal
 from sqlalchemy import select, cast, Date as SQLDate
 from models.drink import DrinkRound, DrinkType
-from models.club import ClubSettings
+from models.club import ClubPin, ClubSettings
 from models.evening import Evening, EveningPlayer, Team, ClubTeam, RegularMember, EveningHighlight
 from models.game import Game, WinnerType, GameThrowLog
 from models.penalty import PenaltyLog, PenaltyMode
@@ -1033,6 +1033,36 @@ def _apply_player_penalties(e: Evening, g: Game, amounts: dict, db: Session, use
             ))
 
 
+def _hand_president_pin(e: Evening, g: Game, db: Session):
+    """The winner of a president game takes over the club's president pin, dated to the game's end.
+
+    Only the latest president game decides: correcting an older one must not take the pin back.
+    A team, a guest or a player without a member record cannot hold a pin, so the pin stays where it is.
+    """
+    if not g.is_president_game or not (g.winner_ref or "").startswith("p:"):
+        return
+    pin = db.query(ClubPin).filter(ClubPin.club_id == e.club_id, ClubPin.is_president_pin == True).first()
+    if not pin:
+        return
+    later = db.query(Game).join(Evening, Game.evening_id == Evening.id).filter(
+        Evening.club_id == e.club_id, Game.id != g.id, Game.is_president_game == True,
+        Game.status == "finished", Game.is_deleted == False, Game.finished_at > g.finished_at,
+    ).first()
+    if later:
+        return
+    try:
+        player = next((p for p in e.players if p.id == int(g.winner_ref[2:])), None)
+    except ValueError:
+        return
+    member = db.query(RegularMember).filter(RegularMember.id == player.regular_member_id).first() \
+        if player and player.regular_member_id else None
+    if not member or member.is_guest:  # guests cannot hold a pin, as in the pin admin
+        return
+    pin.holder_regular_member_id = member.id
+    pin.holder_name = member.name
+    pin.assigned_at = _as_utc(g.finished_at)
+
+
 @router.post("/{eid}/games/{gid}/finish")
 def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: BackgroundTasks,
                 db: Session = Depends(get_db), user: User = Depends(require_club_member)):
@@ -1065,6 +1095,7 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
         _apply_player_penalties(e, g, data.player_penalties, db, user)
     else:
         _apply_game_penalties(e, g, data.winner_ref, db, user, background_tasks)
+    _hand_president_pin(e, g, db)
     # King: only the first finished opener game crowns the evening's king — playing
     # another opener game later must keep the first king intact (re-finishing that first
     # opener game still updates the king if the winner was corrected).
@@ -1158,6 +1189,10 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
         setattr(g, k, v)
     g.started_at = new_started_at
     g.finished_at = new_finished_at
+
+    # Marked as president game after the fact (e.g. forgotten when it was added): hand over the pin now
+    if g.status == "finished" and changed.get("is_president_game") is True:
+        _hand_president_pin(e, g, db)
 
     # Re-apply loser penalties if game is finished and penalty amount changed
     # (this also retimes them to the — possibly just-updated — g.finished_at).

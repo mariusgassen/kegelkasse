@@ -31,6 +31,7 @@ import {useUiDesign} from '@/lib/design'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
+import {presidentIcon} from '@/hooks/usePresidentIcon'
 
 
 // ── Cumulative chart ────────────────────────────────────────────────────────
@@ -1324,6 +1325,12 @@ export function StatsPage() {
         staleTime: 1000 * 60 * 5,
     })
 
+    const {data: presidents = []} = useQuery({
+        queryKey: ['president-history'],
+        queryFn: api.getPresidentHistory,
+        staleTime: 1000 * 60 * 5,
+    })
+
     const players = yearStats?.players ?? []
     const mq = memberSearch.trim().toLowerCase()
     const filteredPlayers = mq ? players.filter(p => (p.nickname || p.name).toLowerCase().includes(mq)) : players
@@ -1712,6 +1719,33 @@ export function StatsPage() {
                                             <div className="text-sm font-extrabold text-accent-fg flex-shrink-0">
                                                 +{row.points} {t('kingTip.pointsSuffix')}
                                             </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    {presidents.length > 0 && (
+                        <div className="mt-4" data-testid="president-history">
+                            <div className="text-xs font-extrabold text-muted uppercase mb-2">
+                                <Deco>{presidentIcon(pins)} </Deco>{t('president.history')}
+                            </div>
+                            <div className="space-y-1.5">
+                                {presidents.map((row, idx) => {
+                                    const isMe = row.regular_member_id != null && row.regular_member_id === user?.regular_member_id
+                                    return (
+                                        <div key={row.game_id}
+                                             className={`kce-card p-3 flex items-center gap-2 ${isMe ? 'ring-1 ring-accent/40' : ''}`}>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <span className="text-sm font-bold text-ink truncate">{row.winner_name || '—'}</span>
+                                                    {isMe && <MeBadge/>}
+                                                    {idx === 0 && <span className="text-xs text-accent-fg font-bold flex-shrink-0">{t('president.current')}</span>}
+                                                </div>
+                                                <div className="text-xs text-muted truncate">{row.game_name}</div>
+                                            </div>
+                                            <div className="text-xs text-muted flex-shrink-0">{fDate(row.date)}</div>
                                         </div>
                                     )
                                 })}

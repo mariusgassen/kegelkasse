@@ -26,6 +26,10 @@ Navigiere zu **Verein** → **Nadeln**-Tab.
 
 3. Tippe auf **Speichern**
 
+### PräsidentInnen-Pin
+
+Mit dem Schalter **PräsidentInnen-Pin** im Formular geht die Nadel automatisch an den Gewinner jedes [PräsidentInnenspiels](praesidenten.md). Nur eine Nadel im Verein kann PräsidentInnen-Pin sein; markierst du eine andere, verliert die bisherige die Markierung. Das Icon dieser Nadel steht in der App auch für den Präsidenten, zum Beispiel vor PräsidentInnenspielen.
+
 ### Nadel bearbeiten oder löschen
 
 Tippe auf eine Nadel in der Liste, um sie zu bearbeiten oder zu löschen.
@@ -42,4 +46,4 @@ Direkt aus dem Nadel-Alert heraus kann die hinterlegte Strafe für den Träger m
 
 ### Pin-Icons neben Spielernamen
 
-Im Spieler-Tab des Abends erscheinen die Icons aller Pins, die ein Spieler trägt, direkt neben seinem Kegelnamen. Ebenso wird das 🎯-Präsidenten-Badge inline angezeigt.
+Im Spieler-Tab des Abends erscheinen die Icons aller Pins, die ein Spieler trägt, direkt neben seinem Kegelnamen. Der Präsident ist dort am Icon des PräsidentInnen-Pins zu erkennen.
