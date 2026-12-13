@@ -71,7 +71,7 @@ describe('ScoreEntry', () => {
         try {
             render(<Harness/>)
             press('score.next')
-            expect(scrolled.at(-1)).toContain('Andi')
+            expect(scrolled[scrolled.length - 1]).toContain('Andi')
         } finally {
             Element.prototype.scrollIntoView = original
         }
