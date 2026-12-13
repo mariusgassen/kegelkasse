@@ -1491,6 +1491,34 @@ describe('GamesPage — manual penalties in a team game', () => {
     })
 })
 
+describe('GamesPage — manual penalties on the number pad (new design)', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [{...RUNNING_GAME, is_opener: false, manual_penalties: true}]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    it('types the amounts on the pad and moves on with one key', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValueOnce(undefined as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getAllByText(/game\.finish/)[0])
+        const sheet = await screen.findByTestId('sheet')
+        fireEvent.click(within(sheet).getAllByRole('button', { name: 'Hans' })[0])
+        const pad = within(sheet).getByRole('group', { name: 'game.manualPenalties' })
+        // Empty fields show a dash, so an amount nobody typed does not look like 0
+        expect(within(sheet).getAllByText('–')).toHaveLength(2)
+        for (const key of ['2', ',', '5', 'score.next', '0']) fireEvent.click(within(pad).getByRole('button', { name: key }))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'p:1': 2.5})
+    })
+})
+
 describe('GamesPage — correcting the penalty mode of a finished game', () => {
     const FINISHED_GAME = {...RUNNING_GAME, status: 'finished', winner_ref: 'p:1', manual_penalties: false}
 

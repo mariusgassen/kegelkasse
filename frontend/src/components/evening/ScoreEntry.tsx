@@ -1,12 +1,17 @@
-import {type KeyboardEvent, useState} from 'react'
+import {type KeyboardEvent, useEffect, useRef, useState} from 'react'
 import {ArrowDown, Delete} from 'lucide-react'
 import {useT} from '@/i18n'
+import {prefersReducedMotion} from '@/lib/motion'
 
 interface ScoreEntryProps {
     /** One line per player or team, in the order they are filled in. */
     rows: Array<{ key: string; label: string }>
     values: Record<string, string>
     onChange: (key: string, value: string) => void
+    /** Name of the pad for screen readers; defaults to the game's scores. */
+    label?: string
+    /** Shows a typed value (empty until something is typed), e.g. as money; defaults to the number with a decimal comma, 0 when empty. */
+    format?: (value: string) => string
 }
 
 const MAX_LENGTH = 7  // "Hausnummer" scores run to several digits
@@ -15,9 +20,15 @@ const MAX_LENGTH = 7  // "Hausnummer" scores run to several digits
  * Game results with a number pad of their own (new design): no system keyboard covering half the
  * tablet, and one key moves on to the next person. A physical keyboard works too.
  */
-export function ScoreEntry({rows, values, onChange}: ScoreEntryProps) {
+export function ScoreEntry({rows, values, onChange, label, format}: ScoreEntryProps) {
     const t = useT()
     const [index, setIndex] = useState(0)
+    const listRef = useRef<HTMLUListElement>(null)
+    // With many players the row being filled in must not slip out of sight while the pad stays put
+    useEffect(() => {
+        const row = listRef.current?.children[index] as HTMLElement | undefined
+        row?.scrollIntoView?.({block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth'})
+    }, [index])
     /** Until the first key, typing replaces the value that is already there. */
     const [untouched, setUntouched] = useState(true)
     const current = rows[Math.min(index, rows.length - 1)]
@@ -57,7 +68,7 @@ export function ScoreEntry({rows, values, onChange}: ScoreEntryProps) {
 
     return (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3" onKeyDown={onKeyDown}>
-            <ul className="flex flex-col gap-1">
+            <ul ref={listRef} className="flex flex-col gap-1">
                 {rows.map((row, i) => {
                     const on = row.key === current.key
                     return (
@@ -66,14 +77,14 @@ export function ScoreEntry({rows, values, onChange}: ScoreEntryProps) {
                                     className={`flex min-h-11 w-full items-center gap-2 rounded-lg border-2 px-3 text-left ${on ? 'border-accent bg-accent-tint' : 'border-transparent'}`}>
                                 <span className="min-w-0 flex-1 truncate text-sm font-bold">{row.label}</span>
                                 <span className={`font-display text-lg font-bold ${values[row.key] ? '' : 'text-muted'}`}>
-                                    {(values[row.key] || '0').replace('.', ',')}
+                                    {format ? format(values[row.key] ?? '') : (values[row.key] || '0').replace('.', ',')}
                                 </span>
                             </button>
                         </li>
                     )
                 })}
             </ul>
-            <div role="group" aria-label={t('game.scores')} className="sticky top-[calc(var(--sheet-head-h,0px)+0.25rem)] grid grid-cols-3 gap-1.5">
+            <div role="group" aria-label={label ?? t('game.scores')} className="sticky top-[calc(var(--sheet-head-h,0px)+0.25rem)] grid grid-cols-3 gap-1.5">
                 {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map(k => (
                     <button key={k} type="button" className={keyClass} onClick={() => type(k)}>{k}</button>
                 ))}

@@ -20,7 +20,7 @@ import {
     bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing,
 } from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
-import {parseAmount} from '@/utils/parse.ts'
+import {parseAmount, showAmountEntry} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
 import {CameraCapturePage} from '@/pages/CameraCapturePage.tsx'
 import {KingPredictionCard} from '@/components/evening/KingPredictionPanel.tsx'
@@ -242,11 +242,11 @@ export function GamesPage() {
         }
     }
 
-    // One amount per team in team games (each member pays it), else one per player
-    const manualRows = finishTarget?.winner_type === 'team'
+    // One line per team in team games, else per player — for the scores and the manual penalties (each team member pays the team's)
+    const resultRows = finishTarget?.winner_type === 'team'
         ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
         : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))
-    const finishBlocked = finishManual && !manualPenaltiesComplete(manualRows.map(r => r.key), playerPenaltyInput)
+    const finishBlocked = finishManual && !manualPenaltiesComplete(resultRows.map(r => r.key), playerPenaltyInput)
 
     async function submitFinish() {
         if (!finishTarget || !winnerRef || finishBlocked) return
@@ -642,10 +642,7 @@ export function GamesPage() {
                             <div>
                                 <div className="field-label">{t('game.scores')}</div>
                                 {isNewDesign ? (
-                                    <ScoreEntry key={finishTarget.id} values={scoresInput}
-                                                rows={finishTarget.winner_type === 'team'
-                                                    ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
-                                                    : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))}
+                                    <ScoreEntry key={finishTarget.id} values={scoresInput} rows={resultRows}
                                                 onChange={(key, value) => setScoresInput(prev => ({...prev, [key]: value}))}/>
                                 ) : <div className="flex flex-col gap-1.5">
                                     {finishTarget.winner_type === 'team'
@@ -743,8 +740,13 @@ export function GamesPage() {
                                 <div className="field-label">
                                     {t(finishTarget.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
                                 </div>
-                                <div className="flex flex-col gap-1.5">
-                                    {manualRows.map(row => (
+                                {isNewDesign ? (
+                                    <ScoreEntry key={`penalties-${finishTarget.id}`} rows={resultRows}
+                                                values={playerPenaltyInput} label={t('game.manualPenalties')}
+                                                format={showAmountEntry}
+                                                onChange={(key, value) => setPlayerPenaltyInput(prev => ({...prev, [key]: value}))}/>
+                                ) : <div className="flex flex-col gap-1.5">
+                                    {resultRows.map(row => (
                                         <div key={row.key} className="flex items-center gap-2">
                                             <span className="text-xs text-ink flex-1">{row.label}</span>
                                             <span className="text-muted font-bold text-sm">€</span>
@@ -757,7 +759,7 @@ export function GamesPage() {
                                                    placeholder="0"/>
                                         </div>
                                     ))}
-                                </div>
+                                </div>}
                             </div>
                         )}
 

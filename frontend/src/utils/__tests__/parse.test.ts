@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseAmount } from '../parse'
+import { parseAmount, showAmountEntry } from '../parse'
 
 describe('parseAmount', () => {
     it('parses integer string', () => {
@@ -32,5 +32,13 @@ describe('parseAmount', () => {
 
     it('parses large amount', () => {
         expect(parseAmount('1000')).toBe(1000)
+    })
+})
+
+describe('showAmountEntry', () => {
+    it('shows a typed amount with decimal comma and €, a dash while empty', () => {
+        expect(showAmountEntry('2.5')).toBe('2,5 €')
+        expect(showAmountEntry('0')).toBe('0 €')
+        expect(showAmountEntry('')).toBe('–')
     })
 })

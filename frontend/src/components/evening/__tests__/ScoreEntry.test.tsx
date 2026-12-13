@@ -64,6 +64,27 @@ describe('ScoreEntry', () => {
         expect(submit).not.toHaveBeenCalled()
     })
 
+    it('scrolls the row being filled in into view when moving on', () => {
+        const scrolled: string[] = []
+        const original = Element.prototype.scrollIntoView
+        Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.textContent ?? '') }
+        try {
+            render(<Harness/>)
+            press('score.next')
+            expect(scrolled.at(-1)).toContain('Andi')
+        } finally {
+            Element.prototype.scrollIntoView = original
+        }
+    })
+
+    it('shows values through a custom format, e.g. money, and names the pad', () => {
+        render(<ScoreEntry rows={ROWS} values={{'p:1': '2.5'}} onChange={() => {}} label="Strafen"
+                           format={v => (v ? `${v} €` : '–')}/>)
+        expect(screen.getByRole('button', {name: /Bine/})).toHaveTextContent('2.5 €')
+        expect(screen.getByRole('button', {name: /Andi/})).toHaveTextContent('–')
+        expect(screen.getByRole('group', {name: 'Strafen'})).toBeInTheDocument()
+    })
+
     it('renders nothing without anyone to score', () => {
         const {container} = render(<ScoreEntry rows={[]} values={{}} onChange={() => {}}/>)
         expect(container).toBeEmptyDOMElement()
