@@ -60,7 +60,8 @@ Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Im [neuen Design
 erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur; **Nächster** springt zur nächsten
 Zeile, und die gerade bearbeitete Zeile rückt bei vielen Spielern automatisch ins Bild. Bei Spielen
 mit manuellen Strafen gibt es für die Strafbeträge dasselbe Zahlenfeld — noch leere Felder zeigen
-„–“, damit ein vergessener Betrag nicht wie 0 aussieht.
+„–“, damit ein vergessener Betrag nicht wie 0 aussieht. Oben im Dialog stehen die **Beschreibung
+der Spielvorlage** und die **Notiz des Spiels** — dort steht z. B., wer welche Strafe bekommt.
 
 ## Strafen manuell festlegen
 
