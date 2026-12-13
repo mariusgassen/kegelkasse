@@ -36,6 +36,8 @@ class GameTemplate(Base):
     default_loser_penalty = Column(Numeric(10, 2, asdecimal=False), default=0)
     per_point_penalty = Column(Numeric(10, 2, asdecimal=False), default=0)
     manual_penalties = Column(Boolean, default=False, nullable=False, server_default=expression.false())  # no winner/loser, only per-player penalties
+    winner_from_score = Column(Boolean, default=False, nullable=False, server_default=expression.false())  # preselect the best score as winner
+    lower_score_wins = Column(Boolean, default=False, nullable=False, server_default=expression.false())
     sort_order = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
     club = relationship("Club", back_populates="game_templates")
@@ -60,6 +62,8 @@ class Game(Base):
     loser_penalty = Column(Numeric(10, 2, asdecimal=False), default=0)
     per_point_penalty = Column(Numeric(10, 2, asdecimal=False), default=0)  # extra penalty per point diff from winner
     manual_penalties = Column(Boolean, default=False, nullable=False, server_default=expression.false())
+    winner_from_score = Column(Boolean, default=False, nullable=False, server_default=expression.false())
+    lower_score_wins = Column(Boolean, default=False, nullable=False, server_default=expression.false())
     note = Column(Text, nullable=True)
     status = Column(String, default="open", nullable=False)
     started_at = Column(DateTime(timezone=True), nullable=True)

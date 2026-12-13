@@ -16,6 +16,7 @@ import {
     manualPenaltyRefs,
     bookedManualPenalties,
     penaltiesWithoutGame,
+    scoreLeader,
 } from '../liveEvening'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry, DrinkRound, GameThrowLog} from '../../types'
 
@@ -507,5 +508,20 @@ describe('penaltiesWithoutGame', () => {
         const end = new Date('2026-01-10T21:00:00Z').getTime()
         const ev = {games: [g('finished', '2026-01-10T21:00:00Z')], penalty_log: [pen(end - 1000), pen(end + 1000)]}
         expect(penaltiesWithoutGame(ev, 0)).toEqual({first: end + 1000, latest: end + 1000})
+    })
+})
+
+describe('scoreLeader', () => {
+    const refs = ['p:1', 'p:2', 'p:3']
+    it('picks the single best score typed so far, highest or lowest', () => {
+        expect(scoreLeader({'p:1': '12', 'p:2': '30', 'p:3': ''}, refs, false)).toBe('p:2')
+        expect(scoreLeader({'p:1': '12', 'p:2': '30'}, refs, true)).toBe('p:1')
+        expect(scoreLeader({'p:1': '2,5', 'p:2': '2.4'}, refs, false)).toBe('p:1')
+    })
+
+    it('leaves the choice to a person on a tie or without scores', () => {
+        expect(scoreLeader({'p:1': '30', 'p:2': '30'}, refs, false)).toBeNull()
+        expect(scoreLeader({}, refs, false)).toBeNull()
+        expect(scoreLeader({'p:9': '50'}, refs, false)).toBeNull()
     })
 })

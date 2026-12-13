@@ -1660,6 +1660,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
     const [penalty, setPenalty] = useState('0')
     const [perPoint, setPerPoint] = useState('0')
     const [manualPenalties, setManualPenalties] = useState(false)
+    const [winnerFromScore, setWinnerFromScore] = useState(false)
+    const [lowerScoreWins, setLowerScoreWins] = useState(false)
 
     const openNew = () => {
         setEditing(null);
@@ -1671,6 +1673,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
         setPenalty('0');
         setPerPoint('0');
         setManualPenalties(false);
+        setWinnerFromScore(false);
+        setLowerScoreWins(false);
         setSheet(true)
     }
     const openEdit = (gt: GameTemplate) => {
@@ -1683,6 +1687,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
         setPenalty(String(gt.default_loser_penalty));
         setPerPoint(String(gt.per_point_penalty ?? 0));
         setManualPenalties(!!gt.manual_penalties);
+        setWinnerFromScore(!!gt.winner_from_score);
+        setLowerScoreWins(!!gt.lower_score_wins);
         setSheet(true)
     }
 
@@ -1693,7 +1699,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
             turn_mode: wtype === 'team' ? tmMode : null,
             is_opener: isOpener,
             default_loser_penalty: parseAmount(penalty),
-            per_point_penalty: parseAmount(perPoint), manual_penalties: manualPenalties, sort_order: 0
+            per_point_penalty: parseAmount(perPoint), manual_penalties: manualPenalties,
+            winner_from_score: winnerFromScore, lower_score_wins: winnerFromScore && lowerScoreWins, sort_order: 0
         }
         try {
             if (editing) await api.updateGameTemplate(editing.id, d)
@@ -1786,6 +1793,22 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
                             {t('game.manualPenalties')}
                         </label>
                     </div>
+                    <div className="flex items-center gap-3">
+                        <input type="checkbox" id="tmpl-winner-from-score" checked={winnerFromScore}
+                               onChange={e => setWinnerFromScore(e.target.checked)}/>
+                        <label htmlFor="tmpl-winner-from-score" className="text-sm font-bold cursor-pointer">
+                            {t('club.template.winnerFromScore')}
+                        </label>
+                    </div>
+                    {winnerFromScore && (
+                        <div className="flex items-center gap-3 pl-7">
+                            <input type="checkbox" id="tmpl-lower-score-wins" checked={lowerScoreWins}
+                                   onChange={e => setLowerScoreWins(e.target.checked)}/>
+                            <label htmlFor="tmpl-lower-score-wins" className="text-sm font-bold cursor-pointer">
+                                {t('club.template.lowerScoreWins')}
+                            </label>
+                        </div>
+                    )}
                     {!manualPenalties && <>
                     <Field label={t('club.template.loserPenalty')}>
                         <input className="kce-input" type="text" inputMode="decimal" value={penalty}
@@ -1899,9 +1922,10 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
     const [pinIcon, setPinIcon] = useState('📌')
     const [holderId, setHolderId] = useState<number | null>(null)
     const [pinDate, setPinDate] = useState('')
+    const [isPresidentPin, setIsPresidentPin] = useState(false)
 
     function openNew() {
-        setEditing(null); setPinName(''); setPinIcon('📌'); setHolderId(null);
+        setEditing(null); setPinName(''); setPinIcon('📌'); setHolderId(null); setIsPresidentPin(false);
         setPinDate(todayDateInput()); setSheet(true)
     }
 
@@ -1910,13 +1934,14 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
         setPinName(p.name);
         setPinIcon(p.icon);
         setHolderId(p.holder_regular_member_id);
+        setIsPresidentPin(!!p.is_president_pin);
         setPinDate(p.assigned_at ? toDateInput(p.assigned_at) : todayDateInput());
         setSheet(true)
     }
 
     async function save() {
         if (!pinName.trim()) return
-        const d = {name: pinName.trim(), icon: pinIcon}
+        const d = {name: pinName.trim(), icon: pinIcon, is_president_pin: isPresidentPin}
         if (editing) {
             await api.updatePin(editing.id, {...d, holder_regular_member_id: holderId, assigned_at: holderId ? pinDate || null : null})
         } else {
@@ -1943,6 +1968,7 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                     <div className="text-2xl flex-shrink-0">{p.icon}</div>
                     <div className="flex-1 min-w-0">
                         <div className="font-bold text-sm">{p.name}</div>
+                        {p.is_president_pin && <div className="text-xs text-muted">{t('pin.presidentPin')}</div>}
                         <div className="text-xs mt-0.5">
                             {holderDisplayName
                                 ? <span className="text-accent-fg font-bold">📌 {holderDisplayName}</span>
@@ -1988,6 +2014,10 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                             ))}
                         </select>
                     </Field>
+                    <label className="flex items-center gap-3 text-sm font-bold">
+                        <input type="checkbox" checked={isPresidentPin} onChange={e => setIsPresidentPin(e.target.checked)}/>
+                        {t('pin.isPresidentPin')}
+                    </label>
                     {holderId && (
                         <Field label={t('pin.assignedAt')}>
                             <input type="date" className="kce-input" value={pinDate}

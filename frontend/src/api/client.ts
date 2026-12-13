@@ -27,6 +27,7 @@ import {
     ClubSettings,
     ClubTeam,
     ClubPin,
+    PresidentHistoryEntry,
     ClubTrip,
     Sticker,
     StickerInput,
@@ -775,6 +776,8 @@ export const api = {
         default_loser_penalty: number;
         per_point_penalty: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
         sort_order: number
     }) =>
         request<GameTemplate>('POST', '/club/game-templates', d),
@@ -786,6 +789,8 @@ export const api = {
         default_loser_penalty: number;
         per_point_penalty: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
         sort_order: number
     }) =>
         request<GameTemplate>('PUT', `/club/game-templates/${id}`, d),
@@ -851,6 +856,9 @@ export const api = {
         loser_penalty?: number;
         per_point_penalty?: number;
         manual_penalties?: boolean;
+        winner_from_score?: boolean;
+        lower_score_wins?: boolean;
+        is_president_game?: boolean;
         note?: string;
         sort_order?: number;
         client_timestamp: number
@@ -870,6 +878,7 @@ export const api = {
     updateGame: (eid: number, gid: number, d: Partial<{
         name: string;
         is_opener: boolean;
+        is_president_game: boolean;
         winner_type: string;
         turn_mode: string | null;
         loser_penalty: number;
@@ -1037,15 +1046,17 @@ export const api = {
 
     // Pins
     listPins: () => request<ClubPin[]>('GET', '/club/pins'),
-    createPin: (d: { name: string; icon?: string }) =>
+    createPin: (d: { name: string; icon?: string; is_president_pin?: boolean }) =>
         request<ClubPin>('POST', '/club/pins', d),
     updatePin: (id: number, d: {
         name?: string;
         icon?: string;
         holder_regular_member_id?: number | null;
-        assigned_at?: string | null
+        assigned_at?: string | null;
+        is_president_pin?: boolean
     }) =>
         request<ClubPin>('PUT', `/club/pins/${id}`, d),
+    getPresidentHistory: () => request<PresidentHistoryEntry[]>('GET', '/stats/presidents'),
     deletePin: (id: number) => request<void>('DELETE', `/club/pins/${id}`),
 
     // Highlights

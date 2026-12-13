@@ -9,6 +9,7 @@ from models.evening import Evening, EveningPlayer, RegularMember, Team
 from models.penalty import PenaltyLog
 from models.game import Game, GameThrowLog
 from models.drink import DrinkRound
+from models.club import ClubPin
 from datetime import datetime, timedelta, UTC
 
 
@@ -104,6 +105,7 @@ def cleanup_evenings(db, club):
     db.query(EveningPlayer).delete(synchronize_session=False)
     db.query(Team).delete(synchronize_session=False)
     db.query(Evening).filter(Evening.club_id == club.id).delete(synchronize_session=False)
+    db.query(ClubPin).filter(ClubPin.club_id == club.id).delete(synchronize_session=False)
     db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
     db.commit()
 
@@ -136,6 +138,16 @@ class TestCreateGame:
         }, headers=auth_headers)
         assert resp.status_code == 200
         assert db.query(Game).filter(Game.id == resp.json()["id"]).first().manual_penalties is True
+
+    def test_winner_from_score_flags_are_stored_on_game(self, client: TestClient, db, evening, auth_headers):
+        resp = client.post(f"/api/v1/evening/{evening.id}/games", json={
+            "name": "Wenigste", "winner_from_score": True, "lower_score_wins": True, "client_timestamp": _ts(),
+        }, headers=auth_headers)
+        assert resp.status_code == 200
+        game = db.query(Game).filter(Game.id == resp.json()["id"]).first()
+        assert (game.winner_from_score, game.lower_score_wins) == (True, True)
+        listed = client.get(f"/api/v1/evening/{evening.id}", headers=auth_headers).json()["games"]
+        assert [(g["winner_from_score"], g["lower_score_wins"]) for g in listed] == [(True, True)]
 
     def test_opener_with_team_winner_type_rejected(self, client: TestClient, evening, auth_headers):
         # König-Spiel is always individual.
@@ -917,3 +929,84 @@ class TestActivePlayer:
             json={"player_id": None},
         )
         assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# President game: the winner takes over the president pin; history in the stats
+# ---------------------------------------------------------------------------
+
+class TestPresidentGame:
+    @pytest.fixture()
+    def president_pin(self, db, club):
+        pin = ClubPin(club_id=club.id, name="Präsidentennadel", icon="🎯", is_president_pin=True)
+        db.add(pin)
+        db.commit()
+        db.refresh(pin)
+        yield pin
+
+    def _finish(self, client, evening, headers, winner_ref, finished_ms, president=True):
+        gid = client.post(f"/api/v1/evening/{evening.id}/games", json={
+            "name": "Präsidentenspiel", "is_president_game": president, "client_timestamp": _ts(),
+        }, headers=headers).json()["id"]
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid}/start", headers=headers)
+        resp = client.post(f"/api/v1/evening/{evening.id}/games/{gid}/finish", json={
+            "winner_ref": winner_ref, "winner_name": "Sieger", "client_timestamp": finished_ms,
+        }, headers=headers)
+        assert resp.status_code == 200
+        return gid
+
+    def test_winner_takes_over_the_president_pin(self, client: TestClient, db, evening, player, regular_member,
+                                                 president_pin, auth_headers):
+        finished = int(datetime(2026, 1, 9, 22, 0, tzinfo=UTC).timestamp() * 1000)
+        self._finish(client, evening, auth_headers, f"p:{player.id}", finished)
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == regular_member.id
+        assert president_pin.holder_name == regular_member.name
+        assert president_pin.assigned_at.replace(tzinfo=UTC) == datetime(2026, 1, 9, 22, 0, tzinfo=UTC)
+
+    def test_other_games_and_team_winners_leave_the_pin_alone(self, client: TestClient, db, evening, player,
+                                                              president_pin, auth_headers):
+        self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()), president=False)
+        self._finish(client, evening, auth_headers, "t:1", int(_ts()))
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id is None
+
+    def test_correcting_an_older_president_game_keeps_the_pin(self, client: TestClient, db, club, evening, player,
+                                                             regular_member, president_pin, auth_headers):
+        other = RegularMember(club_id=club.id, name="Grete")
+        db.add(other)
+        db.flush()
+        player2 = EveningPlayer(evening_id=evening.id, name="Grete", regular_member_id=other.id)
+        db.add(player2)
+        db.commit()
+        older = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()) - 3_600_000)
+        self._finish(client, evening, auth_headers, f"p:{player2.id}", int(_ts()))
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == other.id
+        client.post(f"/api/v1/evening/{evening.id}/games/{older}/finish", json={
+            "winner_ref": f"p:{player.id}", "winner_name": "Hans", "scores": {"x": 1},
+        }, headers=auth_headers)
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == other.id
+
+    def test_marking_a_finished_game_later_hands_over_the_pin(self, client: TestClient, db, evening, player,
+                                                              regular_member, president_pin, auth_headers):
+        gid = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()), president=False)
+        resp = client.patch(f"/api/v1/evening/{evening.id}/games/{gid}", json={"is_president_game": True},
+                            headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == regular_member.id
+
+    def test_history_lists_president_games_newest_first(self, client: TestClient, evening, player,
+                                                        regular_member, auth_headers):
+        self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()) - 3_600_000)
+        self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()), president=False)
+        newest = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()))
+        resp = client.get("/api/v1/stats/presidents", headers=auth_headers)
+        assert resp.status_code == 200
+        rows = resp.json()
+        assert [r["game_id"] for r in rows][0] == newest
+        assert len(rows) == 2
+        assert rows[0]["regular_member_id"] == regular_member.id
+        assert client.get("/api/v1/stats/presidents").status_code == 401

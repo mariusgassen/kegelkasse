@@ -57,7 +57,19 @@ Strafe. Siehe [Strafen → Audio-Ansagen](strafen.md#audio-ansagen-).
 ## Ergebnisse eintragen
 
 Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Im [neuen Design](./neues-design)
-erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur.
+erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur; **Nächster** springt zur nächsten
+Zeile, und die gerade bearbeitete Zeile rückt bei vielen Spielern automatisch ins Bild. Bei Spielen
+mit manuellen Strafen gibt es für die Strafbeträge dasselbe Zahlenfeld — noch leere Felder zeigen
+„–“, damit ein vergessener Betrag nicht wie 0 aussieht. Oben im Dialog stehen die **Beschreibung
+der Spielvorlage** und die **Notiz des Spiels** — dort steht z. B., wer welche Strafe bekommt.
+
+## Gewinner aus den Punkten vorauswählen
+
+In der **Spielvorlage** wählt **„Gewinner aus den Punkten vorauswählen"** beim Eintragen der Punkte
+automatisch den Gewinner vor: das beste Ergebnis, mit **„Weniger Punkte gewinnen"** das niedrigste.
+Ein Hinweis zeigt, dass der Gewinner vorausgewählt ist; ein Tipp auf einen anderen Spieler bzw. ein
+anderes Team ändert ihn. Bei Gleichstand wählst du den Gewinner selbst. Für Spiele ohne echte Punkte
+bleibt der Schalter aus — dann wählst du den Gewinner wie gewohnt von Hand.
 
 ## Strafen manuell festlegen
 

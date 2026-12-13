@@ -1,6 +1,6 @@
-from sqlalchemy import Column, Integer, String, DateTime, JSON, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, DateTime, JSON, ForeignKey
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import expression, func
 
 from core.database import Base
 
@@ -48,5 +48,7 @@ class ClubPin(Base):
     holder_regular_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="SET NULL"), nullable=True)
     holder_name = Column(String, nullable=True)  # denormalized
     assigned_at = Column(DateTime(timezone=True), nullable=True)
+    # Goes to the winner of a president game automatically (at most one per club)
+    is_president_pin = Column(Boolean, default=False, nullable=False, server_default=expression.false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     club = relationship("Club", back_populates="pins")

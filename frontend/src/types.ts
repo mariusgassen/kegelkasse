@@ -543,6 +543,8 @@ export interface GameTemplate {
     default_loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     sort_order: number
 }
 
@@ -553,6 +555,18 @@ export interface ClubPin {
     holder_regular_member_id: number | null
     holder_name: string | null
     assigned_at: string | null
+    /** Goes to the winner of a president game automatically. */
+    is_president_pin?: boolean
+}
+
+/** One finished president game: who won it and when (`GET /stats/presidents`). */
+export interface PresidentHistoryEntry {
+    evening_id: number
+    game_id: number
+    game_name: string
+    date: string
+    winner_name: string | null
+    regular_member_id: number | null
 }
 
 // Portable club setup bundle (GET/POST /club/config/export|import) — branding, penalty types,
@@ -588,6 +602,8 @@ export interface ClubConfigGameTemplate {
     default_loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     sort_order: number
 }
 
@@ -770,6 +786,8 @@ export interface Game {
     name: string
     template_id: number | null
     is_opener: boolean
+    /** Its winner becomes president and takes over the president pin. */
+    is_president_game?: boolean
     winner_type: WinnerType
     turn_mode: TurnMode | null
     winner_ref: string | null
@@ -778,6 +796,8 @@ export interface Game {
     loser_penalty: number
     per_point_penalty: number
     manual_penalties?: boolean
+    winner_from_score?: boolean
+    lower_score_wins?: boolean
     note: string | null
     sort_order: number
     status: GameStatus

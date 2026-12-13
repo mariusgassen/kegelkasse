@@ -4,7 +4,9 @@ import {useUiDesign} from '@/lib/design'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {GameRules} from '@/components/evening/GameRules.tsx'
 import {manualPenaltiesComplete} from '@/lib/liveEvening.ts'
+import {showAmountEntry} from '@/utils/parse.ts'
 import type {EveningPlayer, Game, Team} from '@/types.ts'
 
 interface FinishGameSheetProps {
@@ -15,6 +17,8 @@ interface FinishGameSheetProps {
     /** `p:<id>` or `t:<id>`; empty until a winner is picked. */
     winnerRef: string
     onWinner: (ref: string) => void
+    /** The winner was preselected from the scores (`winner_from_score`) and nobody has picked one yet. */
+    winnerPreselected?: boolean
     scores: Record<string, string>
     onScore: (ref: string, value: string) => void
     /** Manual-penalties game: the amount typed per `p:<id>` (per `t:<id>` in team games), booked instead of the loser penalty. */
@@ -31,7 +35,7 @@ interface FinishGameSheetProps {
 
 /** Winner, scores and the penalties that follow (calculated or typed per player), for the game running in the quick entry. */
 export function FinishGameSheet({
-    open, game, teams, players, winnerRef, onWinner, scores, onScore, playerPenalties, onPlayerPenalty, lastCumulative, saving, displayName, money,
+    open, game, teams, players, winnerRef, onWinner, winnerPreselected, scores, onScore, playerPenalties, onPlayerPenalty, lastCumulative, saving, displayName, money,
     onClose, onSubmit,
 }: FinishGameSheetProps) {
     const t = useT()
@@ -47,6 +51,7 @@ export function FinishGameSheet({
         <Sheet open={open} onClose={onClose} title={game.name} onSubmit={() => { if (canFinish) onSubmit() }}>
             <div data-testid="finish-panel" className="flex flex-col gap-4">
                 <div data-testid="finish-panel-body" className="flex flex-col gap-4">
+                    <GameRules game={game}/>
                     <div>
                         <div className="field-label flex items-baseline justify-between gap-2">
                             <span>{t('quickEntry.selectWinner')}</span>
@@ -54,6 +59,7 @@ export function FinishGameSheet({
                                 <span className="text-xs text-muted">{t('quickEntry.gameScore')}: {lastCumulative}</span>
                             )}
                         </div>
+                        {winnerPreselected && <p className="mb-1 text-xs text-muted">{t('game.winnerFromScoreHint')}</p>}
                         <div className="flex flex-wrap gap-2">
                             {rows.map(row => (
                                 <button key={row.key} type="button"
@@ -89,18 +95,24 @@ export function FinishGameSheet({
                             <div className="field-label">
                                 {t(game.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
                             </div>
-                            <div className="flex flex-col gap-2">
-                                {rows.map(row => (
-                                    <div key={row.key} className="flex items-center gap-2">
-                                        <span className="flex-1 text-sm text-ink">{row.label}</span>
-                                        <span className="text-sm font-bold text-muted">€</span>
-                                        <input className="kce-input w-24" type="text" inputMode="decimal" placeholder="0"
-                                               aria-label={`${t('game.manualPenalties')}: ${row.label}`}
-                                               value={playerPenalties[row.key] ?? ''}
-                                               onChange={e => onPlayerPenalty(row.key, e.target.value)}/>
-                                    </div>
-                                ))}
-                            </div>
+                            {design === 'new' ? (
+                                <ScoreEntry key={`penalties-${game.id}`} rows={rows} values={playerPenalties}
+                                            onChange={onPlayerPenalty} label={t('game.manualPenalties')}
+                                            format={showAmountEntry}/>
+                            ) : (
+                                <div className="flex flex-col gap-2">
+                                    {rows.map(row => (
+                                        <div key={row.key} className="flex items-center gap-2">
+                                            <span className="flex-1 text-sm text-ink">{row.label}</span>
+                                            <span className="text-sm font-bold text-muted">€</span>
+                                            <input className="kce-input w-24" type="text" inputMode="decimal" placeholder="0"
+                                                   aria-label={`${t('game.manualPenalties')}: ${row.label}`}
+                                                   value={playerPenalties[row.key] ?? ''}
+                                                   onChange={e => onPlayerPenalty(row.key, e.target.value)}/>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     ) : winnerRef && (
                         <LoserPreview game={game} teams={teams} players={players} winnerRef={winnerRef}

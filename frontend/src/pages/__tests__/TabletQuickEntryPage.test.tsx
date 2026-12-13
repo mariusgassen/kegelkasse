@@ -1094,6 +1094,43 @@ describe('TabletQuickEntryPage — finish game flow', () => {
     })
 })
 
+describe('TabletQuickEntryPage — winner preselected from the scores', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const game = {
+            id: 1, name: 'Hausnummer', status: 'running', is_opener: false, winner_from_score: true,
+            sort_order: 1, winner_ref: null, scores: {}, loser_penalty: 1, per_point_penalty: 0,
+            winner_type: 'individual', turn_mode: 'alternating', started_at: '2026-01-10T20:30:00',
+            finished_at: null, note: '', is_deleted: false, game_players: [], throws: [], active_player_id: null,
+        }
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: { ...ACTIVE_EVENING, games: [game] } as any, invalidate: vi.fn(),
+        } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            return sel ? sel(store) : store
+        })
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValue(undefined as any)
+    })
+
+    it('finishes with the best score as winner without picking one', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
+        const panel = await screen.findByTestId('finish-panel')
+        fireEvent.change(within(panel).getByLabelText('Admin'), { target: { value: '12' } })
+        fireEvent.change(within(panel).getByLabelText('Hansi'), { target: { value: '20' } })
+        expect(within(panel).getByRole('button', { name: 'Hansi' })).toHaveClass('active')
+        expect(within(panel).getByText('game.winnerFromScoreHint')).toBeInTheDocument()
+        fireEvent.click(within(panel).getByRole('button', { name: /game\.finish/ }))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalledWith(42, 1, expect.objectContaining({ winner_ref: 'p:11' })))
+    })
+})
+
 describe('TabletQuickEntryPage — finish a manual-penalties game', () => {
     const MANUAL_GAME = {
         id: 1, name: 'Strafenspiel', status: 'running', is_opener: false, manual_penalties: true,

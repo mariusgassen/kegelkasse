@@ -1,9 +1,11 @@
 import {useState} from 'react'
+import {useQueryClient} from '@tanstack/react-query'
 import {Camera} from 'lucide-react'
 import {router} from '@/router'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useUiDesign} from '@/lib/design'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {GameRules} from '@/components/evening/GameRules.tsx'
 import {useAppStore, isAdmin} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -17,10 +19,11 @@ import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
 import {
-    bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, shouldCelebrateKing,
+    bookedManualPenalties, hasOpenerGame, manualPenaltiesComplete, manualPenaltyPayload, manualPenaltyRefs,
+    scoreLeader, shouldCelebrateKing,
 } from '@/lib/liveEvening.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
-import {parseAmount} from '@/utils/parse.ts'
+import {parseAmount, showAmountEntry} from '@/utils/parse.ts'
 import type {Game, TurnMode, WinnerType} from '@/types.ts'
 import {CameraCapturePage} from '@/pages/CameraCapturePage.tsx'
 import {KingPredictionCard} from '@/components/evening/KingPredictionPanel.tsx'
@@ -30,6 +33,7 @@ import {AddButton} from '@/components/ui/AddButton.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
+import {usePresidentIcon} from '@/hooks/usePresidentIcon'
 
 function fTime(iso: string) {
     return new Date(iso).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
@@ -50,6 +54,13 @@ export function GamesPage() {
     const t = useT()
     const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
     const isNewDesign = useUiDesign() === 'new'
+    const qc = useQueryClient()
+    const presidentIcon = usePresidentIcon()
+    // A president game hands over the president pin, shown next to names everywhere
+    const refreshPresident = () => {
+        qc.invalidateQueries({queryKey: ['pins']})
+        qc.invalidateQueries({queryKey: ['president-history']})
+    }
     const gameTemplates = useAppStore(s => s.gameTemplates)
     const user = useAppStore(s => s.user)
 
@@ -58,6 +69,7 @@ export function GamesPage() {
     const [templateId, setTemplateId] = useState<number | null>(null)
     const [gameName, setGameName] = useState('')
     const [isOpener, setIsOpener] = useState(false)
+    const [isPresidentGame, setIsPresidentGame] = useState(false)
     const [winnerType, setWinnerType] = useState<WinnerType>('individual')
     const [turnMode, setTurnMode] = useState<TurnMode>('alternating')
     const [loserPenalty, setLoserPenalty] = useState('0')
@@ -67,7 +79,9 @@ export function GamesPage() {
 
     // ── Finish sheet (also used for re-editing finished games) ──
     const [finishTarget, setFinishTarget] = useState<Game | null>(null)
-    const [winnerRef, setWinnerRef] = useState('')
+    // The winner picked by hand; with `winner_from_score` the scores preselect it until someone picks
+    const [pickedWinner, setPickedWinner] = useState('')
+    const [winnerPicked, setWinnerPicked] = useState(false)
     const [scoresInput, setScoresInput] = useState<Record<string, string>>({})
     const [finishPenalty, setFinishPenalty] = useState('')
     const [templateManualPenalties, setTemplateManualPenalties] = useState(false)
@@ -80,6 +94,7 @@ export function GamesPage() {
     const [editTarget, setEditTarget] = useState<Game | null>(null)
     const [editName, setEditName] = useState('')
     const [editIsOpener, setEditIsOpener] = useState(false)
+    const [editIsPresidentGame, setEditIsPresidentGame] = useState(false)
     const [editWinnerType, setEditWinnerType] = useState<WinnerType>('individual')
     const [editTurnMode, setEditTurnMode] = useState<TurnMode>('alternating')
     const [editLoserPenalty, setEditLoserPenalty] = useState('0')
@@ -124,6 +139,7 @@ export function GamesPage() {
         setGameName(tmpl.name)
         const isOpenerFromTmpl = tmpl.is_opener && !hasOpener
         setIsOpener(isOpenerFromTmpl)
+        setIsPresidentGame(false)
         setLoserPenalty(String(tmpl.default_loser_penalty))
         setPerPointPenalty(String(tmpl.per_point_penalty ?? 0))
         setTemplateManualPenalties(!!tmpl.manual_penalties)
@@ -137,6 +153,7 @@ export function GamesPage() {
         setTemplateId(null);
         setGameName('');
         setIsOpener(false)
+        setIsPresidentGame(false)
         setWinnerType('individual');
         setTurnMode('alternating');
         setLoserPenalty('0');
@@ -148,7 +165,11 @@ export function GamesPage() {
 
     function openFinishSheet(game: Game) {
         setFinishTarget(game)
-        setWinnerRef(game.winner_ref ?? '')
+        setPickedWinner(game.winner_ref ?? '')
+        // A finished game whose winner is not the score leader was overruled by hand: keep that choice
+        const savedScores = Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)]))
+        setWinnerPicked(!!game.winner_ref && game.winner_ref !== scoreLeader(
+            savedScores, manualPenaltyRefs(game, players, teams), !!game.lower_score_wins))
         setScoresInput(Object.fromEntries(Object.entries(game.scores ?? {}).map(([k, v]) => [k, String(v)])))
         setFinishPenalty(String(game.loser_penalty))
         setFinishManual(!!game.manual_penalties)
@@ -160,6 +181,7 @@ export function GamesPage() {
         setEditTarget(game)
         setEditName(game.name)
         setEditIsOpener(game.is_opener)
+        setEditIsPresidentGame(!!game.is_president_game)
         setEditWinnerType((game.winner_type === 'team' || game.winner_type === 'individual') ? game.winner_type : 'individual')
         setEditTurnMode(game.turn_mode ?? 'alternating')
         setEditLoserPenalty(String(game.loser_penalty))
@@ -190,17 +212,21 @@ export function GamesPage() {
 
     async function submitAdd() {
         if (!gameName.trim()) return
+        const selectedTemplate = gameTemplates.find(tmpl => tmpl.id === templateId)
         setSaving(true)
         try {
             await api.addGame(evening!.id, {
                 name: gameName.trim(),
                 template_id: templateId ?? undefined,
                 is_opener: isOpener,
+                is_president_game: isPresidentGame || undefined,
                 winner_type: winnerType,
                 turn_mode: winnerType === 'team' ? turnMode : null,
                 loser_penalty: parseAmount(loserPenalty),
                 per_point_penalty: parseAmount(perPointPenalty),
                 manual_penalties: templateManualPenalties || undefined,
+                winner_from_score: selectedTemplate?.winner_from_score || undefined,
+                lower_score_wins: selectedTemplate?.lower_score_wins || undefined,
                 note: gameNote.trim() || undefined,
                 sort_order: games.length,
                 client_timestamp: Date.now(),
@@ -242,11 +268,19 @@ export function GamesPage() {
         }
     }
 
-    // One amount per team in team games (each member pays it), else one per player
-    const manualRows = finishTarget?.winner_type === 'team'
+    // One line per team in team games, else per player — for the scores and the manual penalties (each team member pays the team's)
+    const resultRows = finishTarget?.winner_type === 'team'
         ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
         : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))
-    const finishBlocked = finishManual && !manualPenaltiesComplete(manualRows.map(r => r.key), playerPenaltyInput)
+    const scoreLeaderRef = finishTarget?.winner_from_score
+        ? scoreLeader(scoresInput, resultRows.map(r => r.key), !!finishTarget.lower_score_wins) : null
+    const winnerPreselected = !!finishTarget?.winner_from_score && !winnerPicked
+    const winnerRef = winnerPreselected ? scoreLeaderRef ?? '' : pickedWinner
+    function pickWinner(ref: string) {
+        setPickedWinner(ref)
+        setWinnerPicked(true)
+    }
+    const finishBlocked = finishManual && !manualPenaltiesComplete(resultRows.map(r => r.key), playerPenaltyInput)
 
     async function submitFinish() {
         if (!finishTarget || !winnerRef || finishBlocked) return
@@ -268,6 +302,7 @@ export function GamesPage() {
                 celebrate('king', `👑 ${t('celebration.king')}`)
             }
             invalidate()
+            if (finishTarget.is_president_game) refreshPresident()
             setFinishTarget(null)
         } catch (e: unknown) {
             toastError(e)
@@ -283,6 +318,7 @@ export function GamesPage() {
             await api.updateGame(evening!.id, editTarget.id, {
                 name: editName.trim() || undefined,
                 is_opener: editIsOpener,
+                is_president_game: editIsPresidentGame,
                 winner_type: editWinnerType,
                 turn_mode: editWinnerType === 'team' ? editTurnMode : null,
                 loser_penalty: parseAmount(editLoserPenalty),
@@ -290,6 +326,7 @@ export function GamesPage() {
                 note: editNote.trim() || undefined,
             })
             invalidate()
+            if (editIsPresidentGame || editTarget.is_president_game) refreshPresident()
             setEditTarget(null)
         } catch (e: unknown) {
             toastError(e)
@@ -379,7 +416,7 @@ export function GamesPage() {
                             <span
                                 className={`w-2 h-2 rounded-full flex-shrink-0 ${STATUS_COLOR[game.status] ?? 'bg-muted'}`}/>
                             <span className="text-sm font-bold flex-1 truncate">
-                                {game.is_opener ? '👑 ' : ''}{game.name}
+                                {game.is_opener ? '👑 ' : ''}{game.is_president_game ? `${presidentIcon} ` : ''}{game.name}
                             </span>
                             {game.id < 0 && (
                                 <span className="text-xs px-1.5 py-0.5 rounded font-bold flex-shrink-0"
@@ -524,6 +561,11 @@ export function GamesPage() {
                             {t('game.isOpener')}
                         </button>
                     )}
+                    <PresidentGameToggle on={isPresidentGame} onToggle={next => {
+                        setIsPresidentGame(next)
+                        // The president is played out in a game of its own: the king game stays a separate one
+                        if (next) { setIsOpener(false); setWinnerType('individual') }
+                    }}/>
 
                     {/* Winner type — opener (König-Spiel) is always individual */}
                     <div>
@@ -603,9 +645,13 @@ export function GamesPage() {
                    onSubmit={submitFinish}>
                 {finishTarget && (
                     <div className="flex flex-col gap-3">
+                        <GameRules game={finishTarget}/>
                         {/* Winner selection */}
                         {<div>
                             <div className="field-label">{t('game.winner')}</div>
+                            {winnerPreselected && winnerRef && (
+                                <p className="text-xs text-muted mb-1">{t('game.winnerFromScoreHint')}</p>
+                            )}
                             {canPickTeam && teams.length > 0 && (
                                 <div className="mb-2">
                                     <div className="text-xs text-muted mb-1">{t('game.winnerType.team')}</div>
@@ -613,7 +659,7 @@ export function GamesPage() {
                                         {teams.map(team => (
                                             <button key={`t:${team.id}`} type="button"
                                                     className={`chip ${winnerRef === `t:${team.id}` ? 'active' : ''}`}
-                                                    onClick={() => setWinnerRef(`t:${team.id}`)}>
+                                                    onClick={() => pickWinner(`t:${team.id}`)}>
                                                 {team.name}
                                             </button>
                                         ))}
@@ -628,7 +674,7 @@ export function GamesPage() {
                                         {players.map(p => (
                                             <button key={`p:${p.id}`} type="button"
                                                     className={`chip ${winnerRef === `p:${p.id}` ? 'active' : ''}`}
-                                                    onClick={() => setWinnerRef(`p:${p.id}`)}>
+                                                    onClick={() => pickWinner(`p:${p.id}`)}>
                                                 {playerLabel(p)}
                                             </button>
                                         ))}
@@ -642,10 +688,7 @@ export function GamesPage() {
                             <div>
                                 <div className="field-label">{t('game.scores')}</div>
                                 {isNewDesign ? (
-                                    <ScoreEntry key={finishTarget.id} values={scoresInput}
-                                                rows={finishTarget.winner_type === 'team'
-                                                    ? teams.map(team => ({key: `t:${team.id}`, label: team.name}))
-                                                    : players.map(p => ({key: `p:${p.id}`, label: playerLabel(p)}))}
+                                    <ScoreEntry key={finishTarget.id} values={scoresInput} rows={resultRows}
                                                 onChange={(key, value) => setScoresInput(prev => ({...prev, [key]: value}))}/>
                                 ) : <div className="flex flex-col gap-1.5">
                                     {finishTarget.winner_type === 'team'
@@ -743,8 +786,13 @@ export function GamesPage() {
                                 <div className="field-label">
                                     {t(finishTarget.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
                                 </div>
-                                <div className="flex flex-col gap-1.5">
-                                    {manualRows.map(row => (
+                                {isNewDesign ? (
+                                    <ScoreEntry key={`penalties-${finishTarget.id}`} rows={resultRows}
+                                                values={playerPenaltyInput} label={t('game.manualPenalties')}
+                                                format={showAmountEntry}
+                                                onChange={(key, value) => setPlayerPenaltyInput(prev => ({...prev, [key]: value}))}/>
+                                ) : <div className="flex flex-col gap-1.5">
+                                    {resultRows.map(row => (
                                         <div key={row.key} className="flex items-center gap-2">
                                             <span className="text-xs text-ink flex-1">{row.label}</span>
                                             <span className="text-muted font-bold text-sm">€</span>
@@ -757,7 +805,7 @@ export function GamesPage() {
                                                    placeholder="0"/>
                                         </div>
                                     ))}
-                                </div>
+                                </div>}
                             </div>
                         )}
 
@@ -801,6 +849,10 @@ export function GamesPage() {
                             {t('game.isOpener')}
                         </button>
                     )}
+                    <PresidentGameToggle on={editIsPresidentGame} onToggle={next => {
+                        setEditIsPresidentGame(next)
+                        if (next) { setEditIsOpener(false); setEditWinnerType('individual') }
+                    }}/>
 
                     {/* Winner type — opener (König-Spiel) is always individual */}
                     <div>
@@ -880,5 +932,18 @@ export function GamesPage() {
             </Sheet>
 
         </div>
+    )
+}
+
+/** Marks a game as the one that decides the president; its winner takes over the president pin. */
+function PresidentGameToggle({on, onToggle}: { on: boolean; onToggle: (next: boolean) => void }) {
+    const t = useT()
+    const icon = usePresidentIcon()
+    return (
+        <button type="button" aria-pressed={on} onClick={() => onToggle(!on)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${on ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}>
+            <span>{on ? '✓' : '+'}</span>
+            <Deco>{icon} </Deco>{t('game.presidentGameLabel')}
+        </button>
     )
 }

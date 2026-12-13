@@ -29,6 +29,7 @@ vi.mock('@/api/client.ts', () => ({
         updateGame: vi.fn(),
         deleteGame: vi.fn(),
         updateEvening: vi.fn(),
+        listPins: vi.fn(() => Promise.resolve([])),
     },
 }))
 
@@ -323,6 +324,28 @@ describe('GamesPage — add game sheet', () => {
         await waitFor(() => {
             expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({ name: 'Testspiel' }))
         })
+    })
+
+    it('adds a president game that is not the king game, without touching the template', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { useAppStore } = await import('@/store/app.ts')
+        const templates = [
+            { id: 1, name: 'Königsspiel', is_opener: true, default_loser_penalty: 0, winner_type: 'individual', turn_mode: null, per_point_penalty: 0 },
+        ]
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: templates, regularMembers: [] }))
+        vi.mocked(api.listPins).mockResolvedValue([{ id: 5, name: 'Präsidentennadel', icon: '🎩', holder_regular_member_id: null, holder_name: null, assigned_at: null, is_president_pin: true }])
+        vi.mocked(api.addGame).mockResolvedValueOnce({} as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getByText(/game\.add/))
+        fireEvent.click(await screen.findByText(/Königsspiel/))
+        // The toggle carries the icon of the club's president pin
+        const toggle = screen.getByRole('button', { name: /game\.presidentGameLabel/ })
+        await waitFor(() => expect(toggle).toHaveTextContent('🎩'))
+        fireEvent.click(toggle)
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.addGame).toHaveBeenCalled())
+        const body = vi.mocked(api.addGame).mock.calls[0][1] as any
+        expect([body.template_id, body.is_president_game, body.is_opener]).toEqual([1, true, false])
     })
 
     it('shows turn mode chips when team winner type selected', async () => {
@@ -1488,6 +1511,79 @@ describe('GamesPage — manual penalties in a team game', () => {
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
         expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'t:1': 2})
+    })
+})
+
+describe('GamesPage — manual penalties on the number pad (new design)', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [{...RUNNING_GAME, is_opener: false, manual_penalties: true}]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    it('types the amounts on the pad and moves on with one key', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValueOnce(undefined as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getAllByText(/game\.finish/)[0])
+        const sheet = await screen.findByTestId('sheet')
+        fireEvent.click(within(sheet).getAllByRole('button', { name: 'Hans' })[0])
+        const pad = within(sheet).getByRole('group', { name: 'game.manualPenalties' })
+        // Empty fields show a dash, so an amount nobody typed does not look like 0
+        expect(within(sheet).getAllByText('–')).toHaveLength(2)
+        for (const key of ['2', ',', '5', 'score.next', '0']) fireEvent.click(within(pad).getByRole('button', { name: key }))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'p:1': 2.5})
+    })
+})
+
+describe('GamesPage — winner preselected from the scores', () => {
+    async function show(game: Record<string, unknown>) {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const ev = {...ACTIVE_EVENING, games: [{...RUNNING_GAME, is_opener: false, ...game}]}
+        vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { isAdmin, useAppStore } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(true)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+    })
+
+    async function typeScores(lower: boolean) {
+        await show({ winner_from_score: true, lower_score_wins: lower })
+        await renderGamesPage()
+        fireEvent.click(screen.getAllByText(/game\.finish/)[0])
+        const sheet = await screen.findByTestId('sheet')
+        const pad = within(sheet).getByRole('group', { name: 'game.scores' })
+        for (const key of ['1', '2', 'score.next', '3', '0']) fireEvent.click(within(pad).getByRole('button', { name: key }))
+        return sheet
+    }
+
+    it('preselects the best score and still lets a person change it', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.finishGame).mockResolvedValue(undefined as any)
+        const sheet = await typeScores(false)
+        // Hans 12, Franz 30 → Franz leads
+        expect(within(sheet).getByRole('button', { name: 'Franz' })).toHaveClass('active')
+        expect(within(sheet).getByText('game.winnerFromScoreHint')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Hans' }))
+        expect(within(sheet).getByRole('button', { name: 'Hans' })).toHaveClass('active')
+        expect(within(sheet).queryByText('game.winnerFromScoreHint')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
+        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).winner_ref).toBe('p:1')
+    })
+
+    it('preselects the lowest score when fewer points win', async () => {
+        const sheet = await typeScores(true)
+        expect(within(sheet).getByRole('button', { name: 'Hans' })).toHaveClass('active')
     })
 })
 
