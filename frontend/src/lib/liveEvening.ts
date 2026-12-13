@@ -383,6 +383,28 @@ export function gameStandings(evening: Evening | null, game: Game | null): Stand
     return rows.sort((a, b) => b.pins - a.pins || a.name.localeCompare(b.name))
 }
 
+/**
+ * Penalties booked after `since` while no game runs — the sign that starting the game was forgotten.
+ * Penalties from before the last finished game ended belong to that game or its gap and are not
+ * counted, nor are absence penalties (no player or team), which are recalculated after every game. Returns the first and the latest booking time (ms), or `null` when there are none or a
+ * game is running.
+ */
+export function penaltiesWithoutGame(
+    evening: Pick<Evening, 'games' | 'penalty_log'> | null | undefined, since: number,
+): {first: number; latest: number} | null {
+    if (!evening) return null
+    const games = evening.games.filter(g => !g.is_deleted)
+    if (games.some(g => g.status === 'running')) return null
+    const lastEnd = Math.max(0, ...games
+        .filter(g => g.status === 'finished' && g.finished_at)
+        .map(g => new Date(g.finished_at!).getTime()))
+    const from = Math.max(since, lastEnd)
+    const times = evening.penalty_log
+        .filter(l => l.game_id == null && (l.player_id != null || l.team_id != null) && l.client_timestamp > from)
+        .map(l => l.client_timestamp)
+    return times.length ? {first: Math.min(...times), latest: Math.max(...times)} : null
+}
+
 /** First game with status `'open'`, ordered by `sort_order`, or `null`. */
 export function nextOpenGame(evening: Evening | null): Game | null {
     if (!evening || evening.is_closed) return null

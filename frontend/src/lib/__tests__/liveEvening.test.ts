@@ -13,6 +13,7 @@ import {
     shouldCelebrateKing,
     manualPenaltiesComplete,
     manualPenaltyPayload,
+    penaltiesWithoutGame,
 } from '../liveEvening'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry, DrinkRound, GameThrowLog} from '../../types'
 
@@ -454,5 +455,32 @@ describe('manual penalties', () => {
 
     it('builds the payload with comma decimals and without zero amounts', () => {
         expect(manualPenaltyPayload({1: '2,5', 2: '0', 3: ''})).toEqual({'p:1': 2.5})
+    })
+})
+
+describe('penaltiesWithoutGame', () => {
+    const pen = (client_timestamp: number, game_id: number | null = null, player_id: number | null = 1) =>
+        ({client_timestamp, game_id, player_id, team_id: null}) as PenaltyLogEntry
+    const g = (status: Game['status'], finished_at: string | null = null) => ({status, finished_at, is_deleted: false}) as Game
+
+    it('finds penalties booked after `since` while no game runs', () => {
+        const ev = {games: [g('open')], penalty_log: [pen(500), pen(1500), pen(2500), pen(3000, 7)]}
+        expect(penaltiesWithoutGame(ev, 1000)).toEqual({first: 1500, latest: 2500})
+    })
+
+    it('is null while a game runs or nothing new was booked', () => {
+        expect(penaltiesWithoutGame({games: [g('running')], penalty_log: [pen(1500)]}, 1000)).toBeNull()
+        expect(penaltiesWithoutGame({games: [], penalty_log: [pen(500)]}, 1000)).toBeNull()
+        expect(penaltiesWithoutGame(null, 0)).toBeNull()
+    })
+
+    it('ignores absence penalties, which have no player or team', () => {
+        expect(penaltiesWithoutGame({games: [g('open')], penalty_log: [pen(1500, null, null)]}, 1000)).toBeNull()
+    })
+
+    it('ignores penalties from before the last finished game ended', () => {
+        const end = new Date('2026-01-10T21:00:00Z').getTime()
+        const ev = {games: [g('finished', '2026-01-10T21:00:00Z')], penalty_log: [pen(end - 1000), pen(end + 1000)]}
+        expect(penaltiesWithoutGame(ev, 0)).toEqual({first: end + 1000, latest: end + 1000})
     })
 })
