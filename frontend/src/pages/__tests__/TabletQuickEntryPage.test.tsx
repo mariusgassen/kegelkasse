@@ -2073,6 +2073,16 @@ describe('TabletQuickEntryPage — team quick-select & collapsible mobile cockpi
         expect(localStorage.getItem('kegelkasse-qe-cockpit-collapsed')).toBe('false')
     })
 
+    it('shows the game on one line without a fold toggle or turn mode when throws are not tracked', async () => {
+        throwTrackingMock.mockReturnValue(false)
+        localStorage.setItem('kegelkasse-qe-cockpit-collapsed', 'true')
+        await renderTabletQuickEntry()
+        expect(screen.queryByTestId('game-bar-collapsed')).not.toBeInTheDocument()
+        expect(screen.getByTestId('game-bar')).not.toHaveClass('hidden')
+        expect(screen.queryByRole('button', { name: 'quickEntry.collapseCockpit' })).not.toBeInTheDocument()
+        expect(screen.queryByText(/game\.turnMode\./)).not.toBeInTheDocument()
+    })
+
     it('keeps switchTeam accessible in collapsed block-mode cockpit', async () => {
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
         vi.mocked(useActiveEvening).mockReturnValue({
