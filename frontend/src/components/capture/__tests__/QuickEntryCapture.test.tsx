@@ -152,16 +152,22 @@ describe('quick entry — new design', () => {
     })
 
     // Live updates, camera throws and finished saves re-render the page all the time
-    it('releases the selection after the pause although the page keeps re-rendering', async () => {
+    it('keeps a selected person until a penalty starts the timer, then releases despite re-renders', async () => {
         const page = open()
         await tap(person('Hansi'))
+        await wait(HOLD_MS * 2)
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'true')
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+
+        await tap(penalty('Gosse'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
         for (let i = 0; i < 4; i++) {
             await wait(HOLD_MS / 3)
             await page.rerender()
         }
         expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
-        await tap(penalty('Gosse'))
-        expect(api.addPenalty).not.toHaveBeenCalled()
+        await tap(penalty('Bande'))
+        expect(api.addPenalty).toHaveBeenCalledTimes(1)
     })
 
     it('collects penalties and saves them all with the tap on a person', async () => {
@@ -566,7 +572,7 @@ describe('quick entry — receipts', () => {
         expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse'})
     })
 
-    it('runs one countdown only while a person is selected, not at Ready', async () => {
+    it('runs one countdown only once a penalty is booked to the selected person, not before', async () => {
         open()
         const bar = () => screen.getByTestId('hold-bar')
         expect(screen.getAllByTestId('hold-bar')).toHaveLength(1)
@@ -574,9 +580,17 @@ describe('quick entry — receipts', () => {
         await tap(board().getByRole('switch', {name: 'capture.several'}))
         await tap(person('Hansi'))
         await tap(person('Admin'))
+        // No penalty selected yet: timer does not start while scrolling for a penalty
+        expect(bar()).toBeEmptyDOMElement()
+        await wait(HOLD_MS + 10)
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'true')
+        expect(person('Admin')).toHaveAttribute('aria-pressed', 'true')
+
+        await tap(penalty('Gosse'))
         expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
         await wait(HOLD_MS + 10)
         expect(bar()).toBeEmptyDOMElement()
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'false')
 
         // Penalties-first leaves nobody selected ("Bereit"): the bar must stay empty even while
         // the island still waits before summarising
@@ -586,6 +600,18 @@ describe('quick entry — receipts', () => {
         expect(bar()).toBeEmptyDOMElement()
         await wait(HOLD_MS + 10)
         expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse', subtitle: 'Hansi'})
+    })
+
+    it('does not release a newly selected person before their first penalty when an earlier receipt summarises', async () => {
+        open()
+        await tap(person('Hansi'))
+        await tap(penalty('Gosse'))
+        await tap(person('Admin'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+
+        await wait(HOLD_MS + 10)
+        expect(last()).toMatchObject({kind: 'penalty', title: 'Gosse', subtitle: 'Hansi'})
+        expect(person('Admin')).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('cancels the running selection and takes back its penalties', async () => {
@@ -664,7 +690,7 @@ describe('quick entry — receipts', () => {
     it('releases an empty selection immediately with Done without emitting a receipt', async () => {
         open()
         await tap(person('Hansi'))
-        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
 
         await tap(within(screen.getByTestId('capture-status')).getByRole('button', {name: 'action.done'}))
 

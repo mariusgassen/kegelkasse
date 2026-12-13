@@ -315,7 +315,7 @@ export const createIslandStore = (options: { clock: IslandClock; motion: () => I
       clearAlert();
       // Expanding a hidden activity of a group brings it forward.
       const front = activity.group === null ? snapshot.front : { ...snapshot.front, [activity.group]: activity.id };
-      commit({ ...snapshot, expanded: { id: target, reason: "user" }, front, handoff: null });
+      commit({ ...snapshot, pressed: null, joining: null, expanded: { id: target, reason: "user" }, front, handoff: null });
     },
     collapse() {
       if (!snapshot.expanded) return;

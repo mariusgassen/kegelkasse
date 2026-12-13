@@ -155,19 +155,19 @@ export function CaptureBoard({
     const statusPanel = (
         <div className={`flex flex-col gap-1 ${wide ? '' : 'flex-shrink-0 border-b border-line px-3 pb-1 pt-1.5'}`} data-testid="capture-status">
             <p className="flex justify-between gap-3 text-xs text-muted">
-                <span>{status.kicker}</span>
+                <span className="min-w-0 truncate">{status.kicker}</span>
                 {!wide && rows.length > 0 && (
                     <span className="whitespace-nowrap font-bold text-ink">
                         {rows.reduce((n, l) => n + l.count, 0)} {t('capture.penalties')} · {money(sum)}
                     </span>
                 )}
             </p>
-            <div className="flex items-center justify-between gap-3">
+            <div className={`flex items-center justify-between gap-3 ${wide ? '' : 'min-h-11'}`}>
                 <h2 className={`min-w-0 truncate font-display font-bold ${wide ? 'text-2xl' : 'text-xl'}`} aria-live="polite">{status.title}</h2>
                 {!wide && trayAction}
                 {!wide && selectionActions}
             </div>
-            <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={selected.length > 0}/>
+            <HoldBar holdKey={capture.holdKey} durationMs={capture.holdMs} active={capture.holdActive}/>
             {/* Wide: the actions sit right under the name, so they never move while lines pile up */}
             {wide && trayAction}
             {wide && selectionActions}

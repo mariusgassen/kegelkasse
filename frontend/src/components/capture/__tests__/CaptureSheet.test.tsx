@@ -254,4 +254,19 @@ describe('CaptureSheet — undo last', () => {
         expect(footer().queryByRole('button', {name: 'action.done'})).not.toBeInTheDocument()
         expect(footer().getByText(/capture\.last: Hansi · Gosse/)).toBeInTheDocument()
     })
+
+    it('starts the hold timer only after the first penalty and places queued chips below the Done button', async () => {
+        open()
+        await tap(person('Hansi'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(0)
+        await wait(HOLD_MS + 100)
+        expect(person('Hansi')).toHaveAttribute('aria-pressed', 'true')
+
+        await tap(penalty('Gosse'))
+        expect(document.querySelectorAll('.kce-hold')).toHaveLength(1)
+
+        const doneBtn = footer().getByRole('button', {name: 'action.done'})
+        const chipsList = footer().getByRole('list', {name: 'capture.penalties'})
+        expect(doneBtn.compareDocumentPosition(chipsList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
 })

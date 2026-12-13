@@ -310,20 +310,29 @@ describe('EveningIsland', () => {
         expect(screen.getAllByText('Hans, Max').length).toBeGreaterThan(0)
     })
 
-    it('opens a receipt that can be undone and takes the booking back from there', async () => {
+    it('shows a receipt compactly without opening the island until tapped, then lets the user undo', async () => {
         const undo = vi.fn()
-        renderIsland(evening())
+        const {container} = renderIsland(evening())
         await act(async () => {
             announceQuickEntryEvent({
                 kind: 'penalty', icon: '🧱', title: 'Pudelkönig', subtitle: 'Hans', badge: '+0,50 €', undo,
             })
         })
+        expect(container.querySelector('[data-presentation="expanded"]')).toBeNull()
+        expect(screen.queryByRole('button', {name: 'action.undo'})).toBeNull()
+
+        const pill = screen.getByRole('button', {name: /Pudelkönig.*Hans.*\+0,50 €/})
+        await act(async () => {
+            fireEvent.pointerDown(pill, {button: 0})
+            fireEvent.pointerUp(pill)
+        })
+
         const button = await screen.findByRole('button', {name: 'action.undo'}, {timeout: 3000})
         await act(async () => { fireEvent.click(button) })
         expect(undo).toHaveBeenCalledOnce()
     })
 
-    it('closes the receipt with OK and keeps the booking', async () => {
+    it('closes the tapped receipt with OK and keeps the booking', async () => {
         const undo = vi.fn()
         renderIsland(evening())
         await act(async () => {
@@ -331,10 +340,40 @@ describe('EveningIsland', () => {
                 kind: 'penalty', icon: '🧱', title: 'Pudelkönig', subtitle: 'Hans', badge: '+0,50 €', undo,
             })
         })
+        const pill = screen.getByRole('button', {name: /Pudelkönig.*Hans.*\+0,50 €/})
+        await act(async () => {
+            fireEvent.pointerDown(pill, {button: 0})
+            fireEvent.pointerUp(pill)
+        })
+
         const button = await screen.findByRole('button', {name: 'action.ok'}, {timeout: 3000})
         await act(async () => { fireEvent.click(button) })
         await waitFor(() => expect(screen.queryByRole('button', {name: 'action.ok'})).not.toBeInTheDocument(), {timeout: 3000})
         expect(undo).not.toHaveBeenCalled()
+    })
+
+    it('keeps a tapped receipt open past the auto-dismiss window until collapsed', async () => {
+        vi.useFakeTimers({shouldAdvanceTime: true})
+        try {
+            const undo = vi.fn()
+            renderIsland(evening())
+            await act(async () => {
+                announceQuickEntryEvent({
+                    kind: 'penalty', icon: '🧱', title: 'Pudelkönig', subtitle: 'Hans', badge: '+0,50 €', undo,
+                })
+            })
+            const pill = screen.getByRole('button', {name: /Pudelkönig.*Hans.*\+0,50 €/})
+            await act(async () => {
+                fireEvent.pointerDown(pill, {button: 0})
+                fireEvent.pointerUp(pill)
+            })
+            expect(await screen.findByRole('button', {name: 'action.undo'})).toBeInTheDocument()
+
+            await act(async () => { vi.advanceTimersByTime(6000) })
+            expect(screen.getByRole('button', {name: 'action.undo'})).toBeInTheDocument()
+        } finally {
+            vi.useRealTimers()
+        }
     })
 
     it('shows the next scheduled evening in idle mode without balance and supports 1-tap RSVP', async () => {
