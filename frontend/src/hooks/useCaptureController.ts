@@ -410,11 +410,15 @@ export function useCaptureController(options: CaptureControllerOptions) {
         dispatch({type: 'prune', playerIds: players.map(p => p.id), penaltyTypeIds: penaltyTypes.map(pt => pt.id)})
     }, [playerIds, typeIds, dispatch])
 
-    const bookDrinks = useCallback((kind: DrinkKind, participantIds: number[]) => {
+    const bookDrinks = useCallback((kind: DrinkKind, participantIds: number[], variety?: string) => {
         const {eveningId} = optionsRef.current
         const ts = nextTimestamp()
+        const cleanVariety = variety?.trim() || undefined
         const done: Promise<SaveResult> = api.addDrinkRound(eveningId, {
-            drink_type: kind, participant_ids: participantIds, client_timestamp: ts,
+            drink_type: kind,
+            participant_ids: participantIds,
+            client_timestamp: ts,
+            ...(cleanVariety ? {variety: cleanVariety} : {}),
         }).then(
             round => round ? [round.id] : null,
             (e: unknown) => {
@@ -429,7 +433,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         announceQuickEntryEvent({
             kind: 'drink',
             icon: kind === 'beer' ? '🍺' : '🥃',
-            title: t(kind === 'beer' ? 'drinks.beer' : 'drinks.shots'),
+            title: cleanVariety || t(kind === 'beer' ? 'drinks.beer' : 'drinks.shots'),
             subtitle: nameOf(participantIds),
             badge: `${participantIds.length}×`,
             undo: announceUndo([{sent: [{eveningId, ts, kind: 'drinks', done}]}]),

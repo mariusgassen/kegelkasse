@@ -270,4 +270,4 @@ def passkey_login_finish(
         credential=req.credential,
     )
     token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
-    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user)}
+    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user, db)}

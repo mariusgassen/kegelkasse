@@ -150,6 +150,15 @@ Gastanfragen setzen voraus, dass die [öffentlichen Termine](#öffentliche-termi
 
 **So funktioniert die Gästeregel:** Wer als Gast angenommen wird, steht danach als „Bekannter Gast“ im Verein und steht beim Termin auf der Gästeliste. Gäste zahlen wie Mitglieder Strafen, aber pro Abend höchstens den **Gästedeckel** (Admin: Verein → Einstellungen → Sonderstrafen). Beispiel bei 15 € Deckel: Hat ein Gast an einem Abend 22 € Strafen gesammelt, werden ihm nur 15 € berechnet. Der Deckel gilt für jeden Abend einzeln und steht in der öffentlichen Termin-Antwort als `guest_penalty_cap`, damit die Homepage ihn erklären kann; in Statistiken zählt weiter der volle Betrag. Abwesenheitsstrafen zählen bei Gästen nicht mit. Ist kein Deckel eingestellt, zahlen Gäste ohne Obergrenze.
 
+## Geburtstage & Vereinsjubiläen
+
+Bei Stammspielern lassen sich **Geburtsdatum** und Eintrittsdatum (**Mitglied seit**) hinterlegen. Daraus erkennt die App automatisch anstehende **Geburtstage** sowie jährliche **Vereinsjubiläen** (ohne das Geburtsjahr oder Alter gegenüber anderen Mitgliedern anzuzeigen).
+
+- **Selbstpflege & Datenschutz (Opt-out):** Jedes verknüpfte Mitglied kann sein Geburtsdatum im **Profil → Konto** selbst eintragen, ändern oder löschen sowie über **Geburtstag im Verein ausblenden** seinen Geburtstag aus Erinnerungen, Glückwunsch-Bannern und dem Kalender-Feed ausschließen (Vereinsjubiläen aus der Vereinszugehörigkeit bleiben weiterhin sichtbar). Vereins-Admins können die Angaben zusätzlich unter **Verein → Mitglieder** pflegen. Das volle Geburtsdatum ist nur für das Mitglied selbst und Vereins-Admins sichtbar.
+- **Hinweis zu „Mitglied seit“:** Das Eintrittsdatum dient zugleich der Kassenabrechnung (Abende *vor* diesem Datum zählen als Gastabende mit Gästedeckel und ohne Abwesenheitsstrafen). Setze das Datum bei bestehenden Mitgliedern daher nur auf den tatsächlichen Vereinseintritt vor ihren regulären Spielabenden.
+- **Erinnerung im nächsten Termin & iCal:** Geburtstage und Jubiläen, die seit dem letzten Abend bzw. bis zum Termin anstehen, erscheinen direkt als Hinweis auf der Terminkarte (in **Termine** sowie auf dem Start-Dashboard) und werden im persönlichen **iCal-Kalender** vermerkt (nicht in älteren, nicht-persönlichen Vereins-Links; beachte, dass Namen im persönlichen Feed an den abonnierten externen Kalenderdienst übertragen werden, sofern kein Opt-out aktiv ist).
+- **Automatische Benachrichtigung *(Admin)*:** Unter **Verein → Einstellungen → Automatische Erinnerungen** lässt sich **Geburtstage & Jubiläen vor Termin** aktivieren (Standard: 1 Tag vorher, 0 = am Tag selbst), um Mitglieder rechtzeitig per Push/E-Mail/Telegram zu erinnern.
+
 ## Termin bearbeiten & löschen *(Admin)*
 
 Tippe auf das Bearbeiten-Symbol neben einem Termin, um Datum, Lokal oder Notiz zu ändern, oder lösche den Termin endgültig.

@@ -38,6 +38,8 @@ export interface User {
     ui_design?: UiDesign
     avatar: string | null
     regular_member_id: number | null
+    birth_date?: string | null
+    birthday_opt_out?: boolean
 }
 
 export type MapStyle =
@@ -150,6 +152,25 @@ export interface KingPredictionLeaderboardResponse {
     leaderboard: KingPredictionLeaderboardEntry[]
 }
 
+export type CelebrationKind = 'birthday' | 'anniversary'
+
+export interface CelebrationItem {
+    kind: CelebrationKind
+    member_id: number
+    member_name: string
+    date: string  // YYYY-MM-DD
+    month: number
+    day: number
+    is_today: boolean
+    years: number | null  // only populated for club anniversaries
+    is_milestone: boolean
+}
+
+export interface ClubCelebrations {
+    today: CelebrationItem[]
+    upcoming: CelebrationItem[]
+}
+
 export interface ScheduledEvening {
     id: number
     scheduled_at: string  // YYYY-MM-DDTHH:MM (UTC)
@@ -166,6 +187,7 @@ export interface ScheduledEvening {
     king_tip_count?: number
     my_king_prediction?: KingPredictionSummary | null
     king_prediction_locked?: boolean
+    celebrations?: CelebrationItem[]
 }
 
 export type GuestRequestStatus = 'pending' | 'approved' | 'rejected'
@@ -252,6 +274,7 @@ export interface ReminderSettings {
     payment_request_nudge: ReminderTypeSettings
     auto_report: ReminderTypeSettings
     guest_reminder: ReminderTypeSettings
+    birthday_reminder?: ReminderTypeSettings
 }
 
 export interface RsvpEntry {
@@ -295,6 +318,8 @@ export interface RegularMember {
     avatar: string | null
     deactivated_at: string | null
     joined_at?: string | null
+    birth_date?: string | null
+    birthday_opt_out?: boolean
     evening_count?: number
     /** The person's one address — the login address when they have an account; club admins only */
     email?: string | null
@@ -848,6 +873,7 @@ export interface Evening {
     games: Game[]
     drink_rounds: DrinkRound[]
     highlights: EveningHighlight[]
+    celebrations?: CelebrationItem[]
 }
 
 // ── Helper types ──

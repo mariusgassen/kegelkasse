@@ -15,6 +15,7 @@ import {
     AppIconSettings,
     AppIconVariant,
     Club,
+    ClubCelebrations,
     ClubAnnouncement,
     ClubDocument,
     ClubDocumentList,
@@ -480,7 +481,9 @@ export const api = {
         username?: string;
         email?: string;
         current_password?: string;
-        new_password?: string
+        new_password?: string;
+        birth_date?: string;
+        birthday_opt_out?: boolean;
     }) => {
         const res = await request<User & { access_token?: string; refresh_token?: string }>('PATCH', '/auth/profile', d)
         // Changing the password revokes every session, so the server hands this
@@ -730,10 +733,11 @@ export const api = {
         }>('POST', `/club/regular-members/${mid}/invite`),
     listRegularMembers: (includeInactive = false) =>
         request<RegularMember[]>('GET', includeInactive ? '/club/regular-members?include_inactive=true' : '/club/regular-members'),
-    createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean; email?: string }) =>
+    createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string; birth_date?: string; birthday_opt_out?: boolean }) =>
         request<RegularMember>('POST', '/club/regular-members', d),
-    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string }) =>
+    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string; birth_date?: string; birthday_opt_out?: boolean }) =>
         request<RegularMember>('PUT', `/club/regular-members/${id}`, d),
+    getCelebrations: () => request<ClubCelebrations>('GET', '/club/celebrations'),
     deleteRegularMember: (id: number) => request<void>('DELETE', `/club/regular-members/${id}`),
     reactivateRegularMember: (id: number, joinedAt?: string | null) =>
         request<void>('PATCH', `/club/regular-members/${id}/reactivate`,

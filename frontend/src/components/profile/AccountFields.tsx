@@ -3,6 +3,7 @@ import {useT} from '@/i18n'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
+import {Switch} from '@/components/ui/Switch.tsx'
 import {useUiDesign} from '@/lib/design'
 import type {AccountForm} from '@/components/profile/useAccountForm.ts'
 
@@ -36,6 +37,17 @@ export function AccountFields({form}: { form: AccountForm }) {
                     <input id={`${baseId}-email`} className="kce-input" type="email" value={form.email}
                            onChange={e => form.setEmail(e.target.value)} placeholder={t('profile.emailPlaceholder')}/>
                 </Field>
+                {form.hasMember && (
+                    <>
+                        <Field label={t('profile.birthDate')} hint={t('profile.birthDateHint')} htmlFor={`${baseId}-birthdate`}>
+                            <input id={`${baseId}-birthdate`} className="kce-input" type="date"
+                                   value={form.birthDate}
+                                   onChange={e => form.setBirthDate(e.target.value)}/>
+                        </Field>
+                        <Switch checked={form.birthdayOptOut} onChange={form.setBirthdayOptOut}
+                                label={t('profile.birthdayOptOut')} hint={t('profile.birthdayOptOutHint')}/>
+                    </>
+                )}
             </div>
 
             <div className={card}>

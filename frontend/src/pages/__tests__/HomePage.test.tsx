@@ -19,7 +19,7 @@ vi.mock('@/offlineQueue.ts', () => ({
     offlineQueue: {getAll: () => queued()}, SYNC_FLUSHED_EVENT: 'kegelkasse:sync-flushed',
 }))
 
-const CLASSIC_USER = {regular_member_id: 7, name: 'Rudi', preferred_locale: 'de', ui_design: 'classic' as const}
+const CLASSIC_USER = {club_id: 1, regular_member_id: 7, name: 'Rudi', preferred_locale: 'de', ui_design: 'classic' as const}
 
 const storeState = {
     user: {...CLASSIC_USER} as any,
@@ -46,6 +46,7 @@ const api = {
     setRsvp: vi.fn(),
     removeRsvp: vi.fn(),
     getEvening: vi.fn(),
+    getCelebrations: vi.fn(),
 }
 vi.mock('@/api/client.ts', () => ({api: {
     listScheduledEvenings: (...a: unknown[]) => api.listScheduledEvenings(...a),
@@ -59,6 +60,7 @@ vi.mock('@/api/client.ts', () => ({api: {
     setRsvp: (...a: unknown[]) => api.setRsvp(...a),
     removeRsvp: (...a: unknown[]) => api.removeRsvp(...a),
     getEvening: (...a: unknown[]) => api.getEvening(...a),
+    getCelebrations: (...a: unknown[]) => api.getCelebrations(...a),
 }}))
 
 function se(overrides: Record<string, unknown> = {}) {
@@ -86,6 +88,7 @@ beforeEach(() => {
     api.listTrips.mockResolvedValue([])
     api.listStickers.mockResolvedValue([])
     api.listClubDocuments.mockResolvedValue({documents: []})
+    api.getCelebrations.mockResolvedValue({today: [], upcoming: []})
     api.getMyThrowStats.mockResolvedValue({
         regular_member_id: 7, year: 2026, total_pins: 0, throw_count: 0,
         avg_pins: null, best_avg: null, worst_avg: null, evenings: [],
@@ -422,6 +425,26 @@ describe('HomePage — documents in the news', () => {
         await screen.findByText('Satzung neu')
         fireEvent.click(screen.getByRole('button', {name: /home\.allNews/}))
         expect(mockNavigate).toHaveBeenCalledWith({to: '/committee', search: {tab: undefined}})
+    })
+})
+
+describe('HomePage — celebrations & schedule reminders', () => {
+    afterEach(() => { storeState.user = {...CLASSIC_USER} })
+
+    it.each(['classic', 'new'])('shows celebration banner for today and reminder on next appointment (%s)', async design => {
+        storeState.user = {...CLASSIC_USER, ui_design: design}
+        api.getCelebrations.mockResolvedValue({
+            today: [{kind: 'birthday', member_id: 7, member_name: 'Rudi', date: '2026-05-10', month: 5, day: 10, is_today: true, years: null, is_milestone: false}],
+            upcoming: [],
+        })
+        api.listScheduledEvenings.mockResolvedValue([
+            se({
+                celebrations: [{kind: 'anniversary', member_id: 8, member_name: 'Klara', date: '2026-05-15', month: 5, day: 15, is_today: false, years: 5, is_milestone: true}],
+            }),
+        ])
+        await renderHome()
+        expect(await screen.findByTestId('celebration-banner')).toBeInTheDocument()
+        expect(await screen.findByTestId('schedule-celebrations')).toBeInTheDocument()
     })
 })
 

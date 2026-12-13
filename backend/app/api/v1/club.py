@@ -28,6 +28,7 @@ from models.evening import RegularMember, ClubTeam
 from models.game import GameTemplate, WinnerType
 from models.penalty import PenaltyType, SOUND_PRESET_KEYS
 from models.user import User
+from services.celebrations import club_celebrations_summary
 
 logger = logging.getLogger(__name__)
 
@@ -457,6 +458,12 @@ def delete_club_team(tid: int, db: Session = Depends(get_db),
     return {"ok": True}
 
 
+@router.get("/celebrations")
+def get_club_celebrations(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """Return today's and upcoming (14-day) birthdays & club anniversaries for the caller's club."""
+    return club_celebrations_summary(db, user.club_id)
+
+
 @router.get("/reminder-settings")
 def get_reminder_settings(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     """Get club-level reminder configuration."""
@@ -472,6 +479,7 @@ class ReminderSettingsUpdate(TrimmedModel):
     payment_request_nudge: Optional[dict] = None
     auto_report: Optional[dict] = None
     guest_reminder: Optional[dict] = None
+    birthday_reminder: Optional[dict] = None
 
 
 @router.patch("/reminder-settings")
@@ -487,6 +495,10 @@ def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends
     payload = data.model_dump(exclude_none=True)
     for key, value in payload.items():
         if key in DEFAULT_REMINDER_SETTINGS:
+            if key == "birthday_reminder" and "days_before" in value:
+                days = value["days_before"]
+                if isinstance(days, bool) or not isinstance(days, int) or not (0 <= days <= 30):
+                    raise HTTPException(400, "birthday_reminder.days_before must be between 0 and 30")
             existing = dict(DEFAULT_REMINDER_SETTINGS[key])
             existing.update(saved.get(key, {}))
             existing.update(value)

@@ -11,7 +11,8 @@ import {SkeletonCard} from '@/components/ui/Skeleton'
 import {
     balanceState, formatNewsDate, type CommunityItem, type CommunityKind, type PenaltyEveningSummary,
 } from '@/lib/dashboard.ts'
-import type {ScheduledEvening} from '@/types.ts'
+import type {CelebrationItem, ScheduledEvening} from '@/types.ts'
+import {CelebrationBanner, ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {LiveEveningHero} from './LiveEveningHero.tsx'
 import {PasskeyNudgeCard} from './PasskeyNudgeCard.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from './community.ts'
@@ -32,6 +33,7 @@ interface HomeNewProps {
     appointment: ScheduledEvening | null
     appointmentLoading: boolean
     onRsvpChanged: () => void
+    celebrationsToday?: CelebrationItem[]
     hasNews: boolean
     news: CommunityItem[]
     newsFilter: CommunityKind | undefined
@@ -46,6 +48,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
             {se.venue && <p className="text-sm text-muted">{se.venue}</p>}
             {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
             <AttendanceCounts se={se} className="mt-1"/>
+            <ScheduleCelebrationNote celebrations={se.celebrations}/>
             <RsvpSegment se={se} onChanged={onChanged} withPrompt/>
         </div>
     )
@@ -54,7 +57,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
 /** The new design's start page: the running evening, then flat lists of what concerns you. */
 export function HomeNew({
     locale, activeEveningId, memberId, balance, lastPenalties, seasonAverage,
-    appointment, appointmentLoading, onRsvpChanged, hasNews, news, newsFilter, onNewsFilter, formatDate,
+    appointment, appointmentLoading, onRsvpChanged, celebrationsToday, hasNews, news, newsFilter, onNewsFilter, formatDate,
 }: HomeNewProps) {
     const t = useT()
     const evening = useEveningSnapshot(activeEveningId)
@@ -78,6 +81,11 @@ export function HomeNew({
                 : <h1 className="pt-1 font-display text-2xl font-bold">{dateTitle(locale)}</h1>}
 
             <PasskeyNudgeCard variant="new"/>
+            {celebrationsToday && celebrationsToday.length > 0 && (
+                <div className="my-2">
+                    <CelebrationBanner celebrations={celebrationsToday} mode="today"/>
+                </div>
+            )}
 
             {(memberId != null || seasonAverage != null) && <LedgerHeading title={t('home.forYou')}/>}
             {memberId != null && (

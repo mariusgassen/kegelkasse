@@ -136,6 +136,26 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "Passwort zurücksetzen",
         "en": "Reset password",
     },
+    "ical.celebrations": {
+        "de": "🎂 Geburtstage & Jubiläen: {items}",
+        "en": "🎂 Birthdays & anniversaries: {items}",
+    },
+    "ical.celebration.anniversary": {
+        "de": "{name} ({years} Jahre im Verein, {date})",
+        "en": "{name} ({years} years in the club, {date})",
+    },
+    "ical.celebration.birthday": {
+        "de": "{name} (Geburtstag, {date})",
+        "en": "{name} (Birthday, {date})",
+    },
+    "reminder.birthday.title": {
+        "de": "🎂 Geburtstage & Jubiläen beim nächsten Termin",
+        "en": "🎂 Birthdays & anniversaries at the next session",
+    },
+    "reminder.birthday.body": {
+        "de": "Am {date}{venue} stehen Glückwünsche an: {items}",
+        "en": "On {date}{venue} there's something to celebrate: {items}",
+    },
 }
 
 

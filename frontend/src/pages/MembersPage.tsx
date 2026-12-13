@@ -28,6 +28,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import type {RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {Switch} from '@/components/ui/Switch.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Deco} from '@/components/ui/Deco.tsx'
 
@@ -86,6 +87,8 @@ export function MembersPage() {
     const [nickname, setNickname] = useState('')
     const [email, setEmail] = useState('')
     const [joinDate, setJoinDate] = useState('')
+    const [birthDate, setBirthDate] = useState('')
+    const [birthdayOptOut, setBirthdayOptOut] = useState(false)
     const [saving, setSaving] = useState(false)
 
     const [inviteSheet, setInviteSheet] = useState(false)
@@ -211,6 +214,8 @@ export function MembersPage() {
         setNickname('');
         setEmail('');
         setJoinDate('');
+        setBirthDate('');
+        setBirthdayOptOut(false);
         setSheet(true)
     }
 
@@ -220,6 +225,8 @@ export function MembersPage() {
         setNickname(m.nickname ?? '');
         setEmail(m.email ?? '');
         setJoinDate(m.joined_at ? m.joined_at.slice(0, 10) : '');
+        setBirthDate(m.birth_date ? m.birth_date.slice(0, 10) : '');
+        setBirthdayOptOut(Boolean(m.birthday_opt_out));
         setSheet(true)
     }
 
@@ -232,14 +239,26 @@ export function MembersPage() {
                 nickname: nickname || undefined,
                 is_guest: editing.is_guest,
                 // Only admins see these fields; an empty value clears them
-                ...(admin ? {email: email.trim(), ...(!editing.is_guest && joinDate !== (editing.joined_at?.slice(0, 10) ?? '') ? {joined_at: joinDate} : {})} : {}),
+                ...(admin ? {
+                    email: email.trim(),
+                    ...(!editing.is_guest && joinDate !== (editing.joined_at?.slice(0, 10) ?? '') ? {joined_at: joinDate} : {}),
+                    ...(!editing.is_guest && birthDate !== (editing.birth_date?.slice(0, 10) ?? '') ? {birth_date: birthDate} : {}),
+                    ...(!editing.is_guest && birthdayOptOut !== Boolean(editing.birthday_opt_out) ? {birthday_opt_out: birthdayOptOut} : {}),
+                } : {}),
             })
             else await api.createRegularMember({
-                name: name.trim(), nickname: nickname || undefined, ...(admin && email.trim() ? {email: email.trim()} : {}),
+                name: name.trim(),
+                nickname: nickname || undefined,
+                ...(admin && email.trim() ? {email: email.trim()} : {}),
+                ...(admin && birthDate ? {birth_date: birthDate} : {}),
+                ...(admin && birthdayOptOut ? {birthday_opt_out: birthdayOptOut} : {}),
             })
             await refetchRoster()
             // The operator's people overview shows guests and their addresses too; joinDate also shifts capped balances.
             void qc.invalidateQueries({queryKey: ['superadmin-guests']})
+            void qc.invalidateQueries({queryKey: ['club-celebrations']})
+            void qc.invalidateQueries({queryKey: ['schedule']})
+            void qc.invalidateQueries({queryKey: ['evening']})
             invalidateBalances()
             setSheet(false)
         } catch (e: unknown) {
@@ -1075,6 +1094,16 @@ export function MembersPage() {
                             <input className="kce-input" type="date" aria-label={t('member.joinDateLabel')} value={joinDate}
                                    onChange={e => setJoinDate(e.target.value)}/>
                         </Field>
+                    )}
+                    {admin && (!editing || !editing.is_guest) && (
+                        <>
+                            <Field label={t('member.birthDateLabel')} hint={t('member.birthDateHint')}>
+                                <input className="kce-input" type="date" aria-label={t('member.birthDateLabel')}
+                                       value={birthDate} onChange={e => setBirthDate(e.target.value)}/>
+                            </Field>
+                            <Switch checked={birthdayOptOut} onChange={setBirthdayOptOut}
+                                    label={t('member.birthdayOptOutLabel')} hint={t('member.birthdayOptOutHint')}/>
+                        </>
                     )}
                     <Button type="submit" variant="primary" block disabled={saving || !name.trim()}>
                         {t('action.save')}

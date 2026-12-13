@@ -3,7 +3,7 @@
 Split out of ``club.py``; same ``/club`` URL prefix so every endpoint path is unchanged.
 """
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -180,14 +180,24 @@ def _member_dict(
     evening_count: int = 0,
     linked_user: User | None = None,
     include_email: bool = False,
+    include_private: bool = False,
 ) -> dict:
     is_active_member = bool(m.is_active) and m.deactivated_at is None
     u_roles = linked_user.all_roles if (linked_user and linked_user.is_active and is_active_member) else set()
     resolved_avatar = avatar if avatar is not None else (linked_user.avatar if linked_user else None)
-    # The person's address is for club admins only
+    # The person's address is for club admins only; full birth_date (year) & opt-out are private to admin/self
     contact = {"email": m.email} if include_email else {}
+    private_fields = (
+        {
+            "birth_date": m.birth_date.isoformat() if m.birth_date else None,
+            "birthday_opt_out": bool(m.birthday_opt_out),
+        }
+        if include_private
+        else {}
+    )
     return {
         **contact,
+        **private_fields,
         "id": m.id, "name": m.name, "nickname": m.nickname,
         "is_guest": m.is_guest, "is_active": m.is_active,
         "is_committee": UserRole.committee.value in u_roles,
@@ -225,13 +235,15 @@ def list_regular_members(include_inactive: bool = False, db: Session = Depends(g
     rows = q.order_by(RegularMember.name).all()
     by_rm = _linked_users_by_member_id(db, user.club_id)
     by_uid = {u.id: u for u in db.query(User).filter(User.club_id == user.club_id).all()} if user.club_id else {}
+    is_admin_user = user.has_role(UserRole.admin)
     return [
         _member_dict(
             m,
             avatar,
             int(count or 0),
             linked_user=by_rm.get(m.id) or (by_uid.get(m.user_id) if m.user_id else None),
-            include_email=user.has_role(UserRole.admin),
+            include_email=is_admin_user,
+            include_private=is_admin_user or (user.regular_member_id == m.id),
         )
         for m, avatar, count in rows
     ]
@@ -245,6 +257,9 @@ class RegularMemberCreate(TrimmedModel):
     email: Optional[str] = None
     # Admin-only; ISO date/datetime when a promoted guest joined (empty = clear)
     joined_at: Optional[str] = None
+    # Admin-only here (members edit their own via /auth/profile); ISO date YYYY-MM-DD (empty = clear)
+    birth_date: Optional[str] = None
+    birthday_opt_out: Optional[bool] = None
 
 
 def _parse_optional_dt(raw: str) -> datetime:
@@ -255,6 +270,16 @@ def _parse_optional_dt(raw: str) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+def _parse_optional_date(raw: str) -> date:
+    try:
+        d = date.fromisoformat(raw)
+    except ValueError:
+        raise HTTPException(400, "Ungültiges Datum")
+    if d < date(1900, 1, 1) or d > wall_now().date():
+        raise HTTPException(400, "Ungültiges Geburtsdatum")
+    return d
 
 
 def _apply_email(db: Session, m: RegularMember, data: RegularMemberCreate, user: User,
@@ -271,13 +296,21 @@ def _apply_email(db: Session, m: RegularMember, data: RegularMemberCreate, user:
 @router.post("/regular-members")
 def create_regular_member(data: RegularMemberCreate, db: Session = Depends(get_db),
                           user: User = Depends(require_club_member)):
+    is_admin_user = user.has_role(UserRole.admin)
     m = RegularMember(club_id=user.club_id, name=data.name,
                       nickname=data.nickname, is_guest=data.is_guest)
     _apply_email(db, m, data, user)
+    if is_admin_user:
+        if "joined_at" in data.model_fields_set:
+            m.joined_at = _parse_optional_dt(data.joined_at) if data.joined_at else None
+        if "birth_date" in data.model_fields_set:
+            m.birth_date = _parse_optional_date(data.birth_date) if data.birth_date else None
+        if "birthday_opt_out" in data.model_fields_set and data.birthday_opt_out is not None:
+            m.birthday_opt_out = bool(data.birthday_opt_out)
     db.add(m)
     db.commit()
     db.refresh(m)
-    return _member_dict(m, include_email=user.has_role(UserRole.admin))
+    return _member_dict(m, include_email=is_admin_user, include_private=is_admin_user)
 
 
 @router.put("/regular-members/{mid}")
@@ -290,8 +323,14 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
     m.is_guest = data.is_guest
     by_rm = _linked_users_by_member_id(db, user.club_id)
     _apply_email(db, m, data, user, by_rm.get(m.id))
-    if "joined_at" in data.model_fields_set and user.has_role(UserRole.admin):
-        m.joined_at = _parse_optional_dt(data.joined_at) if data.joined_at else None
+    is_admin_user = user.has_role(UserRole.admin)
+    if is_admin_user:
+        if "joined_at" in data.model_fields_set:
+            m.joined_at = _parse_optional_dt(data.joined_at) if data.joined_at else None
+        if "birth_date" in data.model_fields_set:
+            m.birth_date = _parse_optional_date(data.birth_date) if data.birth_date else None
+        if "birthday_opt_out" in data.model_fields_set and data.birthday_opt_out is not None:
+            m.birthday_opt_out = bool(data.birthday_opt_out)
     db.commit()
     count = (
         db.query(func.count(func.distinct(EveningPlayer.evening_id)))
@@ -300,7 +339,8 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
         .scalar()
     ) or 0
     return _member_dict(m, evening_count=int(count), linked_user=by_rm.get(m.id),
-                        include_email=user.has_role(UserRole.admin))
+                        include_email=is_admin_user,
+                        include_private=is_admin_user or (user.regular_member_id == m.id))
 
 
 class DeactivateRegularMemberBody(TrimmedModel):
@@ -503,8 +543,10 @@ def merge_regular_members(discard_id: int, keep_id: int, db: Session = Depends(g
         ).delete(synchronize_session=False)
     db.query(MemberRsvp).filter(MemberRsvp.regular_member_id == discard_id).update(
         {MemberRsvp.regular_member_id: keep_id})
-    # Keep the contact address when only the discarded entry had one
+    # Keep the contact address and birth_date when only the discarded entry had one; preserve opt-out
     keep.email = keep.email or discard.email
+    keep.birth_date = keep.birth_date or discard.birth_date
+    keep.birthday_opt_out = bool(keep.birthday_opt_out) or bool(discard.birthday_opt_out)
     # Soft-delete the discarded entry
     discard.is_active = False
     db.commit()
