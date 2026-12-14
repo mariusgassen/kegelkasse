@@ -27,6 +27,7 @@ from models.season import SeasonSnapshot
 from models.user import RefreshToken, User, UserRole
 from decimal import ROUND_HALF_UP
 from services.celebrations import celebrations_for_evening
+from services.audit_log import actor_display_name, eur, record_audit, snapshot_penalty
 from services.king_predictions import (
     build_prediction_context,
     remove_king_prediction,
@@ -188,6 +189,12 @@ def update_evening(eid: int,
                    user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
     was_open = not e.is_closed
+    before_ev = {
+        "date": e.date.isoformat() if e.date else None,
+        "venue": e.venue,
+        "note": e.note,
+        "is_closed": bool(e.is_closed),
+    }
     updates = data.model_dump(exclude_none=True)
     # Reopening: ensure no other evening is currently open for this club
     if updates.get("is_closed") is False and e.is_closed:
@@ -219,13 +226,44 @@ def update_evening(eid: int,
     # reopen → re-close), otherwise default to now.
     if was_open and e.is_closed and "ended_at" not in updates and e.ended_at is None:
         e.ended_at = datetime.now(UTC)
+    after_ev = {
+        "date": e.date.isoformat() if e.date else None,
+        "venue": e.venue,
+        "note": e.note,
+        "is_closed": bool(e.is_closed),
+    }
+    ev_action = "evening.close" if (was_open and e.is_closed) else ("evening.reopen" if (not was_open and not e.is_closed) else "evening.update")
+    record_audit(
+        db,
+        club_id=e.club_id,
+        user=user,
+        category="penalty",
+        action=ev_action,
+        entity_type="evening",
+        entity_id=e.id,
+        summary=f"Abend {e.date.strftime('%d.%m.%Y')}: {'abgeschlossen' if ev_action == 'evening.close' else 'wiedereröffnet' if ev_action == 'evening.reopen' else 'aktualisiert'}",
+        before=before_ev,
+        after=after_ev,
+    )
+    if was_open and e.is_closed and e.players:
+        # Auto-calculate absence penalties atomically in the same transaction as closing.
+        abs_res = _do_calculate_absence_penalties(e, background_tasks, db, user.id, commit=False)
+        if abs_res["absent_count"] > 0:
+            record_audit(
+                db,
+                club_id=e.club_id,
+                user=user,
+                category="penalty",
+                action="penalty.absence",
+                entity_type="evening",
+                entity_id=e.id,
+                summary=f"Abwesenheitsstrafen berechnet ({abs_res['absent_count']} Abwesende, Ø {eur(abs_res['avg'])})",
+                after=abs_res,
+            )
     db.commit()
     db.refresh(e)
     if was_open and e.is_closed:
         logger.info("Evening closed: id=%s date=%s club_id=%s by user_id=%s", e.id, e.date, e.club_id, user.id)
-        # Auto-calculate absence penalties on close
-        if e.players:
-            _do_calculate_absence_penalties(e, background_tasks, db, user.id)
         background_tasks.add_task(
             push_to_club,
             db, e.club_id, "Abend beendet 🎳",
@@ -239,6 +277,24 @@ def update_evening(eid: int,
 def delete_evening(eid: int, db: Session = Depends(get_db),
                    user: User = Depends(require_club_admin)):
     e = get_club_evening(eid, user, db)
+    before_ev = {
+        "id": e.id,
+        "date": e.date.isoformat() if e.date else None,
+        "venue": e.venue,
+        "is_closed": bool(e.is_closed),
+        "penalty_count": len([p for p in e.penalty_log if not p.is_deleted]),
+    }
+    record_audit(
+        db,
+        club_id=e.club_id,
+        user=user,
+        category="penalty",
+        action="evening.delete",
+        entity_type="evening",
+        entity_id=e.id,
+        summary=f"Abend {e.date.strftime('%d.%m.%Y')} gelöscht",
+        before=before_ev,
+    )
     db.delete(e)
     db.commit()
 
@@ -472,6 +528,22 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
         db.add(log)
         booked.append(log)
         created.append(log)
+    db.flush()
+    actor_name = actor_display_name(db, user)
+    for log in created:
+        unit_suffix = f" ({eur(log.amount)})" if log.mode == PenaltyMode.euro else f" ({int(log.amount)}×)"
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.create",
+            entity_type="penalty_log",
+            entity_id=log.id,
+            summary=f"Strafe {log.penalty_type_name} für {log.player_name}{unit_suffix}",
+            after=snapshot_penalty(log),
+            actor_name=actor_name,
+        )
     db.commit()
     for log in created:
         if log.player_id:
@@ -505,6 +577,7 @@ def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depend
     e = get_club_evening(eid, user, db)
     l = db.query(PenaltyLog).filter(PenaltyLog.id == lid, PenaltyLog.evening_id == e.id).first()
     if not l: raise HTTPException(404)
+    before_pen = snapshot_penalty(l)
     updates = data.model_dump(exclude_none=True)
     # Date override: allowed for any member while evening is open; admin/treasurer required when closed
     if "date" in updates:
@@ -517,6 +590,21 @@ def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depend
         except Exception:
             raise HTTPException(400, "Invalid date format")
     for k, v in updates.items(): setattr(l, k, v)
+    db.flush()
+    before_val = eur(before_pen["amount"]) if before_pen["mode"] == PenaltyMode.euro.value else f"{int(before_pen['amount'])}×"
+    after_val = eur(l.amount) if l.mode == PenaltyMode.euro else f"{int(l.amount)}×"
+    record_audit(
+        db,
+        club_id=e.club_id,
+        user=user,
+        category="penalty",
+        action="penalty.update",
+        entity_type="penalty_log",
+        entity_id=l.id,
+        summary=f"Strafe {l.penalty_type_name} ({l.player_name}) geändert: {before_val} → {after_val}",
+        before=before_pen,
+        after=snapshot_penalty(l),
+    )
     db.commit()
     return {"ok": True}
 
@@ -544,6 +632,7 @@ def delete_penalty(eid: int,
     e = get_club_evening(eid, user, db)
     l = db.query(PenaltyLog).filter(PenaltyLog.id == lid, PenaltyLog.evening_id == e.id).first()
     if not l: raise HTTPException(404)
+    before_pen = snapshot_penalty(l)
     notify_member_id = None
     if not l.is_deleted and not _is_quick_correction(l):
         notify_member_id = l.regular_member_id
@@ -552,6 +641,19 @@ def delete_penalty(eid: int,
             if player:
                 notify_member_id = player.regular_member_id
     l.is_deleted = True
+    if not before_pen["is_deleted"]:
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.delete",
+            entity_type="penalty_log",
+            entity_id=l.id,
+            summary=f"Strafe {l.penalty_type_name} ({l.player_name}) storniert",
+            before=before_pen,
+            after=snapshot_penalty(l),
+        )
     db.commit()
     if notify_member_id:
         icon = l.icon or "↩️"
@@ -565,7 +667,8 @@ def delete_penalty(eid: int,
 
 
 def _do_calculate_absence_penalties(
-        e: Evening, background_tasks: BackgroundTasks, db: Session, created_by: int, notify: bool = True) -> dict:
+        e: Evening, background_tasks: BackgroundTasks, db: Session, created_by: int,
+        notify: bool = True, commit: bool = True) -> dict:
     """Calculate absence penalties for an evening, RSVP-aware.
 
     Base fee = average penalty of present players (based on finished games).
@@ -655,7 +758,10 @@ def _do_calculate_absence_penalties(
             created_by=created_by,
         ))
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     if notify:
         for member in absent_members:
             rsvp_status = rsvp_map.get(member.id)
@@ -682,7 +788,20 @@ background_tasks: BackgroundTasks,
                                 user: User = Depends(require_club_member)):
     """Calculate absence penalties for all absent members. RSVP-aware."""
     e = get_club_evening(eid, user, db)
-    return _do_calculate_absence_penalties(e, background_tasks, db, user.id)
+    res = _do_calculate_absence_penalties(e, background_tasks, db, user.id, commit=False)
+    record_audit(
+        db,
+        club_id=e.club_id,
+        user=user,
+        category="penalty",
+        action="penalty.absence",
+        entity_type="evening",
+        entity_id=e.id,
+        summary=f"Abwesenheitsstrafen berechnet ({res['absent_count']} Abwesende, Ø {eur(res['avg'])})",
+        after=res,
+    )
+    db.commit()
+    return res
 
 
 class MarkCancelledBody(TrimmedModel):
@@ -1128,11 +1247,47 @@ def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: Backgrou
                             "/#evening:games", "games")
             except (ValueError, IndexError):
                 pass
+    db.flush()
+    game_pens = db.query(PenaltyLog).filter(
+        PenaltyLog.game_id == g.id,
+        PenaltyLog.is_deleted == False,
+    ).all()
+    if game_pens or was_finished:
+        total_pen = round(sum(p.amount for p in game_pens), 2)
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.game_finish",
+            entity_type="game",
+            entity_id=g.id,
+            summary=f"Spielstrafen für {g.name}: {len(game_pens)} Einträge ({eur(total_pen)})",
+            after={
+                "game_id": g.id,
+                "game_name": g.name,
+                "winner_ref": data.winner_ref,
+                "penalty_count": len(game_pens),
+                "total_amount": total_pen,
+            },
+        )
+    # Auto-recalculate absence penalties atomically in the same transaction (silent, no push)
+    if e.players:
+        abs_res = _do_calculate_absence_penalties(e, background_tasks, db, user.id, notify=False, commit=False)
+        if abs_res["absent_count"] > 0:
+            record_audit(
+                db,
+                club_id=e.club_id,
+                user=user,
+                category="penalty",
+                action="penalty.absence",
+                entity_type="evening",
+                entity_id=e.id,
+                summary=f"Abwesenheitsstrafen aktualisiert ({abs_res['absent_count']} Abwesende, Ø {eur(abs_res['avg'])})",
+                after=abs_res,
+            )
     db.commit()
     logger.info("Game finished: id=%s name=%r winner=%r evening_id=%s by user_id=%s", g.id, g.name, data.winner_ref, eid, user.id)
-    # Auto-recalculate absence penalties after each game finish (silent, no push)
-    if e.players:
-        _do_calculate_absence_penalties(e, background_tasks, db, user.id, notify=False)
     return {"ok": True}
 
 
@@ -1200,6 +1355,23 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
     # (this also retimes them to the — possibly just-updated — g.finished_at).
     if g.status == "finished" and penalty_changed and g.winner_ref and not g.manual_penalties:
         _apply_game_penalties(e, g, g.winner_ref, db, user)
+        db.flush()
+        game_pens = db.query(PenaltyLog).filter(
+            PenaltyLog.game_id == g.id,
+            PenaltyLog.is_deleted == False,
+        ).all()
+        total_pen = round(sum(p.amount for p in game_pens), 2)
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.game_update",
+            entity_type="game",
+            entity_id=g.id,
+            summary=f"Spielstrafen für {g.name} neu berechnet: {len(game_pens)} Einträge ({eur(total_pen)})",
+            after={"game_id": g.id, "game_name": g.name, "penalty_count": len(game_pens), "total_amount": total_pen},
+        )
     elif g.status == "finished" and finished_at_changed and g.finished_at:
         # Only the timestamp moved — retime the existing auto-penalties in place
         # instead of deleting/recreating them.
@@ -1217,9 +1389,26 @@ def delete_game(eid: int, gid: int, db: Session = Depends(get_db),
     e = get_club_evening(eid, user, db)
     g = db.query(Game).filter(Game.id == gid, Game.evening_id == e.id).first()
     if not g: raise HTTPException(404)
+    game_pens = db.query(PenaltyLog).filter(
+        PenaltyLog.game_id == gid,
+        PenaltyLog.is_deleted == False,
+    ).all()
     # Soft-delete auto-penalties too
     db.query(PenaltyLog).filter(PenaltyLog.game_id == gid).update({"is_deleted": True})
     g.is_deleted = True
+    if game_pens:
+        total_pen = round(sum(p.amount for p in game_pens), 2)
+        record_audit(
+            db,
+            club_id=e.club_id,
+            user=user,
+            category="penalty",
+            action="penalty.game_delete",
+            entity_type="game",
+            entity_id=g.id,
+            summary=f"Spiel {g.name} gelöscht ({len(game_pens)} Strafen storniert, {eur(total_pen)})",
+            before={"game_id": g.id, "game_name": g.name, "penalty_count": len(game_pens), "total_amount": total_pen},
+        )
     db.commit()
     return {"ok": True}
 

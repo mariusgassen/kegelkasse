@@ -17,6 +17,7 @@ from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, P
 from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
+from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
 
 logger = logging.getLogger(__name__)
 
@@ -295,14 +296,43 @@ def add_trip_expense(tid: int, data: TripExpenseCreate, db: Session = Depends(ge
             raise HTTPException(400, "Ungültiges Datum")
     group_id = str(uuid.uuid4())
     amount = round(data.amount, 2)
-    db.add(MemberPayment(
+    mp = MemberPayment(
         club_id=user.club_id, regular_member_id=member.id, amount=amount, note=data.description,
         created_by=user.id, date=booked, transfer_group_id=group_id,
-    ))
-    db.add(ClubExpense(
+    )
+    exp = ClubExpense(
         club_id=user.club_id, amount=amount, description=data.description, created_by=user.id,
         date=booked, transfer_group_id=group_id, trip_id=trip.id,
-    ))
+    )
+    db.add(mp)
+    db.add(exp)
+    db.flush()
+    actor_name = actor_display_name(db, user)
+    payer_name = member.nickname or member.name
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.create",
+        entity_type="club_expense",
+        entity_id=exp.id,
+        summary=f"Fahrt-Ausgabe {data.description} ({eur(amount)}, bezahlt von {payer_name})",
+        after=snapshot_expense(exp),
+        actor_name=actor_name,
+    )
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="payment.create",
+        entity_type="member_payment",
+        entity_id=mp.id,
+        summary=f"Fahrt-Gutschrift für {payer_name}: {eur(amount)} ({data.description})",
+        after=snapshot_payment(mp),
+        actor_name=actor_name,
+    )
     db.commit()
     logger.info("Trip %d: expense %.2f paid by member=%d booked by user=%d", trip.id, amount, member.id, user.id)
     return list_trip_expenses(tid, db, user)
@@ -337,6 +367,8 @@ def update_trip_expense(tid: int, eid: int, data: TripExpenseUpdate, db: Session
                         user: User = Depends(require_committee_or_admin)):
     """Edit a trip expense; the payer's linked credit follows amount, description, date and payer."""
     expense, twin = _trip_expense_pair(db, user, tid, eid)
+    before_exp = snapshot_expense(expense)
+    before_pay = snapshot_payment(twin) if twin else None
     if data.amount is not None:
         if not (0 < data.amount <= 100_000):
             raise HTTPException(400, "Ungültiger Betrag")
@@ -367,6 +399,35 @@ def update_trip_expense(tid: int, eid: int, data: TripExpenseUpdate, db: Session
     if twin:
         twin.amount, twin.note, twin.date = expense.amount, expense.description, expense.date
         twin.updated_at, twin.updated_by = now, user.id
+    db.flush()
+    actor_name = actor_display_name(db, user)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.update",
+        entity_type="club_expense",
+        entity_id=expense.id,
+        summary=f"Fahrt-Ausgabe #{expense.id} geändert ({expense.description}, {eur(expense.amount)})",
+        before=before_exp,
+        after=snapshot_expense(expense),
+        actor_name=actor_name,
+    )
+    if twin and before_pay is not None:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.update",
+            entity_type="member_payment",
+            entity_id=twin.id,
+            summary=f"Fahrt-Gutschrift #{twin.id} geändert ({eur(twin.amount)})",
+            before=before_pay,
+            after=snapshot_payment(twin),
+            actor_name=actor_name,
+        )
     db.commit()
     logger.info("Trip %d: expense %d edited by user=%d", tid, eid, user.id)
     return list_trip_expenses(tid, db, user)
@@ -377,11 +438,39 @@ def delete_trip_expense(tid: int, eid: int, db: Session = Depends(get_db),
                         user: User = Depends(require_committee_or_admin)):
     """Cancel a trip expense (soft delete) together with the payer's linked credit."""
     expense, twin = _trip_expense_pair(db, user, tid, eid)
+    before_exp = snapshot_expense(expense)
+    before_pay = snapshot_payment(twin) if twin else None
     now = datetime.now(UTC)
     for row in (expense, twin):
         if row:
             row.is_deleted, row.deleted_at, row.deleted_by = True, now, user.id
             row.delete_reason = "Kegelfahrt-Ausgabe gelöscht"
+    actor_name = actor_display_name(db, user)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="expense.delete",
+        entity_type="club_expense",
+        entity_id=expense.id,
+        summary=f"Fahrt-Ausgabe storniert: {expense.description} ({eur(expense.amount)})",
+        before=before_exp,
+        actor_name=actor_name,
+    )
+    if twin and before_pay is not None:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.delete",
+            entity_type="member_payment",
+            entity_id=twin.id,
+            summary=f"Fahrt-Gutschrift storniert ({eur(twin.amount)})",
+            before=before_pay,
+            actor_name=actor_name,
+        )
     db.commit()
     logger.info("Trip %d: expense %d deleted by user=%d", tid, eid, user.id)
     return list_trip_expenses(tid, db, user)

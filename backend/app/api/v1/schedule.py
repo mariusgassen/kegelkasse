@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from api.deps import require_club_member
 from core.clubtime import wall_to_utc, wall_now
 from api.v1.evenings import _parse_date, _do_calculate_absence_penalties
+from services.audit_log import eur, record_audit
 from core.database import get_db
 from core.email import email_theme
 from core.events import event_bus
@@ -498,7 +499,20 @@ def start_evening(
         MemberRsvp.status == RsvpStatus.absent,
     ).all()
     if absent_rsvps:
-        _do_calculate_absence_penalties(ev, background_tasks, db, user.id)
+        abs_res = _do_calculate_absence_penalties(ev, background_tasks, db, user.id, commit=False)
+        if abs_res["absent_count"] > 0:
+            record_audit(
+                db,
+                club_id=ev.club_id,
+                user=user,
+                category="penalty",
+                action="penalty.absence",
+                entity_type="evening",
+                entity_id=ev.id,
+                summary=f"Abwesenheitsstrafen berechnet ({abs_res['absent_count']} Abwesende, Ø {eur(abs_res['avg'])})",
+                after=abs_res,
+            )
+        db.commit()
 
     # Notify members who RSVP'd attending
     attending_rsvps = db.query(MemberRsvp).filter(

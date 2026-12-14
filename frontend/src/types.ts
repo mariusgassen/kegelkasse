@@ -988,6 +988,48 @@ export interface BowlingSubmitResult {
     is_record: boolean
 }
 
+// ── Admin Audit Log (R6) ──
+export type AuditLogCategory = 'treasury' | 'penalty' | 'settings' | 'member'
+
+export interface AuditLogEntry {
+    id: number
+    club_id: number
+    actor_user_id: number | null
+    actor_name: string
+    category: AuditLogCategory
+    action: string
+    entity_type: string
+    entity_id: number | null
+    summary: string
+    before_data: Record<string, unknown> | null
+    after_data: Record<string, unknown> | null
+    created_at: string | null
+}
+
+export interface AuditLogActor {
+    id: number
+    name: string
+}
+
+export interface AuditLogFilters {
+    category?: AuditLogCategory | ''
+    action?: string
+    actor_user_id?: number | null
+    search?: string
+    date_from?: string
+    date_to?: string
+    limit?: number
+    offset?: number
+}
+
+export interface AuditLogListResponse {
+    total: number
+    limit: number
+    offset: number
+    items: AuditLogEntry[]
+    actors: AuditLogActor[]
+}
+
 // ── Kassenprüfung (treasury audit) ──
 export type TreasuryAuditStatus = 'open' | 'approved' | 'objection'
 

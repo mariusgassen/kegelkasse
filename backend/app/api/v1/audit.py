@@ -23,6 +23,7 @@ from models.audit import TreasuryAudit, TreasuryAuditSignature
 from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
+from services.audit_log import record_audit
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +266,19 @@ class AuditorToggle(TrimmedModel):
 def set_auditor(mid: int, data: AuditorToggle, db: Session = Depends(get_db),
                 user: User = Depends(require_club_admin)):
     from api.deps import toggle_regular_member_role
-    member = toggle_regular_member_role(db, user.club_id, mid, UserRole.auditor, data.is_auditor)
+    member = toggle_regular_member_role(db, user.club_id, mid, UserRole.auditor, data.is_auditor, commit=False)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="member",
+        action="member.role",
+        entity_type="regular_member",
+        entity_id=member.id,
+        summary=f"Rolle Kassenprüfer für {member.nickname or member.name}: {'aktiviert' if data.is_auditor else 'entfernt'}",
+        after={"is_auditor": data.is_auditor},
+    )
+    db.commit()
     return {"id": member.id, "is_auditor": data.is_auditor}
 
 
@@ -325,6 +338,18 @@ def create_audit(data: AuditCreate, background_tasks: BackgroundTasks,
         created_by=user.id,
     )
     db.add(audit)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="audit.create",
+        entity_type="treasury_audit",
+        entity_id=audit.id,
+        summary=f"Kassenprüfung erstellt ({start.isoformat()} bis {end.isoformat()})",
+        after={"title": audit.title, "period_start": start.isoformat(), "period_end": end.isoformat()},
+    )
     db.commit()
     db.refresh(audit)
     logger.info("Treasury audit created: id=%d club=%d user=%d period=%s..%s",
@@ -364,10 +389,23 @@ def sign_audit(aid: int, data: AuditSign, background_tasks: BackgroundTasks,
     if not data.approved and not data.note:
         raise HTTPException(400, "An objection needs a remark")
     name = _display_name(db, user)
-    db.add(TreasuryAuditSignature(
+    sig = TreasuryAuditSignature(
         audit_id=audit.id, user_id=user.id, signer_name=name,
         approved=data.approved, note=data.note or None,
-    ))
+    )
+    db.add(sig)
+    db.flush()
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="audit.sign",
+        entity_type="treasury_audit",
+        entity_id=audit.id,
+        summary=f"Kassenprüfung {'freigegeben' if data.approved else 'beanstandet'}",
+        after={"approved": bool(data.approved), "note": data.note or None},
+    )
     db.commit()
     logger.info("Treasury audit %d signed by user=%d approved=%s", audit.id, user.id, data.approved)
     verdict = "bestätigt ✅" if data.approved else "beanstandet ⚠️"
@@ -390,7 +428,19 @@ def withdraw_signature(aid: int, db: Session = Depends(get_db), user: User = Dep
     ).first()
     if not sig:
         raise HTTPException(404, "No signature to withdraw")
+    before_sig = {"approved": bool(sig.approved), "note": sig.note}
     db.delete(sig)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="audit.unsign",
+        entity_type="treasury_audit",
+        entity_id=audit.id,
+        summary="Kassenprüfungs-Signatur zurückgezogen",
+        before=before_sig,
+    )
     db.commit()
 
 
@@ -399,5 +449,21 @@ def delete_audit(aid: int, db: Session = Depends(get_db), user: User = Depends(r
     audit = _get_audit(db, aid, user)
     if db.query(TreasuryAuditSignature).filter(TreasuryAuditSignature.audit_id == audit.id).count():
         raise HTTPException(400, "A signed audit cannot be deleted")
+    before_audit = {
+        "title": audit.title,
+        "period_start": audit.period_start.isoformat(),
+        "period_end": audit.period_end.isoformat(),
+    }
     db.delete(audit)
+    record_audit(
+        db,
+        club_id=user.club_id,
+        user=user,
+        category="treasury",
+        action="audit.delete",
+        entity_type="treasury_audit",
+        entity_id=audit.id,
+        summary=f"Kassenprüfung gelöscht ({audit.period_start.isoformat()} bis {audit.period_end.isoformat()})",
+        before=before_audit,
+    )
     db.commit()

@@ -32,6 +32,7 @@ import {todayDateInput, toDateInput} from '@/lib/datetime.ts'
 import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
 import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
+import {AuditLogTab} from '@/components/club/AuditLogTab'
 import {Switch} from '@/components/ui/Switch'
 import {MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
 import {captureHoldMs} from '@/lib/clubSettings'
@@ -55,7 +56,7 @@ export function ClubAdminPage() {
     const user = useAppStore(s => s.user)
     const isNewDesign = useUiDesign() === 'new'
     const {setPenaltyTypes, setRegularMembers, setGameTemplates} = useAppStore()
-    const [tab, setTab] = useHashTab<'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'roles' | 'members' | 'pins' | 'season' | 'backups'>('settings', ['settings', 'penalties', 'templates', 'teams', 'clubs', 'roles', 'members', 'pins', 'season', 'backups'])
+    const [tab, setTab] = useHashTab<'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'roles' | 'members' | 'pins' | 'season' | 'audit' | 'backups'>('settings', ['settings', 'penalties', 'templates', 'teams', 'clubs', 'roles', 'members', 'pins', 'season', 'audit', 'backups'])
 
     const qc = useQueryClient()
     const {data: club, isLoading: clubLoading} = useQuery({queryKey: ['club'], queryFn: api.getClub, staleTime: 60000})
@@ -89,6 +90,7 @@ export function ClubAdminPage() {
         {id: 'teams', label: t('club.tab.teams'), icon: '🤝'},
         {id: 'pins', label: t('club.tab.pins'), icon: '📌'},
         {id: 'season', label: t('season.tab'), icon: '📆'},
+        {id: 'audit', label: t('club.tab.audit'), icon: '📜'},
     ]
 
     // Treasurers and IT admins see the areas they can use, not a row of locked ones
@@ -169,6 +171,11 @@ export function ClubAdminPage() {
                     {shownTab === 'season' && (
                         <AdminGuard roles={['admin', 'treasurer']}>
                             <SeasonTab/>
+                        </AdminGuard>
+                    )}
+                    {shownTab === 'audit' && (
+                        <AdminGuard>
+                            <AuditLogTab/>
                         </AdminGuard>
                     )}
                 </div>
