@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {fireEvent, render, screen} from '@testing-library/react'
+import {fireEvent, render, screen, within} from '@testing-library/react'
 import {useState} from 'react'
 import {ScoreEntry} from '../ScoreEntry'
 
@@ -83,6 +83,31 @@ describe('ScoreEntry', () => {
         expect(screen.getByRole('button', {name: /Bine/})).toHaveTextContent('2.5 €')
         expect(screen.getByRole('button', {name: /Andi/})).toHaveTextContent('–')
         expect(screen.getByRole('group', {name: 'Strafen'})).toBeInTheDocument()
+    })
+
+    it('fills a second column on the same pad, row by row', () => {
+        function Two() {
+            const [points, setPoints] = useState<Record<string, string>>({})
+            const [money, setMoney] = useState<Record<string, string>>({})
+            return <>
+                <ScoreEntry rows={ROWS} values={points} onChange={(k, v) => setPoints(p => ({...p, [k]: v}))} label="Punkte"
+                            extra={{label: 'Strafe', values: money, onChange: (k, v) => setMoney(p => ({...p, [k]: v})),
+                                    format: v => (v ? `${v} €` : '–')}}/>
+                <output data-testid="values">{JSON.stringify({points, money})}</output>
+            </>
+        }
+        render(<Two/>)
+        const tap = (pad: string, ...keys: string[]) => keys.forEach(k =>
+            fireEvent.click(within(screen.getByRole('group', {name: pad})).getByRole('button', {name: k})))
+        tap('Punkte', '9', 'score.next')
+        tap('Strafe', '1', 'score.next')
+        tap('Punkte', '4')
+        expect(values()).toEqual({points: {'p:1': '9', 'p:2': '4'}, money: {'p:1': '1'}})
+        expect(screen.getByRole('button', {name: 'Bine: Strafe'})).toHaveTextContent('1 €')
+        // Tapping a cell jumps there
+        fireEvent.click(screen.getByRole('button', {name: 'Andi: Strafe'}))
+        expect(screen.getByRole('button', {name: 'Andi: Strafe'})).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.getByRole('group', {name: 'Strafe'})).toBeInTheDocument()
     })
 
     it('renders nothing without anyone to score', () => {

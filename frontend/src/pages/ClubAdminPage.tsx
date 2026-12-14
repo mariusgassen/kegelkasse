@@ -1726,7 +1726,8 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
             is_opener: isOpener,
             default_loser_penalty: parseAmount(penalty),
             per_point_penalty: parseAmount(perPoint), manual_penalties: manualPenalties,
-            winner_from_score: winnerFromScore, lower_score_wins: winnerFromScore && lowerScoreWins, sort_order: 0
+            winner_from_score: winnerFromScore, lower_score_wins: winnerFromScore && lowerScoreWins,
+            sort_order: editing?.sort_order ?? 0
         }
         try {
             if (editing) await api.updateGameTemplate(editing.id, d)
@@ -1782,10 +1783,13 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
                                    value={desc} onChange={setDesc} rows={3}/>
                     <Field label={t('club.template.winnerType')}>
                         <select className="kce-input" value={wtype}
-                                disabled={isOpener}
-                                onChange={e => setWtype(e.target.value)}>
+                                onChange={e => {
+                                    setWtype(e.target.value)
+                                    // The king needs a single winner: team games are no opening games
+                                    if (e.target.value === 'team') setIsOpener(false)
+                                }}>
                             <option value="individual">{t('club.template.winnerType.individual')}</option>
-                            <option value="team" disabled={isOpener}>{t('club.template.winnerType.team')}</option>
+                            <option value="team">{t('club.template.winnerType.team')}</option>
                         </select></Field>
                     {wtype === 'team' && (
                         <div>
@@ -1801,17 +1805,15 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
                             </div>
                         </div>
                     )}
-                    <div className="flex items-center gap-3">
-                        <input type="checkbox" id="is-opener" checked={isOpener}
-                               onChange={e => {
-                                   const next = e.target.checked
-                                   setIsOpener(next)
-                                   if (next) setWtype('individual')
-                               }}/>
-                        <label htmlFor="is-opener" className="text-sm font-bold cursor-pointer">
-                            👑 {t('club.template.isOpener')}
-                        </label>
-                    </div>
+                    {wtype === 'individual' && (
+                        <div className="flex items-center gap-3">
+                            <input type="checkbox" id="is-opener" checked={isOpener}
+                                   onChange={e => setIsOpener(e.target.checked)}/>
+                            <label htmlFor="is-opener" className="text-sm font-bold cursor-pointer">
+                                👑 {t('club.template.isOpener')}
+                            </label>
+                        </div>
+                    )}
                     <div className="flex items-center gap-3">
                         <input type="checkbox" id="tmpl-manual-penalties" checked={manualPenalties}
                                onChange={e => setManualPenalties(e.target.checked)}/>

@@ -12,8 +12,8 @@ Das **PräsidentInnenspiel** bestimmt, wer den Verein als PräsidentIn vertritt.
 
 Jedes Spiel kann zum PräsidentInnenspiel werden. Die Spielvorlage muss dafür nicht geändert werden, du kannst also auch das Spiel nehmen, das sonst den König bestimmt:
 
-1. Öffne am aktiven Abend **Spiele** und lege ein neues Spiel an, mit oder ohne Vorlage.
-2. Tippe auf **PräsidentInnenspiel**. Das Spiel ist dann kein Eröffnungsspiel, der König wird an diesem Abend mit einem anderen Spiel ausgekegelt. Der Gewinner wird pro Person ermittelt.
+1. Öffne am aktiven Abend **Spiele** und lege ein neues Spiel an, mit oder ohne Vorlage. In der Schnellerfassung wählst du unter **Neues Spiel** die Vorlage aus; gestartet wird erst mit **Starten**.
+2. Tippe auf **PräsidentInnenspiel**. Das Spiel ist dann kein Eröffnungsspiel, der König wird an diesem Abend mit einem anderen Spiel ausgekegelt. Der Gewinner wird pro Person ermittelt, deshalb gibt es die Option nur bei Einzelspielen.
 3. Spiele das Spiel wie gewohnt und schließe es mit dem Gewinner ab.
 
 Auch ein schon beendetes Spiel lässt sich über **Ergebnis bearbeiten** nachträglich als PräsidentInnenspiel markieren. In der Spieleliste steht vor einem PräsidentInnenspiel das Icon des PräsidentInnen-Pins.
@@ -27,6 +27,7 @@ Unter **Verein** → **Nadeln** markiert der Admin einen Pin als **PräsidentInn
 - Wird ein PräsidentInnenspiel mit einem Mitglied als Gewinner beendet, geht der Pin an dieses Mitglied. Als Datum der Übergabe gilt das Spielende.
 - Gewinnt ein Gast, bleibt der Pin bei der bisherigen Person.
 - Wird ein älteres PräsidentInnenspiel nachträglich bearbeitet, bleibt der Pin beim Gewinner des neuesten Spiels.
+- Wird ein PräsidentInnenspiel gelöscht, geht der Pin an den Gewinner des nun neuesten PräsidentInnenspiels zurück; gibt es keins mehr, hat ihn niemand. Wurde der Pin inzwischen von Hand vergeben, bleibt er, wo er ist.
 - Der Pin lässt sich wie jeder andere Pin weiterhin von Hand vergeben, etwa für Präsidenten aus der Zeit vor der App.
 
 Das Icon des PräsidentInnen-Pins kennzeichnet in der App alles, was mit dem Präsidenten zu tun hat. Ohne PräsidentInnen-Pin erscheint 🎯.

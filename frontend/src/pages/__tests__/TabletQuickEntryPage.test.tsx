@@ -1302,12 +1302,56 @@ describe('TabletQuickEntryPage — new game auto-start', () => {
         fireEvent.click(screen.getByText(/quickEntry\.newGame/))
         await waitFor(() => screen.getByText('Hauptspiel'))
         fireEvent.click(screen.getByText('Hauptspiel'))
+        fireEvent.click(screen.getByRole('button', {name: 'game.start'}))
         await waitFor(() => {
             expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({
                 name: 'Hauptspiel',
                 template_id: 5,
             }))
             expect(api.startGame).toHaveBeenCalledWith(42, 99, undefined)
+        })
+    })
+
+    it('waits for the start button, so the game can be made the president game first', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null,
+                gameTemplates: [{ ...GAME_TEMPLATE, name: 'Königsspiel', is_opener: true }] }
+            return sel ? sel(store) : store
+        })
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByText(/quickEntry\.newGame/))
+        fireEvent.click(await screen.findByText(/Königsspiel/))
+        expect(api.addGame).not.toHaveBeenCalled()
+        // The opener template comes as the king game; the president switch turns that off
+        expect(screen.getByRole('button', {name: /game\.isOpener/})).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(screen.getByRole('button', {name: /game\.presidentGameLabel/}))
+        expect(screen.getByRole('button', {name: /game\.isOpener/})).toHaveAttribute('aria-pressed', 'false')
+        fireEvent.click(screen.getByRole('button', {name: 'game.start'}))
+        await waitFor(() => {
+            expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({
+                name: 'Königsspiel', is_opener: false, is_president_game: true,
+            }))
+        })
+    })
+
+    it('offers king and president only for individual games', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
+            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null,
+                gameTemplates: [{ ...GAME_TEMPLATE, name: 'Teamspiel', winner_type: 'team' }] }
+            return sel ? sel(store) : store
+        })
+        await renderTabletQuickEntry()
+        fireEvent.click(screen.getByText(/quickEntry\.newGame/))
+        fireEvent.click(await screen.findByText('Teamspiel'))
+        expect(screen.queryByRole('button', {name: /game\.presidentGameLabel/})).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', {name: /game\.isOpener/})).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', {name: 'game.start'}))
+        await waitFor(() => {
+            expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({is_opener: false}))
         })
     })
 })
@@ -1345,6 +1389,7 @@ describe('TabletQuickEntryPage — new game auto-start blocked without teams', (
         fireEvent.click(screen.getByText(/quickEntry\.newGame/))
         await waitFor(() => screen.getByText('Warmup'))
         fireEvent.click(screen.getByText('Warmup'))
+        fireEvent.click(screen.getByRole('button', {name: 'game.start'}))
         await waitFor(() => {
             expect(api.addGame).toHaveBeenCalledWith(42, expect.objectContaining({
                 name: 'Warmup',
@@ -1393,6 +1438,7 @@ describe('TabletQuickEntryPage — new game auto-start blocked when players unas
         fireEvent.click(screen.getByText(/quickEntry\.newGame/))
         await waitFor(() => screen.getByText('Warmup'))
         fireEvent.click(screen.getByText('Warmup'))
+        fireEvent.click(screen.getByRole('button', {name: 'game.start'}))
         await waitFor(() => {
             expect(showToast).toHaveBeenCalledWith('team.cannotStartUnassigned', 'error')
         })

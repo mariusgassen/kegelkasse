@@ -5,6 +5,7 @@ import {router} from '@/router'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useUiDesign} from '@/lib/design'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
+import {GameHonorToggles} from '@/components/evening/GameHonorToggles.tsx'
 import {GameRules} from '@/components/evening/GameRules.tsx'
 import {useAppStore, isAdmin} from '@/store/app.ts'
 import {useT} from '@/i18n'
@@ -280,6 +281,7 @@ export function GamesPage() {
         setPickedWinner(ref)
         setWinnerPicked(true)
     }
+    const manualPenaltyHint = t(finishTarget?.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')
     const finishBlocked = finishManual && !manualPenaltiesComplete(resultRows.map(r => r.key), playerPenaltyInput)
 
     async function submitFinish() {
@@ -541,46 +543,26 @@ export function GamesPage() {
                                placeholder={t('game.name')}/>
                     </Field>
 
-                    {/* is_opener toggle */}
-                    {hasOpener && !isOpener ? (
-                        <div
-                            className="text-xs text-muted px-3 py-2 rounded-lg border border-line opacity-50">
-                            👑 {t('game.isOpener')} — {t('game.openerExists')}
-                        </div>
-                    ) : (
-                        <button type="button"
-                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${isOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
-                                onClick={() => {
-                                    setIsOpener(v => {
-                                        const next = !v
-                                        if (next) setWinnerType('individual')
-                                        return next
-                                    })
-                                }}>
-                            <span>{isOpener ? '✓' : '+'}</span>
-                            {t('game.isOpener')}
-                        </button>
-                    )}
-                    <PresidentGameToggle on={isPresidentGame} onToggle={next => {
-                        setIsPresidentGame(next)
-                        // The president is played out in a game of its own: the king game stays a separate one
-                        if (next) { setIsOpener(false); setWinnerType('individual') }
-                    }}/>
-
-                    {/* Winner type — opener (König-Spiel) is always individual */}
+                    {/* Winner type — king and president need a single winner, so only individual games offer them */}
                     <div>
                         <div className="field-label">{t('club.template.winnerType')}</div>
                         <div className="flex gap-1.5">
                             {(['individual', 'team'] as WinnerType[]).map(wt => (
                                 <button key={wt} type="button"
-                                        disabled={isOpener && wt === 'team'}
-                                        className={`chip flex-1 text-center ${winnerType === wt ? 'active' : ''} ${isOpener && wt === 'team' ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                        onClick={() => { if (!(isOpener && wt === 'team')) setWinnerType(wt) }}>
+                                        className={`chip flex-1 text-center ${winnerType === wt ? 'active' : ''}`}
+                                        onClick={() => {
+                                            setWinnerType(wt)
+                                            if (wt === 'team') { setIsOpener(false); setIsPresidentGame(false) }
+                                        }}>
                                     {t(`club.template.winnerType.${wt}` as any)}
                                 </button>
                             ))}
                         </div>
                     </div>
+                    {winnerType === 'individual' && (
+                        <GameHonorToggles opener={isOpener} onOpener={setIsOpener} openerTaken={hasOpener}
+                                          president={isPresidentGame} onPresident={setIsPresidentGame}/>
+                    )}
 
                     {/* Turn mode — only for team games */}
                     {winnerType === 'team' && (
@@ -687,10 +669,17 @@ export function GamesPage() {
                         {(players.length > 0 || teams.length > 0) && (
                             <div>
                                 <div className="field-label">{t('game.scores')}</div>
-                                {isNewDesign ? (
+                                {isNewDesign ? <>
+                                    {finishManual && <p className="text-xs text-muted mb-2">{manualPenaltyHint}</p>}
+                                    {/* One pad for points and penalties: the penalty follows each person's points */}
                                     <ScoreEntry key={finishTarget.id} values={scoresInput} rows={resultRows}
-                                                onChange={(key, value) => setScoresInput(prev => ({...prev, [key]: value}))}/>
-                                ) : <div className="flex flex-col gap-1.5">
+                                                onChange={(key, value) => setScoresInput(prev => ({...prev, [key]: value}))}
+                                                label={finishManual ? t('score.points') : undefined}
+                                                extra={finishManual ? {
+                                                    label: t('score.penalty'), values: playerPenaltyInput, format: showAmountEntry,
+                                                    onChange: (key, value) => setPlayerPenaltyInput(prev => ({...prev, [key]: value})),
+                                                } : undefined}/>
+                                </> : <div className="flex flex-col gap-1.5">
                                     {finishTarget.winner_type === 'team'
                                         ? teams.map(team => (
                                             <div key={`t:${team.id}`} className="flex items-center gap-2">
@@ -781,17 +770,10 @@ export function GamesPage() {
                             </label>
                         )}
 
-                        {finishManual && (
+                        {finishManual && !isNewDesign && (
                             <div>
-                                <div className="field-label">
-                                    {t(finishTarget.winner_type === 'team' ? 'game.manualPenaltiesHintTeam' : 'game.manualPenaltiesHint')}
-                                </div>
-                                {isNewDesign ? (
-                                    <ScoreEntry key={`penalties-${finishTarget.id}`} rows={resultRows}
-                                                values={playerPenaltyInput} label={t('game.manualPenalties')}
-                                                format={showAmountEntry}
-                                                onChange={(key, value) => setPlayerPenaltyInput(prev => ({...prev, [key]: value}))}/>
-                                ) : <div className="flex flex-col gap-1.5">
+                                <div className="field-label">{manualPenaltyHint}</div>
+                                <div className="flex flex-col gap-1.5">
                                     {resultRows.map(row => (
                                         <div key={row.key} className="flex items-center gap-2">
                                             <span className="text-xs text-ink flex-1">{row.label}</span>
@@ -805,7 +787,7 @@ export function GamesPage() {
                                                    placeholder="0"/>
                                         </div>
                                     ))}
-                                </div>}
+                                </div>
                             </div>
                         )}
 
@@ -834,40 +816,27 @@ export function GamesPage() {
                     <Field label={t('game.name')}>
                         <input className="kce-input" value={editName} onChange={e => setEditName(e.target.value)}/>
                     </Field>
-                    {/* Opener toggle — only show if this game IS the opener, or no opener exists yet */}
-                    {(editIsOpener || !hasOpener || editTarget?.is_opener) && (
-                        <button type="button"
-                                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${editIsOpener ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
-                                onClick={() => {
-                                    setEditIsOpener(v => {
-                                        const next = !v
-                                        if (next) setEditWinnerType('individual')
-                                        return next
-                                    })
-                                }}>
-                            <span>{editIsOpener ? '✓' : '+'}</span>
-                            {t('game.isOpener')}
-                        </button>
-                    )}
-                    <PresidentGameToggle on={editIsPresidentGame} onToggle={next => {
-                        setEditIsPresidentGame(next)
-                        if (next) { setEditIsOpener(false); setEditWinnerType('individual') }
-                    }}/>
-
-                    {/* Winner type — opener (König-Spiel) is always individual */}
+                    {/* Winner type — king and president need a single winner, so only individual games offer them */}
                     <div>
                         <div className="field-label">{t('club.template.winnerType')}</div>
                         <div className="flex gap-1.5">
                             {(['individual', 'team'] as WinnerType[]).map(wt => (
                                 <button key={wt} type="button"
-                                        disabled={editIsOpener && wt === 'team'}
-                                        className={`chip flex-1 text-center ${editWinnerType === wt ? 'active' : ''} ${editIsOpener && wt === 'team' ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                        onClick={() => { if (!(editIsOpener && wt === 'team')) setEditWinnerType(wt) }}>
+                                        className={`chip flex-1 text-center ${editWinnerType === wt ? 'active' : ''}`}
+                                        onClick={() => {
+                                            setEditWinnerType(wt)
+                                            if (wt === 'team') { setEditIsOpener(false); setEditIsPresidentGame(false) }
+                                        }}>
                                     {t(`club.template.winnerType.${wt}` as any)}
                                 </button>
                             ))}
                         </div>
                     </div>
+                    {editWinnerType === 'individual' && (
+                        <GameHonorToggles opener={editIsOpener} onOpener={setEditIsOpener}
+                                          openerTaken={hasOpener && !editTarget?.is_opener}
+                                          president={editIsPresidentGame} onPresident={setEditIsPresidentGame}/>
+                    )}
 
                     {/* Turn mode — only for team games */}
                     {editWinnerType === 'team' && (
@@ -932,18 +901,5 @@ export function GamesPage() {
             </Sheet>
 
         </div>
-    )
-}
-
-/** Marks a game as the one that decides the president; its winner takes over the president pin. */
-function PresidentGameToggle({on, onToggle}: { on: boolean; onToggle: (next: boolean) => void }) {
-    const t = useT()
-    const icon = usePresidentIcon()
-    return (
-        <button type="button" aria-pressed={on} onClick={() => onToggle(!on)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${on ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}>
-            <span>{on ? '✓' : '+'}</span>
-            <Deco>{icon} </Deco>{t('game.presidentGameLabel')}
-        </button>
     )
 }

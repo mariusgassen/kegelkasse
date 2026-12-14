@@ -43,6 +43,7 @@ import {ThrowRibbon} from '@/components/capture/ThrowRibbon.tsx'
 import {ThrowSheet} from '@/components/capture/ThrowSheet.tsx'
 import {PinHeatmap} from '@/components/capture/PinHeatmap.tsx'
 import {FinishGameSheet} from '@/components/capture/FinishGameSheet.tsx'
+import {GameHonorToggles} from '@/components/evening/GameHonorToggles.tsx'
 import {CustomPenaltySheet} from '@/components/capture/CustomPenaltySheet.tsx'
 import {
     formatCustomPenaltyReceipt,
@@ -196,6 +197,10 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const [creatingGame, setCreatingGame] = useState(false)
     // Set when the new game is picked from the "no game running" question: it starts at that penalty
     const [newGameStartAt, setNewGameStartAt] = useState<number | null>(null)
+    // The template picked for the new game, and whether it decides the king or the president
+    const [newGameTmpl, setNewGameTmpl] = useState<GameTemplate | null>(null)
+    const [newGameOpener, setNewGameOpener] = useState(false)
+    const [newGamePresident, setNewGamePresident] = useState(false)
 
     // "No game running" question after a penalty: only for bookings made since the quick entry opened,
     // asked again after the next booking when closed, not again for this game when declined
@@ -551,13 +556,28 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         return () => window.removeEventListener(QUICK_ENTRY_GAME_ACTION_EVENT, onAction)
     }, [])
 
+    function pickNewGameTemplate(tmpl: GameTemplate) {
+        setNewGameTmpl(tmpl)
+        setNewGameOpener(tmpl.winner_type === 'individual' && tmpl.is_opener && !hasOpenerGame(evening))
+        setNewGamePresident(false)
+    }
+
+    function closeNewGame() {
+        setShowNewGame(false)
+        setNewGameStartAt(null)
+        setNewGameTmpl(null)
+    }
+
     async function handleCreateGame(tmpl: GameTemplate) {
+        // King and president need a single winner: team games never decide them
+        const individual = tmpl.winner_type === 'individual'
         setCreatingGame(true)
         try {
             const game = await api.addGame(eveningId, {
                 name: tmpl.name,
                 template_id: tmpl.id,
-                is_opener: tmpl.is_opener && !hasOpenerGame(evening),
+                is_opener: individual && newGameOpener,
+                is_president_game: (individual && newGamePresident) || undefined,
                 winner_type: tmpl.winner_type,
                 turn_mode: tmpl.turn_mode,
                 loser_penalty: tmpl.default_loser_penalty,
@@ -575,8 +595,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 await api.startGame(eveningId, game.id, newGameStartAt ?? undefined)
             }
             invalidate()
-            setShowNewGame(false)
-            setNewGameStartAt(null)
+            closeNewGame()
             announceQuickEntryEvent({
                 kind: 'game',
                 icon: '🎳',
@@ -1030,16 +1049,29 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                     </Button>
                 </div>
             </Sheet>
-            <Sheet open={showNewGame && !activeGame} onClose={() => { setShowNewGame(false); setNewGameStartAt(null) }}
-                   title={t('quickEntry.newGame')}>
-                <div className="field-label">{t('club.gameTemplates')}</div>
-                <div className="flex flex-wrap gap-2">
-                    {gameTemplates.map(tmpl => (
-                        <button key={tmpl.id} type="button" className="chip" disabled={creatingGame}
-                                onClick={() => { handleCreateGame(tmpl).catch(() => {}) }}>
-                            {tmpl.name}
-                        </button>
-                    ))}
+            <Sheet open={showNewGame && !activeGame} onClose={closeNewGame} title={t('quickEntry.newGame')}
+                   onSubmit={() => { if (newGameTmpl && !creatingGame) handleCreateGame(newGameTmpl).catch(() => {}) }}>
+                <div className="flex flex-col gap-3">
+                    <div>
+                        <div className="field-label">{t('club.gameTemplates')}</div>
+                        <div className="flex flex-wrap gap-2">
+                            {gameTemplates.map(tmpl => (
+                                <button key={tmpl.id} type="button" aria-pressed={newGameTmpl?.id === tmpl.id}
+                                        className={`chip ${newGameTmpl?.id === tmpl.id ? 'active' : ''}`}
+                                        disabled={creatingGame} onClick={() => pickNewGameTemplate(tmpl)}>
+                                    {tmpl.is_opener ? '👑 ' : ''}{tmpl.name}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    {newGameTmpl?.winner_type === 'individual' && (
+                        <GameHonorToggles opener={newGameOpener} onOpener={setNewGameOpener}
+                                          openerTaken={hasOpenerGame(evening)}
+                                          president={newGamePresident} onPresident={setNewGamePresident}/>
+                    )}
+                    <Button type="submit" variant="primary" block disabled={!newGameTmpl || creatingGame}>
+                        <Play size={18} strokeWidth={2} aria-hidden="true"/>{t('game.start')}
+                    </Button>
                 </div>
             </Sheet>
             <ThrowSheet throw={pickedThrow} name={pickedThrow ? throwerName(pickedThrow.player_id) : null}
