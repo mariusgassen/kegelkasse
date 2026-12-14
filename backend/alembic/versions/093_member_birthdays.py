@@ -1,14 +1,14 @@
 """Add birth_date and birthday_opt_out to regular_member for birthdays & anniversaries (R5).
 
-Revision ID: 091
-Revises: 090
+Revision ID: 093
+Revises: 092
 Create Date: 2026-12-13
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = '091'
-down_revision = '090'
+revision = '093'
+down_revision = '092'
 branch_labels = None
 depends_on = None
 
