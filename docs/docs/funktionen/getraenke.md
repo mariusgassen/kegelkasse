@@ -33,6 +33,13 @@ Unter den Knöpfen zeigt eine **Zeitleiste** alle Runden des Abends: von der ers
 jetzt rechts, ein Strich pro Runde (Bier in der Vereinsfarbe, Schnaps in der Zweitfarbe). Je höher
 der Strich, desto mehr Leute waren in der Runde.
 
+### Geburtstagsrunde & Jubiläumsrunde 🎂
+
+Steht am Abend ein Geburtstag oder Vereinsjubiläum an, lässt sich eine passende Runde mit einem Tipp buchen:
+
+- Im **Live-Modus** direkt über den Knopf **🎂 Geburtstagsrunde** (bzw. **🎉 Jubiläumsrunde**) im Glückwunsch-Banner: Art (Bier/Schnaps), vorausgefüllte Bezeichnung und Teilnehmer (standardmäßig alle Spieler des Abends) können vor dem Buchen noch angepasst werden.
+- In der **Schnellerfassung** (neues Design, Getränke-Ansicht) erscheint unter den Buchungsknöpfen zusätzlich ein Schnell-Knopf pro Jubilar, der die Runde direkt mit passender Bezeichnung bucht.
+
 ## Runde bearbeiten
 
 1. Tippe auf eine Runde in der Liste

@@ -20,6 +20,7 @@ Dashboard jederzeit wieder.
 | Bereich | Inhalt |
 |---------|--------|
 | **Überschrift** | Im neuen Design das heutige Datum, im klassischen eine persönliche Anrede mit deinem Kegelnamen. |
+| **🎂 Glückwunsch-Banner** | Erscheint automatisch am Tag eines Geburtstags oder Vereinsjubiläums eines aktiven Mitglieds (ohne Altersanzeige; Geburtstage mit aktiviertem Opt-out werden ausgeblendet). |
 | **Kegelabend läuft** | Erscheint nur, wenn gerade ein Abend aktiv ist — ein Tipp springt zum aktiven Abend. Im [neuen Design](./neues-design#start) ist die ganze Startseite als Liste aufgebaut; an dieser Stelle stehen Straf-Summe, Anzahl, laufendes Spiel und der Knopf **Zum Abend**. |
 | **📅 Nächster Termin** | Der nächste geplante Spielabend mit Datum, Uhrzeit und Lokal. Darunter steht, wie viele **insgesamt** kommen, wie viele Mitglieder **dabei** sind, wie viele **Gäste** mitkommen und wie viele **abgesagt** haben (wer nicht abgesagt hat, zählt mit). Hast du noch nicht geantwortet, fragt dich die Karte **„Bist du dabei?"** mit den Optionen **Zusagen**/**Abmelden**. Sobald du geantwortet hast, zeigt die Karte deinen **aktuellen Status** („✅ Du bist dabei" / „❌ Du hast abgesagt") und bietet nur noch die eine gegenteilige Aktion an — kein verwirrendes Doppel-Button-Layout mehr. Über **Alle Termine** gelangst du zur vollständigen Terminliste. |
 | **💳 Mein Konto** | Dein aktueller Kontostand (offener Betrag, Guthaben oder „Alles bezahlt"). **Zur Kasse** öffnet dein Konto in der Kasse. |

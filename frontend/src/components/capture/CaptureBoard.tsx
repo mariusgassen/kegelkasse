@@ -240,10 +240,11 @@ export function CaptureBoard({
                     <DrinkPanel kind={round.kind} onKind={kind => setRound({...round, kind})}
                                 joining={joining.length} total={players.length}
                                 onCancel={() => setRound(null)}
-                                onBook={() => {
-                                    capture.bookDrinks(round.kind, joining.map(p => p.id))
+                                onBook={(variety) => {
+                                    capture.bookDrinks(round.kind, joining.map(p => p.id), variety)
                                     setRound(null)
                                 }}
+                                celebrations={evening.celebrations}
                                 rounds={evening.drink_rounds} time={time}/>
                 </div>
             ) : wide ? (

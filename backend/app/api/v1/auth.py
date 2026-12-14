@@ -2,7 +2,7 @@
 import logging
 import secrets
 import time
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status, BackgroundTasks
@@ -52,7 +52,15 @@ class UpdateDesignRequest(TrimmedModel):
     design: str  # one of UI_DESIGNS
 
 
-def _user_dict(u: User) -> dict:
+def _user_dict(u: User, db: Optional[Session] = None) -> dict:
+    birth_date = None
+    birthday_opt_out = False
+    if db is not None and u.regular_member_id is not None:
+        from models.evening import RegularMember
+        rm = db.query(RegularMember).filter(RegularMember.id == u.regular_member_id).first()
+        if rm is not None:
+            birth_date = rm.birth_date.isoformat() if rm.birth_date else None
+            birthday_opt_out = bool(rm.birthday_opt_out)
     return {
         "id": u.id,
         "email": u.email,
@@ -65,6 +73,8 @@ def _user_dict(u: User) -> dict:
         "ui_design": u.ui_design or "new",
         "avatar": u.avatar,
         "regular_member_id": u.regular_member_id,
+        "birth_date": birth_date,
+        "birthday_opt_out": birthday_opt_out,
     }
 
 
@@ -82,7 +92,7 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account deactivated")
     token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
     logger.info("User logged in: %s (user_id=%s)", user.email, user.id)
-    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user)}
+    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user, db)}
 
 
 class RefreshRequest(TrimmedModel):
@@ -109,7 +119,7 @@ def refresh_session(req: RefreshRequest, request: Request, db: Session = Depends
             "auth_time": get_family_auth_time(db, family_id),
         }),
         "refresh_token": new_refresh,
-        "user": _user_dict(user),
+        "user": _user_dict(user, db),
     }
 
 
@@ -141,8 +151,8 @@ def logout(req: LogoutRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/me")
-def get_me(current_user: User = Depends(get_current_user)):
-    return _user_dict(current_user)
+def get_me(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return _user_dict(current_user, db)
 
 
 @router.patch("/locale")
@@ -187,7 +197,7 @@ def update_avatar(req: UpdateAvatarRequest, db: Session = Depends(get_db),
     db.commit()
     if old_key and old_key != key_from_url(new_avatar):
         get_storage().delete(old_key)
-    return _user_dict(current_user)
+    return _user_dict(current_user, db)
 
 
 class UpdateProfileRequest(TrimmedModel):
@@ -196,6 +206,8 @@ class UpdateProfileRequest(TrimmedModel):
     email: Optional[str] = None
     current_password: Optional[str] = None
     new_password: Optional[str] = None
+    birth_date: Optional[str] = None  # YYYY-MM-DD or "" to clear
+    birthday_opt_out: Optional[bool] = None
 
 
 @router.patch("/profile")
@@ -231,8 +243,30 @@ def update_profile(req: UpdateProfileRequest, request: Request, db: Session = De
                 raise HTTPException(status_code=400, detail="Aktuelles Passwort falsch")
         current_user.hashed_password = get_password_hash(req.new_password)
 
+    if "birth_date" in req.model_fields_set or "birthday_opt_out" in req.model_fields_set:
+        if not current_user.regular_member_id:
+            raise HTTPException(status_code=400, detail="Kein Stammspieler-Profil verknüpft")
+        from core.clubtime import wall_now
+        from models.evening import RegularMember
+        member = db.query(RegularMember).filter(RegularMember.id == current_user.regular_member_id).first()
+        if not member:
+            raise HTTPException(status_code=404, detail="Mitglied nicht gefunden")
+        if "birth_date" in req.model_fields_set:
+            if req.birth_date:
+                try:
+                    parsed_bday = date.fromisoformat(req.birth_date)
+                except ValueError:
+                    raise HTTPException(status_code=400, detail="Ungültiges Geburtsdatum")
+                if parsed_bday < date(1900, 1, 1) or parsed_bday > wall_now().date():
+                    raise HTTPException(status_code=400, detail="Ungültiges Geburtsdatum")
+                member.birth_date = parsed_bday
+            else:
+                member.birth_date = None
+        if "birthday_opt_out" in req.model_fields_set and req.birthday_opt_out is not None:
+            member.birthday_opt_out = bool(req.birthday_opt_out)
+
     db.commit()
-    result = _user_dict(current_user)
+    result = _user_dict(current_user, db)
     if req.new_password:
         # A password change is how you throw someone out who got in. Every
         # existing session dies with it — including this device's, which is
@@ -495,4 +529,4 @@ def register_with_invite(req: RegisterRequest,
             category="members",
         )
     token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
-    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user)}
+    return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user, db)}

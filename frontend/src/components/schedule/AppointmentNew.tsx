@@ -17,6 +17,7 @@ import type {ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {AddGuestForm} from './AddGuestForm.tsx'
 import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
+import {ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 
 /** Who comes along to a date: remove a guest or add one. */
@@ -113,6 +114,7 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
             </div>
 
             <RsvpSegment se={se} onChanged={onRsvpUpdate}/>
+            <ScheduleCelebrationNote celebrations={se.celebrations}/>
 
             {/* Any club member may start: an evening must not wait for an admin. Before the day itself
                 there is nothing to press */}

@@ -1,7 +1,9 @@
 import {useT} from '@/i18n'
 import {Button} from '@/components/ui/Button.tsx'
+import {Deco} from '@/components/ui/Deco.tsx'
+import {defaultCelebrationRoundVariety} from '@/components/evening/CelebrationBanner.tsx'
 import type {DrinkKind} from '@/hooks/useCaptureController.ts'
-import type {DrinkRound} from '@/types.ts'
+import type {CelebrationItem, DrinkRound} from '@/types.ts'
 
 interface DrinkPanelProps {
     kind: DrinkKind
@@ -9,13 +11,14 @@ interface DrinkPanelProps {
     joining: number
     total: number
     onCancel: () => void
-    onBook: () => void
+    onBook: (variety?: string) => void
     rounds: DrinkRound[]
     time: (ts: number) => string
+    celebrations?: CelebrationItem[]
 }
 
 /** One drink, many people: who joins is chosen on the player tiles, everyone by default. */
-export function DrinkPanel({kind, onKind, joining, total, onCancel, onBook, rounds, time}: DrinkPanelProps) {
+export function DrinkPanel({kind, onKind, joining, total, onCancel, onBook, rounds, time, celebrations}: DrinkPanelProps) {
     const t = useT()
     const [latest] = [...rounds].sort((a, b) => b.client_timestamp - a.client_timestamp)
     const label = (k: DrinkKind) => (
@@ -39,10 +42,31 @@ export function DrinkPanel({kind, onKind, joining, total, onCancel, onBook, roun
                 <Button type="button" variant="secondary" className="!min-h-14" onClick={onCancel}>
                     {t('action.cancel')}
                 </Button>
-                <Button type="button" variant="primary" className="!min-h-14 flex-1 !text-base" disabled={!joining} onClick={onBook}>
+                <Button type="button" variant="primary" className="!min-h-14 flex-1 !text-base" disabled={!joining} onClick={() => onBook()}>
                     {t('capture.bookRound')}
                 </Button>
             </div>
+            {celebrations && celebrations.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    {celebrations.map(c => {
+                        const v = defaultCelebrationRoundVariety(c, t)
+                        return (
+                            <Button
+                                key={`${c.kind}-${c.member_id}-${c.date}`}
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={!joining}
+                                data-testid="drink-panel-celebration-btn"
+                                onClick={() => onBook(v)}
+                            >
+                                <Deco>{c.kind === 'anniversary' ? '🎉 ' : '🎂 '}</Deco>
+                                <span>{v}</span>
+                            </Button>
+                        )
+                    })}
+                </div>
+            )}
             {/* Enough to notice that this round is already in */}
             {latest && (
                 <p className="text-sm text-muted">

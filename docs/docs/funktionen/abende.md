@@ -26,6 +26,7 @@ im Abend-Bereich. Er fasst das Geschehen des Abends auf einen Blick zusammen und
 bestehende Echtzeit-Aktualisierung (SSE + Polling) automatisch frisch gehalten:
 
 - **Schnellerfassung als Hauptansicht (⚡)**: Direkt im Live-Reiter als prominente Aktionskarte sowie dauerhaft als hervorgehobener **⚡ Schnellerfassung**-Knopf in der Abend-Reiterleiste erreichbar.
+- **Glückwunsch-Banner & Geburtstagsrunde (🎂)**: Hat ein aktives Mitglied am Abendtag (oder seit dem letzten Abend) Geburtstag oder Vereinsjubiläum (und hat seinen Geburtstag nicht im Profil ausgeblendet), zeigt der Live-Modus oben ein Glückwunsch-Banner — inklusive **🎂 Geburtstagsrunde**-Knopf, mit dem sich direkt eine passende Bier- oder Schnapsrunde für die Anwesenden buchen lässt.
 - **Warnung bei fehlendem Spiel & Team-Auswahl direkt zum Start**: Läuft noch kein Spiel, weist eine auffällige Warnkarte direkt auf den Spielstart hin. Zu Abendbeginn (beim Starten auf der **Termine**-Seite mit Vorlagen oder direkt oben im Live-Modus, solange noch Teams/Zuweisungen fehlen oder kein Spiel gestartet wurde) lassen sich Teams direkt per Vorlage, Zufalls-Mix oder Antippen je Spieler festlegen.
 - **Anzeigetafel**: das gerade laufende Spiel sowie – nur bei eingeschalteter Wurf-Erfassung –
   wer am Zug ist, wer als Nächstes wirft, der letzte Wurf und der **Spielstand** als Balken pro

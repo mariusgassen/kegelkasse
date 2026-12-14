@@ -37,6 +37,7 @@ import {scheduledGuestLabels} from '@/lib/guestNames'
 import {appendPendingScheduleGuest, mergeQueuedScheduleGuests, removePendingScheduleGuest, useQueuedScheduleItems} from '@/lib/scheduleGuests.ts'
 import {SYNC_FLUSHED_EVENT} from '@/offlineQueue.ts'
 import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
+import {ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
@@ -557,6 +558,7 @@ function UpcomingCard({se, isAdminUser, activeEveningId, onEdit, onDelete, onVie
 
             {/* RSVP chips */}
             <RsvpChips se={se} onUpdate={onRsvpUpdate}/>
+            <ScheduleCelebrationNote celebrations={se.celebrations}/>
 
             {/* Guests section */}
             <div className="mt-2.5 pt-2.5 border-t border-surface-2">

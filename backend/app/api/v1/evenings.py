@@ -26,6 +26,7 @@ from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
 from models.season import SeasonSnapshot
 from models.user import RefreshToken, User, UserRole
 from decimal import ROUND_HALF_UP
+from services.celebrations import celebrations_for_evening
 from services.king_predictions import (
     build_prediction_context,
     remove_king_prediction,
@@ -73,7 +74,7 @@ def _parse_date(s: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def serialize_evening(e: Evening) -> dict:
+def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
     return {
         "id": e.id, "date": e.date.isoformat() if e.date else None, "venue": e.venue, "note": e.note,
         "is_closed": e.is_closed,
@@ -118,6 +119,7 @@ def serialize_evening(e: Evening) -> dict:
         "highlights": [{"id": h.id, "text": h.text, "media_url": h.media_url,
                         "created_at": h.created_at.isoformat() if h.created_at else None}
                        for h in e.highlights],
+        "celebrations": celebrations_for_evening(db, e) if db is not None else [],
     }
 
 
@@ -162,12 +164,12 @@ def create_evening(data: EveningCreate, db: Session = Depends(get_db),
     db.commit()
     db.refresh(e)
     logger.info("Evening created: id=%s date=%s club_id=%s by user_id=%s", e.id, e.date, user.club_id, user.id)
-    return serialize_evening(e)
+    return serialize_evening(e, db)
 
 
 @router.get("/{eid}")
 def get_evening(eid: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
-    return serialize_evening(get_club_evening(eid, user, db))
+    return serialize_evening(get_club_evening(eid, user, db), db)
 
 
 class EveningUpdate(TrimmedModel):
@@ -230,7 +232,7 @@ def update_evening(eid: int,
             f"Abend vom {e.date.strftime('%d.%m.%Y')} wurde abgeschlossen.",
             f"/#schedule?evening={e.id}", category="evenings"
         )
-    return serialize_evening(e)
+    return serialize_evening(e, db)
 
 
 @router.delete("/{eid}", status_code=204)
@@ -394,7 +396,7 @@ def apply_club_team_templates(eid: int, shuffle: bool = False, db: Session = Dep
 
     db.commit()
     db.refresh(e)
-    return serialize_evening(e)
+    return serialize_evening(e, db)
 
 
 @router.post("/{eid}/teams/shuffle-players")
@@ -416,7 +418,7 @@ def shuffle_team_players(eid: int, db: Session = Depends(get_db),
         player.team_id = teams[i % len(teams)].id
     db.commit()
     db.refresh(e)
-    return serialize_evening(e)
+    return serialize_evening(e, db)
 
 
 # ── Penalties ──

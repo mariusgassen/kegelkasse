@@ -29,6 +29,10 @@ from models.payment import MemberPayment, PaymentRequest
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus, ScheduledEveningGuest
 from models.season import SeasonSnapshot
 from models.user import InviteToken, User
+from services.celebrations import (
+    celebrations_for_schedule_list,
+    celebrations_for_scheduled_evening,
+)
 from services.king_predictions import (
     batch_prediction_summaries_for_schedules,
     build_prediction_context,
@@ -64,6 +68,7 @@ def _serialize_scheduled_evening(
     *,
     active_member_ids: Optional[set[int]] = None,
     prediction_summary: Optional[dict] = None,
+    celebrations: Optional[list[dict]] = None,
 ) -> dict:
     rsvps = se.rsvps
     absent_ids = {r.regular_member_id for r in rsvps if r.status == RsvpStatus.absent}
@@ -126,6 +131,11 @@ def _serialize_scheduled_evening(
         "king_tip_count": king_tip_count,
         "my_king_prediction": my_king_prediction,
         "king_prediction_locked": king_prediction_locked,
+        "celebrations": (
+            celebrations
+            if celebrations is not None
+            else (celebrations_for_scheduled_evening(db, se) if db is not None else [])
+        ),
     }
 
 
@@ -157,6 +167,7 @@ def list_scheduled_evenings(
         schedule_ids=[se.id for se in items],
         my_member_id=user.regular_member_id,
     )
+    celeb_map = celebrations_for_schedule_list(db, user.club_id, items)
     return [
         _serialize_scheduled_evening(
             se,
@@ -164,6 +175,7 @@ def list_scheduled_evenings(
             db,
             active_member_ids=active_ids,
             prediction_summary=pred_summaries.get(se.id),
+            celebrations=celeb_map.get(se.id, []),
         )
         for se in items
     ]
@@ -818,6 +830,7 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
         RegularMember.is_guest.is_(False),
         RegularMember.deactivated_at.is_(None),
     ).all() if subscriber else []
+    celeb_map = celebrations_for_schedule_list(db, club.id, evenings) if subscriber else {}
     app_url = _app_base_url(club, request) if subscriber else None
 
     now_wall = wall_now()
@@ -878,6 +891,18 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
             people = _attendee_lines(se, roster, locale)
             if people:
                 details.append("\n".join(people))
+            celebs = celeb_map.get(se.id, [])
+            if celebs:
+                celeb_items = []
+                for c in celebs:
+                    day_str = f"{c['day']:02d}.{c['month']:02d}."
+                    if c["kind"] == "anniversary" and c.get("years"):
+                        celeb_items.append(tr(locale, "ical.celebration.anniversary",
+                                              name=c["member_name"], years=c["years"], date=day_str))
+                    else:
+                        celeb_items.append(tr(locale, "ical.celebration.birthday",
+                                              name=c["member_name"], date=day_str))
+                details.append(tr(locale, "ical.celebrations", items=", ".join(celeb_items)))
         if event_url and not se.is_deleted:
             details.append(tr(locale, "ical.open", url=event_url))
             lines.append(_ical_fold(f"URL:{event_url}"))

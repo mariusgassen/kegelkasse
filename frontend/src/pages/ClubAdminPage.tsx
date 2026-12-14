@@ -1292,6 +1292,7 @@ function ReminderSettingsCard() {
     const [payNudge, setPayNudge] = useState<ReminderTypeSettings>({enabled: false, days_pending: 3})
     const [autoReport, setAutoReport] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
     const [guestReminder, setGuestReminder] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
+    const [birthdayReminder, setBirthdayReminder] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
 
     useEffect(() => {
         if (!saved) return
@@ -1302,6 +1303,7 @@ function ReminderSettingsCard() {
         setPayNudge(s => ({...s, ...saved.payment_request_nudge}))
         setAutoReport(s => ({...s, ...saved.auto_report}))
         setGuestReminder(s => ({...s, ...saved.guest_reminder}))
+        if (saved.birthday_reminder) setBirthdayReminder(s => ({...s, ...saved.birthday_reminder}))
     }, [saved])
 
     async function handleSave() {
@@ -1314,6 +1316,7 @@ function ReminderSettingsCard() {
                 payment_request_nudge: payNudge,
                 auto_report: autoReport,
                 guest_reminder: guestReminder,
+                birthday_reminder: birthdayReminder,
             })
             showToast(t('reminders.saved'))
         } catch (e) {
@@ -1446,6 +1449,22 @@ function ReminderSettingsCard() {
                         <input type="number" min={0} max={7} className="kce-input"
                                value={guestReminder.days_before ?? 1}
                                onChange={e => setGuestReminder(s => ({...s, days_before: Number(e.target.value)}))} />
+                    </Field>
+                )}
+            </div>
+
+            {/* birthday_reminder */}
+            <div className="mb-4 border-t border-surface-2 pt-4">
+                <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-bold text-ink"><Deco>🎂 </Deco>{t('reminders.birthday_reminder')}</span>
+                    <ReminderToggle value={!!birthdayReminder.enabled} onChange={v => setBirthdayReminder(s => ({...s, enabled: v}))} />
+                </div>
+                <p className="text-xs text-muted mb-2">{t('reminders.birthday_reminder.hint')}</p>
+                {birthdayReminder.enabled && (
+                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
+                        <input type="number" min={0} max={14} className="kce-input"
+                               value={birthdayReminder.days_before ?? 1}
+                               onChange={e => setBirthdayReminder(s => ({...s, days_before: Number(e.target.value)}))} />
                     </Field>
                 )}
             </div>

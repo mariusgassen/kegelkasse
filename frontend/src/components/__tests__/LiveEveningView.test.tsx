@@ -14,6 +14,7 @@ vi.mock('@/api/client.ts', () => ({
         shuffleTeamPlayers: vi.fn(() => Promise.resolve({})),
         updatePlayer: vi.fn(() => Promise.resolve({})),
         getEveningKingPrediction: vi.fn(() => new Promise(() => {})),
+        addDrinkRound: vi.fn(() => Promise.resolve({id: 99, drink_type: 'beer', variety: 'Geburtstagsrunde · Max', participant_ids: [1], client_timestamp: 100})),
     },
 }))
 
@@ -385,5 +386,37 @@ describe('LiveEveningView — visuals', () => {
             />,
         )
         expect(screen.queryByTestId('live-team-setup')).not.toBeInTheDocument()
+    })
+
+    it('shows celebration banner and books a birthday drink round', async () => {
+        const onUpdated = vi.fn()
+        render(
+            <LiveEveningView
+                evening={evening({
+                    players: [{id: 1, name: 'Max Mustermann', nickname: 'Max', regular_member_id: 10, team_id: null, is_king: false}],
+                    celebrations: [{
+                        kind: 'birthday', member_id: 10, member_name: 'Max',
+                        date: '2026-07-23', month: 7, day: 23, is_today: true, years: null, is_milestone: false,
+                    }],
+                })}
+                onQuickEntry={onQuickEntry}
+                onGoHighlights={onGoHighlights}
+                onGoGames={onGoGames}
+                onUpdated={onUpdated}
+            />,
+            {wrapper: makeWrapper()},
+        )
+        expect(screen.getByTestId('celebration-banner')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('celebration-round-btn'))
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', {name: 'capture.bookRound'}))
+        })
+        expect(api.addDrinkRound).toHaveBeenCalledWith(1, expect.objectContaining({
+            drink_type: 'beer',
+            participant_ids: [1],
+        }))
+        const drinkPayload = vi.mocked(api.addDrinkRound).mock.calls[0][1] as {client_timestamp: number}
+        expect(drinkPayload.client_timestamp).toBeGreaterThan(1_000_000_000_000)
+        expect(onUpdated).toHaveBeenCalled()
     })
 })

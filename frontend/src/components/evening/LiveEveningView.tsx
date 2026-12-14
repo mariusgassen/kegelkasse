@@ -25,6 +25,7 @@ import {CountUp} from '@/components/ui/CountUp.tsx'
 import {EventTicker} from './EventTicker.tsx'
 import {LiveRanking} from './LiveRanking.tsx'
 import {KingPredictionCard} from './KingPredictionPanel.tsx'
+import {CelebrationBanner} from './CelebrationBanner.tsx'
 import {euro as fe} from '@/lib/format.ts'
 import {Deco} from '@/components/ui/Deco.tsx'
 
@@ -112,6 +113,13 @@ export function LiveEveningView({evening, onQuickEntry, onGoHighlights, onGoGame
 
     return (
         <div className="page-scroll px-3 py-3 pb-24 space-y-3">
+            <CelebrationBanner
+                celebrations={evening.celebrations}
+                mode="evening"
+                evening={evening}
+                onRoundBooked={onUpdated}
+            />
+
             {/* ── Scoreboard ── */}
             {game ? (
                 <div className="kce-card p-4"

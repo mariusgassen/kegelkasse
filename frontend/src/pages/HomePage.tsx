@@ -22,6 +22,7 @@ import {useRsvp} from '@/hooks/useRsvp.ts'
 import {AttendanceCounts} from '@/components/schedule/AttendanceCounts.tsx'
 import {HomeNew} from '@/components/home/HomeNew.tsx'
 import {PasskeyNudgeCard} from '@/components/home/PasskeyNudgeCard.tsx'
+import {CelebrationBanner, ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from '@/components/home/community.ts'
 import type {ScheduledEvening} from '@/types.ts'
 import {
@@ -113,6 +114,7 @@ function NextAppointment({se, locale, onChanged}: {
             <div className="text-base font-bold text-ink">{fDateTime(se.scheduled_at, locale)}</div>
             {se.venue && <div className="text-xs text-muted mt-0.5 truncate">🏠 {se.venue}</div>}
             <AttendanceCounts se={se} className="mt-1"/>
+            <ScheduleCelebrationNote celebrations={se.celebrations}/>
 
             {responded ? (
                 // Already answered → show the current state and offer the single opposite action.
@@ -278,6 +280,12 @@ export function HomePage() {
         enabled: !!rmid,
         staleTime: 30000,
     })
+    const {data: celebrations} = useQuery({
+        queryKey: ['club-celebrations'],
+        queryFn: () => api.getCelebrations?.() ?? Promise.resolve({today: [], upcoming: []}),
+        enabled: !!user?.club_id,
+        staleTime: 60000,
+    })
 
     const locale = user?.preferred_locale ?? 'de'
     const upcoming = nextAppointment(schedules ?? [], todayKey())
@@ -301,6 +309,7 @@ export function HomePage() {
                      balance={myBalance?.balance} lastPenalties={penaltyEvenings[0]}
                      seasonAverage={throwTracking && throwStats && throwStats.throw_count > 0 ? throwStats.avg_pins : null}
                      appointment={upcoming} appointmentLoading={schedLoading} onRsvpChanged={refreshSchedule}
+                     celebrationsToday={celebrations?.today ?? []}
                      hasNews={hasNews} news={news} newsFilter={newsFilter} onNewsFilter={setNewsFilter}
                      formatDate={fDateTime}/>
         )
@@ -335,6 +344,7 @@ export function HomePage() {
             )}
 
             <PasskeyNudgeCard variant="classic"/>
+            <CelebrationBanner celebrations={celebrations?.today} mode="today"/>
 
             {/* Next appointment */}
             <Section icon="📅" title={t('home.nextAppointment')} action={t('home.allDates')}

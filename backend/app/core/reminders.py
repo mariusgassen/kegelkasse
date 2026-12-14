@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
 from core.document_reviews import send_review_reminders
+from core.i18n import t as tr
 from core.push import notify_user, push_to_club_admins, push_to_regular_member
 from models.club import Club
 from models.document import ClubDocumentReviewRequest
@@ -12,6 +13,7 @@ from models.evening import RegularMember
 from models.payment import PaymentRequest, PaymentRequestStatus
 from models.schedule import MemberRsvp, ScheduledEvening
 from models.user import User
+from services.celebrations import celebrations_for_scheduled_evening
 from services.treasury import compute_member_balance_map
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,7 @@ DEFAULT_REMINDER_SETTINGS: dict = {
     "payment_request_nudge": {"enabled": False, "days_pending": 3},
     "auto_report": {"enabled": False, "days_before": 1},
     "guest_reminder": {"enabled": False, "days_before": 1},
+    "birthday_reminder": {"enabled": False, "days_before": 1},
 }
 
 
@@ -296,6 +299,69 @@ def send_guest_event_reminders(db: Session, club: Club, settings: dict, today: d
     return send_guest_reminders(db, club, settings, today)
 
 
+def _format_celebration_item(item: dict, locale: str | None) -> str:
+    day_str = f"{item['day']:02d}.{item['month']:02d}."
+    if item["kind"] == "anniversary" and item.get("years"):
+        return tr(locale, "ical.celebration.anniversary", name=item["member_name"], years=item["years"], date=day_str)
+    return tr(locale, "ical.celebration.birthday", name=item["member_name"], date=day_str)
+
+
+def send_birthday_reminders(db: Session, club: Club, settings: dict, today: date) -> int:
+    """Remind club members N days before a scheduled evening about birthdays & anniversaries."""
+    cfg = settings.get("birthday_reminder", {})
+    if not cfg.get("enabled"):
+        return 0
+
+    days_before = int(cfg.get("days_before", 1))
+    target_date = today + timedelta(days=days_before)
+
+    day_start = datetime.combine(target_date, datetime.min.time()).replace(tzinfo=timezone.utc)
+    day_end = day_start + timedelta(days=1)
+    evenings = (
+        db.query(ScheduledEvening)
+        .filter(
+            ScheduledEvening.club_id == club.id,
+            ScheduledEvening.is_deleted == False,  # noqa: E712
+            ScheduledEvening.scheduled_at >= day_start,
+            ScheduledEvening.scheduled_at < day_end,
+        )
+        .all()
+    )
+    if not evenings:
+        return 0
+
+    users = (
+        db.query(User)
+        .filter(User.club_id == club.id, User.is_active == True)  # noqa: E712
+        .all()
+    )
+    if not users:
+        return 0
+
+    sent = 0
+    email_cache: dict = {}
+    date_str = target_date.strftime("%d.%m.%Y")
+    for se in evenings:
+        celebs = celebrations_for_scheduled_evening(db, se, reference_date=today)
+        if not celebs:
+            continue
+        venue_str = f" · {se.venue}" if se.venue else ""
+        for user in users:
+            items_str = ", ".join(_format_celebration_item(c, user.preferred_locale) for c in celebs)
+            delivered = notify_user(
+                db,
+                user,
+                tr(user.preferred_locale, "reminder.birthday.title"),
+                tr(user.preferred_locale, "reminder.birthday.body", date=date_str, venue=venue_str, items=items_str),
+                f"/#schedule?event={se.id}",
+                category="schedule",
+                email_cache=email_cache,
+            )
+            if delivered:
+                sent += 1
+    return sent
+
+
 async def send_all_reminders(db: Session) -> None:
     """Run all enabled reminder types for all clubs."""
     today = date.today()
@@ -317,6 +383,7 @@ async def send_all_reminders(db: Session) -> None:
             ("payment_nudge", send_payment_request_nudge),
             ("auto_report", send_auto_report_reminder),
             ("guest_reminder", send_guest_event_reminders),
+            ("birthday_reminder", send_birthday_reminders),
         ]:
             try:
                 n = fn(db, club, cfg, today)
