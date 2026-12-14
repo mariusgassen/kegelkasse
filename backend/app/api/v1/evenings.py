@@ -881,9 +881,11 @@ def add_game(eid: int, data: GameCreate, db: Session = Depends(get_db),
              user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
     wt = data.winner_type if data.winner_type in ("team", "individual") else "individual"
-    # Opener (König-Spiel) is always individual — the crown belongs to a single member.
+    # Opener (König-Spiel) and president game are always individual — crown and pin belong to a single member.
     if data.is_opener and wt == "team":
         raise HTTPException(status_code=400, detail="Opener game must have winner_type=individual")
+    if data.is_president_game and wt == "team":
+        raise HTTPException(status_code=400, detail="President game must have winner_type=individual")
     _one_booking_at_a_time(e, db)
     resent = db.query(Game).filter(
         Game.evening_id == e.id, Game.name == data.name,
@@ -1184,6 +1186,57 @@ def _hand_president_pin(e: Evening, g: Game, db: Session):
     pin.assigned_at = _as_utc(g.finished_at)
 
 
+def _won_by(g: Game) -> Optional[int]:
+    """The evening player who won a finished game, if a single player did."""
+    if g.status != "finished" or not (g.winner_ref or "").startswith("p:"):
+        return None
+    try:
+        return int(g.winner_ref[2:])
+    except ValueError:
+        return None
+
+
+def _take_back_crown(e: Evening, g: Game, db: Session):
+    """The opener game that crowned the king no longer counts (deleted or unmarked): the crown goes to the
+    winner of the first remaining finished opener game, or to nobody. Call after `g` stopped counting."""
+    winner_pid = _won_by(g)
+    if winner_pid is None or not any(p.is_king and p.id == winner_pid for p in e.players):
+        return
+    db.flush()
+    db.query(EveningPlayer).filter(EveningPlayer.evening_id == e.id).update({"is_king": False})
+    first = db.query(Game).filter(
+        Game.evening_id == e.id, Game.is_opener == True, Game.status == "finished", Game.is_deleted == False,
+    ).order_by(Game.finished_at.asc().nulls_first(), Game.id.asc()).first()
+    next_pid = _won_by(first) if first else None
+    if next_pid is not None:
+        db.query(EveningPlayer).filter(EveningPlayer.evening_id == e.id, EveningPlayer.id == next_pid) \
+            .update({"is_king": True})
+
+
+def _take_back_president_pin(e: Evening, g: Game, db: Session):
+    """A deleted president game gives back the pin it handed over: to the winner of the latest remaining
+    president game, else nobody holds it. A pin moved by hand since then stays where it is."""
+    winner_pid = _won_by(g) if g.is_president_game else None
+    if winner_pid is None:
+        return
+    pin = db.query(ClubPin).filter(ClubPin.club_id == e.club_id, ClubPin.is_president_pin == True).first()
+    player = next((p for p in e.players if p.id == winner_pid), None)
+    if (not pin or not player or not pin.assigned_at or pin.holder_regular_member_id is None
+            or pin.holder_regular_member_id != player.regular_member_id
+            or _as_utc(pin.assigned_at) != _as_utc(g.finished_at)):
+        return
+    db.flush()
+    previous = db.query(Game).join(Evening, Game.evening_id == Evening.id).filter(
+        Evening.club_id == e.club_id, Game.is_president_game == True,
+        Game.status == "finished", Game.is_deleted == False,
+    ).order_by(Game.finished_at.desc()).first()
+    pin.holder_regular_member_id = None
+    pin.holder_name = None
+    pin.assigned_at = None
+    if previous:
+        _hand_president_pin(previous.evening, previous, db)
+
+
 @router.post("/{eid}/games/{gid}/finish")
 def finish_game(eid: int, gid: int, data: GameFinish, background_tasks: BackgroundTasks,
                 db: Session = Depends(get_db), user: User = Depends(require_club_member)):
@@ -1319,6 +1372,8 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
         final_winner_type = final_winner_type.value
     if final_opener and final_winner_type == "team":
         raise HTTPException(status_code=400, detail="Opener game must have winner_type=individual")
+    if changed.get("is_president_game", g.is_president_game) and final_winner_type == "team":
+        raise HTTPException(status_code=400, detail="President game must have winner_type=individual")
     # Retroactive start/finish timestamp correction — admin-only, since it rewrites the evening's record.
     # Parsed and validated *before* any assignment so a rejected request leaves the session clean.
     # Existing values are normalized to UTC-aware too (some DB backends round-trip naive datetimes
@@ -1342,6 +1397,7 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
 
     finished_at_changed = new_finished_at != g.finished_at
 
+    lost_opener = g.is_opener and changed.get("is_opener") is False
     for k, v in changed.items():
         setattr(g, k, v)
     g.started_at = new_started_at
@@ -1350,6 +1406,9 @@ def update_game(eid: int, gid: int, data: GameUpdate, db: Session = Depends(get_
     # Marked as president game after the fact (e.g. forgotten when it was added): hand over the pin now
     if g.status == "finished" and changed.get("is_president_game") is True:
         _hand_president_pin(e, g, db)
+    # No longer the opener game: its winner is no longer king
+    if lost_opener:
+        _take_back_crown(e, g, db)
 
     # Re-apply loser penalties if game is finished and penalty amount changed
     # (this also retimes them to the — possibly just-updated — g.finished_at).
@@ -1396,6 +1455,9 @@ def delete_game(eid: int, gid: int, db: Session = Depends(get_db),
     # Soft-delete auto-penalties too
     db.query(PenaltyLog).filter(PenaltyLog.game_id == gid).update({"is_deleted": True})
     g.is_deleted = True
+    # A deleted game takes back the crown and the president pin it gave
+    _take_back_crown(e, g, db)
+    _take_back_president_pin(e, g, db)
     if game_pens:
         total_pen = round(sum(p.amount for p in game_pens), 2)
         record_audit(

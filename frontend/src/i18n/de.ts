@@ -1593,6 +1593,8 @@ export const de = {
     "capture.lastRound": "Zuletzt",
     "score.erase": "Letzte Ziffer löschen",
     "score.next": "Weiter",
+    "score.points": "Punkte",
+    "score.penalty": "Strafe",
     "quickEntry.open": "Schnellerfassung",
     "quickEntry.selectPlayer": "Spieler wählen…",
     "quickEntry.selected": "ausgewählt",

@@ -385,7 +385,7 @@ describe('HomePage — new design', () => {
         expect(screen.getByText('home.newsEmpty')).toBeInTheDocument()
     })
 
-    it('opens on the running evening with its total and leads to the protocol', async () => {
+    it('opens on the running evening with its total and leads to its live view', async () => {
         storeState.user = {...storeState.user, ui_design: 'new'}
         storeState.activeEveningId = 5
         api.getEvening.mockResolvedValue({
@@ -395,7 +395,7 @@ describe('HomePage — new design', () => {
         await renderHome()
         expect(await screen.findByText('3,50 €')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', {name: 'home.openEvening'}))
-        expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'penalties'}})
+        expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'live'}})
     })
 })
 

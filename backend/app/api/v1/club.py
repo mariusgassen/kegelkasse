@@ -438,7 +438,7 @@ def delete_penalty_type(ptid: int, db: Session = Depends(get_db),
 def list_game_templates(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     return db.query(GameTemplate).filter(
         GameTemplate.club_id == user.club_id, GameTemplate.is_active == True
-    ).order_by(GameTemplate.sort_order).all()
+    ).order_by(GameTemplate.sort_order, GameTemplate.name, GameTemplate.id).all()
 
 
 class GameTemplateCreate(TrimmedModel):
@@ -1232,7 +1232,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
     ).order_by(PenaltyType.default_amount, PenaltyType.name).all()
     game_templates = db.query(GameTemplate).filter(
         GameTemplate.club_id == user.club_id, GameTemplate.is_active == True
-    ).order_by(GameTemplate.sort_order).all()
+    ).order_by(GameTemplate.sort_order, GameTemplate.name, GameTemplate.id).all()
     teams = db.query(ClubTeam).filter(
         ClubTeam.club_id == user.club_id, ClubTeam.is_active == True
     ).order_by(ClubTeam.sort_order, ClubTeam.name).all()

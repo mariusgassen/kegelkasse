@@ -167,10 +167,11 @@ Spielvorlagen beschleunigen die Erfassung von Standardspielen.
    - **Name** (z. B. „Klassiker")
    - **Beschreibung**
    - **Gewinner-Typ**: `team`, `individual` oder `either`
-   - **Eröffnungsspiel**: Markiert dieses Spiel als Eröffnungsspiel (König)
+   - **Eröffnungsspiel**: Markiert dieses Spiel als Eröffnungsspiel (König) — nur bei Einzelspielen
    - **Standard-Verliererstrafe**: Welche Strafe erhalten Verlierer automatisch?
-   - **Reihenfolge**
 3. Speichern
+
+Die Vorlagen stehen überall – in der Verwaltung, beim Anlegen eines Spiels und in der Schnellerfassung – alphabetisch nach Name sortiert. Bearbeiten ändert die Reihenfolge nicht.
 
 ---
 

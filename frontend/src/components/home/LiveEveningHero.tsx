@@ -28,7 +28,7 @@ export function LiveEveningHero({eveningId}: { eveningId: number }) {
             {evening && <p className="mt-1 font-display text-4xl font-bold">{money(eveningTotals(evening).penaltyEuro)}</p>}
             <p className="mt-1 mb-3 text-sm text-muted">{facts}</p>
             <Button variant="primary" block className="!min-h-12"
-                    onClick={() => { router.navigate({to: '/evening', search: {tab: 'penalties'}}).catch(() => {}) }}>
+                    onClick={() => { router.navigate({to: '/evening', search: {tab: 'live'}}).catch(() => {}) }}>
                 {t('home.openEvening')}
             </Button>
         </section>

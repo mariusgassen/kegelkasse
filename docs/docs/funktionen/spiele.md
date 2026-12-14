@@ -40,8 +40,10 @@ Die Dauer eines Spiels wird automatisch aus `started_at` und `finished_at` berec
 Das **Eröffnungsspiel** (erkennbar am Kronensymbol 👑) bestimmt den **König** des Abends:
 
 - Nur ein Spiel pro Abend kann als Eröffnungsspiel markiert sein
+- Nur Einzelspiele können Eröffnungsspiel oder [PräsidentInnenspiel](praesidenten.md) sein — bei Teamspielen werden die beiden Optionen gar nicht erst angeboten
 - Der Gewinner des Eröffnungsspiels erhält die Königsauszeichnung
 - Die Königsmarkierung ist in der Spielerliste sichtbar
+- Wird das Eröffnungsspiel gelöscht oder die Markierung entfernt, verliert sein Gewinner die Krone wieder. Gibt es noch ein weiteres beendetes Eröffnungsspiel, wird dessen Gewinner König
 
 ## 🎉 Feier-Effekte
 
@@ -59,8 +61,10 @@ Strafe. Siehe [Strafen → Audio-Ansagen](strafen.md#audio-ansagen-).
 Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Im [neuen Design](./neues-design)
 erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur; **Nächster** springt zur nächsten
 Zeile, und die gerade bearbeitete Zeile rückt bei vielen Spielern automatisch ins Bild. Bei Spielen
-mit manuellen Strafen gibt es für die Strafbeträge dasselbe Zahlenfeld — noch leere Felder zeigen
-„–“, damit ein vergessener Betrag nicht wie 0 aussieht. Oben im Dialog stehen die **Beschreibung
+mit manuellen Strafen stehen **Punkte** und **Strafe** nebeneinander in derselben Liste, mit nur
+einem Zahlenfeld: **Nächster** springt von den Punkten einer Person zu ihrer Strafe und dann zur
+nächsten Person; ein Feld antippen springt direkt dorthin. Noch leere Strafen zeigen „–“, damit ein
+vergessener Betrag nicht wie 0 aussieht. Oben im Dialog stehen die **Beschreibung
 der Spielvorlage** und die **Notiz des Spiels** — dort steht z. B., wer welche Strafe bekommt.
 
 ## Gewinner aus den Punkten vorauswählen
@@ -114,7 +118,7 @@ Im selben **⋮**-Menü liegen auch **Bearbeiten** (Name, Vorlagen-Einstellungen
 **Start-/Endzeit bearbeiten**. Die Start-/Beenden-Aktion bleibt als beschrifteter Knopf auf der
 Karte.
 
-Gelöschte Spiele sind **weich gelöscht** (Soft-Delete) — die zugehörigen Verliererstrafen werden ebenfalls entfernt, aber alle Daten bleiben in der Datenbank erhalten.
+Gelöschte Spiele sind **weich gelöscht** (Soft-Delete) — die zugehörigen Verliererstrafen werden ebenfalls entfernt, aber alle Daten bleiben in der Datenbank erhalten. Ein gelöschtes Eröffnungsspiel nimmt die Krone wieder weg, ein gelöschtes PräsidentInnenspiel gibt den PräsidentInnen-Pin zurück (siehe [PräsidentInnen](praesidenten.md)).
 
 ## Gewinner-Typen
 

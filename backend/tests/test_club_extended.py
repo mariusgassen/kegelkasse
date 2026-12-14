@@ -741,6 +741,20 @@ class TestGameTemplates:
         resp = client.get("/api/v1/club/game-templates", headers=auth_headers)
         assert resp.status_code == 200
 
+    def test_list_is_sorted_by_name_when_no_order_is_set(self, client: TestClient, admin_headers: dict,
+                                                          db: Session, club: Club):
+        from models.game import WinnerType
+        for name in ("Zick-Zack", "Alle Neune", "Mittelspiel"):
+            db.add(GameTemplate(club_id=club.id, name=name, winner_type=WinnerType.individual,
+                                default_loser_penalty=0, per_point_penalty=0, sort_order=0))
+        db.commit()
+        # Editing a template must not move it to the end
+        first = db.query(GameTemplate).filter(GameTemplate.name == "Alle Neune").first()
+        client.put(f"/api/v1/club/game-templates/{first.id}", headers=admin_headers,
+                   json={"name": "Alle Neune", "winner_type": "individual", "sort_order": 0})
+        resp = client.get("/api/v1/club/game-templates", headers=admin_headers)
+        assert [gt["name"] for gt in resp.json()] == ["Alle Neune", "Mittelspiel", "Zick-Zack"]
+
     def test_create(self, client: TestClient, admin_headers: dict):
         resp = client.post("/api/v1/club/game-templates", headers=admin_headers,
                            json={"name": "Eröffnung", "winner_type": "individual", "is_opener": True,

@@ -172,6 +172,19 @@ class TestCreateGame:
                             json={"is_opener": True}, headers=auth_headers)
         assert resp.status_code == 400
 
+    def test_president_game_with_team_winner_type_rejected(self, client: TestClient, evening, auth_headers):
+        # The president pin goes to a single member, like the crown.
+        resp = client.post(f"/api/v1/evening/{evening.id}/games", json={
+            "name": "Team-Präsident", "is_president_game": True, "winner_type": "team", "client_timestamp": _ts(),
+        }, headers=auth_headers)
+        assert resp.status_code == 400
+        gid = client.post(f"/api/v1/evening/{evening.id}/games", json={
+            "name": "Team Game", "winner_type": "team", "client_timestamp": _ts(),
+        }, headers=auth_headers).json()["id"]
+        resp = client.patch(f"/api/v1/evening/{evening.id}/games/{gid}",
+                            json={"is_president_game": True}, headers=auth_headers)
+        assert resp.status_code == 400
+
     def test_game_appears_in_evening_detail(self, client: TestClient, evening, user, auth_headers):
         client.post(f"/api/v1/evening/{evening.id}/games", json={
             "name": "Test Game",
@@ -407,6 +420,51 @@ class TestFinishGame:
         db.refresh(player2)
         assert player.is_king is True
         assert player2.is_king is False
+
+    def _finish(self, client, evening, headers, gid, winner, ts=None):
+        client.post(f"/api/v1/evening/{evening.id}/games/{gid}/finish", json={
+            "winner_ref": f"p:{winner.id}", "winner_name": winner.name, "scores": {},
+            **({"client_timestamp": ts} if ts else {}),
+        }, headers=headers)
+
+    def test_deleting_the_opener_game_takes_the_crown_back(
+            self, client: TestClient, db, evening, player, player2, auth_headers):
+        gid = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        self._finish(client, evening, auth_headers, gid, player)
+        resp = client.delete(f"/api/v1/evening/{evening.id}/games/{gid}", headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(player)
+        db.refresh(player2)
+        assert (player.is_king, player2.is_king) == (False, False)
+
+    def test_deleting_the_crowning_opener_crowns_the_next_one(
+            self, client: TestClient, db, evening, player, player2, auth_headers):
+        now_ms = int(_ts())
+        first = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        self._finish(client, evening, auth_headers, first, player, now_ms - 60_000)
+        second = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        self._finish(client, evening, auth_headers, second, player2, now_ms)
+        # Deleting the later opener game leaves the king alone
+        client.delete(f"/api/v1/evening/{evening.id}/games/{second}", headers=auth_headers)
+        db.refresh(player)
+        assert player.is_king is True
+        # Deleting the one that crowned hands the crown on to the opener game that remains
+        third = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        self._finish(client, evening, auth_headers, third, player2, now_ms)
+        client.delete(f"/api/v1/evening/{evening.id}/games/{first}", headers=auth_headers)
+        db.refresh(player)
+        db.refresh(player2)
+        assert (player.is_king, player2.is_king) == (False, True)
+
+    def test_unmarking_the_opener_game_takes_the_crown_back(
+            self, client: TestClient, db, evening, player, auth_headers):
+        gid = self._create_and_start_game(client, evening, auth_headers, is_opener=True)
+        self._finish(client, evening, auth_headers, gid, player)
+        resp = client.patch(f"/api/v1/evening/{evening.id}/games/{gid}", json={"is_opener": False},
+                            headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(player)
+        assert player.is_king is False
 
     def test_opener_team_winner_does_not_crown_anyone(
             self, client: TestClient, db, evening, player, player2, user, auth_headers):
@@ -997,6 +1055,43 @@ class TestPresidentGame:
         assert resp.status_code == 200
         db.refresh(president_pin)
         assert president_pin.holder_regular_member_id == regular_member.id
+
+    def test_deleting_a_president_game_gives_the_pin_back(self, client: TestClient, db, club, evening, player,
+                                                          regular_member, president_pin, auth_headers):
+        other = RegularMember(club_id=club.id, name="Grete")
+        db.add(other)
+        db.flush()
+        player2 = EveningPlayer(evening_id=evening.id, name="Grete", regular_member_id=other.id)
+        db.add(player2)
+        db.commit()
+        older_ms = int(_ts()) - 3_600_000
+        self._finish(client, evening, auth_headers, f"p:{player.id}", older_ms)
+        newer = self._finish(client, evening, auth_headers, f"p:{player2.id}", int(_ts()))
+        resp = client.delete(f"/api/v1/evening/{evening.id}/games/{newer}", headers=auth_headers)
+        assert resp.status_code == 200
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == regular_member.id
+        assert _utc_ms(president_pin.assigned_at) == older_ms
+
+    def test_deleting_the_only_president_game_frees_the_pin(self, client: TestClient, db, evening, player,
+                                                            president_pin, auth_headers):
+        gid = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()))
+        client.delete(f"/api/v1/evening/{evening.id}/games/{gid}", headers=auth_headers)
+        db.refresh(president_pin)
+        assert (president_pin.holder_regular_member_id, president_pin.assigned_at) == (None, None)
+
+    def test_deleting_keeps_a_pin_moved_by_hand(self, client: TestClient, db, club, evening, player,
+                                                president_pin, auth_headers):
+        gid = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()))
+        other = RegularMember(club_id=club.id, name="Grete")
+        db.add(other)
+        db.flush()
+        president_pin.holder_regular_member_id = other.id
+        president_pin.assigned_at = datetime.now(UTC)
+        db.commit()
+        client.delete(f"/api/v1/evening/{evening.id}/games/{gid}", headers=auth_headers)
+        db.refresh(president_pin)
+        assert president_pin.holder_regular_member_id == other.id
 
     def test_history_lists_president_games_newest_first(self, client: TestClient, evening, player,
                                                         regular_member, auth_headers):

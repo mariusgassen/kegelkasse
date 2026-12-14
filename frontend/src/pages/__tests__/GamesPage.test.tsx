@@ -1130,6 +1130,22 @@ describe('GamesPage — add game opener toggle', () => {
         expect(screen.getByText(/game\.isOpener/)).toBeInTheDocument()
     })
 
+    it('hides king and president for team games and drops them when switching', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.addGame).mockResolvedValueOnce({} as any)
+        await renderGamesPage()
+        fireEvent.click(screen.getByText(/game\.add/))
+        fireEvent.click(await screen.findByRole('button', { name: /game\.isOpener/ }))
+        fireEvent.click(screen.getByText(/club\.template\.winnerType\.team/))
+        expect(screen.queryByRole('button', { name: /game\.isOpener/ })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /game\.presidentGameLabel/ })).not.toBeInTheDocument()
+        fireEvent.change(screen.getByPlaceholderText('game.name'), { target: { value: 'Team' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.addGame).toHaveBeenCalled())
+        const body = vi.mocked(api.addGame).mock.calls[0][1] as any
+        expect([body.winner_type, body.is_opener, body.is_president_game]).toEqual(['team', false, undefined])
+    })
+
     it('toggles opener checkbox when clicked', async () => {
         await renderGamesPage()
         fireEvent.click(screen.getByText(/game\.add/))
@@ -1525,20 +1541,28 @@ describe('GamesPage — manual penalties on the number pad (new design)', () => 
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
     })
 
-    it('types the amounts on the pad and moves on with one key', async () => {
+    it('types points and amounts on one pad, the penalty right after each person\'s points', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.finishGame).mockResolvedValueOnce(undefined as any)
         await renderGamesPage()
         fireEvent.click(screen.getAllByText(/game\.finish/)[0])
         const sheet = await screen.findByTestId('sheet')
         fireEvent.click(within(sheet).getAllByRole('button', { name: 'Hans' })[0])
-        const pad = within(sheet).getByRole('group', { name: 'game.manualPenalties' })
+        // One pad only, named after the value being filled in
+        expect(within(sheet).getAllByRole('group')).toHaveLength(1)
         // Empty fields show a dash, so an amount nobody typed does not look like 0
         expect(within(sheet).getAllByText('–')).toHaveLength(2)
-        for (const key of ['2', ',', '5', 'score.next', '0']) fireEvent.click(within(pad).getByRole('button', { name: key }))
+        const tap = (pad: string, ...keys: string[]) => keys.forEach(key =>
+            fireEvent.click(within(within(sheet).getByRole('group', { name: pad })).getByRole('button', { name: key })))
+        tap('score.points', '1', '2', 'score.next')
+        tap('score.penalty', '2', ',', '5', 'score.next')
+        tap('score.points', 'score.next')
+        tap('score.penalty', '0')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
-        expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'p:1': 2.5})
+        const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
+        expect(body.player_penalties).toEqual({'p:1': 2.5})
+        expect(body.scores).toEqual({'p:1': 12})
     })
 })
 
