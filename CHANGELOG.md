@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.87.0](https://github.com/mariusgassen/kegelkasse/compare/v1.86.0...v1.87.0) (2026-12-14)
+
+
+### Features
+
+* Ergebnisse leichter eintragen und PräsidentIn per Spiel auskegeln ([#752](https://github.com/mariusgassen/kegelkasse/issues/752)) ([6c2d398](https://github.com/mariusgassen/kegelkasse/commit/6c2d3985ec5099af78367452d4cc713f8bbbbf0b))
+* Geburtstage und Vereinsjubiläen mit Erinnerung, Banner und Geburtstagsrunde ([#750](https://github.com/mariusgassen/kegelkasse/issues/750)) ([4b15777](https://github.com/mariusgassen/kegelkasse/commit/4b157770d2b87cede41b3c8f34b70521fc90d422))
+* Königs-Tippspiel vor dem Eröffnungsspiel und Jahres-Rangliste ([#747](https://github.com/mariusgassen/kegelkasse/issues/747)) ([194bccf](https://github.com/mariusgassen/kegelkasse/commit/194bccfe3f66bafad3908ca32a45395f2d437089))
+* Schnellerfassung erinnert an den Spielstart ([#745](https://github.com/mariusgassen/kegelkasse/issues/745)) ([e853298](https://github.com/mariusgassen/kegelkasse/commit/e853298d962fd3978d67a866d9f12bec478aeb75))
+
+
+### Bug Fixes
+
+* Doppelte Alembic-Revision 091 auf 093 verschieben ([#758](https://github.com/mariusgassen/kegelkasse/issues/758)) ([3339c9c](https://github.com/mariusgassen/kegelkasse/commit/3339c9c73435ab2130c8c99a3c61bdaac85c548e))
+* **e2e:** eliminate race conditions in push notification tests ([#757](https://github.com/mariusgassen/kegelkasse/issues/757)) ([3f39d92](https://github.com/mariusgassen/kegelkasse/commit/3f39d92db9c9c62b7d98d78a434c4e9c5ebe3c7f))
+* Manuelle Spielstrafen müssen für jeden Spieler eingetragen werden – auch in der Schnellerfassung ([#744](https://github.com/mariusgassen/kegelkasse/issues/744)) ([c70c8d7](https://github.com/mariusgassen/kegelkasse/commit/c70c8d71dff982e8babbab645d29dc999585e586))
+* Manuelle Strafen bei Teamspielen pro Team eintragen ([#749](https://github.com/mariusgassen/kegelkasse/issues/749)) ([e7fd02f](https://github.com/mariusgassen/kegelkasse/commit/e7fd02f066702eb1dcc351bfe2dd5df16b13bd2e))
+* Pull-to-Refresh beim Scrollen in Sheets und Dialogen verhindern ([#754](https://github.com/mariusgassen/kegelkasse/issues/754)) ([d6ed0e7](https://github.com/mariusgassen/kegelkasse/commit/d6ed0e724294e5aa4c7aeb06808d3d679b88c028))
+* Ruhigere Spielleiste in der Schnellerfassung ([#751](https://github.com/mariusgassen/kegelkasse/issues/751)) ([6434eb5](https://github.com/mariusgassen/kegelkasse/commit/6434eb5e38912ef97d7b318478d5fd1b934fa138))
+* Schnellerfassung-Timer erst nach Strafe, stabile Fertig-Buttons & kompakte Insel ([#746](https://github.com/mariusgassen/kegelkasse/issues/746)) ([d81902c](https://github.com/mariusgassen/kegelkasse/commit/d81902c55b78560c25743c4107b3245bb726c4e8))
+
 ## [1.86.0](https://github.com/mariusgassen/kegelkasse/compare/v1.85.0...v1.86.0) (2026-12-12)
 
 

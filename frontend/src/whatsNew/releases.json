@@ -1,6 +1,122 @@
 {
   "releases": [
     {
+      "version": "1.87.0",
+      "date": "2026-12-14",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "6c2d398",
+              "pr": 752,
+              "sha": "6c2d398",
+              "text": {
+                "en": "Ergebnisse leichter eintragen und PräsidentIn per Spiel auskegeln",
+                "de": "Ergebnisse leichter eintragen und PräsidentIn per Spiel auskegeln"
+              }
+            },
+            {
+              "key": "4b15777",
+              "pr": 750,
+              "sha": "4b15777",
+              "text": {
+                "en": "Geburtstage und Vereinsjubiläen mit Erinnerung, Banner und Geburtstagsrunde",
+                "de": "Geburtstage und Vereinsjubiläen mit Erinnerung, Banner und Geburtstagsrunde"
+              }
+            },
+            {
+              "key": "194bccf",
+              "pr": 747,
+              "sha": "194bccf",
+              "text": {
+                "en": "Königs-Tippspiel vor dem Eröffnungsspiel und Jahres-Rangliste",
+                "de": "Königs-Tippspiel vor dem Eröffnungsspiel und Jahres-Rangliste"
+              }
+            },
+            {
+              "key": "e853298",
+              "pr": 745,
+              "sha": "e853298",
+              "text": {
+                "en": "Schnellerfassung erinnert an den Spielstart",
+                "de": "Die Schnellerfassung erinnert dich an den Spielstart"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "3339c9c",
+              "pr": 758,
+              "sha": "3339c9c",
+              "text": {
+                "en": "Doppelte Alembic-Revision 091 auf 093 verschieben",
+                "de": "Doppelte Alembic-Revision 091 auf 093 verschoben"
+              }
+            },
+            {
+              "key": "3f39d92",
+              "scope": "e2e",
+              "pr": 757,
+              "sha": "3f39d92",
+              "text": {
+                "en": "eliminate race conditions in push notification tests",
+                "de": "Race Conditions in den Push-Benachrichtigungs-Tests beseitigt"
+              }
+            },
+            {
+              "key": "c70c8d7",
+              "pr": 744,
+              "sha": "c70c8d7",
+              "text": {
+                "en": "Manuelle Spielstrafen müssen für jeden Spieler eingetragen werden – auch in der Schnellerfassung",
+                "de": "Manuelle Spielstrafen müssen für jeden Spieler eingetragen werden – auch in der Schnellerfassung"
+              }
+            },
+            {
+              "key": "e7fd02f",
+              "pr": 749,
+              "sha": "e7fd02f",
+              "text": {
+                "en": "Manuelle Strafen bei Teamspielen pro Team eintragen",
+                "de": "Manuelle Strafen bei Teamspielen pro Team eintragen"
+              }
+            },
+            {
+              "key": "d6ed0e7",
+              "pr": 754,
+              "sha": "d6ed0e7",
+              "text": {
+                "en": "Pull-to-Refresh beim Scrollen in Sheets und Dialogen verhindern",
+                "de": "Pull-to-Refresh beim Scrollen in Sheets und Dialogen verhindert"
+              }
+            },
+            {
+              "key": "6434eb5",
+              "pr": 751,
+              "sha": "6434eb5",
+              "text": {
+                "en": "Ruhigere Spielleiste in der Schnellerfassung",
+                "de": "Ruhigere Spielleiste in der Schnellerfassung"
+              }
+            },
+            {
+              "key": "d81902c",
+              "pr": 746,
+              "sha": "d81902c",
+              "text": {
+                "en": "Schnellerfassung-Timer erst nach Strafe, stabile Fertig-Buttons & kompakte Insel",
+                "de": "Schnellerfassung-Timer startet erst nach der Strafe, stabile Fertig-Buttons und kompakte Insel"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.86.0",
       "date": "2026-12-12",
       "sections": [
