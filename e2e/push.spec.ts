@@ -94,8 +94,17 @@ async function openNotificationSettings(page: Page): Promise<void> {
     await page.getByRole('button', { name: /profil|avatar|account/i }).first().click()
     await page.waitForURL('**/profile*', { timeout: 5000 }).catch(() => {})
     if (page.url().includes('/profile')) {
-        await page.locator('.page-scroll button[aria-haspopup="dialog"]').first().click()
-        await page.getByRole('dialog').getByRole('button', { name: /benachrichtigungen|notifications/i }).click()
+        const picker = page.locator('.page-scroll button[aria-haspopup="dialog"]').first()
+        const notificationsOption = page.getByRole('dialog').getByRole('button', { name: /benachrichtigungen|notifications/i })
+        await expect(picker).toBeVisible({ timeout: 10_000 })
+        await expect(async () => {
+            // Retry if a transient Dynamic Island alert (e.g. WhatsNewNotice on new releases) intercepted the tap
+            if (await picker.getAttribute('aria-expanded') !== 'true') {
+                await picker.click({ timeout: 2000 })
+            }
+            await expect(notificationsOption).toBeVisible({ timeout: 1000 })
+        }).toPass({ timeout: 15_000 })
+        await notificationsOption.click()
         return
     }
     // Legacy classic ProfileSheet fallback
@@ -184,11 +193,13 @@ test.describe('Subscribe flow', () => {
         await openNotificationSettings(page)
 
         const pushSwitch = getPushSwitch(page)
-        await expect(pushSwitch).toHaveAttribute('aria-checked', 'false', { timeout: 10_000 })
-        await pushSwitch.click()
+        await expect(pushSwitch).toBeVisible({ timeout: 10_000 })
+        await expect(pushSwitch).toHaveAttribute('aria-checked', 'false')
 
-        // Wait for the API call to happen
-        await page.waitForResponse('**/push/subscribe', { timeout: 10_000 })
+        // Register listener BEFORE clicking so a fast mock response isn't missed
+        const responsePromise = page.waitForResponse('**/push/subscribe', { timeout: 10_000 })
+        await pushSwitch.click()
+        await responsePromise
 
         expect(subscribeBody).not.toBeNull()
         expect(subscribeBody!.endpoint).toBeTruthy()
