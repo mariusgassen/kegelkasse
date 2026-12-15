@@ -52,9 +52,22 @@ services:
       # pgbackrest retention (overrides pgbackrest.conf defaults)
       PGBACKREST_REPO1_RETENTION_FULL: ${BACKUP_RETAIN_FULL:-7}
       PGBACKREST_REPO1_RETENTION_ARCHIVE: ${BACKUP_RETAIN_ARCHIVE:-30}
-      # S3-compatible repo (optional — leave S3_BUCKET empty to use local volume)
-      # To enable: set PGBACKREST_REPO1_TYPE=s3, PGBACKREST_REPO1_S3_BUCKET, etc.
-      # See: https://pgbackrest.org/configuration.html#section-repository/option-repo-type
+      # pgbackrest repository. Defaults keep the local pgbackrest_repo volume,
+      # unencrypted. For an encrypted off-site repo set these in the deployment's
+      # env (see docs/docs/rollen/superadmin.md → Backups außer Haus):
+      # TYPE=s3 + S3_* for the bucket, CIPHER_TYPE=aes-256-cbc + CIPHER_PASS.
+      # Empty values are dropped by the pgbackrest wrapper in docker/db.
+      # See: https://pgbackrest.org/configuration.html#section-repository
+      PGBACKREST_REPO1_TYPE: ${PGBACKREST_REPO1_TYPE:-posix}
+      PGBACKREST_REPO1_PATH: ${PGBACKREST_REPO1_PATH:-/pgbackrest}
+      PGBACKREST_REPO1_S3_BUCKET: ${PGBACKREST_REPO1_S3_BUCKET:-}
+      PGBACKREST_REPO1_S3_ENDPOINT: ${PGBACKREST_REPO1_S3_ENDPOINT:-}
+      PGBACKREST_REPO1_S3_REGION: ${PGBACKREST_REPO1_S3_REGION:-}
+      PGBACKREST_REPO1_S3_KEY: ${PGBACKREST_REPO1_S3_KEY:-}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${PGBACKREST_REPO1_S3_KEY_SECRET:-}
+      PGBACKREST_REPO1_S3_URI_STYLE: ${PGBACKREST_REPO1_S3_URI_STYLE:-}
+      PGBACKREST_REPO1_CIPHER_TYPE: ${PGBACKREST_REPO1_CIPHER_TYPE:-none}
+      PGBACKREST_REPO1_CIPHER_PASS: ${PGBACKREST_REPO1_CIPHER_PASS:-}
     command:
       - "postgres"
       - "-c"

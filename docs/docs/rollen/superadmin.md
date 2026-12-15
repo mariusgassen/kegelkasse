@@ -72,7 +72,8 @@ Unter **Betreiber → Personen & Rollen** sieht der Betreiber sämtliche Benutze
 ## Alle Admin- & IT-Admin-Funktionen
 
 Der Betreiber hat automatisch auch Zugriff auf alle [Vereins-Admin-, IT-Admin- und Kassenwart-Funktionen](/rollen/admin) sowie auf die Datenbank-Backups (pgBackRest) unter **Betreiber → Backups**: Dort startest du ein
-Backup; **Herunterladen** und **Löschen** liegen im ⋮-Menü der jeweiligen Zeile.
+Backup; **Herunterladen** und **Löschen** liegen im ⋮-Menü der jeweiligen Zeile. **Herunterladen**
+funktioniert nur, solange die Backups im lokalen Volume liegen (nicht bei [Backups außer Haus](#backups-außer-haus-verschlüsselt)).
 
 ---
 
@@ -92,3 +93,106 @@ Details zur Serverinstallation findest du in der [README](https://github.com/mar
 ### Automatische Migrationen
 
 Beim Start des Containers werden Datenbankmigrationen automatisch ausgeführt. Kein manueller Eingriff nötig.
+
+### Backups außer Haus (verschlüsselt)
+
+Ohne weitere Einstellungen legt pgBackRest die Backups unverschlüsselt im Docker-Volume `pgbackrest_repo`
+ab — also auf demselben Server wie die Datenbank. Fällt der Server aus, sind auch die Backups weg. Besser ist
+ein **S3-Bucket bei einem anderen Anbieter**, in den pgBackRest **verschlüsselt** schreibt. Alles wird über
+Umgebungsvariablen des `db`-Dienstes eingestellt (`docker-compose.yml` reicht sie durch); leere Variablen
+werden ignoriert, ohne sie bleibt alles beim lokalen Volume.
+
+| Variable | Beschreibung |
+|----------|-------------|
+| `PGBACKREST_REPO1_TYPE` | `s3` für einen Bucket (Standard: `posix` = lokales Volume) |
+| `PGBACKREST_REPO1_PATH` | Ordner im Repository (Standard: `/pgbackrest`) |
+| `PGBACKREST_REPO1_S3_BUCKET` | Name des Buckets |
+| `PGBACKREST_REPO1_S3_ENDPOINT` | Endpunkt, bei AWS `s3.<region>.amazonaws.com` |
+| `PGBACKREST_REPO1_S3_REGION` | Region, z. B. `eu-central-1` |
+| `PGBACKREST_REPO1_S3_KEY` | Access-Key-ID des Zugangs |
+| `PGBACKREST_REPO1_S3_KEY_SECRET` | Secret Access Key des Zugangs |
+| `PGBACKREST_REPO1_S3_URI_STYLE` | `host` (Standard, für AWS) oder `path` (manche S3-kompatiblen Anbieter) |
+| `PGBACKREST_REPO1_CIPHER_TYPE` | `aes-256-cbc` schaltet die Verschlüsselung ein (Standard: `none`) |
+| `PGBACKREST_REPO1_CIPHER_PASS` | Passphrase für die Verschlüsselung |
+
+Beispiel für AWS (Frankfurt):
+
+```env
+PGBACKREST_REPO1_TYPE=s3
+PGBACKREST_REPO1_S3_BUCKET=kegelkasse-backups
+PGBACKREST_REPO1_S3_ENDPOINT=s3.eu-central-1.amazonaws.com
+PGBACKREST_REPO1_S3_REGION=eu-central-1
+PGBACKREST_REPO1_S3_URI_STYLE=host
+PGBACKREST_REPO1_S3_KEY=AKIA…
+PGBACKREST_REPO1_S3_KEY_SECRET=…
+PGBACKREST_REPO1_CIPHER_TYPE=aes-256-cbc
+PGBACKREST_REPO1_CIPHER_PASS=…   # openssl rand -base64 48
+```
+
+:::danger Passphrase sicher aufbewahren
+Ohne `PGBACKREST_REPO1_CIPHER_PASS` lässt sich **kein einziges Backup wiederherstellen** — auch nicht vom
+Anbieter. Lege die Passphrase zusätzlich außerhalb des Servers ab (z. B. im Passwort-Manager) und ändere sie
+nicht mehr, solange das Repository benutzt wird.
+:::
+
+:::warning Verschlüsselung nur für ein neues, leeres Repository
+pgBackRest kann ein bestehendes Repository nicht nachträglich verschlüsseln. Nimm einen neuen, leeren Bucket
+(oder einen neuen `PGBACKREST_REPO1_PATH`). Mit Verschlüsselung auf dem bisherigen Volume scheitern die Backups.
+:::
+
+**Einrichten:**
+
+1. Bucket anlegen: privat, „Block Public Access“ an. Einen eigenen Zugang (IAM-Benutzer) anlegen, der nur
+   diesen Bucket darf:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::kegelkasse-backups"},
+       {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+        "Resource": "arn:aws:s3:::kegelkasse-backups/*"}
+     ]
+   }
+   ```
+
+2. Passphrase erzeugen (`openssl rand -base64 48`) und sicher ablegen.
+3. Die Variablen beim `db`-Dienst setzen und neu deployen. Beim Start legt der Datenbank-Container das
+   Repository im Bucket an; ab dann landet auch das laufende WAL-Archiv dort.
+4. Unter **Betreiber → Backups** ein Backup starten. Die Konfiguration zeigt jetzt „S3“ und den Bucket.
+
+**Prüfen**, per SSH auf dem Server (heißt der Datenbank-Container anders als `kegelkasse_db`, zeigt `docker ps` den Namen):
+
+```bash
+docker exec -u postgres kegelkasse_db pgbackrest --stanza=main info
+docker exec -u postgres kegelkasse_db pgbackrest --stanza=main check
+```
+
+`info` muss `status: ok` und `cipher: aes-256-cbc` zeigen und das neue Backup auflisten; `check` prüft, dass
+das WAL-Archiv im Bucket ankommt. Im Bucket selbst sind die Dateien nicht lesbar.
+
+**Probe-Wiederherstellung** (danach in regelmäßigen Abständen wiederholen): Sie spielt das Backup in einen
+Wegwerf-Ordner im Container ein, startet daraus eine zweite Datenbank auf Port 5433 und fragt sie ab. Die
+laufende Datenbank bleibt unberührt, die Probe archiviert nichts in den Bucket.
+
+```bash
+docker exec -it -u postgres kegelkasse_db sh
+# im Container:
+rm -rf /tmp/restore-test && mkdir -m 700 /tmp/restore-test
+pgbackrest --stanza=main --pg1-path=/tmp/restore-test --archive-mode=off restore
+pg_ctl -D /tmp/restore-test -o "-p 5433" -w -t 600 start
+psql -p 5433 -U kegelkasse -d kegelkasse -c 'select count(*) from "user";'
+pg_ctl -D /tmp/restore-test -m fast stop
+rm -rf /tmp/restore-test
+```
+
+Die Anzahl muss zu den Benutzern in der App passen.
+
+**Altes Volume aufheben:** Das Volume `pgbackrest_repo` bleibt eingebunden, wird aber nicht mehr beschrieben.
+Lösche es frühestens nach etwa **30 Tagen**, wenn der Bucket so weit zurückreicht und eine
+Probe-Wiederherstellung geklappt hat. Bis dahin lässt sich ein alter Stand so ansehen:
+
+```bash
+docker exec -u postgres kegelkasse_db env PGBACKREST_REPO1_TYPE=posix PGBACKREST_REPO1_PATH=/pgbackrest \
+  PGBACKREST_REPO1_CIPHER_TYPE=none pgbackrest --stanza=main info
+```
