@@ -42,7 +42,8 @@ export function useLongPress({onLongPress, onClick, ms = 500}: Options) {
         // the touch contact point drifts slightly outside its (often small) hit box mid-press —
         // small reaction pills otherwise lose the press to a stray pointerleave/pointerout.
         const target = e.currentTarget as (EventTarget & {setPointerCapture?: (id: number) => void}) | null
-        target?.setPointerCapture?.(e.pointerId)
+        // Throws NotFoundError if the pointer is no longer active — capture is best-effort.
+        try { target?.setPointerCapture?.(e.pointerId) } catch { /* not capturable */ }
         // CSS alone (user-select/-webkit-touch-callout: none) doesn't reliably stop iOS Safari from
         // starting its native text-selection/callout gesture on a touch hold — it races our own timer
         // below. Blocking the touch's default action here is what actually suppresses it.

@@ -459,7 +459,8 @@ export function BowlingGame({onClose}: {onClose: () => void}) {
         e.preventDefault()
         if (gameRef.current.phase !== 'ready') return
         // Capture so the throw still lands if the finger drifts off the canvas mid-swipe.
-        e.currentTarget.setPointerCapture?.(e.pointerId)
+        // Best-effort: throws NotFoundError if the pointer is no longer active.
+        try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* not capturable */ }
         const p = toBacking(e)
         dragRef.current = {active: true, x0: p.x, y0: p.y, x1: p.x, y1: p.y}
     }
