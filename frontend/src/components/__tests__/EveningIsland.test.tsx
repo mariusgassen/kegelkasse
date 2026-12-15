@@ -208,6 +208,9 @@ describe('EveningIsland', () => {
             await act(async () => { vi.advanceTimersByTime(2000) })
             expect(screen.queryByText('Gespeichert')).toBeNull()
         } finally {
+            // jsdom's rendering scheduler arms its frame timer via the (faked) setTimeout; flush it so
+            // requestAnimationFrame keeps working for later tests once real timers are restored.
+            vi.runOnlyPendingTimers()
             vi.useRealTimers()
         }
     })
@@ -224,6 +227,9 @@ describe('EveningIsland', () => {
             await act(async () => { vi.advanceTimersByTime(2000) })
             expect(screen.queryByText('Fehlgeschlagen')).toBeNull()
         } finally {
+            // jsdom's rendering scheduler arms its frame timer via the (faked) setTimeout; flush it so
+            // requestAnimationFrame keeps working for later tests once real timers are restored.
+            vi.runOnlyPendingTimers()
             vi.useRealTimers()
         }
     })
@@ -372,6 +378,9 @@ describe('EveningIsland', () => {
             await act(async () => { vi.advanceTimersByTime(6000) })
             expect(screen.getByRole('button', {name: 'action.undo'})).toBeInTheDocument()
         } finally {
+            // jsdom's rendering scheduler arms its frame timer via the (faked) setTimeout; flush it so
+            // requestAnimationFrame keeps working for later tests once real timers are restored.
+            vi.runOnlyPendingTimers()
             vi.useRealTimers()
         }
     })
