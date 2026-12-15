@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, UTC
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status, BackgroundTasks
+from pydantic import Field
 from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
@@ -20,7 +21,13 @@ from core.refresh import (
     revoke_refresh_token,
     rotate_refresh_session,
 )
-from core.security import verify_password, get_password_hash, create_access_token
+from core.security import (
+    PASSWORD_MAX_LENGTH,
+    create_access_token,
+    get_password_hash,
+    password_needs_rehash,
+    verify_password,
+)
 from core.avatars import InvalidAvatar, is_data_uri, store_avatar
 from core.storage import get_storage, key_from_url
 from models.user import User, UserPasskey, UserRole, InviteToken, PasswordResetToken
@@ -31,14 +38,14 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 class LoginRequest(TrimmedModel):
     email: str
-    password: str
+    password: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 class RegisterRequest(TrimmedModel):
     token: str
     name: Optional[str] = None
     username: str
-    password: str
+    password: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 class UpdateLocaleRequest(TrimmedModel):
@@ -90,6 +97,11 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     if not user.is_active:
         logger.warning("Login attempt for deactivated account: %s (user_id=%s)", identifier, user.id)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account deactivated")
+    if password_needs_rehash(user.hashed_password):
+        # Upgrade an old (bcrypt or weaker Argon2) hash while the plain password is at hand;
+        # issue_session commits it together with the new session.
+        user.hashed_password = get_password_hash(req.password)
+        logger.info("Password hash upgraded for user_id=%s", user.id)
     token, refresh, _ = issue_session(db, user, user_agent=request.headers.get("user-agent"))
     logger.info("User logged in: %s (user_id=%s)", user.email, user.id)
     return {"access_token": token, "refresh_token": refresh, "user": _user_dict(user, db)}
@@ -204,8 +216,8 @@ class UpdateProfileRequest(TrimmedModel):
     name: Optional[str] = None
     username: Optional[str] = None
     email: Optional[str] = None
-    current_password: Optional[str] = None
-    new_password: Optional[str] = None
+    current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
+    new_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
     birth_date: Optional[str] = None  # YYYY-MM-DD or "" to clear
     birthday_opt_out: Optional[bool] = None
 
@@ -317,7 +329,7 @@ def create_reset_token(req: CreateResetTokenRequest, db: Session = Depends(get_d
 
 class ResetPasswordRequest(TrimmedModel):
     token: str
-    new_password: str
+    new_password: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 @router.post("/reset-password")

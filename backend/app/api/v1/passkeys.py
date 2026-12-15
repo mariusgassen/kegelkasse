@@ -4,6 +4,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from api.deps import get_current_user, security
@@ -19,7 +20,7 @@ from core.refresh import (
     revoke_user_session,
 )
 from core.schemas import TrimmedModel
-from core.security import decode_token, verify_password
+from core.security import PASSWORD_MAX_LENGTH, decode_token, verify_password
 from models.user import RefreshToken, User, UserPasskey
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -138,7 +139,7 @@ def list_passkeys(
 
 
 class PasskeyReauthRequest(TrimmedModel):
-    current_password: Optional[str] = None
+    current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
 
 
 @router.post("/passkeys/register/begin")
@@ -159,7 +160,7 @@ class PasskeyRegisterFinishRequest(TrimmedModel):
     challenge_id: str
     credential: Any
     name: Optional[str] = None
-    current_password: Optional[str] = None
+    current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
 
 
 @router.post("/passkeys/register/finish")
@@ -196,7 +197,7 @@ def passkey_register_finish(
 
 class UpdatePasskeyRequest(TrimmedModel):
     name: str
-    current_password: Optional[str] = None
+    current_password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
 
 
 @router.patch("/passkeys/{passkey_id}")

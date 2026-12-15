@@ -85,7 +85,7 @@ Details zur Serverinstallation findest du in der [README](https://github.com/mar
 | Variable | Beschreibung |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL-Verbindungsstring |
-| `SECRET_KEY` | JWT-Signierschlüssel (zufällig, mind. 32 Zeichen) |
+| `SECRET_KEY` | JWT-Signierschlüssel (zufällig, mind. 32 Byte, z. B. `openssl rand -hex 32`; ein kürzerer Schlüssel löst beim Start eine Warnung im Log aus) |
 | `FIRST_SUPERADMIN_EMAIL` | E-Mail des ersten Betreibers |
 | `FIRST_SUPERADMIN_PASSWORD` | Passwort des ersten Betreibers |
 
