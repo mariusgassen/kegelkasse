@@ -1,5 +1,12 @@
+import logging
+
 from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
+
+logger = logging.getLogger(__name__)
+
+# HS256 signs with SHA-256, so a key shorter than its 32-byte output weakens every token.
+SECRET_KEY_MIN_BYTES = 32
 
 class Settings(BaseSettings):
     model_config = ConfigDict(env_file=".env", extra="ignore")
@@ -75,6 +82,25 @@ class Settings(BaseSettings):
     def sync_database_url(self) -> str:
         # SQLAlchemy 2.1 maps a bare ``postgresql://`` to psycopg 3; we ship psycopg2.
         return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+
+def check_secret_key(key: str) -> bool:
+    """Return whether ``key`` is long enough, and log loudly when it is not.
+
+    Only a warning for now: a deployment with a short key keeps starting, because refusing
+    to boot would take the app down. Replace a weak key with ``openssl rand -hex 32``; that
+    logs every member out once, and if SECRETS_ENCRYPTION_KEY is empty it also makes stored
+    secrets (e.g. SMTP passwords) unreadable, so set that key first.
+    """
+    length = len(key.encode())
+    if length >= SECRET_KEY_MIN_BYTES:
+        return True
+    logger.critical(
+        "SECRET_KEY is only %d bytes long; at least %d are required. Tokens signed with it are "
+        "easier to forge. Generate a new one with `openssl rand -hex 32`.",
+        length, SECRET_KEY_MIN_BYTES,
+    )
+    return False
 
 
 settings = Settings()

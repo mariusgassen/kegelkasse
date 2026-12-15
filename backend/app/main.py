@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse
 from starlette.routing import Route
 
 from api.v1 import ai, ai_search, app_icon, audit, audit_log, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, passkeys, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, uploads
-from core.config import settings
+from core.config import check_secret_key, settings
 from core.events import event_bus
 from core.scheduler import start_scheduler, stop_scheduler
 from mcp_roadmap import RoadmapMcpASGI, mcp_session_lifespan
@@ -31,6 +31,7 @@ logging.basicConfig(
 for _uvicorn_logger in ("uvicorn", "uvicorn.error", "uvicorn.access"):
     logging.getLogger(_uvicorn_logger).setLevel(settings.LOG_LEVEL.upper())
 logger = logging.getLogger(__name__)
+check_secret_key(settings.SECRET_KEY)
 
 
 @asynccontextmanager
