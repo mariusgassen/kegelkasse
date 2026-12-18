@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.routing import Route
 
-from api.v1 import ai, ai_search, app_icon, audit, audit_log, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, passkeys, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, uploads
+from api.v1 import ai, ai_search, app_icon, audit, audit_log, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, passkeys, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, telemetry, uploads
 from core.config import check_secret_key, settings
 from core.events import event_bus
 from core.scheduler import start_scheduler, stop_scheduler
@@ -110,6 +110,7 @@ app.include_router(app_icon.router, prefix="/api/v1")
 app.include_router(stickers.router, prefix="/api/v1")
 app.include_router(inventory.router, prefix="/api/v1")
 app.include_router(roadmap.router, prefix="/api/v1")
+app.include_router(telemetry.router, prefix="/api/v1")
 
 
 @app.get("/api/health")

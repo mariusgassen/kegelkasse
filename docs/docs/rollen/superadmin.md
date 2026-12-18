@@ -89,6 +89,37 @@ Details zur Serverinstallation findest du in der [README](https://github.com/mar
 | `FIRST_SUPERADMIN_EMAIL` | E-Mail des ersten Betreibers |
 | `FIRST_SUPERADMIN_PASSWORD` | Passwort des ersten Betreibers |
 
+### Fehlerprotokollierung (Grafana Faro, optional)
+
+Die App kann Fehler aus dem Browser (Abstürze, unbehandelte Fehler, `console.error`/`console.warn`) sowie Web Vitals an einen eigenen [Grafana Alloy](https://grafana.com/docs/alloy/latest/) melden. Ohne Konfiguration ist das abgeschaltet und die App lädt das Faro-SDK gar nicht erst.
+
+| Variable | Beschreibung |
+|----------|-------------|
+| `FARO_COLLECTOR_URL` | Interne Adresse des Alloy-`faro.receiver`, z. B. `http://alloy:12347/collect`. Leer = aus |
+| `FARO_API_KEY` | API-Key des Receivers (wird nur serverseitig als `x-api-key` mitgeschickt) |
+
+Der Browser sendet an `/api/v1/telemetry/faro` der App selbst; der Server leitet an Alloy weiter (begrenzt auf 120 Anfragen pro Minute und IP, max. 512 KB je Anfrage). Alloy muss deshalb nur für den App-Container erreichbar sein, nicht öffentlich. Beispiel für die `config.alloy`:
+
+```text
+faro.receiver "kegelkasse" {
+  server {
+    listen_address = "0.0.0.0"
+    listen_port    = 12347
+    api_key        = "<FARO_API_KEY>"
+  }
+  sourcemaps {
+    download_from_origins = ["https://kegelkasse.example.de"]
+  }
+  output {
+    logs = [loki.write.default.receiver]
+  }
+}
+```
+
+Die App veröffentlicht Source Maps, damit Alloy Stacktraces auf den Quellcode zurückführen kann. In Grafana findest du die Einträge in Loki z. B. mit `| logfmt | app_name="kegelkasse" | kind="exception"`.
+
+**Was übertragen wird:** Fehlermeldung mit Stacktrace, Browser und Betriebssystem, Seitenpfad (ohne Query-Parameter; der TV-Scoreboard-Token wird maskiert), eine zufällige Sitzungs-ID sowie die Benutzer-ID und Rolle. Namen, E-Mail-Adressen und IP-Adressen der Mitglieder werden nicht übertragen.
+
 ### Automatische Migrationen
 
 Beim Start des Containers werden Datenbankmigrationen automatisch ausgeführt. Kein manueller Eingriff nötig.

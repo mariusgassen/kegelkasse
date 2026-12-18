@@ -1144,6 +1144,9 @@ export const api = {
     sync: (payload: { client_id: string; last_sync?: number; changes: any[] }) =>
         request<{ applied: number; errors: any[]; server_timestamp: number }>('POST', '/sync/', payload),
 
+    // Browser error logging (Grafana Faro) — public, tells the app whether to load the SDK
+    getTelemetryConfig: () => request<{ enabled: boolean }>('GET', '/telemetry/config'),
+
     // Push notifications
     getVapidPublicKey: () => request<{ public_key: string }>('GET', '/push/vapid-key'),
     getPushStatus: () => request<{ subscribed: boolean; configured: boolean; email_configured: boolean; telegram_configured: boolean; telegram_linked: boolean }>('GET', '/push/status'),
