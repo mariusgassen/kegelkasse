@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.88.0](https://github.com/mariusgassen/kegelkasse/compare/v1.87.0...v1.88.0) (2026-12-19)
+
+
+### Features
+
+* Admin-Audit-Log mit Änderungsprotokoll und CSV-Export ([#755](https://github.com/mariusgassen/kegelkasse/issues/755)) ([3bf7704](https://github.com/mariusgassen/kegelkasse/commit/3bf7704b7207e95102b7b2469130f4a2e81d9f60))
+* App-Fehler werden auf Wunsch automatisch an Grafana gemeldet ([#768](https://github.com/mariusgassen/kegelkasse/issues/768)) ([6dc7baf](https://github.com/mariusgassen/kegelkasse/commit/6dc7bafc7f5468ba5f480ebc16753d4e22ed026a))
+
+
+### Bug Fixes
+
+* Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert ([#764](https://github.com/mariusgassen/kegelkasse/issues/764)) ([199a7da](https://github.com/mariusgassen/kegelkasse/commit/199a7daad771bc5ff43ee90a602920c2323447c2))
+* Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen ([#760](https://github.com/mariusgassen/kegelkasse/issues/760)) ([ea3f0c1](https://github.com/mariusgassen/kegelkasse/commit/ea3f0c1c2790e02cdf8a9b28aee99a293f143917))
+
+
+### Dependencies
+
+* bump the production-dependencies group in /backend with 6 updates ([#762](https://github.com/mariusgassen/kegelkasse/issues/762)) ([b358b69](https://github.com/mariusgassen/kegelkasse/commit/b358b6955421dfb6411f4a95c5a6d8c98d04cde1))
+* bump the production-dependencies group in /frontend with 5 updates ([#763](https://github.com/mariusgassen/kegelkasse/issues/763)) ([c1b9677](https://github.com/mariusgassen/kegelkasse/commit/c1b96774aa70d8967d1b306b5f9f640a5856752b))
+
 ## [1.87.0](https://github.com/mariusgassen/kegelkasse/compare/v1.86.0...v1.87.0) (2026-12-14)
 
 
