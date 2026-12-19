@@ -5,8 +5,11 @@ import urllib.request
 import pytest
 from fastapi.testclient import TestClient
 from prometheus_client import REGISTRY
+from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Mount
 
-from core.metrics import _route_label, start_metrics_server
+from core.metrics import MetricsMiddleware, _route_label, start_metrics_server
 
 
 def _requests(method: str, route: str, status: str) -> float:
@@ -94,6 +97,31 @@ def test_route_label_rebuilds_router_prefix(path, template, params, expected):
 
 def test_route_label_without_match():
     assert _route_label({"path": "/nope"}) == "unmatched"
+
+
+def test_plain_starlette_route_labelled_by_path(client: TestClient):
+    before = _requests("GET", "/mcp", "401")
+
+    assert client.get("/mcp").status_code == 401
+
+    assert _requests("GET", "/mcp", "401") == before + 1
+
+
+def test_mounted_app_labelled_by_mount_path():
+    async def static(scope, receive, send):
+        await PlainTextResponse("ok")(scope, receive, send)
+
+    mounted = Starlette(routes=[Mount("/assets", app=static)])
+    mounted.add_middleware(MetricsMiddleware)
+    before = _requests("GET", "/assets/*", "200")
+    unmatched_before = _requests("GET", "unmatched", "404")
+
+    with TestClient(mounted) as c:
+        assert c.get("/assets/js/app.js").status_code == 200
+        assert c.get("/nope").status_code == 404
+
+    assert _requests("GET", "/assets/*", "200") == before + 1
+    assert _requests("GET", "unmatched", "404") == unmatched_before + 1
 
 
 def test_metrics_server_disabled_with_port_zero():

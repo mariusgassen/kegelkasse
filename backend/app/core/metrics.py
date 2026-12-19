@@ -10,6 +10,7 @@ from threading import Thread
 from wsgiref.simple_server import WSGIServer
 
 from prometheus_client import Counter, Histogram, start_http_server
+from starlette.routing import Mount
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
@@ -34,11 +35,19 @@ def _route_label(scope: Scope) -> str:
     (``/evening/{eid}``). The router prefix is static, so it is the leading part of the request
     path minus the segments the relative template consumes (a ``{x:path}`` parameter may span
     several).
+
+    Mounted apps (static ``/assets``, ``/docs``) are labelled by their mount path, e.g.
+    ``/assets/*``. FastAPI sets no route for plain Starlette routes (``/mcp``); without path
+    parameters their path is their template.
     """
-    template = getattr(scope.get("route"), "path", None)
-    if not template:
-        return "unmatched"
+    route = scope.get("route")
     params = scope.get("path_params") or {}
+    mount = scope.get("root_path", "")[len(scope.get("app_root_path") or ""):]
+    if mount and (route is None or isinstance(route, Mount)):
+        return f"{mount}/*"
+    template = getattr(route, "path", None)
+    if not template:
+        return scope["path"] if "endpoint" in scope and not params else "unmatched"
     consumed = 0
     for segment in template.split("/")[1:]:
         name = segment[1:-1].split(":")[0] if segment.startswith("{") and segment.endswith(":path}") else None
