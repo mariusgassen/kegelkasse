@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     # FARO_API_KEY as x-api-key. Empty = disabled; the frontend then never loads the SDK.
     FARO_COLLECTOR_URL: str = ""
     FARO_API_KEY: str = ""
+    # Prometheus metrics on a separate internal port (core/metrics.py). 0 = off. Not routed by
+    # Traefik; Grafana Alloy scrapes it over the Docker network.
+    METRICS_PORT: int = 0
 
     @property
     def sync_database_url(self) -> str:
