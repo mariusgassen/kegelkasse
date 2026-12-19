@@ -15,6 +15,7 @@
   "dependencies": {
     "@formepdf/core": "^0.34.1",
     "@formepdf/react": "^0.34.1",
+    "@grafana/faro-web-sdk": "^2.18.0",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@hugeicons/react": "^1.1.11",
     "@tanstack/react-query": "^5.108.7",

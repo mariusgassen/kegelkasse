@@ -33,6 +33,8 @@ The backend exposes a Streamable-HTTP MCP server at `/mcp` for managing the in-a
 
 Push to Git; Coolify builds the Docker Compose stack. Migrations and admin seed run on container start.
 Configure via env vars (see `.env.example`).
+Optional browser error logging via Grafana Faro → Alloy: set `FARO_COLLECTOR_URL` / `FARO_API_KEY`
+(see the operator docs, `docs/docs/rollen/superadmin.md`).
 
 ## Releases
 

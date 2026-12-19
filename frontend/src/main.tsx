@@ -7,6 +7,7 @@ import {scoreboardToken} from './lib/scoreboard'
 import {restoreAppIcon} from './lib/appIcon'
 import {applyUiDesign, getUiDesign} from './lib/design'
 import {useAppStore} from './store/app'
+import {initTelemetry, reportReactError} from './lib/telemetry'
 import './index.css'
 import './design/new.css'
 
@@ -25,7 +26,12 @@ if (!tvToken) {
     applyUiDesign(getUiDesign(useAppStore.getState().user))
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+void initTelemetry()
+
+ReactDOM.createRoot(document.getElementById('root')!, {
+    onCaughtError: reportReactError,
+    onUncaughtError: reportReactError,
+}).render(
     <React.StrictMode>
         <QueryClientProvider client={queryClient}>
             {tvToken ? <ScoreboardPage token={tvToken}/> : <App/>}

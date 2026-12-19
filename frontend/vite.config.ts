@@ -26,6 +26,10 @@ export default defineConfig({
         __BUILD_HASH__: JSON.stringify(buildHash),
         __APP_VERSION__: JSON.stringify(pkg.version),
     },
+    // Public source maps let Grafana Alloy's faro.receiver turn minified browser stack traces back
+    // into source lines (the repository is public, so they reveal nothing new). The service worker
+    // precaches only the patterns below, so the .map files are fetched only when needed.
+    build: {sourcemap: true},
     resolve: {alias: {'@': fileURLToPath(new URL('./src', import.meta.url))}},
     server: {
         proxy: {

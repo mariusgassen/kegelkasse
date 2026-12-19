@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     # Optional static Bearer token for authenticating the /mcp endpoint (roadmap MCP server)
     # as platform superadmin. Empty = disabled (clients must use a user JWT).
     MCP_API_TOKEN: str = ""
+    # Browser error logging (Grafana Faro). The PWA posts to /api/v1/telemetry/faro and the app
+    # forwards to this Grafana Alloy faro.receiver URL (e.g. http://alloy:12347/collect), sending
+    # FARO_API_KEY as x-api-key. Empty = disabled; the frontend then never loads the SDK.
+    FARO_COLLECTOR_URL: str = ""
+    FARO_API_KEY: str = ""
 
     @property
     def sync_database_url(self) -> str:
