@@ -1,6 +1,79 @@
 {
   "releases": [
     {
+      "version": "1.88.0",
+      "date": "2026-12-19",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "3bf7704",
+              "pr": 755,
+              "sha": "3bf7704",
+              "text": {
+                "en": "Admin-Audit-Log mit Änderungsprotokoll und CSV-Export",
+                "de": "Admin-Audit-Log mit Änderungsprotokoll und CSV-Export"
+              }
+            },
+            {
+              "key": "6dc7baf",
+              "pr": 768,
+              "sha": "6dc7baf",
+              "text": {
+                "en": "App-Fehler werden auf Wunsch automatisch an Grafana gemeldet",
+                "de": "App-Fehler werden auf Wunsch automatisch an Grafana gemeldet"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "199a7da",
+              "pr": 764,
+              "sha": "199a7da",
+              "text": {
+                "en": "Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert",
+                "de": "Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert"
+              }
+            },
+            {
+              "key": "ea3f0c1",
+              "pr": 760,
+              "sha": "ea3f0c1",
+              "text": {
+                "en": "Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen",
+                "de": "Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen"
+              }
+            }
+          ]
+        },
+        {
+          "type": "deps",
+          "items": [
+            {
+              "key": "b358b69",
+              "pr": 762,
+              "sha": "b358b69",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 6 updates"
+              }
+            },
+            {
+              "key": "c1b9677",
+              "pr": 763,
+              "sha": "c1b9677",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 5 updates"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.87.0",
       "date": "2026-12-14",
       "sections": [
