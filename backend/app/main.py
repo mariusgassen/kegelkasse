@@ -21,6 +21,7 @@ from starlette.routing import Route
 from api.v1 import ai, ai_search, app_icon, audit, audit_log, auth, backups, bowling, club, club_members, club_treasury, comments, committee, documents, evenings, guest_requests, inventory, passkeys, public, push, reports, roadmap, schedule, scoreboard, season, stats, stickers, sync, superadmin, telegram, telemetry, uploads
 from core.config import check_secret_key, settings
 from core.events import event_bus
+from core.metrics import MetricsMiddleware, start_metrics_server
 from core.scheduler import start_scheduler, stop_scheduler
 from mcp_roadmap import RoadmapMcpASGI, mcp_session_lifespan
 
@@ -36,12 +37,15 @@ check_secret_key(settings.SECRET_KEY)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    metrics_server = start_metrics_server(settings.METRICS_PORT)
     start_scheduler()
     try:
         async with mcp_session_lifespan():
             yield
     finally:
         stop_scheduler()
+        if metrics_server:
+            metrics_server[0].shutdown()
 
 
 app = FastAPI(
@@ -77,6 +81,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Outermost, so it also counts requests that other middleware answers or fails.
+app.add_middleware(MetricsMiddleware)
 
 # API routes
 app.include_router(ai.router, prefix="/api/v1")

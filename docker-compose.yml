@@ -21,6 +21,8 @@ services:
       # Browser error logging via Grafana Faro → Alloy faro.receiver (optional; empty = off)
       FARO_COLLECTOR_URL: ${FARO_COLLECTOR_URL:-}
       FARO_API_KEY: ${FARO_API_KEY:-}
+      # Prometheus metrics on an internal port (not routed by Traefik); 0 = off
+      METRICS_PORT: ${METRICS_PORT:-9464}
       CORS_ALLOW_ORIGIN: '${CORS_ALLOW_ORIGIN:-}'
       # pgbackrest — scheduled full backup cron + management API URL
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}

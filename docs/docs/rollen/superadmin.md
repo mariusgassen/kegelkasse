@@ -120,6 +120,12 @@ Die App veröffentlicht Source Maps, damit Alloy Stacktraces auf den Quellcode z
 
 **Was übertragen wird:** Fehlermeldung mit Stacktrace, Browser und Betriebssystem, Seitenpfad (ohne Query-Parameter; der TV-Scoreboard-Token wird maskiert), eine zufällige Sitzungs-ID sowie die Benutzer-ID und Rolle. Namen, E-Mail-Adressen und IP-Adressen der Mitglieder werden nicht übertragen.
 
+### Metriken (Prometheus, optional)
+
+Mit `METRICS_PORT` (im `docker-compose.yml` standardmäßig `9464`, `0` = aus) startet die App einen zweiten, internen HTTP-Server mit Prometheus-Metriken unter `http://app:9464/metrics`: Anfragen pro Route und Statuscode (`http_requests_total`), Antwortzeiten (`http_request_duration_seconds`) sowie Prozesswerte wie Speicher und CPU. Routen erscheinen als Vorlage (z. B. `/api/v1/evening/{evening_id}`), nie mit IDs oder Query-Parametern.
+
+Der Port ist nur im Docker-Netz erreichbar; Traefik leitet ausschließlich Port 8000 weiter. Ein Collector im selben Netz (z. B. Alloy mit `prometheus.scrape`) kann ihn abfragen.
+
 ### Automatische Migrationen
 
 Beim Start des Containers werden Datenbankmigrationen automatisch ausgeführt. Kein manueller Eingriff nötig.
