@@ -18,6 +18,13 @@ RUN echo "@edgec https://dl-cdn.alpinelinux.org/alpine/edge/community" >> /etc/a
  && echo "@edgem https://dl-cdn.alpinelinux.org/alpine/edge/main"      >> /etc/apk/repositories \
  && apk add --no-cache pgbackrest@edgec python3@edgem
 
+# Wrapper that drops empty PGBACKREST_* env vars before running the real binary
+# (/usr/bin/pgbackrest); it shadows it on PATH for every caller.
+COPY pgbackrest-wrapper.sh /usr/local/bin/pgbackrest
+RUN chmod +x /usr/local/bin/pgbackrest \
+ && test -x /usr/bin/pgbackrest \
+ && [ "$(command -v pgbackrest)" = /usr/local/bin/pgbackrest ]
+
 # pgbackrest static config (stanza + WAL settings; repo path etc. via env vars)
 COPY pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
 

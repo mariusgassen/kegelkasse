@@ -20,12 +20,15 @@ PORT = 8089
 # PGBACKREST_* env vars that are valid to pass through to pgbackrest.
 # Everything else (RETENTION_*, MGMT_URL, etc.) is stripped to avoid
 # "invalid option" warnings/errors. Retention is configured via pgbackrest.conf.
+# CIPHER_* must pass: without the passphrase, every command fails on an
+# encrypted repo. Empty values are dropped by the pgbackrest wrapper.
 _PGB_ENV_KEEP_PREFIXES = (
     "PGBACKREST_REPO1_TYPE",
     "PGBACKREST_REPO1_PATH",
     "PGBACKREST_REPO1_S3_",
     "PGBACKREST_REPO1_AZURE_",
     "PGBACKREST_REPO1_GCS_",
+    "PGBACKREST_REPO1_CIPHER_",
 )
 
 
@@ -109,7 +112,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif parsed.path == "/health":
             self._json({"ok": True})
         elif parsed.path == "/config":
-            repo_type = os.environ.get("PGBACKREST_REPO1_TYPE", "posix")
+            # Only non-secret settings: never the S3 keys or the cipher passphrase.
+            repo_type = os.environ.get("PGBACKREST_REPO1_TYPE") or "posix"
             info: dict = {"repo_type": repo_type}
             if repo_type == "s3":
                 info["s3_bucket"] = os.environ.get("PGBACKREST_REPO1_S3_BUCKET", "")
