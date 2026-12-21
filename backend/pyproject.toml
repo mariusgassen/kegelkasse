@@ -7,8 +7,8 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.12"
-fastapi = "0.167.0"
-uvicorn = {version = ">=0.46,<0.57", extras = ["standard"]}
+fastapi = "0.168.3"
+uvicorn = {version = ">=0.46,<0.59", extras = ["standard"]}
 sqlalchemy = {version = "^2.0.50", extras = ["asyncio"]}
 alembic = "^1.13.3"
 psycopg2-binary = "^2.9.9"
@@ -16,7 +16,7 @@ asyncpg = ">=0.31,<0.33"
 pyjwt = "^2.15.1"
 argon2-cffi = "^25.1.0"
 bcrypt = "5.1.0"  # verifies legacy hashes only; new hashes are Argon2id
-python-multipart = ">=0.0.24,<0.0.35"
+python-multipart = ">=0.0.24,<0.0.38"
 pydantic = "^2.9.2"
 pydantic-settings = "^2.5.2"
 httpx = ">=0.28.1,<0.30.0"
@@ -31,7 +31,7 @@ anthropic = "^2.5.0"
 boto3 = "^1.40"
 mcp = ">=2.3,<3.0"
 webauthn = "^3.0.1"
-prometheus-client = "^0.24"
+prometheus-client = ">=0.24,<0.28"
 
 [tool.poetry.group.test.dependencies]
 pytest = "^9.0"
