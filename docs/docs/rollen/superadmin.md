@@ -146,20 +146,20 @@ Beim Start des Containers werden Datenbankmigrationen automatisch ausgeführt. K
 
 ### Aufbewahrung der Backups
 
-`BACKUP_RETAIN_FULL` legt fest, wie viele Backups erhalten bleiben (Standard: 7). Nach jedem neuen Backup löscht
-pgBackRest die ältesten, die darüber hinausgehen. Bei einem Backup pro Tag reicht dieser Wert gut fünf Wochen zurück,
-also bis vor den letzten Kegelabend bei monatlichem Kegeln, mit etwas Reserve für von Hand gestartete Backups:
+Nach jedem neuen Backup löscht pgBackRest die alten, die nicht mehr aufbewahrt werden sollen. Es gilt immer nur
+**eine** der beiden Regeln:
 
-```env
-BACKUP_RETAIN_FULL=40
-```
+| Variable | Bedeutung |
+|----------|-----------|
+| `BACKUP_RETAIN_DAYS` | **Tage**, z. B. `35` für fünf Wochen. Hat Vorrang. Mindestens ein Backup, das so alt oder älter ist, bleibt immer erhalten. |
+| `BACKUP_RETAIN_FULL` | **Anzahl** der Backups (Standard: 7). Von Hand gestartete Backups zählen mit. Gilt, wenn `BACKUP_RETAIN_DAYS` fehlt oder `0` ist. |
 
-Die Variable gehört in die Umgebung des Deployments (z. B. Coolify → **Environment Variables**) und gilt nach dem
-nächsten Deployment. Von Hand gestartete Backups zählen mit. Ein kleinerer Wert löscht beim nächsten Backup die
-überzähligen alten Backups; ein größerer holt bereits gelöschte nicht zurück.
+Die Variablen gehören in die Umgebung des Deployments (z. B. Coolify → **Environment Variables**) und gelten nach dem
+nächsten Deployment. Welche Regel gilt, steht unter **Betreiber → Backups → Konfiguration**. Ein kleinerer Wert löscht
+beim nächsten Backup die überzähligen alten Backups; ein größerer holt bereits gelöschte nicht zurück.
 
-`BACKUP_RETAIN_ARCHIVE` am besten weglassen: Dann bleibt das WAL-Archiv für dieselbe Anzahl an Backups erhalten, und du
-kannst jeden Zeitpunkt seit dem ältesten Backup wiederherstellen.
+`BACKUP_RETAIN_ARCHIVE` am besten weglassen: Dann reicht das WAL-Archiv bis zum ältesten Backup zurück, und du kannst
+jeden Zeitpunkt seitdem wiederherstellen.
 
 ### Backups außer Haus (verschlüsselt)
 

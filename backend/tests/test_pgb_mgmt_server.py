@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 MGMT_SERVER = Path(__file__).resolve().parents[2] / "docker" / "db" / "mgmt_server.py"
+WRAPPER = MGMT_SERVER.with_name("pgbackrest-wrapper.sh")
 
 SECRETS = {
     "PGBACKREST_REPO1_S3_KEY": "AKIA-TEST-KEY-ID",
@@ -91,6 +92,27 @@ def test_pgb_env_passes_repo_and_cipher_options(mgmt, s3_env):
 
 def test_pgb_env_passes_retention(mgmt, s3_env):
     assert mgmt._pgb_env()["PGBACKREST_REPO1_RETENTION_FULL"] == "7"
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [("35", ("time", "35")), ("0", (None, "7")), ("", (None, "7")), (None, (None, "7"))],
+)
+def test_wrapper_retention_by_days_overrides_count(tmp_path, days, expected):
+    """BACKUP_RETAIN_DAYS switches to time-based retention; empty or 0 keeps the count."""
+    script = WRAPPER.read_text()
+    assert "exec /usr/bin/pgbackrest" in script
+    wrapper = tmp_path / "wrapper.sh"
+    wrapper.write_text(script.replace("exec /usr/bin/pgbackrest", "exec env"))
+    env = {"PATH": os.environ["PATH"], "PGBACKREST_REPO1_RETENTION_FULL": "7"}
+    if days is not None:
+        env["BACKUP_RETAIN_DAYS"] = days
+    out = subprocess.run(["sh", str(wrapper)], env=env, capture_output=True, text=True, check=True).stdout
+    result = dict(line.split("=", 1) for line in out.splitlines())
+    assert (
+        result.get("PGBACKREST_REPO1_RETENTION_FULL_TYPE"),
+        result["PGBACKREST_REPO1_RETENTION_FULL"],
+    ) == expected
 
 
 def test_pgb_env_strips_options_pgbackrest_rejects(mgmt, s3_env):

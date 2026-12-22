@@ -1360,7 +1360,7 @@ export const api = {
     listBackups: () => request<{
         info: PgBackrestStanza[];
         config: {
-            schedule: string; retain_full: number; mgmt_url: string;
+            schedule: string; retain_full: number; retain_days: number; mgmt_url: string;
             repo_type?: string; s3_bucket?: string; s3_region?: string; s3_endpoint?: string;
         };
     }>('GET', '/backups'),

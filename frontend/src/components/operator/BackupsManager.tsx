@@ -132,8 +132,10 @@ export function BackupsManager() {
                     <LedgerHeading title={t('backup.config.title')}/>
                     <dl>
                         <Fact label={t('backup.config.schedule')} value={config.schedule || '—'}/>
-                        <Fact label={t('backup.config.retainDays')}
-                              value={t('backup.config.retainFull').replace('{n}', String(config.retain_full))}/>
+                        <Fact label={t('backup.config.retention')}
+                              value={config.retain_days > 0
+                                  ? t('backup.config.retainDays').replace('{n}', String(config.retain_days))
+                                  : t('backup.config.retainFull').replace('{n}', String(config.retain_full))}/>
                         {config.repo_type && (
                             <Fact label={t('backup.config.s3')}
                                   value={config.repo_type === 's3' ? t('backup.config.s3Enabled') : t('backup.config.s3Disabled')}/>

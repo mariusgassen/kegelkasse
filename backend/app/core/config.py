@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     # pgbackrest — scheduled backup cron expression + management API URL
     BACKUP_SCHEDULE: str = "0 2 * * *"  # daily full backup at 02:00 UTC
     BACKUP_RETAIN_FULL: int = 7          # number of full backup sets to retain
+    BACKUP_RETAIN_DAYS: int = 0          # retain by age instead (days); overrides RETAIN_FULL, 0 = off
     PGB_MGMT_URL: str = "http://db:8089"
     # CARTO basemap tiles for the sticker wall map — proxied by /api/v1/stickers/tiles/{z}/{x}/{y}.png
     # so CARTO_API_KEY stays server-side.
