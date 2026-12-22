@@ -1366,9 +1366,9 @@ export const api = {
     }>('GET', '/backups'),
     createBackup: () => request<{ ok: boolean; info: PgBackrestStanza[] }>('POST', '/backups'),
     deleteBackup: (label: string) => request<{ ok: boolean }>('DELETE', `/backups/${encodeURIComponent(label)}`),
-    downloadBackup: async (label: string): Promise<void> => {
+    downloadDatabase: async (): Promise<void> => {
         const headers: Record<string, string> = {}
-        const res = await authedFetch(`${API_BASE}/backups/${encodeURIComponent(label)}/download`, {headers})
+        const res = await authedFetch(`${API_BASE}/backups/dump`, {headers})
         if (res.status === 401) { authState._fireUnauthorized(); throw new UnauthorizedError() }
         if (!res.ok) {
             const err = await res.json().catch(() => ({}))
@@ -1378,7 +1378,7 @@ export const api = {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `backup-${label}.tar.gz`
+        a.download = `kegelkasse-${new Date().toISOString().slice(0, 10)}.dump`
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)

@@ -994,15 +994,15 @@ describe('api.downloadReport', () => {
     })
 })
 
-// ── downloadBackup ──────────────────────────────────────────────────────────────
+// ── downloadDatabase ────────────────────────────────────────────────────────────
 
-describe('api.downloadBackup', () => {
+describe('api.downloadDatabase', () => {
     beforeEach(() => {
         // Re-stub fetch in case a previous test unstubbed it
         vi.stubGlobal('fetch', mockFetch)
     })
 
-    it('fetches /backups/{label}/download and triggers file download', async () => {
+    it('fetches /backups/dump and triggers file download', async () => {
         const fakeBlob = new Blob(['backup-data'])
         const mockResponse = {
             status: 200,
@@ -1017,23 +1017,23 @@ describe('api.downloadBackup', () => {
         vi.spyOn(document, 'createElement').mockReturnValueOnce(anchor)
 
         const { api } = await import('../client')
-        await api.downloadBackup('2025-01-01T00:00:00')
+        await api.downloadDatabase()
 
-        expect(mockFetch.mock.calls[0][0]).toContain('/api/v1/backups/')
-        expect(mockFetch.mock.calls[0][0]).toContain('download')
+        expect(mockFetch.mock.calls[0][0]).toBe('/api/v1/backups/dump')
+        expect(anchor.download).toMatch(/^kegelkasse-\d{4}-\d{2}-\d{2}\.dump$/)
         expect(clickSpy).toHaveBeenCalled()
         vi.unstubAllGlobals()
         vi.restoreAllMocks()
     })
 
-    it('throws when backup download response is not ok', async () => {
+    it('throws when the database dump failed', async () => {
         const mockResponse = {
-            status: 404,
+            status: 502,
             ok: false,
-            json: vi.fn().mockResolvedValue({ detail: 'Backup not found' }),
+            json: vi.fn().mockResolvedValue({ detail: 'pg_dump failed' }),
         }
         mockFetch.mockResolvedValueOnce(mockResponse)
         const { api } = await import('../client')
-        await expect(api.downloadBackup('missing-label')).rejects.toThrow('Backup not found')
+        await expect(api.downloadDatabase()).rejects.toThrow('pg_dump failed')
     })
 })

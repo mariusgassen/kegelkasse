@@ -87,7 +87,7 @@ vi.mock('@/api/client.ts', () => ({
         listBackups: vi.fn(),
         createBackup: vi.fn(),
         deleteBackup: vi.fn(),
-        downloadBackup: vi.fn(),
+        downloadDatabase: vi.fn(),
     },
     authState: { token: null, setToken: vi.fn() },
 }))

@@ -6,8 +6,11 @@ running inside the db container on port 8089 (internal Docker network).
 That server runs pgbackrest as the postgres user and returns JSON.
 """
 import logging
+from datetime import date
 
 import httpx
+from fastapi.responses import StreamingResponse
+from sqlalchemy.engine import make_url
 
 logger = logging.getLogger(__name__)
 
@@ -59,27 +62,32 @@ async def delete_backup(label: str) -> None:
     logger.info(f"Backup set {label} deleted")
 
 
-async def stream_backup(label: str):
-    """Return a StreamingResponse that proxies the backup tar.gz from the mgmt server."""
-    from fastapi.responses import StreamingResponse
+async def stream_database_dump() -> StreamingResponse:
+    """Return a StreamingResponse with a fresh pg_dump (custom format) of the database."""
+    from core.config import settings
 
-    # Verify the label exists before streaming
-    info = await get_backup_info()
-    all_labels = [b["label"] for s in info for b in s.get("backup", [])]
-    if label not in all_labels:
-        raise FileNotFoundError(f"Backup {label} not found")
-
-    url = f"{_mgmt_url()}/backup/{label}/download"
+    # The mgmt server hands these to PostgreSQL, which checks them.
+    url = make_url(settings.DATABASE_URL)
+    client = httpx.AsyncClient(timeout=600, auth=(url.username or "", url.password or ""))
+    try:
+        r = await client.send(client.build_request("GET", f"{_mgmt_url()}/dump"), stream=True)
+        # Check before responding: once streaming has started, the status can't change.
+        if r.status_code != 200:
+            await r.aread()
+            raise RuntimeError(f"pg_dump failed: {r.json().get('error', r.text)}")
+    except BaseException:
+        await client.aclose()
+        raise
 
     async def generate():
-        async with httpx.AsyncClient(timeout=300) as client:
-            async with client.stream("GET", url) as r:
-                r.raise_for_status()
-                async for chunk in r.aiter_bytes(65536):
-                    yield chunk
+        try:
+            async for chunk in r.aiter_bytes(65536):
+                yield chunk
+        finally:
+            await r.aclose()
+            await client.aclose()
 
-    return StreamingResponse(
-        generate(),
-        media_type="application/gzip",
-        headers={"Content-Disposition": f'attachment; filename="backup-{label}.tar.gz"'},
-    )
+    headers = {"Content-Disposition": f'attachment; filename="kegelkasse-{date.today()}.dump"'}
+    if "content-length" in r.headers:
+        headers["Content-Length"] = r.headers["content-length"]
+    return StreamingResponse(generate(), media_type="application/octet-stream", headers=headers)
