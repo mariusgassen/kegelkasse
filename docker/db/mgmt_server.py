@@ -22,8 +22,8 @@ STANZA = "main"
 PORT = 8089
 
 # PGBACKREST_* env vars that are valid to pass through to pgbackrest.
-# Everything else (RETENTION_*, MGMT_URL, etc.) is stripped to avoid
-# "invalid option" warnings/errors. Retention is configured via pgbackrest.conf.
+# Everything else (MGMT_URL etc.) is stripped to avoid "invalid option" warnings.
+# RETENTION_* must pass: backup and expire decide from it what to delete.
 # CIPHER_* must pass: without the passphrase, every command fails on an
 # encrypted repo. Empty values are dropped by the pgbackrest wrapper.
 _PGB_ENV_KEEP_PREFIXES = (
@@ -33,6 +33,7 @@ _PGB_ENV_KEEP_PREFIXES = (
     "PGBACKREST_REPO1_AZURE_",
     "PGBACKREST_REPO1_GCS_",
     "PGBACKREST_REPO1_CIPHER_",
+    "PGBACKREST_REPO1_RETENTION_",
 )
 
 
@@ -43,7 +44,7 @@ def _pgb_env() -> dict:
         if k.startswith("PGBACKREST_"):
             if any(k.startswith(p) for p in _PGB_ENV_KEEP_PREFIXES):
                 result[k] = v
-            # else: strip — invalid or retention-only options
+            # else: strip — not a pgbackrest option
         else:
             result[k] = v
     return result

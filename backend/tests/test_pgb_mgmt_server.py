@@ -89,9 +89,12 @@ def test_pgb_env_passes_repo_and_cipher_options(mgmt, s3_env):
         assert env[key] == s3_env[key]
 
 
+def test_pgb_env_passes_retention(mgmt, s3_env):
+    assert mgmt._pgb_env()["PGBACKREST_REPO1_RETENTION_FULL"] == "7"
+
+
 def test_pgb_env_strips_options_pgbackrest_rejects(mgmt, s3_env):
     env = mgmt._pgb_env()
-    assert "PGBACKREST_REPO1_RETENTION_FULL" not in env
     assert "PGBACKREST_MGMT_URL" not in env
 
 

@@ -26,6 +26,8 @@ services:
       CORS_ALLOW_ORIGIN: '${CORS_ALLOW_ORIGIN:-}'
       # pgbackrest — scheduled full backup cron + management API URL
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
+      # Shown in the operator area; the db service below applies it
+      BACKUP_RETAIN_FULL: ${BACKUP_RETAIN_FULL:-7}
       PGB_MGMT_URL: ${PGB_MGMT_URL:-http://db:8089}
       # Media storage — photos, logos and avatars live in the Garage bucket below.
       # Files stay served by the app at /uploads/…; see README → Media storage
@@ -54,9 +56,10 @@ services:
       POSTGRES_USER: kegelkasse
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
       POSTGRES_DB: kegelkasse
-      # pgbackrest retention (overrides pgbackrest.conf defaults)
+      # pgbackrest retention: number of full backups to keep. WAL is kept for the same
+      # number of full backups unless BACKUP_RETAIN_ARCHIVE is set.
       PGBACKREST_REPO1_RETENTION_FULL: ${BACKUP_RETAIN_FULL:-7}
-      PGBACKREST_REPO1_RETENTION_ARCHIVE: ${BACKUP_RETAIN_ARCHIVE:-30}
+      PGBACKREST_REPO1_RETENTION_ARCHIVE: ${BACKUP_RETAIN_ARCHIVE:-}
       # pgbackrest repository. Defaults keep the local pgbackrest_repo volume,
       # unencrypted. For an encrypted off-site repo set these in the deployment's
       # env (see docs/docs/rollen/superadmin.md → Backups außer Haus):
