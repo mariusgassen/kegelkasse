@@ -948,8 +948,9 @@ export interface PgBackrestBackup {
 
 export interface PgBackrestArchive {
     id: string
-    min: string
-    max: string
+    /** null until the first WAL segment reached the repository (e.g. a new S3 repo). */
+    min: string | null
+    max: string | null
 }
 
 export interface PgBackrestStanza {

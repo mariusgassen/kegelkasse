@@ -177,6 +177,15 @@ describe('OperatorPage — backups', () => {
         expect(screen.getByText(/backup\.end/)).toBeInTheDocument()
     })
 
+    it('shows a new, still empty repository without a recovery window', async () => {
+        const {api} = await import('@/api/client.ts')
+        const empty = {...STANZA, backup: [], archive: [{id: '16-1', min: null, max: null}]}
+        vi.mocked(api.listBackups).mockResolvedValue({info: [empty], config: null} as any)
+        await open('backups')
+        expect(await screen.findByText('backup.empty')).toBeInTheDocument()
+        expect(screen.queryByText('backup.pitr')).not.toBeInTheDocument()
+    })
+
     it.each([['posix', 'backup.config.s3Disabled'], ['s3', 'backup.config.s3Enabled']])('shows the configuration (%s)', async (repo, label) => {
         const {api} = await import('@/api/client.ts')
         vi.mocked(api.listBackups).mockResolvedValue({info: [], config: {schedule: '0 2 * * *', retain_full: 7, repo_type: repo, s3_bucket: 'eimer'}} as any)

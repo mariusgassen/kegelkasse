@@ -38,7 +38,9 @@ function Stanza({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label
     const [downloading, setDownloading] = useState<string | null>(null)
     const [confirmLabel, setConfirmLabel] = useState<string | null>(null)
     const backups = [...stanza.backup].reverse()
-    const archive = stanza.archive[0]
+    // A new repo reports min/max as null until its first WAL segment arrives.
+    const walFrom = stanza.archive[0]?.min
+    const walTo = stanza.archive[0]?.max
 
     const download = async (label: string) => {
         setDownloading(label)
@@ -53,12 +55,12 @@ function Stanza({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label
 
     return (
         <div>
-            {archive && (
+            {walFrom && walTo && (
                 <>
                     <LedgerHeading title={t('backup.pitr')}/>
                     <dl>
-                        <Fact label={t('backup.from')} value={`${archive.min.slice(0, 8)}…`}/>
-                        <Fact label={t('backup.to')} value={`${archive.max.slice(0, 8)}…`}/>
+                        <Fact label={t('backup.from')} value={`${walFrom.slice(0, 8)}…`}/>
+                        <Fact label={t('backup.to')} value={`${walTo.slice(0, 8)}…`}/>
                     </dl>
                 </>
             )}
