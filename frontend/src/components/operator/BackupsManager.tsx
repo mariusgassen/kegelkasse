@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {DatabaseBackup} from 'lucide-react'
+import {DatabaseBackup, Download} from 'lucide-react'
 import {api} from '@/api/client.ts'
 import {useT} from '@/i18n'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
@@ -35,23 +35,11 @@ function Fact({label, value}: { label: string; value: string }) {
 /** One database's recovery window and its backups, newest first. */
 function Stanza({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label: string) => void }) {
     const t = useT()
-    const [downloading, setDownloading] = useState<string | null>(null)
     const [confirmLabel, setConfirmLabel] = useState<string | null>(null)
     const backups = [...stanza.backup].reverse()
     // A new repo reports min/max as null until its first WAL segment arrives.
     const walFrom = stanza.archive[0]?.min
     const walTo = stanza.archive[0]?.max
-
-    const download = async (label: string) => {
-        setDownloading(label)
-        try {
-            await api.downloadBackup(label)
-        } catch (e) {
-            toastError(e)
-        } finally {
-            setDownloading(null)
-        }
-    }
 
     return (
         <div>
@@ -79,10 +67,8 @@ function Stanza({stanza, onDelete}: { stanza: PgBackrestStanza; onDelete: (label
                                    {t('backup.size')} {fmtBytes(b.info.size)} · {t('backup.repo')} {fmtBytes(b.info.repository.size)}
                                </span>
                                {b.error && <span className="block font-bold text-danger-fg">{t('backup.error')}</span>}
-                               {downloading === b.label && <span className="block">{t('action.loading')}</span>}
                            </>}
                            trailing={<CardActionMenu title={b.label} label={`${t('action.more')}: ${b.label}`} actions={[
-                               {icon: '⬇️', label: t('backup.download'), disabled: !!downloading, onClick: () => download(b.label)},
                                {icon: '🗑️', label: t('backup.delete'), danger: true, onClick: () => setConfirmLabel(b.label)},
                            ]}/>}/>
             ))}
@@ -112,6 +98,10 @@ export function BackupsManager() {
         },
         onError: (e: Error) => toastError(e),
     })
+    const download = useMutation({
+        mutationFn: api.downloadDatabase,
+        onError: (e: Error) => toastError(e),
+    })
     const remove = useMutation({
         mutationFn: (label: string) => api.deleteBackup(label),
         onSuccess: () => {
@@ -128,6 +118,12 @@ export function BackupsManager() {
                 <DatabaseBackup size={18} strokeWidth={2} aria-hidden="true"/>
                 <span>{create.isPending ? t('backup.triggering') : t('backup.trigger')}</span>
             </Button>
+            <Button block className="mt-2 flex items-center justify-center gap-1.5"
+                    disabled={download.isPending} onClick={() => download.mutate()}>
+                <Download size={18} strokeWidth={2} aria-hidden="true"/>
+                <span>{download.isPending ? t('action.loading') : t('backup.download')}</span>
+            </Button>
+            <p className="mt-2 text-xs text-muted">{t('backup.download.hint')}</p>
 
             {error && <p className="mt-3 text-sm text-danger-fg" role="alert">{(error as Error).message}</p>}
 

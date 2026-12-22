@@ -4,10 +4,13 @@ Tests for the pgbackrest management server in the db image (docker/db/mgmt_serve
 The module is stdlib-only and lives outside the backend package, so it is loaded
 from its path. pgbackrest itself is not called here.
 """
+import base64
 import importlib.util
 import json
 import os
+import subprocess
 import threading
+import urllib.error
 import urllib.request
 from http.server import HTTPServer
 from pathlib import Path
@@ -120,3 +123,58 @@ def test_config_defaults_to_local_repo(server, s3_env, monkeypatch, repo_type):
     status, body = _get(server, "/config")
     assert status == 200
     assert body == {"repo_type": "posix"}
+
+
+def _get_dump(server: HTTPServer, authorization: str | None) -> tuple[int, bytes]:
+    host, port = server.server_address[:2]
+    headers = {"Authorization": authorization} if authorization else {}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"http://{host}:{port}/dump", headers=headers)) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def _basic(credentials: str) -> str:
+    return "Basic " + base64.b64encode(credentials.encode()).decode()
+
+
+@pytest.fixture
+def pg_dump(mgmt, monkeypatch):
+    """Replace the pg_dump process; `returncode` decides whether it succeeds."""
+    calls: list[tuple[list[str], dict]] = []
+    state = {"returncode": 0, "calls": calls}
+
+    def run(cmd, *, stdout, env, **_):
+        calls.append((cmd, env))
+        stdout.write(b"PGDMP-data")
+        stdout.flush()
+        return subprocess.CompletedProcess(cmd, state["returncode"], stderr="password authentication failed")
+
+    monkeypatch.setattr(mgmt.subprocess, "run", run)
+    return state
+
+
+def test_dump_uses_the_callers_credentials(server, pg_dump):
+    status, body = _get_dump(server, _basic("kegelkasse:pa:ss"))
+    assert (status, body) == (200, b"PGDMP-data")
+    cmd, env = pg_dump["calls"][0]
+    assert "--username=kegelkasse" in cmd
+    assert env["PGPASSWORD"] == "pa:ss"
+    # Not in the process list, and no other secrets handed to pg_dump
+    assert not any("pa:ss" in arg for arg in cmd)
+    assert set(env) == {"PATH", "PGPASSWORD"}
+
+
+def test_failed_dump_returns_an_error(server, pg_dump):
+    pg_dump["returncode"] = 1
+    status, body = _get_dump(server, _basic("kegelkasse:wrong"))
+    assert status == 500
+    assert json.loads(body) == {"error": "password authentication failed"}
+
+
+@pytest.mark.parametrize("authorization", [None, "Bearer x", "Basic ***", _basic("no-separator")])
+def test_dump_requires_credentials(server, pg_dump, authorization):
+    status, _ = _get_dump(server, authorization)
+    assert status == 401
+    assert pg_dump["calls"] == []

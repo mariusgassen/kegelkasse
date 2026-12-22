@@ -16,7 +16,7 @@ vi.mock('@/api/client.ts', () => ({
     authState: {setToken: vi.fn()},
     api: {
         listAllClubs: vi.fn(), createClub: vi.fn(), updateClub: vi.fn(), deleteClub: vi.fn(), switchClub: vi.fn(),
-        listBackups: vi.fn(), createBackup: vi.fn(), deleteBackup: vi.fn(), downloadBackup: vi.fn(),
+        listBackups: vi.fn(), createBackup: vi.fn(), deleteBackup: vi.fn(), downloadDatabase: vi.fn(),
     },
 }))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
@@ -204,12 +204,14 @@ describe('OperatorPage — backups', () => {
         expect(api.createBackup).toHaveBeenCalled()
     })
 
-    it('downloads from the row menu', async () => {
+    it('downloads the database and reports a failure', async () => {
         const api = await open('backups')
-        vi.mocked(api.downloadBackup).mockResolvedValue(undefined as any)
-        await screen.findByText('20260321-020000F')
-        await menu('first', 'backup.download')
-        await waitFor(() => expect(api.downloadBackup).toHaveBeenCalledWith('20260321-020000F'))
+        const {toastError} = await import('@/utils/error.ts')
+        vi.mocked(api.downloadDatabase).mockRejectedValue(new Error('nein'))
+        expect(screen.getByText('backup.download.hint')).toBeInTheDocument()
+        fireEvent.click(button('backup.download'))
+        await waitFor(() => expect(toastError).toHaveBeenCalled())
+        expect(api.downloadDatabase).toHaveBeenCalledTimes(1)
     })
 
     it('deletes a backup only after asking', async () => {

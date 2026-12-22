@@ -72,8 +72,21 @@ Unter **Betreiber → Personen & Rollen** sieht der Betreiber sämtliche Benutze
 ## Alle Admin- & IT-Admin-Funktionen
 
 Der Betreiber hat automatisch auch Zugriff auf alle [Vereins-Admin-, IT-Admin- und Kassenwart-Funktionen](/rollen/admin) sowie auf die Datenbank-Backups (pgBackRest) unter **Betreiber → Backups**: Dort startest du ein
-Backup; **Herunterladen** und **Löschen** liegen im ⋮-Menü der jeweiligen Zeile. **Herunterladen**
-funktioniert nur, solange die Backups im lokalen Volume liegen (nicht bei [Backups außer Haus](#backups-außer-haus-verschlüsselt)).
+Backup; **Löschen** liegt im ⋮-Menü der jeweiligen Zeile.
+
+**Datenbank herunterladen** speichert den aktuellen Stand der ganzen Datenbank als `.dump`-Datei auf deinem Gerät,
+egal wo die Backups liegen. Hochgeladene Bilder und Dokumente sind nicht enthalten.
+
+:::warning Datei sicher aufbewahren
+Die Datei ist nicht verschlüsselt und enthält alle Mitgliederdaten.
+:::
+
+So spielst du sie in eine neue, leere Datenbank ein, ohne die laufende anzufassen:
+
+```bash
+docker exec kegelkasse_db createdb -U kegelkasse kegelkasse_restore
+docker exec -i kegelkasse_db pg_restore -U kegelkasse -d kegelkasse_restore --exit-on-error < kegelkasse-2026-12-22.dump
+```
 
 ---
 

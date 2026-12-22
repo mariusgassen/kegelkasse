@@ -4,12 +4,16 @@ Minimal pgbackrest management HTTP server.
 Listens on :8089 (internal Docker network only).
 Runs pgbackrest commands as the 'postgres' user via gosu.
 """
+import base64
+import binascii
 import http.server
 import json
 import os
 import re
+import shutil
+import socket
 import subprocess
-import tarfile
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -52,6 +56,41 @@ def pgb(*args: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         env=_pgb_env(),
+    )
+
+
+def _basic_auth(header: str | None) -> tuple[str, str] | None:
+    """Return (user, password) from a Basic Authorization header, else None."""
+    if not header or not header.startswith("Basic "):
+        return None
+    try:
+        user, sep, password = base64.b64decode(header[6:], validate=True).decode().partition(":")
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+    return (user, password) if sep and user else None
+
+
+def _pg_dump(user: str, password: str, out) -> subprocess.CompletedProcess:
+    """
+    Write a custom-format dump of the database to `out`.
+
+    Connects through the container's own network address on purpose: the postgres
+    image trusts the socket and loopback without a password, but not this address,
+    so PostgreSQL itself checks the caller's credentials.
+    """
+    return subprocess.run(
+        [
+            "pg_dump",
+            "--format=custom",
+            "--no-password",
+            f"--host={socket.gethostbyname(socket.gethostname())}",
+            f"--username={user}",
+            f"--dbname={os.environ.get('POSTGRES_DB') or 'kegelkasse'}",
+        ],
+        stdout=out,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={"PATH": os.environ.get("PATH", ""), "PGPASSWORD": password},
     )
 
 
@@ -120,19 +159,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 info["s3_region"] = os.environ.get("PGBACKREST_REPO1_S3_REGION", "")
                 info["s3_endpoint"] = os.environ.get("PGBACKREST_REPO1_S3_ENDPOINT", "")
             self._json(info)
-        elif re.match(r"^/backup/[\w-]+/download$", parsed.path):
-            label = parsed.path.split("/")[2]
-            backup_dir = f"/pgbackrest/backup/{STANZA}/{label}"
-            if not os.path.isdir(backup_dir):
-                self._json({"error": "backup not found"}, 404)
+        elif parsed.path == "/dump":
+            credentials = _basic_auth(self.headers.get("Authorization"))
+            if credentials is None:
+                self._json({"error": "database credentials required"}, 401)
                 return
-            filename = f"{STANZA}-{label}.tar.gz"
-            self.send_response(200)
-            self.send_header("Content-Type", "application/gzip")
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-            self.end_headers()
-            with tarfile.open(fileobj=self.wfile, mode="w|gz") as tar:
-                tar.add(backup_dir, arcname=label)
+            # Dump to a file first: a failure can then still be reported as an error
+            # instead of ending in a truncated download.
+            with tempfile.TemporaryFile() as dump:
+                r = _pg_dump(*credentials, dump)
+                if r.returncode != 0:
+                    self._json({"error": r.stderr.strip()}, 500)
+                    return
+                size = dump.seek(0, os.SEEK_END)
+                dump.seek(0)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(size))
+                self.end_headers()
+                shutil.copyfileobj(dump, self.wfile)
         else:
             self._json({"error": "not found"}, 404)
 

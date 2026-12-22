@@ -12,7 +12,7 @@ from services.backup import (
     get_backup_config,
     get_backup_info,
     run_backup,
-    stream_backup,
+    stream_database_dump,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,15 +63,14 @@ async def create_backup(user: User = Depends(require_superadmin)):
         raise HTTPException(500, str(e))
 
 
-@router.get("/{label}/download")
-async def download_backup_file(label: str, user: User = Depends(require_superadmin)):
-    """Stream a backup as a tar.gz download (local repo only)."""
-    _validate_label(label)
+@router.get("/dump")
+async def download_database_dump(user: User = Depends(require_superadmin)):
+    """Stream a fresh pg_dump of the database (restore with pg_restore)."""
+    logger.warning("Database dump requested by superadmin=%d", user.id)
     try:
-        return await stream_backup(label)
-    except FileNotFoundError as e:
-        raise HTTPException(404, str(e))
+        return await stream_database_dump()
     except Exception as e:
+        logger.error("Database dump failed: superadmin=%d error=%s", user.id, e)
         raise HTTPException(502, f"Download failed: {e}")
 
 

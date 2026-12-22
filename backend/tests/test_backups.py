@@ -2,13 +2,16 @@
 Tests for the backup management endpoints (superadmin only):
   GET    /backups             — list backup info
   POST   /backups             — trigger manual backup
-  GET    /backups/{label}/download — stream backup as tar.gz
+  GET    /backups/dump        — stream a pg_dump of the database
   DELETE /backups/{label}    — delete backup
 
 All pgbackrest service calls are mocked so no real Docker/pgbackrest needed.
 """
+import base64
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from sqlalchemy.orm import Session
 
@@ -108,41 +111,53 @@ class TestCreateBackup:
 
 
 # ---------------------------------------------------------------------------
-# GET /backups/{label}/download
+# GET /backups/dump
 # ---------------------------------------------------------------------------
 
-class TestDownloadBackup:
-    VALID_LABEL = "20250101-120000F"
+class TestDownloadDatabaseDump:
+    @pytest.fixture()
+    def mgmt(self, monkeypatch):
+        """Answer the mgmt server's requests with `mgmt.response`, recording them."""
+        state = SimpleNamespace(response=httpx.Response(200, content=b"PGDMP-data"), requests=[])
 
-    def test_streams_backup_file(self, client, superadmin_headers):
-        from fastapi.responses import StreamingResponse
-        import io
-        fake_response = StreamingResponse(
-            io.BytesIO(b"fake-tar-gz-content"),
-            media_type="application/gzip",
-            headers={"Content-Disposition": f'attachment; filename="{self.VALID_LABEL}.tar.gz"'},
+        def handle(request: httpx.Request) -> httpx.Response:
+            state.requests.append(request)
+            return state.response
+
+        real_client = httpx.AsyncClient
+        monkeypatch.setattr(
+            "services.backup.httpx.AsyncClient",
+            lambda **kw: real_client(transport=httpx.MockTransport(handle), **kw),
         )
-        with patch("api.v1.backups.stream_backup", new=AsyncMock(return_value=fake_response)):
-            r = client.get(f"/api/v1/backups/{self.VALID_LABEL}/download", headers=superadmin_headers)
+        monkeypatch.setattr("core.config.settings.DATABASE_URL", "postgresql://kk:p%40ss@db:5432/kegelkasse")
+        return state
+
+    def test_streams_dump(self, client, superadmin_headers, mgmt):
+        r = client.get("/api/v1/backups/dump", headers=superadmin_headers)
         assert r.status_code == 200
+        assert r.content == b"PGDMP-data"
+        assert r.headers["content-length"] == "10"
+        assert ".dump" in r.headers["content-disposition"]
+        request = mgmt.requests[0]
+        assert request.url.path == "/dump"
+        # The database password, decoded from the URL
+        assert request.headers["authorization"] == "Basic " + base64.b64encode(b"kk:p@ss").decode()
 
-    def test_404_when_backup_not_found(self, client, superadmin_headers):
-        with patch("api.v1.backups.stream_backup", new=AsyncMock(side_effect=FileNotFoundError("not found"))):
-            r = client.get(f"/api/v1/backups/{self.VALID_LABEL}/download", headers=superadmin_headers)
-        assert r.status_code == 404
+    def test_failed_dump_is_an_error_not_an_empty_file(self, client, superadmin_headers, mgmt):
+        mgmt.response = httpx.Response(500, json={"error": "connection refused"})
+        r = client.get("/api/v1/backups/dump", headers=superadmin_headers)
+        assert r.status_code == 502
+        assert "connection refused" in r.json()["detail"]
 
-    def test_invalid_label_returns_400(self, client, superadmin_headers):
-        r = client.get("/api/v1/backups/../etc/passwd/download", headers=superadmin_headers)
-        # Path traversal is blocked: either 400 (invalid label) or 404/405 from router
-        assert r.status_code in (400, 404, 405)
-
-    def test_member_forbidden(self, client, auth_headers):
-        r = client.get(f"/api/v1/backups/{self.VALID_LABEL}/download", headers=auth_headers)
+    def test_member_forbidden(self, client, auth_headers, mgmt):
+        r = client.get("/api/v1/backups/dump", headers=auth_headers)
         assert r.status_code == 403
+        assert mgmt.requests == []
 
-    def test_401_without_auth(self, client):
-        r = client.get(f"/api/v1/backups/{self.VALID_LABEL}/download")
+    def test_401_without_auth(self, client, mgmt):
+        r = client.get("/api/v1/backups/dump")
         assert r.status_code == 401
+        assert mgmt.requests == []
 
 
 # ---------------------------------------------------------------------------
