@@ -15,4 +15,11 @@ for var in $(env | sed -n 's/^\(PGBACKREST_[A-Za-z0-9_]*\)=.*/\1/p'); do
     fi
 done
 
+# BACKUP_RETAIN_DAYS switches retention from a number of full backups to days;
+# pgBackRest supports only one of the two per repo. Empty or 0 = off.
+if [ "${BACKUP_RETAIN_DAYS:-0}" != "0" ]; then
+    export PGBACKREST_REPO1_RETENTION_FULL_TYPE=time
+    export PGBACKREST_REPO1_RETENTION_FULL="$BACKUP_RETAIN_DAYS"
+fi
+
 exec /usr/bin/pgbackrest "$@"

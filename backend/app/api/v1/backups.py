@@ -44,6 +44,7 @@ async def get_backups(user: User = Depends(require_superadmin)):
         "config": {
             "schedule": settings.BACKUP_SCHEDULE,
             "retain_full": settings.BACKUP_RETAIN_FULL,
+            "retain_days": settings.BACKUP_RETAIN_DAYS,
             "mgmt_url": settings.PGB_MGMT_URL,
             **repo_config,
         },

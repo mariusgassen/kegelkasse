@@ -144,6 +144,23 @@ Der Port ist nur im Docker-Netz erreichbar; Traefik leitet ausschließlich Port 
 
 Beim Start des Containers werden Datenbankmigrationen automatisch ausgeführt. Kein manueller Eingriff nötig.
 
+### Aufbewahrung der Backups
+
+Nach jedem neuen Backup löscht pgBackRest die alten, die nicht mehr aufbewahrt werden sollen. Es gilt immer nur
+**eine** der beiden Regeln:
+
+| Variable | Bedeutung |
+|----------|-----------|
+| `BACKUP_RETAIN_DAYS` | **Tage**, z. B. `35` für fünf Wochen. Hat Vorrang. Mindestens ein Backup, das so alt oder älter ist, bleibt immer erhalten. |
+| `BACKUP_RETAIN_FULL` | **Anzahl** der Backups (Standard: 7). Von Hand gestartete Backups zählen mit. Gilt, wenn `BACKUP_RETAIN_DAYS` fehlt oder `0` ist. |
+
+Die Variablen gehören in die Umgebung des Deployments (z. B. Coolify → **Environment Variables**) und gelten nach dem
+nächsten Deployment. Welche Regel gilt, steht unter **Betreiber → Backups → Konfiguration**. Ein kleinerer Wert löscht
+beim nächsten Backup die überzähligen alten Backups; ein größerer holt bereits gelöschte nicht zurück.
+
+`BACKUP_RETAIN_ARCHIVE` am besten weglassen: Dann reicht das WAL-Archiv bis zum ältesten Backup zurück, und du kannst
+jeden Zeitpunkt seitdem wiederherstellen.
+
 ### Backups außer Haus (verschlüsselt)
 
 Ohne weitere Einstellungen legt pgBackRest die Backups unverschlüsselt im Docker-Volume `pgbackrest_repo`

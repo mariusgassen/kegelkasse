@@ -195,6 +195,13 @@ describe('OperatorPage — backups', () => {
         expect(!!screen.queryByText('eimer')).toBe(repo === 's3')
     })
 
+    it.each([[0, 'backup.config.retainFull'], [35, 'backup.config.retainDays']])('shows the retention rule in effect (%i days)', async (days, label) => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.listBackups).mockResolvedValue({info: [], config: {schedule: '', retain_full: 7, retain_days: days}} as any)
+        await open('backups')
+        expect(await screen.findByText(label)).toBeInTheDocument()
+    })
+
     it('starts a backup and reports a failure', async () => {
         const api = await open('backups')
         const {toastError} = await import('@/utils/error.ts')

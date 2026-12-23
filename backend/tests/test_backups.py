@@ -15,6 +15,7 @@ import httpx
 import pytest
 from sqlalchemy.orm import Session
 
+from core.config import settings
 from core.security import create_access_token, get_password_hash
 from models.club import Club
 from models.user import User, UserRole
@@ -69,6 +70,8 @@ class TestGetBackups:
         data = r.json()
         assert "info" in data
         assert "config" in data
+        assert data["config"]["retain_full"] == settings.BACKUP_RETAIN_FULL
+        assert data["config"]["retain_days"] == settings.BACKUP_RETAIN_DAYS
 
     def test_502_when_pgbackrest_unavailable(self, client, superadmin_headers):
         with patch("api.v1.backups.get_backup_info", new=AsyncMock(side_effect=Exception("connection refused"))):
