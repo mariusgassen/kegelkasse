@@ -61,6 +61,9 @@ export interface ClubSettings {
     map_style?: MapStyle
     guest_penalty_cap: number | null
     paypal_me: string | null
+    // Club bank account for GiroCode transfers; the server only stores both or neither.
+    bank_iban?: string | null
+    bank_account_holder?: string | null
     no_cancel_fee: number | null
     pin_penalty: number | null
     default_evening_time: string | null

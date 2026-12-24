@@ -36,6 +36,7 @@ import {AuditLogTab} from '@/components/club/AuditLogTab'
 import {Switch} from '@/components/ui/Switch'
 import {MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
 import {captureHoldMs} from '@/lib/clubSettings'
+import {formatIban, isValidIban, MAX_ACCOUNT_HOLDER, normalizeIban} from '@/lib/girocode'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {useUiDesign} from '@/lib/design'
@@ -222,6 +223,9 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [suggestions, setSuggestions] = useState<Palette[]>([])
     const [guestCap, setGuestCap] = useState(club?.settings?.guest_penalty_cap != null ? String(club.settings.guest_penalty_cap) : '')
     const [paypalMe, setPaypalMe] = useState(club?.settings?.paypal_me || '')
+    const [bankHolder, setBankHolder] = useState(club?.settings?.bank_account_holder || '')
+    const [bankIban, setBankIban] = useState(formatIban(club?.settings?.bank_iban || ''))
+    const [ibanTouched, setIbanTouched] = useState(false)
     const [noRsvpExtra, setNoRsvpExtra] = useState(club?.settings?.no_cancel_fee != null ? String(club.settings.no_cancel_fee) : '')
     const [pinPenalty, setPinPenalty] = useState(club?.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
     const [defaultEveningTime, setDefaultEveningTime] = useState(club?.settings?.default_evening_time || '20:00')
@@ -244,6 +248,8 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         setMapStyle(club.settings?.map_style || 'voyager')
         setGuestCap(club.settings?.guest_penalty_cap != null ? String(club.settings.guest_penalty_cap) : '')
         setPaypalMe(club.settings?.paypal_me || '')
+        setBankHolder(club.settings?.bank_account_holder || '')
+        setBankIban(formatIban(club.settings?.bank_iban || ''))
         setNoRsvpExtra(club.settings?.no_cancel_fee != null ? String(club.settings.no_cancel_fee) : '')
         setPinPenalty(club.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
         setDefaultEveningTime(club.settings?.default_evening_time || '20:00')
@@ -308,6 +314,8 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         }
     }
 
+    const ibanInvalid = !!bankIban.trim() && !isValidIban(bankIban)
+
     async function handleSave() {
         const cap = guestCap.trim() ? parseAmount(guestCap) : null
         const noRsvp = noRsvpExtra.trim() ? parseAmount(noRsvpExtra) : null
@@ -316,6 +324,10 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         const holdSec = Number(trimmedHold)
         if (!trimmedHold || !Number.isInteger(holdSec) || holdSec < MIN_HOLD_SECONDS || holdSec > MAX_HOLD_SECONDS) {
             showToast(t('club.captureHold.invalid'), 'error')
+            return
+        }
+        if (ibanInvalid || !bankIban.trim() !== !bankHolder.trim()) {
+            showToast(t(ibanInvalid ? 'club.bank.invalidIban' : 'club.bank.incomplete'), 'error')
             return
         }
         try {
@@ -328,6 +340,8 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                 map_style: mapStyle,
                 guest_penalty_cap: cap,
                 paypal_me: paypalMe.trim() || null,
+                bank_iban: normalizeIban(bankIban) || null,
+                bank_account_holder: bankHolder.trim() || null,
                 no_cancel_fee: noRsvp,
                 pin_penalty: pinP,
                 default_evening_time: defaultEveningTime || undefined,
@@ -601,6 +615,22 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                     </div>
                     <p className="text-xs text-muted mt-1">{t('club.paypalMeHint')}</p>
                 </Field>
+                <div className="mt-4 pt-3 border-t border-line flex flex-col gap-3">
+                    <div className="text-sm font-bold text-ink">{t('club.bank.title')}</div>
+                    <Field label={t('club.bank.holder')} htmlFor="club-bank-holder" hint={t('club.bank.holderHint')}>
+                        <input id="club-bank-holder" className="kce-input" type="text" maxLength={MAX_ACCOUNT_HOLDER}
+                               value={bankHolder} placeholder={t('club.bank.holderPlaceholder')}
+                               onChange={e => setBankHolder(e.target.value)}/>
+                    </Field>
+                    <Field label={t('club.bank.iban')} htmlFor="club-bank-iban" hint={t('club.bank.hint')}
+                           error={ibanTouched && ibanInvalid && t('club.bank.invalidIban')}>
+                        <input id="club-bank-iban" className="kce-input" type="text" autoCapitalize="characters"
+                               autoComplete="off" spellCheck={false}
+                               value={bankIban} placeholder="DE00 0000 0000 0000 0000 00"
+                               onChange={e => setBankIban(e.target.value)}
+                               onBlur={() => { setIbanTouched(true); setBankIban(formatIban(bankIban)) }}/>
+                    </Field>
+                </div>
             </div>
             </>}
 

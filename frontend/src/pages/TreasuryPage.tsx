@@ -18,6 +18,7 @@ import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {TreasuryAudit} from '@/components/treasury/TreasuryAudit.tsx'
 import {SkeletonChart} from '@/components/ui/Skeleton.tsx'
 import {TreasuryAnalysis} from '@/components/treasury/TreasuryAnalysis.tsx'
+import {GiroCodeButton} from '@/components/treasury/GiroCodeButton.tsx'
 import {MyBalanceSparkline} from '@/components/treasury/MyBalanceSparkline.tsx'
 // Recharts is ~90 KB gz — only fetched when the Diagramme tab is opened.
 const TreasuryCharts = lazy(() => import('@/components/treasury/TreasuryCharts.tsx').then(m => ({default: m.TreasuryCharts})))
@@ -30,6 +31,7 @@ import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {cashPaidIn, paidShare, treasurySummary} from '@/lib/treasurySummary.ts'
 import {cashFlowSegments, fill, maxAbs, penaltyScale} from '@/lib/treasuryBars.ts'
 import {BarLegend, ProportionBar} from '@/components/ui/ProportionBar.tsx'
+import {clubBankAccount} from '@/lib/girocode.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
 import type {ClubTrip} from '@/types.ts'
@@ -65,14 +67,14 @@ export function TreasuryPage() {
     const [tab, setTab] = useHashTab<'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'>('overview', ['overview', 'analysis', 'charts', 'accounts', 'bookings', 'audit'])
     const [showExportSheet, setShowExportSheet] = useState(false)
 
-    // Club data (for PayPal handle)
+    // Club data (for PayPal handle and bank account)
     const {data: club} = useQuery({
         queryKey: ['club'],
         queryFn: api.getClub,
         staleTime: 1000 * 60,
     })
 
-    // My pending payment requests (for own PayPal section)
+    // My pending payment requests (for own payment section)
     const {data: myPaymentRequests = [], refetch: refetchMyPaymentRequests} = useQuery({
         queryKey: ['my-payment-requests'],
         queryFn: api.getMyPaymentRequests,
@@ -590,6 +592,7 @@ export function TreasuryPage() {
     }
 
     const paypalHandle = (club as any)?.settings?.paypal_me as string | undefined
+    const bankAccount = clubBankAccount(club?.settings)
     const myRegularMemberId = user?.regular_member_id
     const myBalanceEntry = balances.find(b => b.regular_member_id === myRegularMemberId)
     const myDebtAmount = myBalanceEntry && myBalanceEntry.balance < -0.01 ? Math.abs(myBalanceEntry.balance) : 0
@@ -724,23 +727,33 @@ export function TreasuryPage() {
             </div>
         </>
     )
-    const myPayment = myBalanceEntry && myDebtAmount > 0 && paypalHandle && (
+    const myPayment = myBalanceEntry && myDebtAmount > 0 && (paypalHandle || bankAccount) && (
         <div className="mt-2 pt-2 border-t border-line">
             {!hasPendingMyRequest ? (
                 !reportingMyPayment ? (
-                    <div className="flex gap-2">
-                        <a
-                            href={`https://paypal.me/${paypalHandle}/${myDebtAmount.toFixed(2)}EUR`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-primary flex-1 text-center text-sm py-2 no-underline"
-                        >
-                            {t('profile.payNow')}
-                        </a>
-                        <Button variant="secondary" size="sm" className="flex-1"
-                                onClick={() => { setReportingMyPayment(true); setMyPaymentAmount('') }}>
-                            <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
-                        </Button>
+                    <div className="flex flex-col gap-2">
+                        {bankAccount && (
+                            <GiroCodeButton account={bankAccount} amount={myDebtAmount}
+                                            memberId={myBalanceEntry.regular_member_id}
+                                            memberName={myBalanceEntry.nickname || myBalanceEntry.name}
+                                            variant={paypalHandle ? 'secondary' : 'primary'}/>
+                        )}
+                        <div className="flex gap-2">
+                            {paypalHandle && (
+                                <a
+                                    href={`https://paypal.me/${paypalHandle}/${myDebtAmount.toFixed(2)}EUR`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="btn-primary flex-1 text-center text-sm py-2 no-underline"
+                                >
+                                    {t('profile.payNow')}
+                                </a>
+                            )}
+                            <Button variant="secondary" size="sm" className="flex-1"
+                                    onClick={() => { setReportingMyPayment(true); setMyPaymentAmount('') }}>
+                                <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
+                            </Button>
+                        </div>
                     </div>
                 ) : (
                     <div className="flex flex-col gap-2">
@@ -1405,68 +1418,7 @@ export function TreasuryPage() {
                                             <div
                                                 className="text-xs font-bold text-muted mb-2">{t('treasury.payment.history')}</div>
                                             {renderStatement(b.regular_member_id, b.nickname || b.name)}
-                                            {/* PayPal payment option for own account */}
-                                            {isMe && myDebtAmount > 0 && paypalHandle && (
-                                                <div className="mt-2 pt-2 border-t border-line flex flex-col gap-2">
-                                                    {!hasPendingMyRequest ? (
-                                                        !reportingMyPayment ? (
-                                                            <div className="flex gap-2">
-                                                                <a
-                                                                    href={`https://paypal.me/${paypalHandle}/${myDebtAmount.toFixed(2)}EUR`}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="btn-primary flex-1 text-center text-sm py-2 no-underline"
-                                                                >
-                                                                    {t('profile.payNow')}
-                                                                </a>
-                                                                <Button variant="secondary" size="sm" className="flex-1"
-                                                                        onClick={() => { setReportingMyPayment(true); setMyPaymentAmount('') }}>
-                                                                    <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
-                                                                </Button>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="flex flex-col gap-2">
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0">€</span>
-                                                                    <input
-                                                                        className="kce-input flex-1"
-                                                                        type="text" inputMode="decimal"
-                                                                        value={myPaymentAmount}
-                                                                        placeholder={myDebtAmount.toFixed(2)}
-                                                                        onChange={e => setMyPaymentAmount(e.target.value)}
-                                                                    />
-                                                                </div>
-                                                                <div className="flex gap-2">
-                                                                    <Button variant="secondary" size="sm" className="flex-1"
-                                                                            onClick={() => { setReportingMyPayment(false); setMyPaymentAmount('') }}>
-                                                                        {t('action.cancel')}
-                                                                    </Button>
-                                                                    <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
-                                                                        const amt = myPaymentAmount.trim()
-                                                                            ? parseFloat(myPaymentAmount.replace(',', '.'))
-                                                                            : myDebtAmount
-                                                                        if (!amt || amt <= 0) return
-                                                                        try {
-                                                                            await api.createPaymentRequest({amount: amt})
-                                                                            await refetchMyPaymentRequests()
-                                                                            if (admin) refetchPaymentRequests()
-                                                                            setReportingMyPayment(false)
-                                                                            setMyPaymentAmount('')
-                                                                            showToast(`${t('profile.reportPayment')} ✓`)
-                                                                        } catch (e) { toastError(e) }
-                                                                    }}>
-                                                                        <span>{t('profile.reportPayment')}</span> <span aria-hidden="true">✓</span>
-                                                                    </Button>
-                                                                </div>
-                                                            </div>
-                                                        )
-                                                    ) : (
-                                                        <div className="text-xs text-accent-fg text-center py-1">
-                                                            <Deco>⏳ </Deco>{t('paymentRequest.pending')}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
+                                            {isMe && myPayment}
                                             {admin && (
                                                 <div className="flex gap-2 mt-2">
                                                     {hasDebt && (

@@ -14,6 +14,8 @@ import {StatTile} from '@/components/ui/StatTile'
 import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {SkeletonCard} from '@/components/ui/Skeleton.tsx'
+import {GiroCodeButton} from '@/components/treasury/GiroCodeButton.tsx'
+import {clubBankAccount} from '@/lib/girocode.ts'
 import type {EveningThrowSummary, WrappedStats} from '@/types'
 import {euro as fe} from '@/lib/format.ts'
 import {ChevronRight} from 'lucide-react'
@@ -55,7 +57,7 @@ interface SeasonSectionProps {
 export function SeasonSection({onWrapped}: SeasonSectionProps) {
     const t = useT()
     const isNew = useUiDesign() === 'new'
-    const user = useAppStore().user
+    const {user, regularMembers} = useAppStore()
     const bowlingDiscovered = useBowlingStore(s => s.discovered)
     const qc = useQueryClient()
     const year = new Date().getFullYear()
@@ -114,6 +116,8 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
     const [paymentAmount, setPaymentAmount] = useState('')
 
     const paypalHandle = club?.settings?.paypal_me
+    const bankAccount = clubBankAccount(club?.settings)
+    const me = regularMembers.find(m => m.id === user?.regular_member_id)
     const debtAmount = myBalance?.balance != null && myBalance.balance < 0 ? Math.abs(myBalance.balance) : 0
     const hasDebt = debtAmount > 0
     const hasPendingRequest = myRequests.some(r => r.status === 'pending')
@@ -156,19 +160,27 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
                             {fe(myBalance.balance)}
                         </span>
                     </div>
-                    {hasDebt && paypalHandle && !hasPendingRequest && (
+                    {hasDebt && (paypalHandle || bankAccount) && !hasPendingRequest && (
                         <div className="flex flex-col gap-2">
                             {!reportingPayment ? (
-                                <div className="flex gap-2">
-                                    <a
-                                        href={`https://paypal.me/${paypalHandle}/${debtAmount.toFixed(2)}EUR`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="btn-primary flex-1 text-center text-sm py-2"
-                                    >
-                                        {t('profile.payNow')}
-                                    </a>
-                                </div>
+                                <>
+                                    {paypalHandle && (
+                                        <a
+                                            href={`https://paypal.me/${paypalHandle}/${debtAmount.toFixed(2)}EUR`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="btn-primary text-center text-sm py-2"
+                                        >
+                                            {t('profile.payNow')}
+                                        </a>
+                                    )}
+                                    {bankAccount && user?.regular_member_id != null && (
+                                        <GiroCodeButton account={bankAccount} amount={debtAmount}
+                                                        memberId={user.regular_member_id}
+                                                        memberName={me?.nickname || me?.name || user.name}
+                                                        variant={paypalHandle ? 'secondary' : 'primary'}/>
+                                    )}
+                                </>
                             ) : (
                                 <div className="flex flex-col gap-2">
                                     <div className="flex items-center gap-2">

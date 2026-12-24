@@ -398,6 +398,34 @@ describe('ClubAdminPage — settings tab', () => {
         })
     })
 
+    it('saves the bank account without spaces', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderClubAdminPage('operations')
+        fireEvent.change(await screen.findByLabelText('club.bank.iban'), {target: {value: 'de89 3704 0044 0532 0130 00'}})
+        fireEvent.change(screen.getByLabelText('club.bank.holder'), {target: {value: 'Kegelclub '}})
+        fireEvent.click(screen.getAllByText('action.save')[0])
+        await waitFor(() => {
+            expect(vi.mocked(api.updateClubSettings)).toHaveBeenCalledWith(
+                expect.objectContaining({bank_iban: 'DE89370400440532013000', bank_account_holder: 'Kegelclub'}),
+            )
+        })
+    })
+
+    it.each([
+        ['a mistyped IBAN', 'DE88370400440532013000', 'Kegelclub', 'club.bank.invalidIban'],
+        ['an IBAN without account holder', 'DE89370400440532013000', '', 'club.bank.incomplete'],
+        ['an account holder without IBAN', '', 'Kegelclub', 'club.bank.incomplete'],
+    ])('does not save %s', async (_, iban, holder, message) => {
+        const { api } = await import('@/api/client.ts')
+        const { showToast } = await import('@/components/ui/Toast.tsx')
+        await renderClubAdminPage('operations')
+        fireEvent.change(await screen.findByLabelText('club.bank.iban'), {target: {value: iban}})
+        fireEvent.change(screen.getByLabelText('club.bank.holder'), {target: {value: holder}})
+        fireEvent.click(screen.getAllByText('action.save')[0])
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(message, 'error'))
+        expect(vi.mocked(api.updateClubSettings)).not.toHaveBeenCalled()
+    })
+
     it('rejects out-of-range capture-hold seconds without calling updateClubSettings', async () => {
         const { api } = await import('@/api/client.ts')
         const { showToast } = await import('@/components/ui/Toast.tsx')

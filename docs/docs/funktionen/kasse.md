@@ -41,7 +41,7 @@ Ganz oben steht dein eigenes Konto:
 - Daneben deine Gesamtsummen: **Strafen** und **Bezahlt**
 - Ein **Fortschrittsbalken** zeigt, welcher Anteil deiner Strafen bereits bezahlt ist
 - Eine kleine **Verlaufslinie** zeigt, wie sich dein Kontostand entwickelt hat (Einzahlungen nach oben, Strafen nach unten). Sie erscheint, sobald es ein paar Buchungen gibt
-- Bei offenem Betrag (und hinterlegtem PayPal-Handle): direkt **Jetzt zahlen** (PayPal) oder **Zahlung melden**
+- Bei offenem Betrag (und hinterlegtem PayPal-Handle oder Bankkonto): direkt per PayPal oder [GiroCode](#überweisen-mit-girocode) bezahlen und die **Zahlung melden**
 
 ### Kassenstand mit Geldfluss
 
@@ -272,6 +272,18 @@ Der Admin bestätigt die Zahlung manuell — erst dann wird der Saldo aktualisie
 :::tip
 Den PayPal.me-Handle konfiguriert der Admin unter **Verein → Einstellungen**.
 :::
+
+## Überweisen mit GiroCode
+
+Hat der Vereinsadmin eine [Bankverbindung hinterlegt](../rollen/admin#bankverbindung-für-den-girocode-hinterlegen), steht bei offenem Betrag in **Mein Konto** (Kasse und Profil) der Knopf **Per Überweisung bezahlen**. Er öffnet einen GiroCode (EPC-QR-Code) für die Banking-App mit
+
+- Empfänger und IBAN des Vereins,
+- dem **exakten offenen Betrag** und
+- dem Verwendungszweck `Kegelkasse M12 Hansi` (feste Mitgliedsnummer und Name).
+
+Die Angaben stehen auch als Text zum Kopieren darunter. Der Code entsteht direkt auf dem Gerät, es werden keine Daten an einen QR-Dienst geschickt.
+
+Eine Überweisung bucht sich nicht von selbst: Auch hier meldet das Mitglied die Zahlung, und der Kassenwart bestätigt sie, sobald das Geld da ist.
 
 ## Austritt: Abschreibung statt Einzahlung
 

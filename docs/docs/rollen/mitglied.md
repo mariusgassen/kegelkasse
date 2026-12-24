@@ -190,3 +190,18 @@ Wenn der Admin einen PayPal.me-Link hinterlegt hat:
 2. Du wirst zu PayPal weitergeleitet
 3. Melde die Zahlung danach über **Zahlung melden**
 4. Der Admin bestätigt — dein Saldo wird aktualisiert
+
+### Per Überweisung bezahlen (GiroCode)
+
+Wenn der Admin die Bankverbindung des Vereins hinterlegt hat:
+
+1. Tippe auf **Per Überweisung bezahlen**
+2. Scanne den **GiroCode** mit deiner Banking-App. Empfänger, IBAN, Betrag und Verwendungszweck sind
+   dann ausgefüllt
+3. Lass den **Verwendungszweck** unverändert, damit der Kassenwart deine Überweisung zuordnen kann
+4. Tippe nach dem Überweisen auf **Zahlung gemeldet**. Nach der Bestätigung wird dein Saldo aktualisiert
+
+:::tip Banking-App auf demselben Handy?
+Kopiere die Angaben unter dem Code einzeln, oder mach einen Screenshot und öffne ihn in deiner
+Banking-App. Viele Apps lesen einen QR-Code auch aus einem Foto.
+:::
