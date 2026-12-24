@@ -42,15 +42,15 @@ Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur d
 | Große Kernmodule aufteilen | Abgeschlossen | `club.py` → Mitglieder-/Kassen-Router, Kasse in geteilte Komponenten (R72) |
 | E2E-Tests für Abend- und Kassen-Abläufe | Abgeschlossen | Playwright-Kernflows statt nur Push-Spec (R73) |
 | Dokumentation auf aktuellem Stand | Abgeschlossen | Rollenmodell, SSE, Kassenansicht und Roadmap-Status (R74) |
-| Königs-Tippspiel | Ideenpool | Vor dem Eröffnungsspiel auf den König tippen (R4) |
-| Geburtstage und Jubiläen | Ideenpool | Erinnerung, Banner, optionale Geburtstagsrunde (R5) |
-| Admin-Audit-Log | Ideenpool | Revisionssicheres Änderungsprotokoll für Kassenwarte (R6) |
+| Königs-Tippspiel | Abgeschlossen | Vor dem Eröffnungsspiel auf den König tippen, mit Jahres-Rangliste (R4, ab 1.87) |
+| Geburtstage und Jubiläen | Abgeschlossen | Erinnerung, Banner, optionale Geburtstagsrunde (R5, ab 1.87) |
+| Admin-Audit-Log | Abgeschlossen | Revisionssicheres Änderungsprotokoll mit CSV-Export, kommt mit der nächsten Version nach 1.87 (R6) |
 | Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen (R7) |
 | Klassisches Design entfernen | Ideenpool | Erst nach der Live-Erprobung des neuen Designs angehen (R69) |
 | Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) (R65) |
-| Team-Schnellauswahl & einklappbares Spiel-Cockpit | Ideenpool | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (R67) |
-| Sofort-Rückgängig-Toast in der Schnellerfassung | Geplant | Kurzes „Rückgängig“-Banner nach jeder Strafen-/Getränkebuchung (R46) |
-| Sonderstrafe direkt in der Schnellerfassung | Ideenpool | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung (R66) |
+| Team-Schnellauswahl & einklappbares Spiel-Cockpit | Abgeschlossen | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (R67, ab 1.86) |
+| Fehler: „Rückgängig“ lässt einen schon gespeicherten Eintrag stehen | Abgeschlossen | Nach einem Verbindungsabbruch entfernt „Rückgängig“ nicht mehr nur die Vormerkung (R46, ab 1.84.1) |
+| Sonderstrafe direkt in der Schnellerfassung | Abgeschlossen | Inline-Freitext-/Betragsfeld für einmalige Strafen ohne Verlassen der Schnellerfassung (R66, ab 1.86) |
 | Sticker-Wand | Abgeschlossen | Vereins-Sticker auf der Weltkarte (R8) |
 | Zeugwart-Inventar | Abgeschlossen | Materialverwaltung mit Zu- und Abgängen (R9) |
 | KI-Suche & Schnellsuche | Abgeschlossen | Natürlichsprachige Fragen und Volltextsuche (R10) |
