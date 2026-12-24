@@ -22,7 +22,7 @@ Die Einstellungen unter **Verein → Einstellungen** sind nach Rolle gegliedert:
   - **Vereinsname** und **Spiellokal** (Standardveranstaltungsort) festlegen
   - **Vereinsfarben** (Primär-, Sekundär- und Hintergrundfarbe) sowie **Vereinslogo** anpassen
   - **Vereinslogo als App-Icon** für alle Mitglieder einschalten ([App-Icon](../funktionen/app-icon))
-  - **Sonderstrafen & Limits** (Gästestrafen-Limit, Nicht-Absage-Strafe, Nadelstrafe), **Wurf-Erfassung**, **Audio-Ansagen**, **öffentliche Termine** und **PayPal.me-Link** konfigurieren
+  - **Sonderstrafen & Limits** (Gästestrafen-Limit, Nicht-Absage-Strafe, Nadelstrafe), **Wurf-Erfassung**, **Audio-Ansagen**, **öffentliche Termine**, **PayPal.me-Link** und **Bankverbindung** konfigurieren
 - **Benachrichtigungen & Integrationen (IT-Admin)**:
   - **E-Mail (SMTP)** und **Telegram-Bot** einrichten und per Testnachricht prüfen
   - **KI-Assistent** (Modelle, Limits, eigene Prompts für Rückblicke) konfigurieren
@@ -40,7 +40,7 @@ Test- oder Staging-Verein mit derselben Einrichtung wie der Live-Verein zu start
 (Spiellokal, Vereinsfarben, Gästestrafen-Limit, Sonderstrafen, Standard-Startzeit, Wurf-Erfassung,
 Audio-Ansagen).
 
-**Nicht enthalten:** Mitglieder, Kegelabende, Zahlungen, das hochgeladene Logo, der PayPal.me-Handle
+**Nicht enthalten:** Mitglieder, Kegelabende, Zahlungen, das hochgeladene Logo, der PayPal.me-Handle, die Bankverbindung
 sowie die geheimen iCal-/TV-Scoreboard-Links — diese sind persönliche bzw. vereinsspezifische Geheimnisse
 und werden nie mit exportiert.
 
@@ -219,9 +219,34 @@ Mitglieder sehen dann im Profil unter **Mein Konto** einen direkten PayPal-Link.
 
 ---
 
+## Bankverbindung für den GiroCode hinterlegen
+
+Mit einer Bankverbindung bekommen Mitglieder mit offenem Betrag einen **GiroCode**: einen QR-Code, der
+in der Banking-App Empfänger, IBAN, den exakten Betrag und den Verwendungszweck ausfüllt. Das geht
+neben PayPal oder ganz ohne.
+
+1. **Verein → Einstellungen → Zahlungen** (Bereich mit dem PayPal.me Handle)
+2. **Kontoinhaber** genau so eintragen, wie das Konto bei der Bank geführt wird. Banken gleichen den
+   Namen beim Überweisen ab und warnen bei Abweichungen
+3. **IBAN** eintragen. Tippfehler erkennt die App an der Prüfziffer
+4. Speichern
+
+Zum Entfernen beide Felder leeren und speichern.
+
+- **Ändern** kann die Bankverbindung nur der Vereins-Admin. Jede Änderung steht mit altem und neuem
+  Wert im [Audit-Log](#admin-audit-log)
+- **Sehen** können sie alle angemeldeten Mitglieder des Vereins, weil sie dorthin überweisen
+- Möglich sind Konten aus dem Europäischen Wirtschaftsraum (EU, Island, Liechtenstein, Norwegen)
+
+Der **Verwendungszweck** ist immer gleich aufgebaut: `Kegelkasse M12 Hansi`. `M12` ist die feste Nummer
+des Mitglieds in der App und bleibt auch nach einer Umbenennung gleich. So lässt sich eine Überweisung
+auf dem Kontoauszug eindeutig zuordnen.
+
+---
+
 ## Zahlungsanfragen bestätigen
 
-Wenn Mitglieder eine Zahlung über den PayPal-Link melden, erscheint diese als **Zahlungsanfrage**:
+Wenn Mitglieder eine Zahlung per PayPal oder Überweisung melden, erscheint diese als **Zahlungsanfrage**:
 
 1. Gehe zu **Kasse → Konten**
 2. Offene Anfragen erscheinen als ⏳-Badge beim jeweiligen Mitglied

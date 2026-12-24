@@ -1066,7 +1066,7 @@ def create_payment_request(data: PaymentRequestCreate,
                            background_tasks: BackgroundTasks,
                            db: Session = Depends(get_db),
                             user: User = Depends(require_club_member)):
-    """Member: signal that a PayPal transfer has been made."""
+    """Member: signal that a transfer (PayPal or bank) has been made."""
     if not user.regular_member_id:
         raise HTTPException(400, "Kein Roster-Eintrag verknüpft")
     if data.amount <= 0:
@@ -1121,7 +1121,7 @@ def confirm_payment_request(rid: int, background_tasks: BackgroundTasks,
         club_id=user.club_id,
         regular_member_id=req.regular_member_id,
         amount=req.amount,
-        note=req.note or "PayPal-Überweisung",
+        note=req.note or "Überweisung",
         created_by=user.id,
     )
     db.add(payment)

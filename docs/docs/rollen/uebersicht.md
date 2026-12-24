@@ -67,7 +67,7 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 
 Verwaltet die fachlichen Vereinseinstellungen und Mitglieder:
 
-- Allgemeine Vereinseinstellungen & Betrieb (Name, Spiellokal, Vereinsfarben, Logo, App-Icon, Strafgrenzen, PayPal.me)
+- Allgemeine Vereinseinstellungen & Betrieb (Name, Spiellokal, Vereinsfarben, Logo, App-Icon, Strafgrenzen, PayPal.me, Bankverbindung)
 - Regelkatalog (Strafentypen, Spielvorlagen, Vereinsteams, Vereinsnadeln)
 - Mitglieder einladen, Konten mit Stammspielern verknüpfen und Vereinsrollen vergeben
 - Offizielle Beschlussdokumente (Satzung, Geschäftsordnung) veröffentlichen

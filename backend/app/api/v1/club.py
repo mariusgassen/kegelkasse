@@ -21,6 +21,7 @@ from api.deps import (
 from api.v1.app_icon import serialize_app_icon
 from api.v1.stickers import CARTO_STYLES, DEFAULT_MAP_STYLE
 from core.database import get_db
+from core.iban import is_valid_iban, normalize_iban
 from core.reminders import DEFAULT_REMINDER_SETTINGS, merge_reminder_settings
 from core.storage import get_storage, key_from_url, url_for_key
 from models.club import Club, ClubSettings, ClubPin
@@ -46,6 +47,7 @@ router = APIRouter(prefix="/club", tags=["club"])
 DEFAULT_CAPTURE_HOLD_SECONDS = 4
 MIN_CAPTURE_HOLD_SECONDS = 2
 MAX_CAPTURE_HOLD_SECONDS = 15
+MAX_ACCOUNT_HOLDER = 70  # limit of the EPC QR code
 
 
 def _validate_capture_hold_seconds(value: object) -> int:
@@ -59,6 +61,18 @@ def _validate_capture_hold_seconds(value: object) -> int:
     return value
 
 
+def _validate_bank_account(iban: str, holder: str) -> None:
+    """The GiroCode needs both parts, so an account is stored completely or not at all."""
+    if not iban and not holder:
+        return
+    if not iban or not holder:
+        raise HTTPException(400, "IBAN und Kontoinhaber gehören zusammen")
+    if not is_valid_iban(iban):
+        raise HTTPException(400, "Ungültige IBAN")
+    if len(holder) > MAX_ACCOUNT_HOLDER:
+        raise HTTPException(400, f"Kontoinhaber darf höchstens {MAX_ACCOUNT_HOLDER} Zeichen lang sein")
+
+
 def _serialize_settings(s: ClubSettings) -> dict:
     extra = s.extra or {}
     return {
@@ -70,6 +84,8 @@ def _serialize_settings(s: ClubSettings) -> dict:
         "map_style": extra.get("map_style") or DEFAULT_MAP_STYLE,
         "guest_penalty_cap": extra.get("guest_penalty_cap"),
         "paypal_me": extra.get("paypal_me"),
+        "bank_iban": extra.get("bank_iban"),
+        "bank_account_holder": extra.get("bank_account_holder"),
         "no_cancel_fee": extra.get("no_cancel_fee"),
         "pin_penalty": extra.get("pin_penalty"),
         "default_evening_time": extra.get("default_evening_time"),
@@ -136,6 +152,8 @@ class ClubSettingsUpdate(TrimmedModel):
     map_style: Optional[str] = None
     guest_penalty_cap: Optional[float] = None
     paypal_me: Optional[str] = None
+    bank_iban: Optional[str] = None  # club account for GiroCode transfers; null or "" removes it
+    bank_account_holder: Optional[str] = None
     no_cancel_fee: Optional[float] = None  # extra penalty for members who did not cancel
     pin_penalty: Optional[float] = None   # penalty for not bringing pins to an evening
     default_evening_time: Optional[str] = None  # default start time for scheduled evenings (HH:MM)
@@ -163,6 +181,15 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
         _validate_capture_hold_seconds(payload["capture_hold_seconds"])
     club = db.query(Club).filter(Club.id == user.club_id).first()
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
+    bank = {key: ((s.extra or {}) if s else {}).get(key) or "" for key in ("bank_iban", "bank_account_holder")}
+    # Unlike the other fields, sent-but-empty means "remove": a closed account must not stay payable.
+    bank_sent = data.model_fields_set & bank.keys()
+    if bank_sent:
+        if "bank_iban" in bank_sent:
+            bank["bank_iban"] = normalize_iban(data.bank_iban or "")
+        if "bank_account_holder" in bank_sent:
+            bank["bank_account_holder"] = " ".join((data.bank_account_holder or "").split())
+        _validate_bank_account(bank["bank_iban"], bank["bank_account_holder"])
     before_settings = snapshot_club_settings(club, s)
     if "name" in payload and club:
         club.name = payload["name"]
@@ -177,6 +204,9 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
         elif field in _SETTINGS_EXTRA:
             extra[field] = value
             extra_changed = True
+    if bank_sent:
+        extra.update({key: value or None for key, value in bank.items()})
+        extra_changed = True
     if extra_changed:
         s.extra = extra
         flag_modified(s, "extra")
@@ -1156,7 +1186,7 @@ def delete_pin(pid: int, db: Session = Depends(get_db),
 # Bundles the club's *setup* config — branding, penalty types, game templates, teams, pins — into
 # a portable JSON blob so an admin can seed a second (e.g. test/staging) club with the same setup.
 # Deliberately excludes live/personal data: evenings, games, payments, members, the uploaded logo
-# file, PayPal link, and the iCal/scoreboard secret tokens (per-club secrets that must never be
+# file, PayPal link, bank account, and the iCal/scoreboard secret tokens (per-club secrets that must never be
 # cloned into another club).
 
 _CONFIG_VERSION = 1

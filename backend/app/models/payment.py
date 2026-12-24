@@ -40,7 +40,7 @@ class MemberPayment(Base):
 
 
 class PaymentRequest(Base):
-    """Member-initiated payment request — links to a PayPal.me transfer, confirmed by admin."""
+    """Member-initiated payment request — reports a PayPal.me or bank transfer, confirmed by admin."""
     __tablename__ = "payment_request"
     id = Column(Integer, primary_key=True, index=True)
     club_id = Column(Integer, ForeignKey("club.id"), nullable=False)

@@ -660,6 +660,8 @@ export const api = {
         name?: string;
         guest_penalty_cap?: number | null;
         paypal_me?: string | null;
+        bank_iban?: string | null;
+        bank_account_holder?: string | null;
         no_cancel_fee?: number | null;
         pin_penalty?: number | null;
         default_evening_time?: string | null;

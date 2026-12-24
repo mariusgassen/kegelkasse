@@ -586,6 +586,19 @@ describe('ProfileSheet — balance display', () => {
         })
     })
 
+    it.each([[-10, true], [0, false]])('with a balance of %d the GiroCode is offered: %s', async (balance, offered) => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMyBalance).mockResolvedValue({ balance, penalty_total: 10.00, payments_total: 0 } as any)
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub',
+            settings: { bank_iban: 'DE89370400440532013000', bank_account_holder: 'Kegelclub' } } as any)
+        vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
+
+        await renderProfileSheet()
+        await screen.findByText('profile.balance')
+        await waitFor(() => expect(!!screen.queryByText('giro.pay')).toBe(offered))
+        expect(screen.queryByText('profile.payNow')).not.toBeInTheDocument()
+    })
+
     it('shows payment request list when myRequests has items', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMyStats).mockResolvedValue(MY_STATS as any)

@@ -12,8 +12,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from core.security import create_access_token, get_password_hash
+from models.audit import AuditLog
 from models.club import Club, ClubSettings
 from models.user import User, UserRole
+
+
+BANK_ACCOUNT = {"bank_iban": "DE89370400440532013000", "bank_account_holder": "Kegelclub Gut Holz"}
 
 
 # ---------------------------------------------------------------------------
@@ -135,6 +139,67 @@ class TestUpdateClubSettings:
         settings = verify.json()["settings"]
         assert settings["guest_penalty_cap"] == 15.0
         assert settings["paypal_me"] == "meinverein"
+
+    def test_admin_sets_bank_account_and_members_see_it(
+            self, client: TestClient, admin_headers: dict, auth_headers: dict, club_with_settings: Club):
+        resp = client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"bank_iban": " de89 3704 0044 0532 0130 00 ",
+                                  "bank_account_holder": "Kegelclub\n Gut  Holz"})
+        assert resp.status_code == 200
+
+        settings = client.get("/api/v1/club/", headers=auth_headers).json()["settings"]
+        assert settings["bank_iban"] == "DE89370400440532013000"
+        assert settings["bank_account_holder"] == "Kegelclub Gut Holz"
+
+    @pytest.mark.parametrize("empty", [None, ""])
+    def test_bank_account_can_be_removed(self, client: TestClient, admin_headers: dict,
+                                         club_with_settings: Club, empty):
+        client.patch("/api/v1/club/settings", headers=admin_headers, json=BANK_ACCOUNT)
+        resp = client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"bank_iban": empty, "bank_account_holder": empty})
+        assert resp.status_code == 200
+
+        settings = client.get("/api/v1/club/", headers=admin_headers).json()["settings"]
+        assert settings["bank_iban"] is None
+        assert settings["bank_account_holder"] is None
+
+    def test_other_settings_keep_the_bank_account(self, client: TestClient, admin_headers: dict,
+                                                  club_with_settings: Club):
+        client.patch("/api/v1/club/settings", headers=admin_headers, json=BANK_ACCOUNT)
+        client.patch("/api/v1/club/settings", headers=admin_headers, json={"guest_penalty_cap": 5.0})
+
+        settings = client.get("/api/v1/club/", headers=admin_headers).json()["settings"]
+        assert settings["bank_iban"] == BANK_ACCOUNT["bank_iban"]
+        assert settings["bank_account_holder"] == BANK_ACCOUNT["bank_account_holder"]
+
+    @pytest.mark.parametrize("payload", [
+        {**BANK_ACCOUNT, "bank_iban": "DE88370400440532013000"},  # wrong check digits
+        {**BANK_ACCOUNT, "bank_account_holder": ""},
+        {**BANK_ACCOUNT, "bank_iban": None},
+        {"bank_iban": BANK_ACCOUNT["bank_iban"]},  # nothing stored to complete it
+        {**BANK_ACCOUNT, "bank_account_holder": "x" * 71},
+    ])
+    def test_rejects_unusable_bank_account(self, client: TestClient, admin_headers: dict,
+                                           club_with_settings: Club, payload: dict):
+        resp = client.patch("/api/v1/club/settings", headers=admin_headers, json=payload)
+        assert resp.status_code == 400
+        settings = client.get("/api/v1/club/", headers=admin_headers).json()["settings"]
+        assert settings["bank_iban"] is None
+
+    def test_bank_account_change_is_audited(self, client: TestClient, admin_headers: dict,
+                                            club_with_settings: Club, db: Session):
+        client.patch("/api/v1/club/settings", headers=admin_headers, json=BANK_ACCOUNT)
+        entry = db.query(AuditLog).filter(AuditLog.club_id == club_with_settings.id).order_by(AuditLog.id.desc()).first()
+        assert entry.before_data["bank_iban"] is None
+        assert entry.after_data["bank_iban"] == BANK_ACCOUNT["bank_iban"]
+
+    def test_member_cannot_change_bank_account(self, client: TestClient, auth_headers: dict,
+                                               club_with_settings: Club):
+        resp = client.patch("/api/v1/club/settings", headers=auth_headers, json=BANK_ACCOUNT)
+        assert resp.status_code == 403
+
+    def test_bank_account_requires_login(self, client: TestClient, club_with_settings: Club):
+        assert client.patch("/api/v1/club/settings", json=BANK_ACCOUNT).status_code == 401
 
     def test_throw_tracking_defaults_enabled(self, client: TestClient, auth_headers: dict, club_with_settings: Club):
         # Clubs that predate the setting default to enabled (existing behaviour preserved).

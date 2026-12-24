@@ -168,8 +168,9 @@ funktioniert trotzdem.
   **Begleichen** und **Übertragen** im ⋮-Menü
 - **Konten** zeigt oben, was insgesamt offen und bezahlt ist, darunter jedes Konto als Zeile. Ein Tipp
   klappt es auf: Über der Buchungshistorie stehen für Kassenwarte **Begleichen** und **Zahlung
-  buchen**. Auf dem eigenen Konto erscheinen **Jetzt per PayPal überweisen** und **Zahlung gemeldet**,
-  wenn etwas offen ist und der Verein PayPal eingerichtet hat
+  buchen**. Auf dem eigenen Konto erscheinen **Jetzt per PayPal überweisen**, **Per
+  Überweisung bezahlen** (GiroCode) und **Zahlung gemeldet**, wenn etwas offen ist und der Verein
+  PayPal oder eine Bankverbindung eingerichtet hat
 - Bei Gästen mit offenem Betrag stehen auch hier **Begleichen** und **Übertragen** im ⋮-Menü
 - Die Historie ist nach Monaten gegliedert; nur der neueste ist aufgeklappt. Zahlungen ändern oder
   löschen Kassenwarte im ⋮-Menü der Zeile

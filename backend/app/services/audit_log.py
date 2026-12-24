@@ -160,6 +160,8 @@ def snapshot_club_settings(club: Optional[Club], s: Optional[ClubSettings]) -> d
         "map_style": extra.get("map_style"),
         "guest_penalty_cap": extra.get("guest_penalty_cap"),
         "paypal_me": extra.get("paypal_me"),
+        "bank_iban": extra.get("bank_iban"),
+        "bank_account_holder": extra.get("bank_account_holder"),
         "no_cancel_fee": extra.get("no_cancel_fee"),
         "pin_penalty": extra.get("pin_penalty"),
         "default_evening_time": extra.get("default_evening_time"),

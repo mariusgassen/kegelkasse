@@ -1726,6 +1726,7 @@ class TestExportClubConfig:
                 "throw_tracking_enabled": False, "audio_callouts_enabled": False,
                 "capture_hold_seconds": 3,
                 "paypal_me": "https://paypal.me/test",
+                "bank_iban": "DE89370400440532013000", "bank_account_holder": "Kegelclub",
                 "ical_token": "secret-ical", "scoreboard_token": "secret-tv",
             },
         )
@@ -1749,6 +1750,8 @@ class TestExportClubConfig:
         assert data["settings"]["throw_tracking_enabled"] is False
         assert data["settings"]["capture_hold_seconds"] == 3
         assert "paypal_me" not in data["settings"]
+        assert "bank_iban" not in data["settings"]
+        assert "bank_account_holder" not in data["settings"]
         assert "ical_token" not in data["settings"]
         assert "scoreboard_token" not in data["settings"]
         assert "logo_url" not in data["settings"]

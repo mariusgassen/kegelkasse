@@ -2613,6 +2613,17 @@ describe('TreasuryPage — new design', () => {
         expect(await screen.findByRole('link', {name: 'profile.payNow'})).toHaveAttribute('href', 'https://paypal.me/verein/5.50EUR')
     })
 
+    it('offers the GiroCode without PayPal when the club has a bank account', async () => {
+        await open({tab: 'accounts', admin: false,
+            data: api => api.getClub.mockResolvedValue({id: 1, name: 'TestClub',
+                settings: {bank_iban: 'DE89370400440532013000', bank_account_holder: 'Kegelclub'}})})
+        await waitFor(() => expect(accountRow('Hansi')).toBeInTheDocument())
+        fireEvent.click(accountRow('Hansi'))
+        expect(await screen.findByRole('button', {name: 'giro.pay'})).toBeInTheDocument()
+        expect(screen.queryByRole('link', {name: 'profile.payNow'})).not.toBeInTheDocument()
+        expect(screen.getByRole('button', {name: /profile\.reportPayment/})).toBeInTheDocument()
+    })
+
     it('offers settling and transferring a guest on the accounts tab', async () => {
         await open({tab: 'accounts'})
         fireEvent.click(await screen.findByLabelText('action.more: Gunda'))
