@@ -39,6 +39,10 @@ class ClubTrip(Base):
     is_deleted = Column(Boolean, default=False, nullable=False)
 
     @property
+    def first_day(self) -> date_type:
+        return (self.date.astimezone(UTC) if self.date.tzinfo else self.date).date()
+
+    @property
     def last_day(self) -> date_type:
         """Last calendar day of the trip (the start day for a single-day trip)."""
         return max((d.astimezone(UTC) if d.tzinfo else d).date() for d in (self.date, self.end_date) if d)

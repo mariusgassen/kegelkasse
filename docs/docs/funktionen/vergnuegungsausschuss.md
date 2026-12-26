@@ -16,6 +16,7 @@ Der Vergnügungsausschuss kümmert sich um Ausflüge und Ankündigungen im Club.
 | Fremde Ankündigung / Abstimmung löschen bzw. schließen | ❌ | ✅ | ✅ |
 | Kegelfahrt eintragen, bearbeiten, löschen | ❌ | ✅ | ✅ |
 | Für eine Kegelfahrt zu- oder absagen | ✅ | ✅ | ✅ |
+| Abend für eine Kegelfahrt starten | ✅ | ✅ | ✅ |
 | Zu- oder Absage für andere eintragen | ❌ | ✅ | ✅ |
 | VGA-Mitglieder verwalten | ❌ | ❌ | ✅ |
 
@@ -64,13 +65,27 @@ Direkt an der Kegelfahrt antwortest du mit **Dabei** oder **Absagen**. Darunter 
 - Ohne Internet wird deine Antwort gespeichert und gesendet, sobald du wieder online bist
 - In deinem persönlichen Kalender-Abo steht deine Antwort an der Fahrt; sagst du ab, wird sie dort wie ein abgesagter Termin ausgeblendet (siehe [Termine](termine.md))
 
+## Abend für die Fahrt starten
+
+Auch unterwegs fallen Strafen und Getränke an. Vom Tag der Abfahrt bis zum letzten Tag steht deshalb **Abend starten** an der Kegelfahrt:
+
+- Wer zugesagt hat, ist schon ausgewählt. Vor dem Start kannst du die Auswahl ändern; Gäste ergänzt du danach im Abend
+- Es ist **ein Abend für die ganze Fahrt**. Er bleibt mit ihr verknüpft: An der Fahrt kommst du über **Zum Abend** oder später über **Abend der Fahrt ansehen** hinein, in der Historie steht „Kegelfahrt" dabei
+- Wer nicht mitfährt, zahlt **keine Abwesenheitsstrafe**
+- Der Abend zählt in der Statistik wie jeder andere, auch wenn keine Strafen anfallen
+- Wie immer kann nur ein Abend gleichzeitig offen sein. Einen Regeltermin, der wegen der Fahrt ausfällt, sagst du selbst unter [Termine](termine.md) ab
+
+### Einen vorhandenen Abend verknüpfen
+
+Für eine frühere Fahrt gibt es schon einen Abend? VGA-Mitglieder und Admins wählen an der Fahrt **⋮ → Abend verknüpfen** und dann den Abend aus. Wer an dem Abend dabei war, wird als Mitfahrer eingetragen, und die Abwesenheitsstrafen dieses Abends werden entfernt. Ist die Saison schon abgeschlossen, muss sie dafür erst wieder geöffnet werden. Mit **Kein Abend** löst du die Verknüpfung wieder.
+
 ## Ausgaben der Fahrt (💶)
 
 Die Kosten einer Kegelfahrt zahlt die **Vereinskasse** — dafür gibt es keine eigene Kasse. Damit trotzdem sichtbar ist, was für eine Fahrt bezahlt wurde, lässt sich eine Vereinsausgabe mit der Fahrt verknüpfen:
 
 - Beim Anlegen oder Bearbeiten einer **Vereinsausgabe** in der Kasse (Tab **Buchungen**, „+ Buchung") gibt es das optionale Feld **Kegelfahrt**. Das gilt auch, wenn ein Mitglied etwas ausgelegt hat („Als Vereinsausgabe verbuchen") — dann steht die Fahrt an der verknüpften Ausgabe.
 - Auf der Karte der Fahrt erscheint **💶 Vereinsausgaben · Summe (Anzahl)**. Antippen zeigt die einzelnen Ausgaben mit Datum und — bei Auslagen — wer das Geld vorgestreckt hat.
-- Direkt an der Fahrt trägt der VGA (oder ein Admin) über **＋ Ausgabe eintragen** ein, wer was ausgelegt hat: Bezahlt von, Beschreibung, Betrag, Datum. Das bucht automatisch eine Vereinsausgabe, verknüpft mit der Fahrt, und schreibt dem Mitglied den Betrag auf seinem Konto gut — dieselbe Doppelbuchung wie „Als Vereinsausgabe verbuchen" in der Kasse.
+- Direkt an der Fahrt trägt der VGA (oder ein Admin) über **＋ Ausgabe eintragen** ein, wer was ausgelegt hat: Bezahlt von, Beschreibung, Betrag, Datum. Zur Auswahl stehen zuerst die Mitfahrer (auch Gäste, die am Abend der Fahrt dabei waren), danach die übrigen Mitglieder. Das bucht automatisch eine Vereinsausgabe, verknüpft mit der Fahrt, und schreibt dem Mitglied den Betrag auf seinem Konto gut — dieselbe Doppelbuchung wie „Als Vereinsausgabe verbuchen" in der Kasse.
 - Über das **⋮**-Menü je Ausgabe lässt sich ein Eintrag **bearbeiten** (Zahler, Betrag, Beschreibung, Datum) oder **löschen**; die Gutschrift des Mitglieds wird dabei mitgeändert bzw. mitstorniert.
 - In der Kasse steht die Fahrt-Auswahl hinter einem kleinen Link **Kegelfahrt zuordnen** (wird nur einmal im Jahr gebraucht).
 - Aufgeklappt zeigt die Karte neben der Gesamtsumme **Ausgelegt von** mit der Summe je Person; direkt aus der Vereinskasse bezahlte Ausgaben stehen nur in der Gesamtsumme.

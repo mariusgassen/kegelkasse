@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react'
+import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {ReactElement} from 'react'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -68,7 +68,7 @@ describe('PenaltyAddSheet', () => {
         vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.2)
         const [, first] = await add(EVENING)
         vi.mocked(api.addPenalty).mockClear()
-        document.body.innerHTML = ''
+        cleanup()
         const [, second] = await add(EVENING)
         expect(second.client_timestamp).not.toBe(first.client_timestamp)
     })

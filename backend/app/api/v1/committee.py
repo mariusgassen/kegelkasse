@@ -11,13 +11,15 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_committee_or_admin
 from api.v1.comments import activity_rollup
-from api.v1.schedule import RsvpSet, announce_scheduled_evening
+from api.v1.evenings import _do_calculate_absence_penalties, _season_closed, ensure_can_open_evening
+from api.v1.schedule import RsvpSet, StartEveningBody, announce_scheduled_evening
 from core.clubtime import wall_now
 from core.database import get_db
 from core.push import push_to_club
 from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote, TripRsvp
-from models.evening import RegularMember
+from models.evening import Evening, EveningPlayer, RegularMember
 from models.payment import ClubExpense, MemberPayment
+from models.penalty import PenaltyLog
 from models.schedule import RsvpStatus, ScheduledEvening
 from models.user import User, UserRole
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
@@ -99,6 +101,7 @@ def _serialize_trip(
     creator_name: Optional[str],
     rsvps: list[tuple[RegularMember, Optional[str]]],
     my_member_id: Optional[int],
+    evening: Optional[Evening] = None,
     expenses: tuple[int, float] = (0, 0.0),
     activity: tuple[int, int, Optional[str]] = (0, 0, None),
 ) -> dict:
@@ -122,7 +125,13 @@ def _serialize_trip(
         "open_count": sum(status is None for _, status in rsvps),
         "my_rsvp": next((status for m, status in rsvps if m.id == my_member_id), None),
         "rsvp_open": _rsvp_open(t),
+        "evening": {"id": evening.id, "is_closed": bool(evening.is_closed)} if evening else None,
     }
+
+
+def _trip_evenings(db: Session, trip_ids: list[int]) -> dict[int, Evening]:
+    """The evening started for each trip, if there is one."""
+    return {e.trip_id: e for e in db.query(Evening).filter(Evening.trip_id.in_(trip_ids))}
 
 
 def _trip_expense_rollup(db: Session, club_id: int) -> dict[int, tuple[int, float]]:
@@ -241,9 +250,11 @@ def list_trips(
     rollup = _trip_expense_rollup(db, user.club_id)
     activity = activity_rollup("trip", [t.id for t in items], db)
     rsvps = _trip_rsvps(db, items, user.club_id)
+    evenings = _trip_evenings(db, [t.id for t in items])
     return [
         _serialize_trip(
-            t, _creator_name(t.created_by, db), rsvps[t.id], user.regular_member_id, rollup.get(t.id, (0, 0.0)),
+            t, _creator_name(t.created_by, db), rsvps[t.id], user.regular_member_id, evenings.get(t.id),
+            rollup.get(t.id, (0, 0.0)),
             activity.get(t.id, (0, 0, None)),
         )
         for t in items
@@ -621,6 +632,7 @@ def update_trip(
     return _serialize_trip(
         trip, _creator_name(trip.created_by, db),
         _trip_rsvps(db, [trip], user.club_id)[trip.id], user.regular_member_id,
+        _trip_evenings(db, [trip.id]).get(trip.id),
         _trip_expense_rollup(db, user.club_id).get(trip.id, (0, 0.0)),
         activity_rollup("trip", [trip.id], db).get(trip.id, (0, 0, None)),
     )
@@ -704,6 +716,96 @@ def set_trip_rsvp_for_member(tid: int, mid: int, data: RsvpSet, db: Session = De
     if not member or not _is_active_regular(member):
         raise HTTPException(404, "Member not found")
     return _answer_trip(trip, member.id, data.status, db)
+
+
+def _mark_on_board(trip: ClubTrip, member_ids: list[int], db: Session) -> None:
+    """Whoever is at the table of the trip's evening came along, whatever they had answered."""
+    regulars = [i for (i,) in db.query(RegularMember.id).filter(
+        RegularMember.id.in_(member_ids), RegularMember.club_id == trip.club_id,
+        RegularMember.is_guest == False,  # noqa: E712
+    )]
+    answered = {r.regular_member_id: r for r in db.query(TripRsvp).filter(TripRsvp.trip_id == trip.id)}
+    for mid in regulars:
+        if mid in answered:
+            answered[mid].status = RsvpStatus.attending.value
+        else:
+            db.add(TripRsvp(trip_id=trip.id, regular_member_id=mid, status=RsvpStatus.attending.value))
+
+
+class TripEveningLink(TrimmedModel):
+    evening_id: Optional[int]  # null takes the link away
+
+
+@router.put("/trips/{tid}/evening")
+def link_trip_evening(tid: int, data: TripEveningLink, background_tasks: BackgroundTasks,
+                      db: Session = Depends(get_db), user: User = Depends(require_committee_or_admin)):
+    """Attach an evening that already exists, e.g. one started by hand before trips had their own.
+
+    Its players become the trip's passengers and its absence penalties are taken back.
+    """
+    trip = _get_trip(tid, user.club_id, db)
+    evening = None
+    if data.evening_id is not None:
+        evening = db.query(Evening).filter(
+            Evening.id == data.evening_id, Evening.club_id == trip.club_id).first()
+        if not evening:
+            raise HTTPException(404, "Evening not found")
+        if evening.trip_id not in (None, trip.id):
+            raise HTTPException(400, "Dieser Abend gehört schon zu einer anderen Kegelfahrt")
+    linked = db.query(Evening).filter(Evening.trip_id == trip.id).all()
+    for other in linked:
+        if other is not evening:
+            other.trip_id = None
+    removed = 0
+    if evening:
+        removed = db.query(PenaltyLog).filter(
+            PenaltyLog.evening_id == evening.id, PenaltyLog.penalty_type_name == "Abwesenheit",
+            PenaltyLog.player_id.is_(None), PenaltyLog.is_deleted == False,  # noqa: E712
+        ).count()
+        if removed and _season_closed(db, evening.club_id, evening.date.year):
+            db.rollback()
+            raise HTTPException(400, f"Season {evening.date.year} is closed. Reopen the season first.")
+        evening.trip_id = trip.id
+        db.flush()
+        _do_calculate_absence_penalties(evening, background_tasks, db, user.id, notify=False, commit=False)
+        _mark_on_board(trip, [p.regular_member_id for p in evening.players if p.regular_member_id], db)
+    record_audit(
+        db, club_id=trip.club_id, user=user, category="penalty", action="evening.trip_link",
+        entity_type="evening", entity_id=evening.id if evening else (linked[0].id if linked else None),
+        summary=(f"Abend {evening.date.strftime('%d.%m.%Y')} mit Kegelfahrt {trip.destination} verknüpft"
+                 f" ({removed} Abwesenheitsstrafen entfernt)") if evening
+        else f"Verknüpfung mit Kegelfahrt {trip.destination} gelöst",
+        after={"trip_id": trip.id, "evening_id": data.evening_id, "absence_penalties_removed": removed},
+    )
+    db.commit()
+    return {"evening_id": data.evening_id, "absence_penalties_removed": removed}
+
+
+@router.post("/trips/{tid}/start")
+def start_trip_evening(tid: int, data: StartEveningBody, db: Session = Depends(get_db),
+                       user: User = Depends(require_club_member)):
+    """Open the evening that collects penalties, drinks and games of the whole trip.
+
+    No upper date limit: a start queued offline may only arrive after the trip.
+    """
+    trip = _get_trip(tid, user.club_id, db)
+    if trip.id in _trip_evenings(db, [trip.id]):
+        raise HTTPException(400, "Für diese Kegelfahrt gibt es schon einen Abend")
+    if trip.first_day > wall_now().date():
+        raise HTTPException(400, "Der Abend lässt sich erst am Tag der Abfahrt starten")
+    ensure_can_open_evening(trip.club_id, trip.first_day.year, db)
+    evening = Evening(club_id=trip.club_id, date=trip.date, venue=trip.destination, trip_id=trip.id,
+                      created_by=user.id)
+    db.add(evening)
+    db.flush()
+    for m in db.query(RegularMember).filter(
+        RegularMember.id.in_(data.member_ids), RegularMember.club_id == trip.club_id,
+    ).order_by(RegularMember.id):
+        db.add(EveningPlayer(evening_id=evening.id, regular_member_id=m.id, name=m.nickname or m.name))
+    _mark_on_board(trip, data.member_ids, db)
+    db.commit()
+    logger.info("Evening started for trip: evening=%d trip=%d user=%d", evening.id, trip.id, user.id)
+    return {"id": evening.id, "date": evening.date.isoformat(), "venue": evening.venue}
 
 
 # ── Polls ─────────────────────────────────────────────────────────────────────

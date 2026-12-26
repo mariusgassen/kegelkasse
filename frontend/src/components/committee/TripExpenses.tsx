@@ -27,6 +27,37 @@ type TripExpenseRow = TripExpensesData['expenses'][number]
 
 const INVALIDATE = ['trip-expenses', 'committee-trips', 'club-expenses', 'member-balances', 'guest-balances', 'all-payments']
 
+interface Payer { id: number; name: string }
+
+/**
+ * Who can have paid: first the people on the trip (whoever said yes or sat at its evening, guests
+ * included), then the remaining members, since the club's treasurer may pay without coming along.
+ */
+function usePayerOptions(trip: ClubTrip, open: boolean, expense?: TripExpenseRow): { onTrip: Payer[]; others: Payer[] } {
+    const myId = useAppStore(s => s.user?.regular_member_id)
+    const members = useAppStore(s => s.regularMembers)
+    const {data: answers = []} = useQuery({
+        queryKey: ['trip-rsvps', trip.id], queryFn: () => api.listTripRsvps(trip.id), enabled: open,
+    })
+    const eveningId = trip.evening?.id
+    const {data: evening} = useQuery({
+        queryKey: ['evening', eveningId], queryFn: () => api.getEvening(eveningId as number), enabled: open && eveningId != null,
+    })
+    const byName = (a: Payer, b: Payer) =>
+        Number(b.id === myId) - Number(a.id === myId) || a.name.localeCompare(b.name, 'de')
+    const riders = new Map<number, string>()
+    for (const a of answers) if (a.status === 'attending') riders.set(a.regular_member_id, a.nickname || a.name)
+    for (const p of evening?.players ?? []) if (p.regular_member_id != null) riders.set(p.regular_member_id, p.nickname || p.name)
+    const others = members.filter(m => m.is_active && !m.is_guest && !m.deactivated_at && !riders.has(m.id))
+        .map(m => ({id: m.id, name: m.nickname || m.name}))
+    // The payer already on record stays selectable, whoever that is
+    const paidBy = expense?.paid_by_member_id
+    if (paidBy != null && !riders.has(paidBy) && !others.some(o => o.id === paidBy)) {
+        others.push({id: paidBy, name: expense?.paid_by_name ?? String(paidBy)})
+    }
+    return {onTrip: [...riders].map(([id, name]) => ({id, name})).sort(byName), others: others.sort(byName)}
+}
+
 /** Add an outlay, or edit one when `expense` is given. */
 function AddExpenseSheet({trip, open, onClose, expense}: {
     trip: ClubTrip; open: boolean; onClose: () => void; expense?: TripExpenseRow
@@ -34,9 +65,7 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
     const t = useT()
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
-    const members = useAppStore(s => s.regularMembers)
-    const candidates = members.filter(m => m.is_active && !m.deactivated_at)
-        .sort((a, b) => Number(b.id === user?.regular_member_id) - Number(a.id === user?.regular_member_id))
+    const {onTrip, others} = usePayerOptions(trip, open, expense)
     const [payer, setPayer] = useState<number | null>(expense ? expense.paid_by_member_id : user?.regular_member_id ?? null)
     const [description, setDescription] = useState(expense?.description ?? '')
     const [amount, setAmount] = useState(expense ? String(expense.amount).replace('.', ',') : '')
@@ -72,16 +101,21 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
     return (
         <Sheet open={open} onClose={onClose} title={t(expense ? 'trip.expenses.edit' : 'trip.expenses.add')} onSubmit={submit}>
             <div className="flex flex-col gap-3">
-                {needsPayer && <Field label={t('trip.expenses.paidByLabel')}>
-                    <div className="flex gap-2 flex-wrap" data-testid="trip-expense-payer">
-                        {candidates.map(m => (
-                            <button key={m.id} type="button" aria-pressed={payer === m.id}
-                                    className={`chip ${payer === m.id ? 'active' : ''}`}
-                                    onClick={() => setPayer(m.id)}>
-                                {m.nickname || m.name}
-                            </button>
-                        ))}
-                    </div>
+                {needsPayer && <Field label={t('trip.expenses.paidByLabel')} htmlFor="trip-exp-payer">
+                    <select id="trip-exp-payer" className="kce-input w-full" value={payer ?? ''}
+                            onChange={e => setPayer(e.target.value ? Number(e.target.value) : null)}>
+                        <option value="">{t('trip.expenses.choosePayer')}</option>
+                        {onTrip.length > 0 && (
+                            <optgroup label={t('committee.trip.rsvp.group.attending')}>
+                                {onTrip.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </optgroup>
+                        )}
+                        {others.length > 0 && (
+                            <optgroup label={t('trip.expenses.otherMembers')}>
+                                {others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </optgroup>
+                        )}
+                    </select>
                 </Field>}
                 <Field label={t('treasury.expense.description')} htmlFor="trip-exp-desc">
                     <input id="trip-exp-desc" className="kce-input" value={description} autoFocus

@@ -539,6 +539,7 @@ export interface ClubTrip {
     open_count?: number
     my_rsvp?: RsvpStatus | null
     rsvp_open?: boolean  // false once the last day of the trip is over
+    evening?: { id: number; is_closed: boolean } | null  // started for this trip
     comment_count?: number
     reaction_count?: number
     last_activity_at?: string | null
@@ -929,6 +930,7 @@ export interface Evening {
     note: string | null
     is_closed: boolean
     ended_at: string | null
+    trip_id?: number | null  // started for a Kegelfahrt: no absence penalties
     season_closed: boolean
     players: EveningPlayer[]
     teams: Team[]
@@ -949,6 +951,7 @@ export interface EveningListItem {
     venue: string | null
     is_closed: boolean
     season_closed: boolean
+    trip_id?: number | null
     player_count: number
 }
 

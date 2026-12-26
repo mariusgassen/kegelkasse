@@ -917,7 +917,8 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
         return actions
     }
 
-    const eveningFacts = (ev: EveningListItem) => `${ev.venue ?? '–'} · ${ev.player_count} ${t('history.players')}`
+    const eveningFacts = (ev: EveningListItem) =>
+        `${ev.trip_id != null ? `${t('committee.trip.add')} · ` : ''}${ev.venue ?? '–'} · ${ev.player_count} ${t('history.players')}`
 
     const newList = () => (
         <>

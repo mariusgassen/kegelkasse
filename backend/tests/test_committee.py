@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 
 from core.security import create_access_token, get_password_hash
 from models.user import User, UserRole
-from models.evening import RegularMember
+from models.evening import Evening, EveningPlayer, RegularMember
+from models.penalty import PenaltyLog, PenaltyMode
 from models.comment import Comment, ItemReaction
 from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote, TripRsvp
 from models.schedule import ScheduledEvening
@@ -979,3 +980,168 @@ class TestTripRsvp:
         assert resp.status_code == 200
         rows = {(r.trip_id, r.regular_member_id, r.status) for r in db.query(TripRsvp)}
         assert rows == {(first.id, keep.id, "attending"), (second.id, keep.id, "absent")}
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/committee/trips/{tid}/start
+# ---------------------------------------------------------------------------
+
+class TestStartTripEvening:
+    @pytest.fixture(autouse=True)
+    def remove_evenings(self, db, club, cleanup):
+        yield
+        ids = [i for (i,) in db.query(Evening.id).filter(Evening.club_id == club.id)]
+        for model in (PenaltyLog, EveningPlayer):
+            db.query(model).filter(model.evening_id.in_(ids)).delete(synchronize_session=False)
+        db.query(Evening).filter(Evening.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+
+    @pytest.fixture()
+    def members(self, db, club):
+        rows = [RegularMember(club_id=club.id, name=n, is_active=True) for n in ("Anna", "Bernd", "Clara")]
+        db.add_all(rows)
+        db.commit()
+        return rows
+
+    @pytest.fixture()
+    def trip(self, db, club):
+        now = datetime.now(UTC)
+        row = ClubTrip(club_id=club.id, date=now - timedelta(days=1), end_date=now + timedelta(days=2),
+                       destination="Prag")
+        db.add(row)
+        db.commit()
+        return row
+
+    def _start(self, client, headers, trip, *members):
+        return client.post(f"{TRIPS}/{trip.id}/start", json={"member_ids": [m.id for m in members]}, headers=headers)
+
+    def test_starts_a_linked_evening_with_the_chosen_members(self, client, db, trip, members, auth_headers):
+        assert client.get(TRIPS, headers=auth_headers).json()[0]["evening"] is None
+        resp = self._start(client, auth_headers, trip, members[0], members[1])
+        assert resp.status_code == 200
+        ev = client.get(f"/api/v1/evening/{resp.json()['id']}", headers=auth_headers).json()
+        assert ev["trip_id"] == trip.id and ev["venue"] == "Prag"
+        assert sorted(p["name"] for p in ev["players"]) == ["Anna", "Bernd"]
+        assert client.get(TRIPS, headers=auth_headers).json()[0]["evening"] == {"id": ev["id"], "is_closed": False}
+
+    def test_closing_books_no_absence_penalty(self, client, db, trip, members, auth_headers):
+        eid = self._start(client, auth_headers, trip, members[0]).json()["id"]
+        player = db.query(EveningPlayer).filter(EveningPlayer.evening_id == eid).one()
+        db.add(PenaltyLog(evening_id=eid, player_id=player.id, player_name="Anna", penalty_type_name="Zu spät",
+                          icon="⏰", amount=5, mode=PenaltyMode.euro, client_timestamp=1))
+        db.commit()
+        resp = client.post(f"/api/v1/evening/{eid}/absence-penalties", headers=auth_headers)
+        assert resp.json()["absent_count"] == 0
+        resp = client.patch(f"/api/v1/evening/{eid}", json={"is_closed": True}, headers=auth_headers)
+        assert resp.status_code == 200
+        assert [p["penalty_type_name"] for p in resp.json()["penalty_log"]] == ["Zu spät"]
+
+    def test_only_one_evening_per_trip(self, client, db, trip, members, auth_headers):
+        eid = self._start(client, auth_headers, trip, members[0]).json()["id"]
+        client.patch(f"/api/v1/evening/{eid}", json={"is_closed": True}, headers=auth_headers)
+        assert self._start(client, auth_headers, trip, members[0]).status_code == 400
+
+    def test_rejected_while_another_evening_is_open(self, client, db, club, trip, members, auth_headers):
+        db.add(Evening(club_id=club.id, date=datetime.now(UTC)))
+        db.commit()
+        resp = self._start(client, auth_headers, trip, members[0])
+        assert resp.status_code == 400 and resp.json()["detail"] == "Another evening is already active"
+
+    def test_not_before_the_day_of_departure(self, client, db, trip, members, auth_headers):
+        trip.date = datetime.now(UTC) + timedelta(days=2)
+        db.commit()
+        assert self._start(client, auth_headers, trip, members[0]).status_code == 400
+
+    def test_late_offline_start_is_accepted(self, client, db, trip, members, auth_headers):
+        trip.date, trip.end_date = datetime.now(UTC) - timedelta(days=4), datetime.now(UTC) - timedelta(days=2)
+        db.commit()
+        assert self._start(client, auth_headers, trip, members[0]).status_code == 200
+
+    def test_unauthenticated_and_unknown_trip(self, client, db, trip, auth_headers):
+        assert client.post(f"{TRIPS}/{trip.id}/start", json={}).status_code == 401
+        assert client.post(f"{TRIPS}/999999/start", json={}, headers=auth_headers).status_code == 404
+
+    def test_trip_of_another_club(self, client, db, trip, auth_headers):
+        from models.club import Club
+        other = Club(name="Other", slug="other-trip-start")
+        db.add(other)
+        db.commit()
+        own_club = trip.club_id
+        trip.club_id = other.id
+        db.commit()
+        assert self._start(client, auth_headers, trip).status_code == 404
+        trip.club_id = own_club
+        db.commit()
+        db.delete(other)
+        db.commit()
+
+    def test_starting_marks_the_chosen_as_passengers(self, client, db, trip, members, auth_headers):
+        self._start(client, auth_headers, trip, members[0], members[1])
+        rows = client.get(f"{TRIPS}/{trip.id}/rsvps", headers=auth_headers).json()
+        assert {r["name"]: r["status"] for r in rows} == {"Anna": "attending", "Bernd": "attending", "Clara": None}
+
+    # ── linking an evening that already exists ──
+
+    @pytest.fixture()
+    def past(self, db, club, trip, members):
+        """A trip that is over, and the evening somebody started for it by hand."""
+        trip.date, trip.end_date = datetime.now(UTC) - timedelta(days=30), datetime.now(UTC) - timedelta(days=28)
+        guest = RegularMember(club_id=club.id, name="Gast", is_active=True, is_guest=True)
+        ev = Evening(club_id=club.id, date=trip.date, is_closed=True)
+        db.add_all([guest, ev])
+        db.flush()
+        db.add_all([EveningPlayer(evening_id=ev.id, regular_member_id=m.id, name=m.name) for m in (members[0], guest)])
+        db.add(TripRsvp(trip_id=trip.id, regular_member_id=members[0].id, status="absent"))
+        db.add_all([PenaltyLog(evening_id=ev.id, regular_member_id=m.id, player_name=m.name, amount=4,
+                               penalty_type_name=kind, icon="🏠", mode=PenaltyMode.euro, client_timestamp=1)
+                    for m, kind in ((members[1], "Abwesenheit"), (members[0], "Zu spät"))])
+        db.commit()
+        return ev
+
+    def _link(self, client, headers, trip, evening_id):
+        return client.put(f"{TRIPS}/{trip.id}/evening", json={"evening_id": evening_id}, headers=headers)
+
+    def test_linking_brings_passengers_and_drops_absence_penalties(
+            self, client, db, trip, past, admin_headers, auth_headers):
+        resp = self._link(client, admin_headers, trip, past.id)
+        assert resp.status_code == 200 and resp.json()["absence_penalties_removed"] == 1
+        listed = client.get(TRIPS, headers=auth_headers).json()[0]
+        assert listed["evening"] == {"id": past.id, "is_closed": True} and listed["attending_count"] == 1
+        rows = client.get(f"{TRIPS}/{trip.id}/rsvps", headers=auth_headers).json()
+        assert {r["name"]: r["status"] for r in rows} == {"Anna": "attending", "Bernd": None, "Clara": None}
+        ev = client.get(f"/api/v1/evening/{past.id}", headers=auth_headers).json()
+        assert [p["penalty_type_name"] for p in ev["penalty_log"]] == ["Zu spät"]
+
+    def test_link_can_be_moved_and_removed(self, client, db, club, trip, past, admin_headers, auth_headers):
+        other = Evening(club_id=club.id, date=trip.date, is_closed=True)
+        db.add(other)
+        db.commit()
+        for eid in (past.id, other.id):
+            assert self._link(client, admin_headers, trip, eid).status_code == 200
+            assert client.get(TRIPS, headers=auth_headers).json()[0]["evening"]["id"] == eid
+        assert self._link(client, admin_headers, trip, None).status_code == 200
+        assert client.get(TRIPS, headers=auth_headers).json()[0]["evening"] is None
+        assert db.query(Evening).filter(Evening.trip_id.isnot(None)).count() == 0
+
+    def test_link_permissions_and_errors(self, client, db, club, trip, past, admin_headers, auth_headers):
+        assert client.put(f"{TRIPS}/{trip.id}/evening", json={"evening_id": past.id}).status_code == 401
+        assert self._link(client, auth_headers, trip, past.id).status_code == 403
+        assert self._link(client, admin_headers, trip, 999999).status_code == 404
+        assert client.put(f"{TRIPS}/999999/evening", json={"evening_id": past.id},
+                          headers=admin_headers).status_code == 404
+        second = ClubTrip(club_id=club.id, date=trip.date, destination="Wien")
+        db.add(second)
+        db.commit()
+        self._link(client, admin_headers, trip, past.id)
+        assert self._link(client, admin_headers, second, past.id).status_code == 400
+
+    def test_no_absence_penalties_are_touched_in_a_closed_season(self, client, db, club, trip, past, admin_headers):
+        from models.season import SeasonSnapshot
+        snap = SeasonSnapshot(club_id=club.id, year=past.date.year)
+        db.add(snap)
+        db.commit()
+        assert self._link(client, admin_headers, trip, past.id).status_code == 400
+        db.refresh(past)
+        assert past.trip_id is None
+        db.delete(snap)
+        db.commit()

@@ -330,11 +330,11 @@ async function enqueueOfflineMutation<T>(
         } as T
     }
 
-    // Special case: starting an evening from a schedule creates a new server
+    // Special case: starting an evening from a schedule or a trip creates a new server
     // resource whose ID is needed immediately. We generate a negative temp
     // ID, queue the request, persist a minimal pending-evening record, and
     // return a fake Evening so the caller can navigate to the evening page.
-    if (method === 'POST' && /^\/schedule\/\d+\/start$/.test(path)) {
+    if (method === 'POST' && /^\/(schedule|committee\/trips)\/\d+\/start$/.test(path)) {
         const tempId = -Date.now()
         await persistQueueEntry(method, path, body, tempId, meta)
         const date = todayDateInput()
@@ -1267,6 +1267,12 @@ export const api = {
     createTrip: (d: { date: string; end_date?: string; destination: string; note?: string }) => request<ClubTrip>('POST', '/committee/trips', d),
     updateTrip: (id: number, d: { date?: string; end_date?: string; destination?: string; note?: string }) => request<ClubTrip>('PATCH', `/committee/trips/${id}`, d),
     deleteTrip: (id: number) => request<void>('DELETE', `/committee/trips/${id}`),
+    startTripEvening: (tid: number, d: { member_ids: number[] }) =>
+        request<{ id: number; date: string; venue: string | null }>('POST', `/committee/trips/${tid}/start`, d),
+    /** Attach an existing evening to the trip; null takes the link away. */
+    linkTripEvening: (tid: number, eveningId: number | null) =>
+        request<{ evening_id: number | null; absence_penalties_removed: number }>(
+            'PUT', `/committee/trips/${tid}/evening`, {evening_id: eveningId}),
     listTripRsvps: (tid: number) => request<RsvpEntry[]>('GET', `/committee/trips/${tid}/rsvps`),
     /** Both resolve to null when the answer was only queued (offline). */
     setTripRsvp: (tid: number, status: RsvpStatus) =>

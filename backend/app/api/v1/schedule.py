@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.clubtime import club_tz, club_vtimezone, wall_to_utc, wall_now
-from api.v1.evenings import _parse_date, _do_calculate_absence_penalties
+from api.v1.evenings import _parse_date, _do_calculate_absence_penalties, ensure_can_open_evening
 from services.audit_log import eur, record_audit
 from core.database import get_db
 from core.email import email_theme
@@ -28,7 +28,6 @@ from models.evening import RegularMember, Evening, EveningPlayer, KingPrediction
 from models.penalty import PenaltyLog
 from models.payment import MemberPayment, PaymentRequest
 from models.schedule import EveningSeries, ScheduledEvening, MemberRsvp, RsvpStatus, ScheduledEveningGuest
-from models.season import SeasonSnapshot
 from models.user import InviteToken, User
 from services.celebrations import (
     celebrations_for_schedule_list,
@@ -634,22 +633,7 @@ def start_evening(
     """Create an actual Evening from a ScheduledEvening, importing specified members and all planned guests."""
     se = _get_se(sid, user.club_id, db)
 
-    # Ensure no other evening is currently open for this club
-    other_open = db.query(Evening).filter(
-        Evening.club_id == se.club_id,
-        Evening.is_closed == False,
-    ).first()
-    if other_open:
-        raise HTTPException(400, "Another evening is already active")
-
-    # Block starting an evening in a closed season
-    evening_year = se.scheduled_at.year
-    season_snap = db.query(SeasonSnapshot).filter(
-        SeasonSnapshot.club_id == se.club_id,
-        SeasonSnapshot.year == evening_year,
-    ).first()
-    if season_snap:
-        raise HTTPException(400, f"Season {evening_year} is closed")
+    ensure_can_open_evening(se.club_id, se.scheduled_at.year, db)
 
     ev = Evening(
         club_id=se.club_id,

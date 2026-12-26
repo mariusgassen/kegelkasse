@@ -152,7 +152,7 @@ export const offlineQueue = {
  * Returns true if this mutation can be safely queued offline and replayed later.
  *
  * Covered:
- *  - Starting an evening from a schedule (temp ID assigned, replayed first on flush)
+ *  - Starting an evening from a schedule or a trip (temp ID assigned, replayed first on flush)
  *  - Creating a guest RegularMember (temp ID, body-replaced on flush)
  *  - Adding a guest to a scheduled evening
  *  - All sub-resources of an active evening (penalties, drinks, games, players,
@@ -170,8 +170,8 @@ export function isQueuableMutation(method: string, path: string): boolean {
     return (
         // Create an ad-hoc evening (creates temp evening ID)
         (method === 'POST' && /^\/evening$/.test(path)) ||
-        // Start a scheduled evening (creates temp evening ID)
-        /^\/schedule\/\d+\/start$/.test(path) ||
+        // Start the evening of a date or a trip (creates temp evening ID)
+        /^\/(schedule|committee\/trips)\/\d+\/start$/.test(path) ||
         // Create a guest member (creates temp member ID)
         /^\/club\/regular-members$/.test(path) ||
         // Add / remove guests from a scheduled evening
@@ -215,7 +215,7 @@ export type QueueCategory =
 export function categorizeRequest(req: QueuedRequest): QueueCategory {
     const {method, path} = req
     if (method === 'POST' && /^\/evening$/.test(path)) return 'evening'
-    if (/^\/schedule\/\d+\/start$/.test(path)) return 'evening'
+    if (/^\/(schedule|committee\/trips)\/\d+\/start$/.test(path)) return 'evening'
     if (/^\/club\/regular-members$/.test(path)) return 'member'
     if (/^\/(schedule|committee\/trips)\/\d+\/rsvp/.test(path)) return 'rsvp'
     if (/^\/schedule\/\d+\/guests/.test(path)) return 'member'

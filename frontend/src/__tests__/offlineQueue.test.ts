@@ -136,9 +136,10 @@ describe('isQueuableMutation', () => {
         expect(isQueuableMutation('POST', '/schedule/5/start')).toBe(true)
     })
 
-    it('allows answers to a trip, but no other trip changes', () => {
+    it('allows answers to a trip and its start, but no other trip changes', () => {
         expect(isQueuableMutation('POST', '/committee/trips/5/rsvp')).toBe(true)
         expect(isQueuableMutation('POST', '/committee/trips/5/rsvp/member/3')).toBe(true)
+        expect(isQueuableMutation('POST', '/committee/trips/5/start')).toBe(true)
         expect(isQueuableMutation('POST', '/committee/trips/5/expenses')).toBe(false)
         expect(isQueuableMutation('PATCH', '/committee/trips/5')).toBe(false)
     })
