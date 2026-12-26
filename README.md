@@ -33,6 +33,12 @@ The backend exposes a Streamable-HTTP MCP server at `/mcp` for managing the in-a
 
 Push to Git; Coolify builds the Docker Compose stack. Migrations and admin seed run on container start.
 Configure via env vars (see `.env.example`).
+
+`backend/Dockerfile` can also run as an app of its own (build context `/`), with only `db` and `garage` in the
+Compose stack. Coolify then does rolling updates, which it does not support for Compose apps: leave its own
+health check off (the image has one) and set `DRAIN_SECONDS=8`, so the old container leaves the proxy before it
+stops. The stop grace period must be longer than `DRAIN_SECONDS` + 5 s.
+
 Optional browser error logging via Grafana Faro → Alloy: set `FARO_COLLECTOR_URL` / `FARO_API_KEY`
 (see the operator docs, `docs/docs/rollen/superadmin.md`). Prometheus metrics are served on the internal
 port `METRICS_PORT` (default `9464` in `docker-compose.yml`, `0` = off).

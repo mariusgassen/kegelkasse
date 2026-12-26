@@ -70,6 +70,18 @@ describe('watchEvening', () => {
         expect(FakeSource.all).toHaveLength(2)
     })
 
+    it('refetches after an interruption, but not on the first connection', () => {
+        const stop = watchEvening(5, client)
+        last().onopen!()
+        expect(client.invalidateQueries).not.toHaveBeenCalled()
+        last().onerror!()
+        vi.advanceTimersByTime(1000)
+        last().onopen!()
+        expect(client.invalidateQueries).toHaveBeenCalledWith({queryKey: ['evening', 5]})
+        expect(client.invalidateQueries).toHaveBeenCalledTimes(2)
+        stop()
+    })
+
     it('waits for a token and connects as soon as there is one', () => {
         token.mockReturnValue(null)
         const stop = watchEvening(4, client)
