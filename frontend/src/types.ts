@@ -1031,8 +1031,12 @@ export interface WrappedSlide {
     /** Best first. */
     rows: { name: string; value: string }[]
     media_url: string | null
+    /** Fingerprint of the section's text it was made for; empty if unknown. */
+    basis: string
     /** By Claude and not accepted yet: it is not presented. */
     suggested: boolean
+    /** The slide a suggestion would take the place of. */
+    replaces: WrappedSlide | null
 }
 
 /** What everybody may see of a slide at this moment. */

@@ -41,7 +41,9 @@ class Slide(TrimmedModel):
     caption: str = Field("", max_length=CAPTION_MAX)
     rows: list[SlideRow] = Field([], max_length=ROWS_MAX)  # best first
     media_url: Optional[str] = None
+    basis: str = Field("", max_length=16)  # fingerprint of the section's text it was made for
     suggested: bool = False  # by Claude, not accepted yet
+    replaces: Optional["Slide"] = None  # the slide a suggestion would take the place of
 
 
 class TvRow(TrimmedModel):

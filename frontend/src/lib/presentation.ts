@@ -36,6 +36,31 @@ export function matchSlides(sections: Section[], slides: WrappedSlide[]) {
     return {bySection: found.map((slide, i) => slide ?? take(s => s.position === i && !sections.some(x => x.heading === s.heading))), left}
 }
 
+/** Tells whether a section's text has changed. */
+export function fingerprint(body: string): string {
+    let hash = 5381
+    for (const c of body.replace(/\s+/g, ' ').trim()) hash = (hash * 33 ^ c.codePointAt(0)!) >>> 0
+    return hash.toString(36)
+}
+
+/** What is presented: a suggestion counts for nothing until it is accepted. */
+export function acceptedSlide(slide: WrappedSlide | undefined): WrappedSlide | undefined {
+    if (!slide?.suggested) return slide
+    return slide.replaces ? {...slide.replaces, heading: slide.heading, position: slide.position} : undefined
+}
+
+/** Whether the section reads differently than when its slide was made. */
+export function isOutdated(section: Section, slide: WrappedSlide | undefined): boolean {
+    return !!slide?.basis && !slide.suggested && slide.basis !== fingerprint(section.body)
+}
+
+/** How many slides no longer go with the manuscript. */
+export function countOutdated(text: string, slides: WrappedSlide[]): number {
+    const sections = splitSections(text)
+    const {bySection} = matchSlides(sections, slides)
+    return sections.filter((s, i) => isOutdated(s, bySection[i])).length
+}
+
 /** How many taps a section takes: showing the slide, then uncovering it bit by bit. */
 export function stepCount(slide: WrappedSlide | undefined): number {
     if (slide?.kind === 'question') return 2

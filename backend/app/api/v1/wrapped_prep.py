@@ -128,6 +128,8 @@ class DraftUpdate(TrimmedModel):
 def _checked(slides: list[Slide], club_id: int) -> list[dict]:
     for s in slides:
         check_photo(s.media_url, club_id)
+        if s.replaces:
+            _checked([s.replaces], club_id)
     return [s.model_dump() for s in slides]
 
 
@@ -298,13 +300,15 @@ _ANSWER_TASK = _CONTEXT + (
     "Abende), aber keine dazuerfinden. title_key ist der Kegler-Typ aus dem persönlichen Rückblick; "
     "umschreib ihn auf Deutsch und nenn nie den Schlüssel selbst. avg_pins und total_pins gibt es nur, wenn "
     "Würfe erfasst wurden. Fehlt etwas in den Daten, sag das, statt zu raten.\n\n"
-    "Du änderst das Manuskript nicht selbst, der Kassenwart übernimmt deine Texte mit einem Knopf. Soll "
-    "etwas fürs Manuskript entstehen, steht es fertig formuliert in passage und reply sagt nur in einem "
-    "Satz, was es ist, ohne den Text zu wiederholen. Ein neuer Abschnitt (replaces false) wird danach an "
-    "passender Stelle eingearbeitet, schreib ihn also ohne Anrede und Schluss. "
-    "Bei Änderungen am bestehenden Text enthält passage das vollständige Manuskript (replaces true): "
-    "Ändere dann nur, worum gebeten wurde, und lass den Rest wörtlich stehen. Bei reinen Fragen ist passage "
-    "null.\n\n"
+    "Was mit passage geschieht, hängt vom Auftrag ab:\n"
+    "- Verlangt er, am Manuskript etwas zu ändern, zu kürzen oder einzuarbeiten, oder will er einen ganzen Entwurf: "
+    "passage ist das vollständige neue Manuskript und replaces true. Es ersetzt das bisherige sofort. Ändere nur, "
+    "worum gebeten wurde, und lass den Rest wörtlich stehen. reply sagt in ein, zwei Sätzen, was jetzt anders ist.\n"
+    "- Will er Ideen oder Texte sehen, ohne dass vom Ändern des Manuskripts die Rede ist: passage ist nur der neue "
+    "Text und replaces false, nie das ganze Manuskript oder Abschnitte, die schon darin stehen. Er arbeitet ihn mit "
+    "einem Knopf ein, schreib ihn also ohne Anrede und Schluss. reply sagt in einem Satz, was es ist.\n"
+    "- Bei reinen Fragen ist passage null.\n"
+    "Wiederhole den Text aus passage nie in reply.\n\n"
     "Das Manuskript ist zum Vorlesen gedacht: kurze Abschnitte mit Überschriften, erst der Verein, dann die "
     "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick.\n\n"
 ) + _SUGGEST_RULES
@@ -313,7 +317,8 @@ _ANSWER_TASK = _CONTEXT + (
 def _ai_data(facts: dict, draft: WrappedDraft) -> dict:
     return {
         "facts": facts, "manuscript": draft.text,
-        "conversation": [{k: m[k] for k in ("role", "text", "passage") if m.get(k)}
+        # Earlier versions of the whole manuscript would only invite repeating them
+        "conversation": [{k: m[k] for k in ("role", "text", "passage") if m.get(k) and not (k == "passage" and m.get("replaces"))}
                          for m in draft.messages[-HISTORY_MAX:]],
     }
 

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import {Check, Copy, NotebookPen, Send, Sparkles, Undo2} from 'lucide-react'
+import {Check, ChevronDown, Copy, NotebookPen, Send, Sparkles, Undo2} from 'lucide-react'
 import {api} from '@/api/client.ts'
 import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
@@ -28,7 +28,7 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     const t = useT()
     const online = useOnline()
     const mouse = useMediaQuery('(pointer: fine)')
-    const {current: draft, patch, write, flush, take, markTaken, merging} = drafts
+    const {current: draft, patch, write, flush, take, replace, markTaken, merging} = drafts
     const {messages} = draft
     const [message, setMessage] = useState('')
     const [pending, setPending] = useState<string | null>(null)
@@ -81,7 +81,9 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
             const r = await api.askWrappedDraft(draft.id, question)
             patch(draft.id, {messages: r.messages})
             setExtra([])
-            setTaken(null)
+            const index = r.messages.length - 1
+            const change = r.messages[index] && replace(r.messages[index], draft.text)
+            if (change) setTaken({index, ...change})
             chipsRef.current?.scrollTo?.({left: 0})
         } catch (e) {
             setMessage(question)
@@ -208,6 +210,7 @@ function Answer({message, manuscript, taking, disabled, onTake, onUndo}: {
 }) {
     const t = useT()
     const [copied, setCopied] = useState(false)
+    const [open, setOpen] = useState(false)
     const {passage, replaces} = message
     const text = passage ?? message.text
     const inManuscript = !!manuscript.trim() && (!!message.taken || manuscript.includes(text.trim()))
@@ -225,14 +228,22 @@ function Answer({message, manuscript, taking, disabled, onTake, onUndo}: {
     return (
         <div className="text-sm text-ink">
             <Markdown text={message.text}/>
-            {passage && (
+            {/* The whole manuscript has a tab of its own */}
+            {passage && replaces && (
+                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+                        className="flex min-h-11 items-center gap-1 text-sm font-bold text-muted active:opacity-60">
+                    {t('wrapped.prep.fullText')}
+                    <ChevronDown size={16} aria-hidden="true" className={open ? 'rotate-180' : ''}/>
+                </button>
+            )}
+            {passage && (!replaces || open) && (
                 <div className="mt-2 rounded-xl border border-line bg-surface p-3">
                     <Markdown text={passage}/>
                 </div>
             )}
             <div className="flex flex-wrap items-center gap-x-5">
                 {inManuscript ? (
-                    <span className={`${action} text-positive-fg`}><Check size={16} aria-hidden="true"/>{t('wrapped.prep.taken')}</span>
+                    <span className={`${action} text-positive-fg`}><Check size={16} aria-hidden="true"/>{t(replaces ? 'wrapped.prep.changed' : 'wrapped.prep.taken')}</span>
                 ) : taking ? (
                     <span role="status" className={`${action} text-muted`}>
                         <Sparkles size={16} aria-hidden="true" className="animate-pulse text-accent-fg"/>{t('wrapped.prep.taking')}

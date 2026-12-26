@@ -3,7 +3,7 @@ import type {WrappedSlide} from '@/types.ts'
 import {matchSlides, splitSections, stepCount, viewAt} from '../presentation'
 
 const slide = (over: Partial<WrappedSlide> = {}): WrappedSlide => ({
-    heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, suggested: false, ...over,
+    heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, basis: '', suggested: false, replaces: null, ...over,
 })
 const section = {heading: 'A', body: ''}
 

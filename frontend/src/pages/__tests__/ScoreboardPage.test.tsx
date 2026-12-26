@@ -6,6 +6,7 @@ vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 const celebrateMock = vi.fn()
 vi.mock('@/lib/celebrate', () => ({celebrate: (...a: unknown[]) => celebrateMock(...a), burstConfetti: vi.fn()}))
 
+vi.mock('@/hooks/useBoardUpdate', () => ({useBoardUpdate: vi.fn()}))
 vi.mock('@/api/client', () => ({api: {getScoreboard: vi.fn()}}))
 
 import {api} from '@/api/client'
@@ -84,6 +85,14 @@ describe('ScoreboardPage', () => {
     it('shows the idle screen when no evening is running', async () => {
         await renderPage(payload(null))
         expect(screen.getByText('scoreboard.idle')).toBeInTheDocument()
+    })
+
+    it('shows a slide without an evening running', async () => {
+        await renderPage(payload(null, {presentation: {
+            slide: 0, kind: 'number', title: 'Pudel', value: '90', caption: null, media_url: null, celebrate: false, rows: [],
+        }}))
+        expect(screen.getByText('90')).toBeInTheDocument()
+        expect(screen.queryByText('scoreboard.idle')).not.toBeInTheDocument()
     })
 
     it('shows the slide being presented in place of the evening', async () => {

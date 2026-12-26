@@ -363,6 +363,13 @@ class TestAsk:
         # Kegelname or first name only
         assert "Mustermann" not in sent and "Beispiel" not in sent and "Gans" not in sent
 
+    def test_whole_manuscripts_are_not_sent_again(self, client: TestClient, treasurer, year_2026, draft, claude):
+        claude.payload |= {"passage": "Ganzes Manuskript", "replaces": True}
+        for _ in range(2):
+            client.post(f"{draft}/ask", headers=treasurer, json={"message": "Kürzen"})
+        sent = json.dumps(claude.calls[1]["messages"], ensure_ascii=False)
+        assert "Fertig." in sent and "Ganzes Manuskript" not in sent
+
     def test_more_suggestions(self, client: TestClient, treasurer, year_2026, draft, claude):
         r = client.post(f"{draft}/suggestions", headers=treasurer, json={"shown": ["Schon gesehen"]})
         assert r.json() == {"suggestions": ["a", "b", "c", "d"]}
@@ -486,13 +493,15 @@ def _slide(**kw) -> dict:
 class TestSlides:
     def test_saves_and_copies(self, client: TestClient, treasurer, year_2026, draft):
         saved = client.patch(draft, headers=treasurer, json={"slides": [_slide()]}).json()["slides"]
-        assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False}]
+        assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False,
+                          "basis": "", "replaces": None}]
         assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).json()["slides"] == saved
         copy = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Kopie", "slides": saved}).json()
         assert copy["slides"] == saved
 
     @pytest.mark.parametrize("wrong, status", [
         ({"kind": "video"}, 422), ({"rows": [{"name": "x"}] * 9}, 422),
+        ({"replaces": {**SECTION, "kind": "photo", "title": "x", "media_url": "https://example.com/x.jpg"}}, 400),
         ({"media_url": "https://example.com/x.jpg"}, 400), ({"media_url": "/uploads/media/media_999999_ab.jpg"}, 400),
     ])
     def test_validates(self, client: TestClient, treasurer, draft, wrong, status):

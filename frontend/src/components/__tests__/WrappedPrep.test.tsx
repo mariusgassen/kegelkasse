@@ -14,6 +14,7 @@ vi.mock('@/api/client.ts', () => ({
 let released = false
 vi.mock('@/hooks/useWrapped.tsx', () => ({useWrappedReleased: () => () => released}))
 let aiEnabled = true
+vi.mock('@/hooks/useClub.ts', () => ({useClub: () => ({data: {settings: {scoreboard_token: 'tv-tok'}}})}))
 vi.mock('@/hooks/useAiEnabled.ts', () => ({useAiEnabled: () => aiEnabled}))
 vi.mock('@/lib/celebrate.ts', () => ({burstConfetti: vi.fn()}))
 vi.mock('@/hooks/useOnline.ts', () => ({useOnline: () => true}))
@@ -142,6 +143,32 @@ describe('WrappedPrep', () => {
         await waitFor(() => expect(api.updateWrappedDraft).toHaveBeenCalledWith(1, {taken: {text: 'Neuer Absatz', taken: false}}))
         fireEvent.click(button('wrapped.prep.tab.chat'))
         expect(button('wrapped.prep.take')).toBeInTheDocument()
+    })
+
+    it('changes the manuscript right away when asked to, and can undo it', async () => {
+        vi.mocked(api.askWrappedDraft).mockResolvedValue(reply({passage: 'Alles neu', replaces: true}) as any)
+        await openPrep()
+        fireEvent.click(button('wrapped.prep.starter.draft'))
+        expect(await screen.findByText('wrapped.prep.changed')).toBeInTheDocument()
+        expect(screen.queryByText('Alles neu')).toBeNull()
+        await waitFor(() => expect(api.updateWrappedDraft).toHaveBeenCalledWith(1, {taken: {text: 'Alles neu', taken: true}}))
+        expect(manuscript()).toHaveValue('Alles neu')
+        fireEvent.click(button('wrapped.prep.tab.chat'))
+        fireEvent.click(button('action.undo'))
+        expect(manuscript()).toHaveValue('Mein Anfang')
+    })
+
+    it('does not overwrite what was written while Claude was thinking', async () => {
+        let answer = (_: unknown) => {}
+        vi.mocked(api.askWrappedDraft).mockReturnValue(new Promise(r => { answer = r }) as any)
+        await openPrep()
+        fireEvent.click(button('wrapped.prep.starter.draft'))
+        fireEvent.change(manuscript(), {target: {value: 'Meine Änderung'}})
+        await waitFor(() => expect(api.askWrappedDraft).toHaveBeenCalled())
+        answer(reply({passage: 'Alles neu', replaces: true}))
+        fireEvent.click(button('wrapped.prep.tab.chat'))
+        expect(await screen.findByRole('button', {name: 'wrapped.prep.take'})).toBeInTheDocument()
+        expect(manuscript()).toHaveValue('Meine Änderung')
     })
 
     it('leaves the manuscript alone when working in fails', async () => {
@@ -276,8 +303,9 @@ describe('WrappedPrep', () => {
 const SCRIPT = '# Strafen\nTeures Jahr\n# Ende\nProst'
 const slide = (over = {}) => ({
     heading: 'Strafen', position: 0, kind: 'ranking', title: 'Teuerste Kegler', value: '', caption: '',
-    rows: [{name: 'Eva', value: '90 €'}, {name: 'Udo', value: '50 €'}], media_url: null, suggested: false, ...over,
+    rows: [{name: 'Eva', value: '90 €'}, {name: 'Udo', value: '50 €'}], media_url: null, basis: '', suggested: false, replaces: null, ...over,
 })
+const SAVED = {basis: expect.stringMatching(/./)}
 const lastSlides = () => vi.mocked(api.updateWrappedDraft).mock.lastCall![1].slides
 
 describe('slides', () => {
@@ -292,7 +320,20 @@ describe('slides', () => {
         expect(second).toBeInTheDocument()
         fireEvent.click(first)
         fireEvent.click(button('presentation.discard'))
-        await waitFor(() => expect(lastSlides()).toEqual([slide()]))
+        await waitFor(() => expect(lastSlides()).toEqual([slide(SAVED)]))
+    })
+
+    it('notices when the text changes, and keeps the old slide until a new one is accepted', async () => {
+        const old = slide({basis: 'old'})
+        vi.mocked(api.suggestWrappedSlides).mockResolvedValue({slides: [slide({title: 'Neu', suggested: true})] as any})
+        await openPrep([draft(1, {text: SCRIPT, slides: [old, slide({heading: 'Ende', position: 1})]})])
+        fireEvent.click(button('wrapped.prep.tab.slides (1)'))
+        fireEvent.click(button('presentation.refresh'))
+        await waitFor(() => expect(lastSlides()![0]).toMatchObject({title: 'Neu', suggested: true, replaces: old}))
+        expect(api.suggestWrappedSlides).toHaveBeenCalledWith(1, [{heading: 'Strafen', position: 0}])
+        fireEvent.click(button('presentation.discard'))
+        await waitFor(() => expect(lastSlides()![0]).toEqual({...old, ...SAVED}))
+        expect(button('wrapped.prep.tab.slides')).toBeInTheDocument()
     })
 
     it('edits a slide by hand and drops what belongs to another kind', async () => {
@@ -303,7 +344,7 @@ describe('slides', () => {
         expect(button('action.save')).toBeDisabled()
         fireEvent.click(button(/Pokal/))
         fireEvent.click(button('action.save'))
-        await waitFor(() => expect(lastSlides()).toEqual([slide({kind: 'photo', rows: [], media_url: '/uploads/media/a.jpg'})]))
+        await waitFor(() => expect(lastSlides()).toEqual([slide({kind: 'photo', rows: [], media_url: '/uploads/media/a.jpg', ...SAVED})]))
         fireEvent.click(button(/Strafen/))
         fireEvent.click(button('presentation.remove'))
         await waitFor(() => expect(lastSlides()).toEqual([]))
@@ -351,6 +392,37 @@ describe('presenting', () => {
             {name: null, value: null}, {name: 'Udo', value: '50 €'}]))
         fireEvent.keyDown(document, {key: 'Escape'})
         await waitFor(() => expect(api.leaveTv).toHaveBeenCalledWith(1))
+    })
+
+    it('shows the slides big on this device, notes only on request', async () => {
+        await openPrep([draft(1, {text: SCRIPT, slides: [slide()]})])
+        fireEvent.click(button('wrapped.prep.tab.slides'))
+        fireEvent.click(button('presentation.big'))
+        const view = within(screen.getByRole('dialog', {name: 'presentation.title'}))
+        const big = view.getByTestId('slide-big')
+        expect(view.queryByText('Teures Jahr')).toBeNull()
+        big.getBoundingClientRect = () => ({left: 0, width: 300}) as DOMRect
+        fireEvent.click(big, {clientX: 200})
+        expect(view.getByText('Udo')).toBeInTheDocument()
+        fireEvent.click(big, {clientX: 20})
+        expect(view.queryByText('Udo')).toBeNull()
+        fireEvent.click(view.getByRole('button', {name: 'presentation.notes'}))
+        expect(screen.getByText('Teures Jahr')).toBeInTheDocument()
+    })
+
+    it('hands out the link for a second screen', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined)
+        vi.stubGlobal('navigator', {...navigator, clipboard: {writeText}})
+        try {
+            const view = await present()
+            fireEvent.click(view.getByRole('button', {name: 'presentation.screen'}))
+            fireEvent.click(button('scoreboard.copyLink'))
+            expect(await screen.findByText('ai.copied')).toBeInTheDocument()
+            expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/tv/tv-tok`)
+            expect(screen.getByRole('img', {name: 'scoreboard.qr'})).toBeInTheDocument()
+        } finally {
+            vi.unstubAllGlobals()
+        }
     })
 
     it('goes on when the TV board cannot be reached', async () => {

@@ -15,7 +15,7 @@ const CAPTION_MAX = 240
 const ROWS_MAX = 8
 const KINDS = ['number', 'ranking', 'question', 'photo'] as const
 const EMPTY: WrappedSlide = {
-    heading: '', position: 0, kind: 'number', title: '', value: '', caption: '', rows: [{name: '', value: ''}], media_url: null, suggested: false,
+    heading: '', position: 0, kind: 'number', title: '', value: '', caption: '', rows: [{name: '', value: ''}], media_url: null, basis: '', suggested: false, replaces: null,
 }
 
 /** Edits the slide of a section. Without one, the section shows its heading. */

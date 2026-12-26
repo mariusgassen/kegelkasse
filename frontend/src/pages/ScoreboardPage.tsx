@@ -18,6 +18,9 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client'
 import {burstConfetti, celebrate} from '@/lib/celebrate'
+import {Maximize} from 'lucide-react'
+import {useBoardUpdate} from '@/hooks/useBoardUpdate'
+import {useWakeLock} from '@/hooks/useWakeLock'
 import {flourishEnabled} from '@/lib/motion'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {AppLogoAnimated} from '@/components/Logo'
@@ -51,6 +54,8 @@ export function ScoreboardPage({token}: {token: string}) {
     const [panel, setPanel] = useState<PanelId | null>(null)
     const [celebration, setCelebration] = useState<Celebration | null>(null)
     const watchRef = useRef(initialWatch())
+    useBoardUpdate(!!data?.presentation)
+    useWakeLock() // a tablet would otherwise go dark after a minute
 
     // ── Data: poll on a slow interval, plus an SSE nudge for anything that happens between polls ──
     useEffect(() => {
@@ -199,6 +204,7 @@ export function ScoreboardPage({token}: {token: string}) {
             )}
 
             {celebration && <CelebrationOverlay celebration={celebration}/>}
+            <FullscreenButton/>
         </div>
     )
 }
@@ -466,6 +472,40 @@ function StandingsPanel({data, panel}: {data: ScoreboardData; panel: PanelId | n
                 ))}
             </div>
         </Card>
+    )
+}
+
+/** How long the fullscreen button stays after the screen was touched. */
+const CONTROLS_MS = 8_000
+
+/** Hides the browser around the board. Shows up at the start and whenever somebody touches the screen. */
+function FullscreenButton() {
+    const t = useT()
+    const [visible, setVisible] = useState(true)
+    const [full, setFull] = useState(!!document.fullscreenElement)
+    useEffect(() => {
+        let id = setTimeout(() => setVisible(false), CONTROLS_MS)
+        const wake = () => {
+            clearTimeout(id)
+            setVisible(true)
+            id = setTimeout(() => setVisible(false), CONTROLS_MS)
+        }
+        const change = () => setFull(!!document.fullscreenElement)
+        window.addEventListener('pointerdown', wake)
+        document.addEventListener('fullscreenchange', change)
+        return () => {
+            clearTimeout(id)
+            window.removeEventListener('pointerdown', wake)
+            document.removeEventListener('fullscreenchange', change)
+        }
+    }, [])
+    // iPhones have no fullscreen for pages
+    if (!document.fullscreenEnabled || full || !visible) return null
+    return (
+        <button type="button" onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}
+                className="btn-secondary flex items-center gap-2" style={{position: 'fixed', right: '2vw', bottom: '2vh', zIndex: 1}}>
+            <Maximize size={18} aria-hidden="true"/> {t('scoreboard.fullscreen')}
+        </button>
     )
 }
 
