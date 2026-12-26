@@ -2186,6 +2186,7 @@ export const de = {
     "stickers.form.searchPlace": "Ort suchen",
     "stickers.form.searching": "Suche läuft …",
     "stickers.form.searchResults": "Gefundene Orte",
+    "stickers.form.knownPlace": "Hier klebt schon ein Sticker",
     "stickers.form.searchEmpty": "Keinen passenden Ort gefunden.",
     "stickers.form.searchFailed": "Die Ortssuche ist gerade nicht erreichbar.",
     "stickers.form.moveLeft": "Foto nach vorn",

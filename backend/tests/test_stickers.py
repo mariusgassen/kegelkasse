@@ -271,6 +271,50 @@ def test_carto_tile_proxy_rejects_invalid_coords_and_handles_upstream_error(clie
         assert client.get("/api/v1/stickers/tiles/1/0/0.png").status_code == 502
 
 
+def _feature(lon: float, lat: float, **props) -> dict:
+    return {"properties": props, "geometry": {"type": "Point", "coordinates": [lon, lat]}}
+
+
+@pytest.fixture()
+def _clear_place_cache():
+    from api.v1.stickers import _suggest_places
+    _suggest_places.cache_clear()
+    yield
+    _suggest_places.cache_clear()
+
+
+def test_place_suggestions(client: TestClient, auth_headers, _clear_place_cache):
+    tower = _feature(2.29, 48.86, type="house", name="Eiffelturm", city="Paris", state="Île-de-France",
+                     country="Frankreich")
+    features = [
+        tower, tower,  # duplicates collapse
+        _feature(139.76, 35.68, type="city", name="Tokio", country="Japan"),
+        _feature(10.98, 47.42, type="other", name="Zugspitze", state="Bayern", country="Deutschland"),
+        _feature(10, 51, type="country", name="Deutschland", country="Deutschland"),
+        {"properties": {}, "geometry": None},
+    ]
+    with patch("api.v1.stickers._fetch_photon", return_value={"features": features}) as fetch:
+        r = client.get(f"{URL}places?q=Eiffel&lang=de", headers=auth_headers)
+        # The same text is answered from the cache, whatever its case or spacing
+        client.get(f"{URL}places?q=%20eiffel%20&lang=de", headers=auth_headers)
+    assert r.status_code == 200
+    assert r.json()[0] == {"label": "Paris, Frankreich", "detail": "Eiffelturm, Paris, Île-de-France, Frankreich",
+                           "latitude": 48.86, "longitude": 2.29}
+    assert [p["label"] for p in r.json()] == [
+        "Paris, Frankreich", "Tokio, Japan", "Zugspitze, Deutschland", "Deutschland"]
+    fetch.assert_called_once_with("eiffel", "de")
+
+
+def test_place_suggestions_errors(client: TestClient, auth_headers, _clear_place_cache):
+    assert client.get(f"{URL}places?q=Rom").status_code in (401, 403)
+    assert client.get(f"{URL}places?q=", headers=auth_headers).status_code == 422
+    with patch("api.v1.stickers._fetch_photon", side_effect=RuntimeError("boom")):
+        assert client.get(f"{URL}places?q=Rom", headers=auth_headers).status_code == 502
+    # A failure is not cached
+    with patch("api.v1.stickers._fetch_photon", return_value={"features": []}):
+        assert client.get(f"{URL}places?q=Rom", headers=auth_headers).json() == []
+
+
 def test_list_includes_activity_counts_and_updated_at(client: TestClient, auth_headers, club: Club):
     created = client.post(URL, json=_body(club, stuck_on="2025-07-01"), headers=auth_headers).json()
     sid = created["id"]

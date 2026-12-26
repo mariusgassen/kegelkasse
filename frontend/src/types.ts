@@ -515,6 +515,16 @@ export interface Sticker {
     last_activity_at?: string | null
 }
 
+/** A place found by text search, for the sticker form. */
+export interface PlaceHit {
+    /** "City, Country", like the lookup from a photo's position. */
+    label: string
+    /** Full address, to tell places with the same name apart. */
+    detail: string
+    latitude: number
+    longitude: number
+}
+
 export interface StickerInput {
     media_urls: string[]
     place_name: string

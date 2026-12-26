@@ -2,9 +2,12 @@
  * Geocoding for the sticker form. Reverse: turns a map position into "City, Country" so the place
  * name can be pre-filled from a photo's GPS. Forward: finds the position for a typed place. Uses the
  * public OpenStreetMap Nominatim service (the same provider as the map tiles); its usage policy
- * forbids search-as-you-type, so places are only searched on an explicit tap.
+ * forbids search-as-you-type, so places are only searched on an explicit tap
+ * (suggestions while typing come from `api.suggestPlaces`).
  * Never throws — offline or a failed lookup just means the member fills in the place themselves.
  */
+import type {PlaceHit} from '@/types.ts'
+
 interface NominatimAddress {
     city?: string; town?: string; village?: string; municipality?: string; hamlet?: string
     suburb?: string; county?: string; state?: string; country?: string
@@ -57,15 +60,6 @@ export async function reverseGeocode(
     })
     queue = job.then(() => undefined, () => undefined)
     return job
-}
-
-export interface PlaceHit {
-    /** "City, Country", like the reverse lookup. */
-    label: string
-    /** Full address, to tell places with the same name apart. */
-    detail: string
-    latitude: number
-    longitude: number
 }
 
 interface NominatimResult {

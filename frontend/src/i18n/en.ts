@@ -2186,6 +2186,7 @@ export const en = {
     "stickers.form.searchPlace": "Find place",
     "stickers.form.searching": "Searching …",
     "stickers.form.searchResults": "Places found",
+    "stickers.form.knownPlace": "Already has a club sticker",
     "stickers.form.searchEmpty": "No matching place found.",
     "stickers.form.searchFailed": "The place search is not available right now.",
     "stickers.form.moveLeft": "Move photo earlier",
