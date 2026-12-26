@@ -46,7 +46,7 @@ Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur d
 | Geburtstage und Jubiläen | Abgeschlossen | Erinnerung, Banner, optionale Geburtstagsrunde (R5, ab 1.87) |
 | Admin-Audit-Log | Abgeschlossen | Revisionssicheres Änderungsprotokoll mit CSV-Export, kommt mit der nächsten Version nach 1.87 (R6) |
 | Bank-Import (CSV/CAMT) | Ideenpool | Kontoauszüge einlesen (R7) |
-| Klassisches Design entfernen | Abgeschlossen | Es gibt nur noch eine Ansicht; die Auswahl im Profil entfällt (R69) |
+| Klassisches Design entfernen | Abgeschlossen | Es gibt nur noch eine Ansicht; die Auswahl im Profil entfällt (R68) |
 | Schnellerfassung als Standard-Startansicht | Ideenpool | Optional direkt in die Schnellerfassung öffnen (z. B. gemerkter Modus pro Gerät) (R65) |
 | Team-Schnellauswahl & einklappbares Spiel-Cockpit | Abgeschlossen | Ein-Tipp-Buttons pro Team, „Am Zug“-Chip und kompakte 1-Zeilen-Ansicht auf kleinen Bildschirmen (R67, ab 1.86) |
 | Fehler: „Rückgängig“ lässt einen schon gespeicherten Eintrag stehen | Abgeschlossen | Nach einem Verbindungsabbruch entfernt „Rückgängig“ nicht mehr nur die Vormerkung (R46, ab 1.84.1) |

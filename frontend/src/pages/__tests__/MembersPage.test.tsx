@@ -719,12 +719,6 @@ describe('MembersPage — role management and deactivate', () => {
 
 // ── additional coverage tests ──────────────────────────────────────────────────
 
-describe('MembersPage — invite flow', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-})
-
 describe('MembersPage — guest members actions', () => {
     beforeEach(() => {
         vi.clearAllMocks()

@@ -1761,7 +1761,7 @@ describe('TabletQuickEntryPage — Dynamic Island notifications', () => {
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.addPenalty).mockResolvedValue({} as any)
+        vi.mocked(api.addPenalty).mockResolvedValue([] as any)
         vi.mocked(api.addDrinkRound).mockResolvedValue({} as any)
     })
 
