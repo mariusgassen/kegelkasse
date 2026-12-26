@@ -48,6 +48,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+      # Traefik only routes to a healthy container, so check often while starting (Docker 25+)
+      start_interval: 1s
 
   db:
     container_name: kegelkasse_db
@@ -94,10 +96,14 @@ services:
       - pgbackrest_repo:/pgbackrest
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kegelkasse"]
+      # Over TCP: the temporary server that initialises a new volume only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kegelkasse"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 60s
+      # The app waits for this on every deploy, so check often while starting (Docker 25+)
+      start_interval: 1s
 
   garage:
     build:
