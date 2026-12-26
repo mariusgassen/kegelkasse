@@ -20,6 +20,7 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
     let closed = false
     let backoff = 1000
     let source: EventSource | null = null
+    let interrupted = false
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
     function retry() {
@@ -28,6 +29,11 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
             backoff = Math.min(backoff * 2, 30_000)
             connect()
         }, backoff)
+    }
+
+    function refetch() {
+        queryClient.invalidateQueries({queryKey: ['evening', eveningId]})
+        queryClient.invalidateQueries({queryKey: ['king-prediction', 'evening', eveningId]})
     }
 
     function connect() {
@@ -43,14 +49,15 @@ function open(eveningId: number, queryClient: Invalidates): Stream {
         source = es
         es.onopen = () => {
             backoff = 1000
+            // Changes made while the connection was down were never announced here
+            if (interrupted) refetch()
+            interrupted = false
         }
         es.onmessage = e => {
-            if (e.data === 'updated') {
-                queryClient.invalidateQueries({queryKey: ['evening', eveningId]})
-                queryClient.invalidateQueries({queryKey: ['king-prediction', 'evening', eveningId]})
-            }
+            if (e.data === 'updated') refetch()
         }
         es.onerror = () => {
+            interrupted = true
             es.close()
             retry()
         }
