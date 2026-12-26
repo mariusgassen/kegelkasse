@@ -23,7 +23,8 @@ const MESSAGE_MAX = 1500
 const TEXT_MAX = 20000
 const TURN_MAX = 4000
 const STARTERS: TranslationKey[] = [
-    'wrapped.prep.starter.draft', 'wrapped.prep.starter.surprises', 'wrapped.prep.starter.titles', 'wrapped.prep.starter.compare',
+    'wrapped.prep.starter.funFacts', 'wrapped.prep.starter.surprises', 'wrapped.prep.starter.compare',
+    'wrapped.prep.starter.titles', 'wrapped.prep.starter.draft',
 ]
 
 /** Where whoever presents the year review prepares it, before the members get to see it. */
