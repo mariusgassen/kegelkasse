@@ -29,11 +29,16 @@ export function SlideSheet({slide, section, photos, onSave, onClose}: {
 }) {
     const t = useT()
     const locale = useI18n(s => s.locale)
-    const [form, setForm] = useState<WrappedSlide>(() => ({...EMPTY, ...slide, rows: slide?.rows.length ? slide.rows : EMPTY.rows}))
+    const [form, setForm] = useState<WrappedSlide>(() => ({...EMPTY, ...slide, rows: slide?.kind === 'ranking' ? slide.rows : EMPTY.rows}))
+    /** Questions after the first one. */
+    const [more, setMore] = useState(() => slide?.kind === 'question' ? slide.rows : [])
     const patch = (p: Partial<WrappedSlide>) => setForm(f => ({...f, ...p}))
     const {kind} = form
-    const rows = form.rows.map(r => ({name: r.name.trim(), value: r.value.trim()})).filter(r => r.name)
+    const trimmed = (list: typeof more) => list.map(r => ({name: r.name.trim(), value: r.value.trim()}))
+    const rows = trimmed(form.rows).filter(r => r.name)
+    const questions = trimmed(more).filter(q => q.name || q.value)
     const ready = kind === 'photo' ? !!form.media_url : !!form.title.trim() && (kind === 'ranking' ? rows.length > 0 : !!form.value.trim())
+        && (kind !== 'question' || questions.every(q => q.name && q.value))
 
     function submit() {
         if (!ready) return
@@ -41,7 +46,7 @@ export function SlideSheet({slide, section, photos, onSave, onClose}: {
         onSave({
             ...form, title: form.title.trim(), caption: form.caption.trim(), suggested: false,
             value: kind === 'number' || kind === 'question' ? form.value.trim() : '',
-            rows: kind === 'ranking' ? rows : [],
+            rows: kind === 'ranking' ? rows : kind === 'question' ? questions : [],
             media_url: kind === 'photo' ? form.media_url : null,
         })
     }
@@ -61,6 +66,33 @@ export function SlideSheet({slide, section, photos, onSave, onClose}: {
                     <Field label={t(kind === 'question' ? 'presentation.answerField' : 'presentation.kind.number')} htmlFor="slide-value">
                         <input id="slide-value" className="kce-input" maxLength={VALUE_MAX} value={form.value} onChange={e => patch({value: e.target.value})}/>
                     </Field>
+                )}
+                {kind === 'question' && more.map((q, i) => {
+                    const change = (p: Partial<typeof q>) => setMore(list => list.map((x, j) => j === i ? {...x, ...p} : x))
+                    const label = `${t('presentation.question')} ${i + 2}`
+                    return (
+                        <div key={i} className="flex flex-col gap-3 border-t border-line pt-3">
+                            <Field label={label} htmlFor={`slide-question-${i}`}>
+                                <div className="flex items-center gap-2">
+                                    <input id={`slide-question-${i}`} className="kce-input min-w-0 flex-1" maxLength={TITLE_MAX} value={q.name}
+                                           onChange={e => change({name: e.target.value})}/>
+                                    <button type="button" aria-label={`${t('action.delete')}: ${label}`}
+                                            className="flex h-11 w-8 flex-shrink-0 items-center justify-center text-muted"
+                                            onClick={() => setMore(list => list.filter((_, j) => j !== i))}>
+                                        <X size={16} strokeWidth={2} aria-hidden="true"/>
+                                    </button>
+                                </div>
+                            </Field>
+                            <Field label={`${t('presentation.answerField')} ${i + 2}`} htmlFor={`slide-answer-${i}`}>
+                                <input id={`slide-answer-${i}`} className="kce-input" maxLength={VALUE_MAX} value={q.value} onChange={e => change({value: e.target.value})}/>
+                            </Field>
+                        </div>
+                    )
+                })}
+                {kind === 'question' && more.length < ROWS_MAX && (
+                    <Button type="button" size="sm" className="flex items-center gap-1 self-start" onClick={() => setMore([...more, {name: '', value: ''}])}>
+                        <Plus size={16} strokeWidth={2} aria-hidden="true"/> {t('presentation.addQuestion')}
+                    </Button>
                 )}
                 {kind === 'ranking' && (
                     <div className="flex flex-col gap-2">

@@ -7,7 +7,7 @@ import {useT} from '@/i18n'
 import {burstConfetti} from '@/lib/celebrate.ts'
 import {preloadImage} from '@/lib/mediaUrl.ts'
 import {flourishEnabled} from '@/lib/motion.ts'
-import {acceptedSlide, matchSlides, splitSections, stepCount, viewAt} from '@/lib/presentation.ts'
+import {acceptedSlide, matchSlides, questionsOf, splitSections, stepCount, viewAt} from '@/lib/presentation.ts'
 import type {WrappedDraft} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
@@ -90,11 +90,14 @@ export function Presenter({draft, year, start, onClose}: {draft: WrappedDraft; y
     }, [view.celebrate, at.section])
 
     const covered = slide?.kind === 'ranking' ? slide.rows[slide.rows.length - 1 - at.step] : undefined
+    const question = slide?.kind === 'question' ? questionsOf(slide)[Math.floor(at.step / 2)] : undefined
+    const answered = at.step % 2 === 1
     const nextSection = sections[at.section + 1]
     const cue = covered ? `${slide!.rows.length - at.step}. ${covered.name}${covered.value ? ` (${covered.value})` : ''}`
-        : slide?.kind === 'question' && at.step === 0 ? slide.value
-            : nextSection ? nextSection.heading || '…' : t('presentation.end')
-    const action = at.step === steps - 1 ? 'presentation.next' : slide?.kind === 'question' ? 'presentation.answer' : 'presentation.uncover'
+        : question && !answered ? question.value
+            : question && at.step < steps - 1 ? questionsOf(slide!)[(at.step + 1) / 2].name
+                : nextSection ? nextSection.heading || '…' : t('presentation.end')
+    const action = at.step === steps - 1 || (question && answered) ? 'presentation.next' : question ? 'presentation.answer' : 'presentation.uncover'
 
     const swipe = {
         onTouchStart: (e: TouchEvent) => { touch.current = {x: e.touches[0].clientX, y: e.touches[0].clientY} },

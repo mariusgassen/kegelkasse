@@ -15,7 +15,7 @@ export function SlideView({view, photoWidth = 1600}: {view: TvView; photoWidth?:
     )
     return (
         <div className="h-full w-full overflow-hidden" style={{containerType: 'size'}}>
-            <div key={view.slide} className="kce-wrapped-card flex h-full w-full flex-col items-center justify-center text-center"
+            <div key={`${view.slide} ${view.title}`} className="kce-wrapped-card flex h-full w-full flex-col items-center justify-center text-center"
                  style={{gap: '2.5cqh', padding: '3cqh 4cqw'}}>
                 <p className="font-display font-bold leading-tight text-ink"
                    style={size(view.kind === 'title' ? 8 : view.kind === 'question' ? 5.5 : 4)}>{view.title}</p>

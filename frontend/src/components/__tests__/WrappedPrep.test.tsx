@@ -337,6 +337,22 @@ describe('slides', () => {
         expect(button('wrapped.prep.tab.slides')).toBeInTheDocument()
     })
 
+    it('takes several questions, and drops them with the kind', async () => {
+        await openPrep([draft(1, {text: SCRIPT, slides: [slide({kind: 'question', title: 'Wer?', value: 'Eva', rows: []})]})])
+        fireEvent.click(button('wrapped.prep.tab.slides'))
+        fireEvent.click(button(/Strafen/))
+        fireEvent.click(button('presentation.addQuestion'))
+        fireEvent.change(screen.getByLabelText('presentation.question 2'), {target: {value: 'Wann?'}})
+        expect(button('action.save')).toBeDisabled() // no answer yet
+        fireEvent.change(screen.getByLabelText('presentation.answerField 2'), {target: {value: 'Mai'}})
+        fireEvent.click(button('action.save'))
+        await waitFor(() => expect(lastSlides()![0]).toMatchObject({title: 'Wer?', value: 'Eva', rows: [{name: 'Wann?', value: 'Mai'}]}))
+        fireEvent.click(button(/Strafen/))
+        fireEvent.change(screen.getByLabelText('presentation.kind'), {target: {value: 'number'}})
+        fireEvent.click(button('action.save'))
+        await waitFor(() => expect(lastSlides()![0]).toMatchObject({kind: 'number', rows: []}))
+    })
+
     it('edits a slide by hand and drops what belongs to another kind', async () => {
         await openPrep([draft(1, {text: SCRIPT, slides: [slide()]})])
         fireEvent.click(button('wrapped.prep.tab.slides'))
@@ -393,6 +409,22 @@ describe('presenting', () => {
             {name: null, value: null}, {name: 'Udo', value: '50 €'}]))
         fireEvent.keyDown(document, {key: 'Escape'})
         await waitFor(() => expect(api.leaveTv).toHaveBeenCalledWith(1))
+    })
+
+    it('asks one question after the other', async () => {
+        const view = await present({kind: 'question', title: 'Wer?', value: 'Eva', rows: [{name: 'Wann?', value: 'Mai'}]})
+        for (let i = 0; i < 3; i++) fireEvent.keyDown(document, {key: 'ArrowRight'})
+        const preview = within(view.getByTestId('slide-preview'))
+        expect(preview.getByText('Wer?')).toBeInTheDocument()
+        fireEvent.click(view.getByRole('button', {name: 'presentation.answer'}))
+        expect(preview.getByText('Eva')).toBeInTheDocument()
+        expect(view.getByText('Wann?')).toBeInTheDocument() // the cue
+        fireEvent.click(view.getByRole('button', {name: 'presentation.next'}))
+        expect(preview.getByText('Wann?')).toBeInTheDocument()
+        expect(preview.queryByText('Eva')).toBeNull()
+        fireEvent.click(view.getByRole('button', {name: 'presentation.answer'}))
+        expect(preview.getByText('Mai')).toBeInTheDocument()
+        expect(view.getByRole('button', {name: 'presentation.finish'})).toBeInTheDocument()
     })
 
     it('tells the TV board which photo to load ahead', async () => {

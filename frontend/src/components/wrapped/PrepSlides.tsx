@@ -96,14 +96,16 @@ export function PrepSlides({year, drafts, photos, ai, onPresent}: {
                                 <button type="button" disabled={off} onClick={() => setEditing(i)}
                                         className="flex w-full items-center gap-3 text-left active:opacity-70">
                                     <span aria-hidden="true" className="block aspect-video w-28 flex-shrink-0 overflow-hidden rounded-lg border border-line bg-surface">
-                                        <SlideView view={viewAt(section, i, slide, stepCount(slide) - 1, `${t('wrapped.title')} ${year}`)} photoWidth={480}/>
+                                        <SlideView view={viewAt(section, i, slide, slide?.kind === 'question' ? 1 : stepCount(slide) - 1, `${t('wrapped.title')} ${year}`)} photoWidth={480}/>
                                     </span>
                                     <span className="min-w-0 flex-1">
                                         <span className="line-clamp-2 text-base font-bold text-ink">{name(section)}</span>
                                         <span className="block text-sm text-muted">
                                             {slide?.suggested && <span className="font-bold text-accent-fg">{t('presentation.suggested')} · </span>}
                                             {outdated[i] && <span className="font-bold text-accent-fg">{t('presentation.outdated')} · </span>}
-                                            {t(slide ? `presentation.kind.${slide.kind}` : 'presentation.kind.title')}
+                                            {slide?.kind === 'question' && slide.rows.length > 0
+                                                ? t('presentation.questions').replace('{n}', String(slide.rows.length + 1))
+                                                : t(slide ? `presentation.kind.${slide.kind}` : 'presentation.kind.title')}
                                         </span>
                                     </span>
                                     <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="flex-shrink-0 text-muted"/>

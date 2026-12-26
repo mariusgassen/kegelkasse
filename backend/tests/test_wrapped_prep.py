@@ -520,7 +520,8 @@ class TestSlides:
         def raw(section, kind, **kw):
             return {"section": section, "kind": kind, "title": "T", "value": "", "caption": "", "rows": [], "photo": None, **kw}
         claude.payload = {"slides": [
-            raw(1, "question", value="Tina"), raw(1, "number", value="7"),  # one per section
+            raw(1, "question", value="Tina", rows=[{"name": "Wann?", "value": "Mai"}, {"name": "Wo?", "value": ""}]),
+            raw(1, "number", value="7"),  # one per section
             raw(0, "ranking", rows=[{"name": "Tina", "value": "2 €"}]),
             raw(2, "photo", photo=4), raw(3, "number"), raw(9, "number", value="1"),  # no such photo, no figure, no such section
         ]}
@@ -528,6 +529,7 @@ class TestSlides:
         r = client.post(f"{draft}/slides/suggest", headers=treasurer, json={"sections": sections})
         assert [(s["heading"], s["kind"], s["suggested"]) for s in r.json()["slides"]] == [
             ("", "ranking", True), ("Strafen", "question", True)]
+        assert r.json()["slides"][1]["rows"] == [{"name": "Wann?", "value": "Mai"}]  # the other has no answer
         assert "Strafen" in json.dumps(claude.calls[0]["messages"], ensure_ascii=False)
         drafts = client.get(URL, headers=treasurer).json()["drafts"]
         assert drafts[0]["slides"] == []

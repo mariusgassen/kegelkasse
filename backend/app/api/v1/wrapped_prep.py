@@ -310,7 +310,8 @@ _ANSWER_TASK = _CONTEXT + (
     "- Bei reinen Fragen ist passage null.\n"
     "Wiederhole den Text aus passage nie in reply.\n\n"
     "Das Manuskript ist zum Vorlesen gedacht: kurze Abschnitte mit Überschriften, erst der Verein, dann die "
-    "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick.\n\n"
+    "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick. Bei Ratefragen steht jede Antwort direkt "
+    "hinter ihrer Frage, nie alle Antworten gesammelt am Schluss. Mehrere zusammen kommen unter eine Überschrift.\n\n"
 ) + _SUGGEST_RULES
 
 

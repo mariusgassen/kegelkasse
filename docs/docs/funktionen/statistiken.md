@@ -244,11 +244,12 @@ Wunsch eine Folie:
 |-----|-----------------------|
 | Zahl | Eine Zahl, groß in der Mitte |
 | Rangliste | Alle Plätze verdeckt, dann vom letzten bis zum Sieger aufgedeckt, mit Konfetti |
-| Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti |
+| Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti. Mehrere Fragen kommen nacheinander, jede mit ihrer Antwort |
 | Foto | Ein Foto aus Highlights oder Stickern des Jahres oder ein eigenes |
 
 Ohne Folie erscheint die Überschrift. **Claude Folien vorschlagen lassen** macht Vorschläge für alle
 Abschnitte ohne Folie. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
+Es gilt das [Modell der KI-Funktionen](ki.md#einstellungen-im-verein) des Vereins.
 
 Ändert sich der Text eines Abschnitts, bleibt seine Folie, wie sie ist, und trägt den Hinweis **Text geändert**. Wie
 viele das betrifft, steht am Reiter. **Claude Folien angleichen lassen** schlägt dafür neue vor, mit **Folie passt noch**

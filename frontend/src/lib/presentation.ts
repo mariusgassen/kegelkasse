@@ -61,9 +61,14 @@ export function countOutdated(text: string, slides: WrappedSlide[]): number {
     return sections.filter((s, i) => isOutdated(s, bySection[i])).length
 }
 
+/** The questions of a slide, each with its answer. */
+export function questionsOf(slide: WrappedSlide): { name: string; value: string }[] {
+    return [{name: slide.title, value: slide.value}, ...slide.rows]
+}
+
 /** How many taps a section takes: showing the slide, then uncovering it bit by bit. */
 export function stepCount(slide: WrappedSlide | undefined): number {
-    if (slide?.kind === 'question') return 2
+    if (slide?.kind === 'question') return 2 * questionsOf(slide).length
     return slide?.kind === 'ranking' ? slide.rows.length + 1 : 1
 }
 
@@ -74,12 +79,17 @@ export function viewAt(section: Section, index: number, slide: WrappedSlide | un
     }
     if (!slide) return view
     const done = step >= stepCount(slide) - 1
+    if (slide.kind === 'question') { // one after the other, each answered before the next
+        const {name, value} = questionsOf(slide)[Math.floor(step / 2)]
+        const answered = step % 2 === 1
+        return {...view, kind: slide.kind, title: name, value: answered ? value : null, caption: done ? slide.caption || null : null, celebrate: answered}
+    }
     return {
         ...view, kind: slide.kind, title: slide.title || view.title,
         value: done ? slide.value || null : null,
         caption: done ? slide.caption || null : null,
         rows: slide.rows.map((r, i) => i >= slide.rows.length - step ? r : {name: null, value: null}),
         media_url: slide.media_url,
-        celebrate: done && (slide.kind === 'question' || slide.kind === 'ranking'),
+        celebrate: done && slide.kind === 'ranking',
     }
 }

@@ -1028,7 +1028,7 @@ export interface WrappedSlide {
     /** The figure, or the answer to the question. */
     value: string
     caption: string
-    /** Best first. */
+    /** Best first. Of a question: further ones with their answers. */
     rows: { name: string; value: string }[]
     media_url: string | null
     /** Fingerprint of the section's text it was made for; empty if unknown. */
