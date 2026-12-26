@@ -1,10 +1,13 @@
 import React from 'react'
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {render, screen, fireEvent, waitFor} from '@testing-library/react'
+import {render, screen, fireEvent, waitFor, within} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import type {RoadmapItem} from '@/types'
 
-vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
+vi.mock('@/i18n', () => ({
+    useT: () => (key: string) => key,
+    useI18n: (sel?: any) => (sel ? sel({locale: 'de'}) : {locale: 'de'}),
+}))
 
 let __roadmapTab = 'all'
 vi.mock('@/hooks/usePage.ts', () => ({
@@ -119,8 +122,33 @@ const MOCK_ITEMS: RoadmapItem[] = [
         vote_count: 20,
         has_voted: false,
         comment_count: 1,
+        completed_at: '2026-10-15T10:00:00Z',
         created_at: '2026-10-01T10:00:00Z',
-        updated_at: '2026-10-01T10:00:00Z',
+        updated_at: '2026-10-15T10:00:00Z',
+    },
+    {
+        id: 5,
+        number: 5,
+        club_id: 1,
+        created_by_user_id: 10,
+        author_name: 'Hansi',
+        title: 'Krypto-Zahlung',
+        description: 'Kasse mit Bitcoin zahlen',
+        status: 'rejected',
+        category: 'kasse',
+        tags: ['kasse'],
+        is_pinned: false,
+        duplicate_of_id: null,
+        duplicate_of_title: null,
+        admin_notes: 'Nicht relevant für Kegelvereine',
+        target_version: null,
+        is_official: false,
+        vote_count: 1,
+        has_voted: false,
+        comment_count: 0,
+        completed_at: null,
+        created_at: '2026-11-08T10:00:00Z',
+        updated_at: '2026-11-09T10:00:00Z',
     },
 ]
 
@@ -343,5 +371,107 @@ describe('RoadmapPage', () => {
         await waitFor(() => expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument())
         expect(__roadmapTab).toBe('all')
         expect(document.getElementById('item-roadmap-2')).toBeInTheDocument()
+    })
+
+    it('shows rejected tab with rejection reason and handles legacy rejected items without reason', async () => {
+        vi.mocked(api.listRoadmap).mockResolvedValue([
+            ...MOCK_ITEMS,
+            {
+                ...MOCK_ITEMS[3],
+                id: 6,
+                number: 6,
+                title: 'Altbestand ohne Grund',
+                admin_notes: null,
+                created_at: '2026-11-02T10:00:00Z',
+            },
+        ])
+        renderPage()
+        await waitFor(() => expect(screen.getByText('Krypto-Zahlung')).toBeInTheDocument())
+
+        fireEvent.click(screen.getByText('roadmap.tab.rejected'))
+
+        expect(screen.getByText('Krypto-Zahlung')).toBeInTheDocument()
+        expect(screen.getByText('Nicht relevant für Kegelvereine')).toBeInTheDocument()
+        expect(screen.getByText('Altbestand ohne Grund')).toBeInTheDocument()
+        expect(screen.getByText('roadmap.rejectionReason.missing')).toBeInTheDocument()
+        expect(screen.queryByText('Königs-Tippspiel')).not.toBeInTheDocument()
+    })
+
+    it('sorts completed tab by completed_at and allows changing sort in the filter sheet', async () => {
+        vi.mocked(api.listRoadmap).mockResolvedValue([
+            {
+                ...MOCK_ITEMS[2],
+                id: 30,
+                number: 30,
+                title: 'Älter erledigt (viele Stimmen)',
+                status: 'completed',
+                vote_count: 50,
+                completed_at: '2026-10-01T10:00:00Z',
+                created_at: '2026-09-01T10:00:00Z',
+            },
+            {
+                ...MOCK_ITEMS[2],
+                id: 31,
+                number: 31,
+                title: 'Frisch erledigt (wenig Stimmen)',
+                status: 'completed',
+                vote_count: 2,
+                completed_at: '2026-12-20T10:00:00Z',
+                created_at: '2026-10-01T10:00:00Z',
+            },
+        ])
+        renderPage()
+        await waitFor(() => expect(screen.getByText('Frisch erledigt (wenig Stimmen)')).toBeInTheDocument())
+
+        fireEvent.click(screen.getByText('roadmap.tab.completed'))
+
+        const headingsDefault = screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)
+        expect(headingsDefault[0]).toContain('Frisch erledigt (wenig Stimmen)')
+        expect(headingsDefault[1]).toContain('Älter erledigt (viele Stimmen)')
+
+        // Open filter sheet and switch sort to votes
+        fireEvent.click(screen.getByRole('button', {name: 'protocol.filter'}))
+        fireEvent.click(screen.getByRole('button', {name: 'roadmap.sort.votes'}))
+
+        const headingsByVotes = screen.getAllByRole('heading', {level: 2}).map(h => h.textContent)
+        expect(headingsByVotes[0]).toContain('Älter erledigt (viele Stimmen)')
+        expect(headingsByVotes[1]).toContain('Frisch erledigt (wenig Stimmen)')
+    })
+
+    it('requires a reason when a moderator moves an item to rejected', async () => {
+        storeState.user = {id: 1, role: 'admin', club_id: 1}
+        vi.mocked(api.updateRoadmapItem).mockResolvedValue({
+            ...MOCK_ITEMS[1],
+            status: 'rejected',
+            admin_notes: 'Zu komplex',
+        })
+        renderPage()
+        await waitFor(() => expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument())
+
+        // Open action menu on Königs-Tippspiel and choose Reject
+        const card = screen.getByText('Königs-Tippspiel').closest('.kce-card') as HTMLElement
+        const cardMenuBtn = within(card).getByRole('button', {name: /Aktionen|action/i})
+        fireEvent.click(cardMenuBtn)
+
+        fireEvent.click(screen.getByText('roadmap.action.reject'))
+
+        const saveBtn = screen.getByRole('button', {name: 'action.save'})
+        expect(saveBtn).toBeDisabled()
+        expect(screen.getByText('roadmap.edit.rejectionReason.required')).toBeInTheDocument()
+
+        const reasonInput = screen.getByLabelText(/roadmap\.edit\.rejectionReason/)
+        fireEvent.change(reasonInput, {target: {value: 'Zu komplex'}})
+        expect(saveBtn).not.toBeDisabled()
+
+        fireEvent.click(saveBtn)
+        await waitFor(() => {
+            expect(api.updateRoadmapItem).toHaveBeenCalledWith(
+                2,
+                expect.objectContaining({
+                    status: 'rejected',
+                    admin_notes: 'Zu komplex',
+                }),
+            )
+        })
     })
 })

@@ -202,16 +202,20 @@ def list_roadmap_items(
     is_pinned: Optional[bool] = None,
     target_version: Optional[str] = None,
     number: Optional[int] = None,
+    sort: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """List roadmap items with optional filters and full-text substring search.
+    """List roadmap items with optional filters, sorting, and full-text substring search.
 
     status: idea | planned | in_progress | completed | rejected | duplicate
     category: feature | improvement | design | evening | kasse | admin (or custom)
+    sort: default | votes | newest | completed_at (defaults to status-aware order)
     """
     if status is not None and status not in roadmap_api.ALLOWED_STATUSES:
         raise ToolError(f"400: Invalid status {status!r}. Allowed: {sorted(roadmap_api.ALLOWED_STATUSES)}")
+    if sort is not None and sort not in roadmap_api.ALLOWED_SORTS:
+        raise ToolError(f"400: Invalid sort {sort!r}. Allowed: {sorted(roadmap_api.ALLOWED_SORTS)}")
     clamped_limit = max(1, min(limit, roadmap_api.MAX_PAGE))
     clamped_offset = max(0, offset)
     with _tool_context() as (db, user):
@@ -226,6 +230,7 @@ def list_roadmap_items(
             is_pinned=is_pinned,
             target_version=target_version,
             number=number,
+            sort=sort,
             limit=clamped_limit,
             offset=clamped_offset,
         )
@@ -338,7 +343,11 @@ def move_roadmap_status(
     admin_notes: Optional[str] = None,
     duplicate_of_id: Optional[int] = None,
 ) -> dict[str, Any]:
-    """Move a roadmap item to another status (idea, planned, in_progress, completed, rejected, duplicate)."""
+    """Move a roadmap item to another status (idea, planned, in_progress, completed, rejected, duplicate).
+
+    When moving to ``rejected``, provide the rejection reason in ``admin_notes``
+    (unless the item already has ``admin_notes``).
+    """
     if status not in roadmap_api.ALLOWED_STATUSES:
         raise ToolError(f"400: Invalid status {status!r}. Allowed: {sorted(roadmap_api.ALLOWED_STATUSES)}")
     payload = roadmap_api.RoadmapItemUpdate(

@@ -5,12 +5,14 @@ Kegelkasse wird gemeinsam mit den Mitgliedern und Vereinen gestaltet. Statt eine
 ## Interaktive Community-Roadmap in der App
 
 Unter **`/roadmap`** können Mitglieder und Admins:
-1. **Alle Features und Ideen einsehen:** Filterbar nach Status (*Geplant*, *In Arbeit*, *Ideenpool*, *Abgeschlossen*, *Duplikat*) sowie nach Kategorien und Tags.
+1. **Alle Features und Ideen einsehen:** Filterbar nach Status (*Geplant*, *In Arbeit*, *Ideenpool*, *Abgeschlossen*, *Verworfen*, *Duplikat*) sowie nach Kategorien, Tags und Zielversion.
+   - **Standardsortierung je Tab:** Angepinnte Einträge stehen immer oben. *Ideenpool*, *Geplant* und *In Arbeit* werden nach Stimmen sortiert (bei Gleichstand neuere zuerst), *Abgeschlossen* nach Abschlussdatum (*zuletzt erledigt*), *Verworfen* und *Duplikat* nach Erstellungsdatum (neueste zuerst) und *Alle* nach Status-Priorität (aktive Arbeit zuerst, dann Abgeschlossen, dann Verworfen/Duplikat).
+   - **Eigene Sortierung:** Im Filter-Menü lässt sich die Sortierung für den aktuellen Tab umstellen (*Meiste Stimmen*, *Neueste zuerst*, und bei *Abgeschlossen*/*Alle* auch *Zuletzt erledigt*).
 2. **Mit einem Klick abstimmen (Upvote):** Jedes Mitglied kann für seine Lieblingsfeatures voten.
 3. **Kommentieren & Diskutieren:** Direkt neben dem Upvote-Button können Mitglieder und Admins Ideen diskutieren, Fragen stellen und Feedback austauschen (mit Bildern, Antworten und Reaktionen).
 4. **Eigene Ideen einreichen:** Über den Button *„Idee vorschlagen"* direkt aus der App mit Titel, Beschreibung, Kategorie und Tags. Vorschläge starten im Ideenpool und können sofort von der Community hochgevotet werden.
 5. **Admin- und Produktmanager-Moderation:** 
-   - Status verschieben (*In Arbeit*, *Geplant*, *Abgeschlossen*, *Duplikat*, *Verworfen*)
+   - Status verschieben (*In Arbeit*, *Geplant*, *Abgeschlossen*, *Verworfen*, *Duplikat*) — beim Verwerfen ist eine Begründung über die Moderationsnotiz (`admin_notes`) erforderlich; beim Abschließen wird automatisch der Erledigt-Zeitpunkt (`completed_at`) gespeichert
    - Ideen mit Tags versehen und Kategorien verwalten
    - Wichtige Meilensteine oben anpinnen (`is_pinned`)
    - Duplikate verknüpfen (`duplicate_of_id`) mit Verweis auf das Hauptfeature
