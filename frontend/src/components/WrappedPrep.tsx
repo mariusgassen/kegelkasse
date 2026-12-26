@@ -1,9 +1,10 @@
 import {type ReactNode, useState} from 'react'
-import {useQuery} from '@tanstack/react-query'
+import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {ChevronRight, Send} from 'lucide-react'
 import {api} from '@/api/client.ts'
 import {useAiEnabled} from '@/hooks/useAiEnabled.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
+import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
 import {aiErrorKey} from '@/lib/aiErrors.ts'
@@ -158,7 +159,9 @@ function MemberFigures({m}: {m: WrappedPrepMember}) {
 /** The manuscript and the conversation that shapes it. */
 function Workshop({year, initialText}: {year: number; initialText: string}) {
     const t = useT()
+    const qc = useQueryClient()
     const online = useOnline()
+    const released = useWrappedReleased()(year)
     const ai = useAiEnabled('recaps')
     const [text, setText] = useState(initialText)
     // The manuscript before Claude's last change
@@ -210,6 +213,19 @@ function Workshop({year, initialText}: {year: number; initialText: string}) {
         }
     }
 
+    async function post() {
+        setSaving(true)
+        try {
+            await api.createAnnouncement({title: t('wrapped.prep.postTitle').replace('{y}', String(year)), text})
+            await qc.invalidateQueries({queryKey: ['committee-announcements']})
+            showToast(`${t('wrapped.prep.posted')} 📣`)
+        } catch (e) {
+            toastError(e)
+        } finally {
+            setSaving(false)
+        }
+    }
+
     async function copy() {
         try {
             await navigator.clipboard.writeText(text)
@@ -250,6 +266,13 @@ function Workshop({year, initialText}: {year: number; initialText: string}) {
                     )}
                     {text && <Button type="button" size="sm" className="flex-1 justify-center text-center" onClick={copy}>{t('ai.copy')}</Button>}
                 </div>
+                {text && !editing && (released ? (
+                    <Button type="button" variant="primary" block disabled={busy || !online} onClick={post}>
+                        📣 {t('wrapped.prep.post')}
+                    </Button>
+                ) : (
+                    <p className="text-xs text-muted">{t('wrapped.prep.postLater')}</p>
+                ))}
             </section>
 
             {ai && (

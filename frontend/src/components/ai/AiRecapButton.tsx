@@ -16,14 +16,12 @@ import {Field} from '@/components/ui/Field.tsx'
 
 const HINT_MAX = 1500
 
-type Target = { kind: 'evening'; eveningId: number } | { kind: 'season'; year: number }
-
 /**
  * "✨ KI-Rückblick": asks Claude for a funny Stammtisch-style recap, shows it in an editable sheet,
  * and lets committee members and admins post it to the news feed (a normal announcement).
  * Renders nothing when the server has no Claude API key.
  */
-export function AiRecapButton({target, className = 'btn-secondary btn-sm'}: { target: Target; className?: string }) {
+export function AiRecapButton({eveningId, className = 'btn-secondary btn-sm'}: { eveningId: number; className?: string }) {
     const t = useT()
     const enabled = useAiEnabled('recaps')
     const online = useOnline()
@@ -48,9 +46,7 @@ export function AiRecapButton({target, className = 'btn-secondary btn-sm'}: { ta
         setLoading(true)
         try {
             const extra = hint.trim() || undefined
-            const r = target.kind === 'evening'
-                ? await api.aiRecapEvening(target.eveningId, extra)
-                : await api.aiRecapSeason(target.year, extra)
+            const r = await api.aiRecapEvening(eveningId, extra)
             setTitle(r.title)
             setText(r.text)
             setEditing(false)
@@ -93,7 +89,7 @@ export function AiRecapButton({target, className = 'btn-secondary btn-sm'}: { ta
             <button type="button" className={`${className} inline-flex items-center justify-center gap-1.5`}
                     onClick={() => setOpen(true)} disabled={!online} data-testid="ai-recap-button">
                 <Sparkles size={14} aria-hidden="true"/>
-                {t(target.kind === 'season' ? 'ai.button.seasonRecap' : 'ai.button.recap')}
+                {t('ai.button.recap')}
             </button>
             <Sheet open={open} onClose={() => setOpen(false)} title={t('ai.recap.title')}>
                 <div className="flex flex-col gap-3" data-testid="ai-recap-sheet">

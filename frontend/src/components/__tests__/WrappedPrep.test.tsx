@@ -1,9 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {fireEvent, render, screen, waitFor} from '@testing-library/react'
+import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
-vi.mock('@/api/client.ts', () => ({api: {getWrappedPrep: vi.fn(), saveWrappedPrep: vi.fn(), askWrappedPrep: vi.fn()}}))
+vi.mock('@/api/client.ts', () => ({api: {getWrappedPrep: vi.fn(), saveWrappedPrep: vi.fn(), askWrappedPrep: vi.fn(), createAnnouncement: vi.fn()}}))
+let released = false
+vi.mock('@/hooks/useWrapped.tsx', () => ({useWrappedReleased: () => () => released}))
 let aiEnabled = true
 vi.mock('@/hooks/useAiEnabled.ts', () => ({useAiEnabled: () => aiEnabled}))
 vi.mock('@/hooks/useOnline.ts', () => ({useOnline: () => true}))
@@ -50,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.clearAllMocks()
     aiEnabled = true
+    released = false
 })
 
 describe('WrappedPrep', () => {
@@ -103,6 +106,20 @@ describe('WrappedPrep', () => {
         fireEvent.click(screen.getByRole('button', {name: 'wrapped.prep.send'}))
         await waitFor(() => expect(showToast).toHaveBeenCalledWith('ai.error.unavailable', 'error'))
         expect(screen.getByLabelText('wrapped.prep.ask')).toHaveValue('Wer?')
+    })
+
+    it('posts the manuscript to the news, but not before the review is out', async () => {
+        await openPrep()
+        expect(screen.queryByRole('button', {name: /wrapped\.prep\.post/})).toBeNull()
+        expect(screen.getByText('wrapped.prep.postLater')).toBeInTheDocument()
+
+        cleanup()
+        released = true
+        vi.mocked(api.createAnnouncement).mockResolvedValue({} as any)
+        await openPrep()
+        fireEvent.click(screen.getByRole('button', {name: /wrapped\.prep\.post/}))
+        await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith({title: 'wrapped.prep.postTitle', text: 'Mein Anfang'}))
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('wrapped.prep.posted 📣'))
     })
 
     it('works by hand without the AI', async () => {

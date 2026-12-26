@@ -69,7 +69,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
                     <Share2 size={16} strokeWidth={2} aria-hidden="true"/>
                     <span>{sharing ? t('action.loading') : t('recap.share')}</span>
                 </Button>
-                <AiRecapButton target={{kind: 'evening', eveningId: detail.id}} className="btn-secondary btn-sm flex-1"/>
+                <AiRecapButton eveningId={detail.id} className="btn-secondary btn-sm flex-1"/>
                 <CardActionMenu title={title} actions={actions}/>
             </div>
 

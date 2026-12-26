@@ -1,7 +1,8 @@
 """Optional Claude-powered features (all hidden unless ANTHROPIC_API_KEY is set).
 
-- Recaps: a funny, Stammtisch-style German summary of an evening or a season. The text is
-  returned for review; posting it uses the normal announcement endpoint.
+- Recaps: a funny, Stammtisch-style German summary of an evening. The text is returned for
+  review; posting it uses the normal announcement endpoint. The year review is prepared in
+  ``api/v1/wrapped_prep.py``.
 - Suggestions: new penalty types from the club's own penalty history, Kegelname ideas
   for a member from their stats.
 - Search (``api/v1/ai_search.py``): answer a member's question about the club or the app,
@@ -57,7 +58,7 @@ FEATURES = ("recaps", "suggestions", "booking_review", "search", "receipts")
 
 MAX_PROMPT_LEN = 3000
 RECAP_HINT_MAX = 1500
-PROMPT_KEYS = ("recap_evening_prompt", "recap_season_prompt")
+PROMPT_KEYS = ("recap_evening_prompt",)
 
 # The search answers short questions from a prepared snapshot: the cheapest model is enough.
 SEARCH_MODEL = "claude-haiku-5-5"
@@ -162,7 +163,6 @@ class AiSettingsUpdate(TrimmedModel):
     search_model: Optional[str] = None
     calls_per_hour: Optional[int] = None
     recap_evening_prompt: Optional[str] = None  # "" resets to the default
-    recap_season_prompt: Optional[str] = None
 
 
 @router.patch("/settings")
@@ -375,15 +375,7 @@ RECAP_EVENING_PROMPT = (
     "Stammgast-Aussagen."
 )
 
-RECAP_SEASON_PROMPT = (
-    "Schreib einen lustigen Saison-Rückblick für den Vereins-Feed, wie eine Rede beim "
-    "Jahresabschluss: Wer war am treuesten, wer hat die Kasse gefüttert, wer hat am meisten "
-    "gewonnen, wer war am durstigsten, wer war König und Präsident. Vergib 3-4 augenzwinkernde "
-    "Titel. Maximal etwa 250 Wörter."
-)
-
-
-PROMPT_DEFAULTS = {"recap_evening_prompt": RECAP_EVENING_PROMPT, "recap_season_prompt": RECAP_SEASON_PROMPT}
+PROMPT_DEFAULTS = {"recap_evening_prompt": RECAP_EVENING_PROMPT}
 
 
 def _recap_task(cfg: dict, key: str, hint: str) -> str:
@@ -420,100 +412,6 @@ def recap_evening(evening_id: int, data: Optional[RecapRequest] = None, db: Sess
     return _run(
         SYSTEM_PROMPT, facts, _RECAP_SCHEMA, model=cfg["model"],
         task=_recap_task(cfg, "recap_evening_prompt", hint),
-    )
-
-
-def _season_facts(db: Session, club_id: int, year: int) -> dict | None:
-    evenings = db.query(Evening).filter(
-        Evening.club_id == club_id,
-        Evening.date >= datetime(year, 1, 1),
-        Evening.date < datetime(year + 1, 1, 1),
-    ).all()
-    if not evenings:
-        return None
-    members = {m.id: m for m in db.query(RegularMember).filter(RegularMember.club_id == club_id).all()}
-
-    stats: dict = defaultdict(lambda: {"abende": 0, "strafen_euro": 0.0, "siege": 0, "koenig": 0,
-                                       "bier": 0, "schnaps": 0, "types": Counter()})
-    total_euro = 0.0
-    president = None
-    for e in evenings:
-        key_of = {}
-        for p in e.players:
-            key = _alias(members.get(p.regular_member_id), p.name)
-            key_of[p.id] = key
-            stats[key]["abende"] += 1
-            if p.is_king:
-                stats[key]["koenig"] += 1
-        for l in e.penalty_log:
-            if l.is_deleted:
-                continue
-            euro = _penalty_euro(l)
-            total_euro += euro
-            key = key_of.get(l.player_id) if l.player_id else (
-                _alias(members.get(l.regular_member_id), l.player_name) if l.regular_member_id else None)
-            if key:
-                stats[key]["strafen_euro"] += euro
-                stats[key]["types"][l.penalty_type_name] += 1
-        for g in e.games:
-            if g.is_deleted or not g.winner_ref:
-                continue
-            winners = []
-            if g.winner_ref.startswith("p:"):
-                winners = [key_of.get(int(g.winner_ref[2:]))]
-            elif g.winner_ref.startswith("t:"):
-                tid = int(g.winner_ref[2:])
-                winners = [key_of[p.id] for p in e.players if p.team_id == tid]
-            for w in winners:
-                if w:
-                    stats[w]["siege"] += 1
-            if g.is_president_game and len(winners) == 1:
-                president = winners[0]
-        for r in e.drink_rounds:
-            if r.is_deleted:
-                continue
-            for pid in r.participant_ids or []:
-                if pid in key_of:
-                    stats[key_of[pid]]["bier" if r.drink_type == "beer" else "schnaps"] += 1
-
-    rows = [
-        {"name": k, "abende": s["abende"], "strafen_euro": round(s["strafen_euro"], 2), "siege": s["siege"],
-         "koenig": s["koenig"], "bierrunden": s["bier"], "schnapsrunden": s["schnaps"],
-         "haeufigste_strafen": [t for t, _ in s["types"].most_common(3)]}
-        for k, s in stats.items()
-    ]
-    return {
-        "jahr": year,
-        "anzahl_abende": len(evenings),
-        "strafen_gesamt_euro": round(total_euro, 2),
-        "praesident": president,
-        "mitglieder": sorted(rows, key=lambda r: -r["strafen_euro"]),
-    }
-
-
-def _review_released(db: Session, club_id: int, year: int) -> bool:
-    """A year's review is out once an evening of a later year is closed (``wrappedRelease`` in the frontend)."""
-    return db.query(Evening.id).filter(
-        Evening.club_id == club_id, Evening.is_closed.is_(True), Evening.date >= datetime(year + 1, 1, 1),
-    ).first() is not None
-
-
-@router.post("/recap/season/{year}")
-def recap_season(year: int, data: Optional[RecapRequest] = None, db: Session = Depends(get_db),
-                 user: User = Depends(require_club_member)):
-    facts = _season_facts(db, user.club_id, year)
-    if facts is None:
-        raise HTTPException(status_code=404, detail="No evenings in this season")
-    # Whoever presents the year review may prepare it earlier
-    if not _review_released(db, user.club_id, year) and not can_manage_treasury(user, db):
-        raise HTTPException(status_code=403, detail="The review is not out yet")
-    cfg = _require_ai(db, user, "recaps")
-    hint = _recap_hint(data)
-    if hint:
-        facts["zusaetzliche_hinweise"] = hint
-    return _run(
-        SYSTEM_PROMPT, facts, _RECAP_SCHEMA, model=cfg["model"],
-        task=_recap_task(cfg, "recap_season_prompt", hint),
     )
 
 

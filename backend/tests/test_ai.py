@@ -314,38 +314,6 @@ def test_evening_recap_other_club_404(client, auth_headers, db, claude):
         db.commit()
 
 
-def test_season_recap(client, auth_headers, evening, claude, db, club):
-    claude.payload = {"title": "Saison 2026", "text": "Hoch die Tassen"}
-    db.add(Evening(club_id=club.id, date=datetime(2027, 1, 8, 20, tzinfo=timezone.utc), is_closed=True))
-    db.commit()
-    r = client.post("/api/v1/ai/recap/season/2026", headers=auth_headers)
-    assert r.status_code == 200
-    facts = claude.data
-    assert '"jahr": 2026' in facts and "Pudelkönig" in facts and "Mustermann" not in facts
-
-
-def test_season_recap_waits_for_the_next_year(client, auth_headers, evening, claude, db, club):
-    claude.payload = {"title": "Saison 2026", "text": "Hoch die Tassen"}
-    db.add(Evening(club_id=club.id, date=datetime(2027, 1, 8, 20, tzinfo=timezone.utc), is_closed=False))
-    treasurer = User(email="treasurer_ai@test.de", name="Kasse", hashed_password=get_password_hash("x"),
-                     roles=[UserRole.treasurer.value], club_id=club.id, is_active=True)
-    db.add(treasurer)
-    db.commit()
-    try:
-        assert client.post("/api/v1/ai/recap/season/2026", headers=auth_headers).status_code == 403
-        assert claude.calls == []
-        headers = {"Authorization": f"Bearer {create_access_token({'sub': str(treasurer.id)})}"}
-        assert client.post("/api/v1/ai/recap/season/2026", headers=headers).status_code == 200
-    finally:
-        db.delete(treasurer)
-        db.commit()
-
-
-def test_season_recap_empty_year_404(client, auth_headers, claude):
-    assert client.post("/api/v1/ai/recap/season/1999", headers=auth_headers).status_code == 404
-    assert claude.calls == []
-
-
 # --- suggestions --------------------------------------------------------------
 
 def test_penalty_suggestions_admin_only(client, auth_headers, claude):
@@ -530,15 +498,14 @@ def test_settings_validation(client, admin_headers):
                         headers=admin_headers).status_code == 400
 
 
-def test_custom_recap_prompts_are_per_type_and_resettable(client, admin_headers, auth_headers, evening, claude):
+def test_custom_recap_prompt_is_resettable(client, admin_headers, auth_headers, evening, claude):
     claude.payload = {"title": "t", "text": "x"}
     r = client.get("/api/v1/ai/settings", headers=admin_headers).json()
     assert r["recap_evening_prompt"] == ai_api.RECAP_EVENING_PROMPT
-    assert r["default_prompts"]["recap_season_prompt"] == ai_api.RECAP_SEASON_PROMPT
+    assert r["default_prompts"] == {"recap_evening_prompt": ai_api.RECAP_EVENING_PROMPT}
     r = client.patch("/api/v1/ai/settings", json={"recap_evening_prompt": "Schreib wie ein Pirat"},
                      headers=admin_headers).json()
     assert r["recap_evening_prompt"] == "Schreib wie ein Pirat"
-    assert r["recap_season_prompt"] == ai_api.RECAP_SEASON_PROMPT
     client.post(f"/api/v1/ai/recap/evening/{evening.id}", headers=auth_headers, json={"hint": "Karl"})
     assert "Schreib wie ein Pirat" in claude.data and "zusaetzliche_hinweise" in claude.data
     assert ai_api.RECAP_EVENING_PROMPT not in claude.data
@@ -547,7 +514,7 @@ def test_custom_recap_prompts_are_per_type_and_resettable(client, admin_headers,
 
 
 def test_recap_prompt_too_long_rejected(client, admin_headers):
-    r = client.patch("/api/v1/ai/settings", json={"recap_season_prompt": "x" * 3001}, headers=admin_headers)
+    r = client.patch("/api/v1/ai/settings", json={"recap_evening_prompt": "x" * 3001}, headers=admin_headers)
     assert r.status_code == 400
 
 

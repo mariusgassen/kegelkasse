@@ -9,7 +9,6 @@ vi.mock('@/api/client.ts', () => ({
     api: {
         getAiStatus: vi.fn(),
         aiRecapEvening: vi.fn(),
-        aiRecapSeason: vi.fn(),
         aiSuggestPenaltyTypes: vi.fn(),
         aiSuggestNickname: vi.fn(),
         aiBookingReview: vi.fn(),
@@ -62,14 +61,14 @@ describe('aiErrorKey', () => {
 describe('AiRecapButton', () => {
     it('renders nothing when AI is not configured', async () => {
         vi.mocked(api.getAiStatus).mockResolvedValue({enabled: false})
-        wrap(<AiRecapButton target={{kind: 'evening', eveningId: 3}}/>)
+        wrap(<AiRecapButton eveningId={3}/>)
         await waitFor(() => expect(api.getAiStatus).toHaveBeenCalled())
         expect(screen.queryByTestId('ai-recap-button')).toBeNull()
     })
 
     it('renders nothing when the club switched recaps off', async () => {
         vi.mocked(api.getAiStatus).mockResolvedValue({enabled: true, recaps: false, suggestions: true})
-        wrap(<AiRecapButton target={{kind: 'evening', eveningId: 3}}/>)
+        wrap(<AiRecapButton eveningId={3}/>)
         await waitFor(() => expect(api.getAiStatus).toHaveBeenCalled())
         expect(screen.queryByTestId('ai-recap-button')).toBeNull()
     })
@@ -77,7 +76,7 @@ describe('AiRecapButton', () => {
     it('generates an evening recap, lets it be edited and posts it', async () => {
         vi.mocked(api.aiRecapEvening).mockResolvedValue({title: '👑 Abend', text: 'Lustig'})
         vi.mocked(api.createAnnouncement).mockResolvedValue({} as any)
-        const {invalidate} = wrap(<AiRecapButton target={{kind: 'evening', eveningId: 3}}/>)
+        const {invalidate} = wrap(<AiRecapButton eveningId={3}/>)
         fireEvent.click(await screen.findByTestId('ai-recap-button'))
         fireEvent.change(await screen.findByLabelText('ai.recap.extraLabel'), {target: {value: ' Karls Geburtstag '}})
         fireEvent.click(screen.getByTestId('ai-recap-generate'))
@@ -91,20 +90,19 @@ describe('AiRecapButton', () => {
         expect(invalidate).toHaveBeenCalledWith({queryKey: ['committee-announcements']})
     })
 
-    it('season recap uses the year; members without committee rights cannot post', async () => {
+    it('members without committee rights cannot post', async () => {
         storeState.user = {id: 2, role: 'member', regular_member_id: 9}
-        vi.mocked(api.aiRecapSeason).mockResolvedValue({title: 'Saison', text: 'x'})
-        wrap(<AiRecapButton target={{kind: 'season', year: 2026}}/>)
+        vi.mocked(api.aiRecapEvening).mockResolvedValue({title: 'Abend', text: 'x'})
+        wrap(<AiRecapButton eveningId={3}/>)
         fireEvent.click(await screen.findByTestId('ai-recap-button'))
         fireEvent.click(await screen.findByTestId('ai-recap-generate'))
         await screen.findByTestId('ai-recap-preview')
-        expect(api.aiRecapSeason).toHaveBeenCalledWith(2026, undefined)
         expect(screen.queryByTestId('ai-recap-post')).toBeNull()
     })
 
     it('shows a readable error when the AI is unavailable', async () => {
         vi.mocked(api.aiRecapEvening).mockRejectedValue(new Error('ai_unavailable:api_error'))
-        wrap(<AiRecapButton target={{kind: 'evening', eveningId: 3}}/>)
+        wrap(<AiRecapButton eveningId={3}/>)
         fireEvent.click(await screen.findByTestId('ai-recap-button'))
         fireEvent.click(await screen.findByTestId('ai-recap-generate'))
         await waitFor(() => expect(showToast).toHaveBeenCalledWith('ai.error.unavailable', 'error'))

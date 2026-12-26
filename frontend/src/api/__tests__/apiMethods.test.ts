@@ -1827,7 +1827,6 @@ describe('api AI methods', () => {
         ['updateAiSettings', a => a.updateAiSettings({recaps: false, calls_per_hour: 10}), '/api/v1/ai/settings', 'PATCH',
             {recaps: false, calls_per_hour: 10}],
         ['aiRecapEvening', a => a.aiRecapEvening(4), '/api/v1/ai/recap/evening/4', 'POST'],
-        ['aiRecapSeason', a => a.aiRecapSeason(2026), '/api/v1/ai/recap/season/2026', 'POST'],
         ['aiSuggestPenaltyTypes', a => a.aiSuggestPenaltyTypes(), '/api/v1/ai/suggest/penalty-types', 'POST'],
         ['aiSuggestNickname', a => a.aiSuggestNickname(7), '/api/v1/ai/suggest/nickname/7', 'POST'],
         ['aiBookingReview', a => a.aiBookingReview({start: '2026-01-01', end: '2026-12-31', explain: true}),

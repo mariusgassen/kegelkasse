@@ -205,7 +205,8 @@ Jahr** dann schon den Vereinsrückblick und die Karte **Rückblick vorbereiten**
 - **Zahlen im Detail:** der Verein im Vergleich zum Vorjahr, jedes Mitglied mit allen Werten und
   Kegler-Typ sowie alle Abende mit König, höchster Strafe und Highlights.
 - **Manuskript:** der Text zum Vortragen. Er wird für den Verein gespeichert und ist auf jedem Gerät
-  wieder da. Du kannst ihn selbst schreiben, bearbeiten und kopieren.
+  wieder da. Du kannst ihn selbst schreiben, bearbeiten und kopieren und, sobald der Rückblick für
+  alle da ist, mit **In Neuigkeiten posten** veröffentlichen.
 - **Fun Facts und Ideen mit KI** (optional): Lass dir aus den Rohdaten Fun Facts und Auffälligkeiten
   heraussuchen, stell Fragen zu den Zahlen („Wer war der größte Pechvogel?“) oder lass das Manuskript schreiben und ändern. Nach jeder Antwort schlägt die KI passende nächste Fragen vor. Eine
   Änderung der KI nimmst du mit **Rückgängig** zurück. Das Gespräch selbst wird nicht gespeichert.

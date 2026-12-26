@@ -33,9 +33,9 @@ Unter **Verein → Einstellungen → ✨ KI-Funktionen** stellen Admins ein:
 - **Belege auslesen** an oder aus. Ohne lassen sich Belege weiter anhängen, nur ohne Vorschläge.
 - das **Modell** (Claude Opus, Sonnet oder Haiku). Opus schreibt am besten, Haiku ist am günstigsten.
 - das **Modell für die Suche** getrennt davon (Standard: Haiku – die Suche beantwortet kurze Fragen aus einem fertigen Auszug, dafür genügt das günstigste Modell).
-- den **Basis-Prompt** für Abend- und Jahresrückblick getrennt. Das ist die Anweisung an die KI (Stil,
+- den **Basis-Prompt** für den Abendrückblick. Das ist die Anweisung an die KI (Stil,
   Länge, Schwerpunkte); „Standard“ stellt den mitgelieferten Text wieder her. Zusätzliche Hinweise beim
-  Erstellen kommen darauf noch obendrauf. Bei eigenen Prompts sollte der Hinweis „nur Fakten aus den
+  Erstellen kommen darauf noch obendrauf. Bei einem eigenen Prompt sollte der Hinweis „nur Fakten aus den
   Daten“ drinbleiben, sonst kann die KI Dinge erfinden.
 - die **maximale Anzahl KI-Anfragen pro Stunde** für den ganzen Verein (Standard 30, höchstens 200),
   damit die Kosten im Rahmen bleiben.
@@ -75,13 +75,9 @@ Suchbegriff und Antwort bleiben erhalten, auch wenn du einem Link folgst: Öffne
   als solche markiert und werden nicht als Mitglieder behandelt. Auch bekannt sind Erstbesuche,
   Rückkehrer nach längerer Pause (ab 3 verpassten Abenden) und das Präsidentenspiel. Was nicht erfasst wurde (z. B. kein
   Highlight), erwähnt sie nicht und erfindet nichts dazu.
-- **Saison:** Im Statistik-Tab „Jahr“ fasst „KI-Saisonrückblick“ das ganze Jahr zusammen und vergibt
-  augenzwinkernde Titel. Für Mitglieder gibt es ihn wie den
-  [Jahresrückblick](statistiken) erst, wenn der erste Abend des neuen Jahres
-  abgeschlossen ist, für Kassenwart und Betreiber jederzeit. Die Statistiken selbst sieht jeder immer.
 - **Jahresrückblick vorstellen:** Ab Dezember arbeitet der Kassenwart im Gespräch mit der KI ein
   [Manuskript](statistiken#rückblick-vorbereiten-kassenwart) für das erste Kegeln des neuen Jahres aus.
-- **Zusätzliche Hinweise:** Vor dem Schreiben kannst du bei Abend- und Saisonrückblick optional einen
+- **Zusätzliche Hinweise:** Vor dem Schreiben kannst du beim Abendrückblick optional einen
   Wunsch eingeben (z. B. „Karls Geburtstag erwähnen“). Er gilt nur für diesen Rückblick und ergänzt
   die Vorgaben der KI.
 

@@ -196,8 +196,8 @@ const AI_SETTINGS = {
     recaps: true, suggestions: true, booking_review: true, receipts: true, model: 'claude-opus-5-6', search_model: 'claude-haiku-5-5', calls_per_hour: 30,
     key_configured: true, models: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
     max_calls_per_hour: 200,
-    recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Saison-Standard',
-    default_prompts: {recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Saison-Standard'},
+    recap_evening_prompt: 'Abend-Standard',
+    default_prompts: {recap_evening_prompt: 'Abend-Standard'},
 }
 
 const APP_ICON_SETTINGS = {
@@ -1871,7 +1871,7 @@ describe('ClubAdminPage — AI settings', () => {
         await waitFor(() => expect(api.updateAiSettings).toHaveBeenCalledWith({
             recaps: false, suggestions: true, booking_review: true, receipts: false, model: 'claude-haiku-5-5',
             search_model: 'claude-sonnet-5-6', calls_per_hour: 12,
-            recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Saison-Standard',
+            recap_evening_prompt: 'Abend-Standard',
         }))
     })
 
@@ -1885,10 +1885,10 @@ describe('ClubAdminPage — AI settings', () => {
         fireEvent.change(evening, { target: { value: 'Schreib knapp' } })
         fireEvent.click(screen.getByTestId('ai-prompt-evening-reset'))
         expect(evening).toHaveValue('Abend-Standard')
-        fireEvent.change(screen.getByLabelText('ai.settings.promptSeason'), { target: { value: 'Rede im Smoking' } })
+        fireEvent.change(evening, { target: { value: 'Schreib lang' } })
         fireEvent.click(screen.getByTestId('ai-settings-save'))
         await waitFor(() => expect(api.updateAiSettings).toHaveBeenCalledWith(expect.objectContaining({
-            recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Rede im Smoking',
+            recap_evening_prompt: 'Schreib lang',
         })))
     })
 
