@@ -47,6 +47,8 @@ class Evening(Base):
     is_closed = Column(Boolean, default=False)  # true = archived in history
     ended_at = Column(DateTime(timezone=True), nullable=True)  # when the evening was closed; editable on close
     scheduled_evening_id = Column(Integer, ForeignKey("scheduled_evening.id", ondelete="SET NULL"), nullable=True)
+    # Kegelfahrt this evening was started for (migration 100); such an evening has no absence penalties.
+    trip_id = Column(Integer, ForeignKey("club_trip.id", ondelete="SET NULL"), nullable=True, index=True)
     created_by = Column(Integer, ForeignKey("user.id"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

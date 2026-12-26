@@ -25,6 +25,7 @@ import {MediaUploadButton} from '@/components/ui/MediaUploadButton.tsx'
 import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
 import {AdoptDateSheet, adoptableOptions} from '@/components/committee/AdoptDateSheet.tsx'
 import {DatePollFields, EMPTY_DATE_ROW, dateRowsValid, toDateOptions} from '@/components/committee/DatePollFields.tsx'
+import {LinkEveningSheet, TripEvening} from '@/components/committee/TripEvening.tsx'
 import {TripExpenses} from '@/components/committee/TripExpenses.tsx'
 import {TripRsvps} from '@/components/committee/TripRsvps.tsx'
 import {router} from '@/router'
@@ -473,6 +474,7 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
     onDelete: () => void
 }) {
     const t = useT()
+    const [linking, setLinking] = useState(false)
     return (
         <div id={`item-trip-${trip.id}`} style={{order}} className={`kce-card p-4 ${past ? 'opacity-60' : ''}`}>
             <div className="flex items-start justify-between gap-2">
@@ -494,12 +496,15 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
                         title={trip.destination}
                         actions={[
                             {icon: '✏️', label: t('action.edit'), onClick: onEdit},
+                            {icon: '🔗', label: t('committee.trip.evening.link'), onClick: () => setLinking(true)},
                             {icon: '🗑️', label: t('action.delete'), danger: true, onClick: onDelete},
                         ]}
                     />
                 )}
             </div>
+            {linking && <LinkEveningSheet trip={trip} onClose={() => setLinking(false)}/>}
             <TripRsvps trip={trip} canManage={canWrite}/>
+            <TripEvening trip={trip}/>
             <TripExpenses trip={trip} canWrite={canWrite}/>
             <ItemReactionBar
                 parentType="trip" parentId={trip.id}

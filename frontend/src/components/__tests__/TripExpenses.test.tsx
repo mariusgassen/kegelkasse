@@ -10,11 +10,12 @@ const storeState: any = {
         { id: 1, name: 'Anna', nickname: null, is_active: true, is_guest: false, deactivated_at: null },
         { id: 2, name: 'Bernd', nickname: 'Bernie', is_active: true, is_guest: false, deactivated_at: null },
         { id: 3, name: 'Olaf', nickname: null, is_active: true, is_guest: false, deactivated_at: '2026-01-01' },
+        { id: 4, name: 'Altgast', nickname: null, is_active: true, is_guest: true, deactivated_at: null },
     ],
 }
 vi.mock('@/store/app.ts', () => ({ useAppStore: vi.fn((sel: any) => sel(storeState)) }))
 vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
-vi.mock('@/api/client.ts', () => ({ api: { getTripExpenses: vi.fn(), addTripExpense: vi.fn(), updateTripExpense: vi.fn(), deleteTripExpense: vi.fn() } }))
+vi.mock('@/api/client.ts', () => ({ api: { listTripRsvps: vi.fn(), getEvening: vi.fn(), getTripExpenses: vi.fn(), addTripExpense: vi.fn(), updateTripExpense: vi.fn(), deleteTripExpense: vi.fn() } }))
 
 const TRIP = { id: 3, date: '2026-09-01T00:00', end_date: null, destination: 'Winterberg', note: null,
     created_by_name: null, created_at: null, expense_count: 2, expense_total: 140 }
@@ -32,6 +33,11 @@ async function setup(trip: any = TRIP, canWrite = false) {
     const { api } = await import('@/api/client.ts')
     vi.mocked(api.getTripExpenses).mockResolvedValue(DATA)
     vi.mocked(api.addTripExpense).mockResolvedValue(DATA)
+    vi.mocked(api.listTripRsvps).mockResolvedValue([
+        { regular_member_id: 2, name: 'Bernd', nickname: 'Bernie', status: 'attending' },
+        { regular_member_id: 1, name: 'Anna', nickname: null, status: null },
+    ])
+    vi.mocked(api.getEvening).mockResolvedValue({ players: [{ id: 9, name: 'Fahrgast', nickname: null, regular_member_id: 5 }] } as any)
     const { TripExpenses } = await import('../committee/TripExpenses')
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={qc}><TripExpenses trip={trip} canWrite={canWrite}/></QueryClientProvider>)
@@ -61,16 +67,26 @@ describe('TripExpenses', () => {
     it('lets the committee add an outlay, defaulting the payer to me', async () => {
         const api = await setup({ ...TRIP, expense_count: 0, expense_total: 0 }, true)
         fireEvent.click(screen.getByTestId('trip-expense-add'))
-        const payers = await screen.findByTestId('trip-expense-payer')
+        const payers = await screen.findByLabelText('trip.expenses.paidByLabel')
         expect(within(payers).queryByText('Olaf')).not.toBeInTheDocument()
-        expect(within(payers).getByText('Anna')).toHaveAttribute('aria-pressed', 'true')
-        fireEvent.click(within(payers).getByText('Bernie'))
+        expect(payers).toHaveValue('1')
+        fireEvent.change(payers, { target: { value: '2' } })
         fireEvent.change(screen.getByLabelText('treasury.expense.description'), { target: { value: 'Hotel' } })
         fireEvent.change(screen.getByLabelText('treasury.payment.amount'), { target: { value: '300,50' } })
         fireEvent.click(screen.getByText(/action.save/))
         await waitFor(() => expect(api.addTripExpense).toHaveBeenCalledWith(3, expect.objectContaining({
             paid_by_member_id: 2, amount: 300.5, description: 'Hotel',
         })))
+    })
+
+    it('offers the people on the trip first, and guests only when they came along', async () => {
+        await setup({ ...TRIP, expense_count: 0, expense_total: 0, evening: { id: 8, is_closed: true } }, true)
+        fireEvent.click(screen.getByTestId('trip-expense-add'))
+        await screen.findByText('Fahrgast')
+        const names = (label: string) => within(screen.getByRole('group', { name: label })).getAllByRole('option').map(o => o.textContent)
+        expect(names('committee.trip.rsvp.group.attending')).toEqual(['Bernie', 'Fahrgast'])
+        expect(names('trip.expenses.otherMembers')).toEqual(['Anna'])
+        expect(screen.queryByText('Altgast')).not.toBeInTheDocument()
     })
 
     it('edits an outlay from its menu, keeping the payer', async () => {

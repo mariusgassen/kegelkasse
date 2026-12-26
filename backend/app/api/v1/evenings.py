@@ -161,10 +161,18 @@ def _parse_date(s: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+def ensure_can_open_evening(club_id: int, year: int, db: Session) -> None:
+    """Only one evening of a club is open at a time, and none in a closed season."""
+    if db.query(Evening).filter(Evening.club_id == club_id, Evening.is_closed == False).first():  # noqa: E712
+        raise HTTPException(400, "Another evening is already active")
+    if _season_closed(db, club_id, year):
+        raise HTTPException(400, f"Season {year} is closed")
+
+
 def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
     return {
         "id": e.id, "date": e.date.isoformat() if e.date else None, "venue": e.venue, "note": e.note,
-        "is_closed": e.is_closed,
+        "is_closed": e.is_closed, "trip_id": e.trip_id,
         "ended_at": e.ended_at.isoformat() if e.ended_at else None,
         "players": [{"id": p.id, "name": p.name, "regular_member_id": p.regular_member_id,
                      "nickname": p.regular_member.nickname if p.regular_member else None,
@@ -219,7 +227,7 @@ def list_evenings(db: Session = Depends(get_db), user: User = Depends(require_cl
         s.year for s in db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == user.club_id).all()
     }
     return [{"id": e.id, "date": e.date.isoformat() if e.date else None, "venue": e.venue,
-             "is_closed": e.is_closed, "player_count": len(e.players),
+             "is_closed": e.is_closed, "trip_id": e.trip_id, "player_count": len(e.players),
              "season_closed": e.date is not None and e.date.year in closed_years} for e in items]
 
 
@@ -232,16 +240,9 @@ class EveningCreate(TrimmedModel):
 @router.post("/")
 def create_evening(data: EveningCreate, db: Session = Depends(get_db),
                    user: User = Depends(require_club_member)):
-    other_open = db.query(Evening).filter(
-        Evening.club_id == user.club_id,
-        Evening.is_closed == False,
-    ).first()
-    if other_open:
-        raise HTTPException(400, "Another evening is already active")
     payload = data.model_dump()
     payload["date"] = _parse_date(payload["date"])
-    if _season_closed(db, user.club_id, payload["date"].year):
-        raise HTTPException(400, f"Season {payload['date'].year} is closed")
+    ensure_can_open_evening(user.club_id, payload["date"].year, db)
     e = Evening(club_id=user.club_id, created_by=user.id, **payload)
     db.add(e)
     db.commit()
@@ -785,6 +786,12 @@ def _do_calculate_absence_penalties(
         PenaltyLog.penalty_type_name == "Abwesenheit",
         PenaltyLog.player_id == None,
     ).delete()
+
+    # Staying home from a Kegelfahrt costs nothing
+    if e.trip_id is not None:
+        if commit:
+            db.commit()
+        return {"avg": 0.0, "absent_count": 0}
 
     present_players = db.query(EveningPlayer).filter(EveningPlayer.evening_id == e.id).all()
     present_regular_ids = {p.regular_member_id for p in present_players if p.regular_member_id}
