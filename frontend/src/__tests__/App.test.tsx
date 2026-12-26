@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -103,6 +103,10 @@ vi.mock('@/pages/SchedulePage.tsx', () => ({
             {onNavigate && <button onClick={onNavigate}>schedule-navigate</button>}
         </div>
     ),
+}))
+
+vi.mock('@/pages/VereinPage.tsx', () => ({
+    VereinPage: () => <div data-testid="verein-page" />,
 }))
 
 vi.mock('@/pages/CommitteePage.tsx', () => ({
@@ -322,56 +326,105 @@ describe('App — authenticated', () => {
         })
     })
 
-    it('shows the same short primary nav for members and admins', async () => {
-        // The primary bar is 4 tabs (Start/Kasse/Termine/Verein) for both roles — the
-        // per-role members-vs-club split moved into the Verein hub. Committee/Stats/Members/Club
-        // are no longer primary tabs (they live behind the Verein secondary strip).
-        await renderApp()
-        await waitFor(() => screen.getByText('nav.verein'))
-        expect(screen.getByText('nav.home')).toBeInTheDocument()
-        expect(screen.getByText('nav.treasury')).toBeInTheDocument()
-        expect(screen.getByText('nav.schedule')).toBeInTheDocument()
-        // Grouped pages are not primary tabs; on a non-group page the strip is hidden.
-        expect(screen.queryByText('nav.club')).not.toBeInTheDocument()
-        expect(screen.queryByText('nav.members')).not.toBeInTheDocument()
-        expect(screen.queryByText('nav.stats')).not.toBeInTheDocument()
-    })
-
-    it('shows the Verein section strip (no Verwaltung) for members on a group page', async () => {
+    // The jsdom window counts as wide
+    function stubRail(shown: boolean) {
+        vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+            matches: shown && query === '(min-width: 1024px)',
+            addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        })))
+    }
+    beforeEach(() => stubRail(false))
+    async function openPage(page: string) {
+        const setPage = vi.fn()
         const { usePage } = await import('@/hooks/usePage.ts')
-        vi.mocked(usePage).mockReturnValue(['committee', vi.fn()] as any)
+        vi.mocked(usePage).mockReturnValue([page, setPage] as any)
         await renderApp()
-        await waitFor(() => screen.getByText('nav.committee'))
-        // Member strip: Neuigkeiten / Mitglieder / Stats — but no admin Verwaltung
-        expect(screen.getByText('nav.members')).toBeInTheDocument()
-        expect(screen.getByText('nav.stats')).toBeInTheDocument()
-        expect(screen.queryByText('nav.manage')).not.toBeInTheDocument()
-    })
+        await waitFor(() => screen.getByRole('navigation'))
+        return setPage
+    }
+    const navItems = () => within(screen.getByRole('navigation')).getAllByRole('button').map(b => b.textContent)
 
-    it('shows the Verwaltung section for admins on a group page', async () => {
+    it('keeps the bottom bar short, also inside a Verein area', async () => {
         storeState.user = { ...mockUser, role: 'admin' }
-        const { usePage } = await import('@/hooks/usePage.ts')
-        vi.mocked(usePage).mockReturnValue(['stats', vi.fn()] as any)
-        await renderApp()
-        await waitFor(() => screen.getByText('nav.manage'))
-        expect(screen.getByText('nav.committee')).toBeInTheDocument()
+        await openPage('stats')
+        expect(navItems()).toEqual(['', 'nav.home', 'nav.treasury', 'nav.schedule', 'nav.verein'])
+        expect(screen.getByText('nav.verein', { selector: 'nav *' }).closest('button')).toHaveClass('active')
     })
 
-    // Roles come on top of "member", so the primary role alone says nothing
-    it.each(['treasurer', 'it_admin'])('shows the Verwaltung section to a member who is also %s', async role => {
-        storeState.user = { ...mockUser, role: 'member', roles: ['member', role] } as any
-        const { usePage } = await import('@/hooks/usePage.ts')
-        vi.mocked(usePage).mockReturnValue(['stats', vi.fn()] as any)
-        await renderApp()
-        await waitFor(() => expect(screen.getByText('nav.manage')).toBeInTheDocument())
+    it('shows the way back and the name of the area instead of a strip', async () => {
+        await openPage('stats')
+        const header = screen.getByTestId('verein-header')
+        expect(header).toHaveTextContent('nav.vereinnav.stats')
+        expect(within(header).getAllByRole('button')).toHaveLength(1)
     })
 
-    it('hides the Verein section strip on a non-group page', async () => {
-        const { usePage } = await import('@/hooks/usePage.ts')
-        vi.mocked(usePage).mockReturnValue(['treasury', vi.fn()] as any)
-        await renderApp()
-        await waitFor(() => screen.getByText('nav.verein'))
-        expect(screen.queryByText('nav.committee')).not.toBeInTheDocument()
+    it.each(['treasury', 'verein'])('shows no way back on %s', async page => {
+        await openPage(page)
+        expect(screen.queryByTestId('verein-header')).not.toBeInTheDocument()
+    })
+
+    it.each(['header', 'bottom bar'])('leads from an area to the overview via the %s', async where => {
+        const { router } = await import('@/router')
+        await openPage('stats')
+        const scope = where === 'header' ? screen.getByTestId('verein-header') : screen.getByRole('navigation')
+        fireEvent.click(within(scope).getByText('nav.verein'))
+        await waitFor(() => expect(router.state.location.pathname).toBe('/verein'))
+    })
+
+    it('opens the overview from another page', async () => {
+        const setPage = await openPage('treasury')
+        fireEvent.click(screen.getByText('nav.verein'))
+        expect(setPage).toHaveBeenCalledWith('verein')
+    })
+
+    it('replaces the entry of an old link, so that going back does not return to it', async () => {
+        const { router } = await import('@/router')
+        await openPage('verein')
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+        window.location.hash = '#committee:trips?item=5'
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith(
+            { to: '/committee', search: { tab: 'trips', item: '5' }, hash: '', replace: true }))
+        navigate.mockRestore()
+        window.history.replaceState(null, '', '/')
+    })
+
+    describe('Verein in the side rail', () => {
+        beforeEach(() => stubRail(true))
+
+        const AREAS = ['nav.committee', 'nav.members', 'nav.stats', 'nav.stickers', 'nav.documents', 'nav.zeugwart']
+
+        it('lists the areas below Verein on every page', async () => {
+            const setPage = await openPage('treasury')
+            const group = screen.getByRole('group', { name: 'nav.verein' })
+            expect(within(group).getAllByRole('button').map(b => b.textContent)).toEqual(['nav.verein', ...AREAS])
+            fireEvent.click(screen.getByText('nav.stickers'))
+            expect(setPage).toHaveBeenCalledWith('stickers')
+        })
+
+        it.each(['admin', 'treasurer', 'it_admin'])('lists the administration for %s', async role => {
+            // Roles come on top of "member", so the primary role alone says nothing
+            storeState.user = { ...mockUser, role: 'member', roles: ['member', role] } as any
+            await openPage('home')
+            expect(navItems().pop()).toBe('nav.manage')
+        })
+
+        it('marks the current area alone and needs no header row', async () => {
+            await openPage('stats')
+            expect(screen.queryByTestId('verein-header')).not.toBeInTheDocument()
+            const nav = screen.getByRole('navigation')
+            expect([...nav.querySelectorAll('.active')].map(e => e.textContent)).toEqual(['nav.stats'])
+            expect(within(nav).getByRole('button', { name: 'nav.stats' })).toHaveAttribute('aria-current', 'page')
+        })
+
+        it('keeps the areas and their names for screen readers when collapsed', async () => {
+            const { useNavCollapsedStore } = await import('@/store/navCollapsed.ts')
+            useNavCollapsedStore.setState({ collapsed: true })
+            await openPage('stats')
+            for (const name of ['nav.verein', ...AREAS]) {
+                expect(screen.getByRole('button', { name })).toBeInTheDocument()
+            }
+            useNavCollapsedStore.setState({ collapsed: false })
+        })
     })
 
     it('hides the evening nav tab when no evening is active', async () => {
@@ -695,26 +748,6 @@ describe('App — authenticated interactions', () => {
         await waitFor(() => screen.getByText('nav.treasury'))
         fireEvent.click(screen.getByText('nav.treasury'))
         expect(setPageMock).toHaveBeenCalledWith('treasury')
-    })
-
-    it('clicking the Verein hub tab lands on the first section route', async () => {
-        const { router } = await import('@/router')
-        await renderApp()
-        await waitFor(() => screen.getByText('nav.verein'))
-        fireEvent.click(screen.getByText('nav.verein'))
-        await waitFor(() => {
-            expect(router.state.location.pathname).toBe('/committee')
-        })
-    })
-
-    it('clicking a Verein section switches pages via setPage', async () => {
-        const setPageMock = vi.fn()
-        const { usePage } = await import('@/hooks/usePage.ts')
-        vi.mocked(usePage).mockReturnValue(['committee', setPageMock] as any)
-        await renderApp()
-        await waitFor(() => screen.getByText('nav.stats'))
-        fireEvent.click(screen.getByText('nav.stats'))
-        expect(setPageMock).toHaveBeenCalledWith('stats')
     })
 
     it('renders nav outside the header, after main (bottom-bar / side-rail shell)', async () => {

@@ -61,6 +61,8 @@ export type HomeSearch = Record<string, string | number | undefined>
 export interface EveningSearch { tab?: 'live' | 'penalties' | 'games' | 'highlights' | 'manage'; item?: number; comment?: number; capture?: 'penalty' | 'voice' }
 export interface TreasurySearch { tab?: 'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'; member?: number; audit?: number; memberName?: string; rid?: number; q?: string }
 export interface ScheduleSearch { evening?: number; event?: number; rsvp?: number; requests?: number }
+// The overview has no parameters; permissive for the same reason as HomeSearch.
+export type VereinSearch = Record<string, string | number | undefined>
 export interface CommitteeSearch { tab?: 'announcements' | 'trips' | 'polls' | 'documents'; item?: number; comment?: number }
 export interface ClubSearch { tab?: 'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'members' | 'pins' | 'committee' | 'season' | 'backups'; section?: 'general' | 'operations' | 'integrations'; anchor?: string }
 export interface OperatorSearch { tab?: 'clubs' | 'roles' | 'backups' }
@@ -96,6 +98,7 @@ const routeTree = rootRoute.addChildren([
     pageRoute('evening', () => import('./pages/EveningHubPage'), 'EveningHubPage', passThrough<EveningSearch>),
     pageRoute('treasury', () => import('./pages/TreasuryPage'), 'TreasuryPage', passThrough<TreasurySearch>),
     pageRoute('schedule', () => import('./pages/SchedulePage'), 'SchedulePage', passThrough<ScheduleSearch>),
+    pageRoute('verein', () => import('./pages/VereinPage'), 'VereinPage', passThrough<VereinSearch>),
     pageRoute('committee', () => import('./pages/CommitteePage'), 'CommitteePage', passThrough<CommitteeSearch>),
     pageRoute('stats', () => import('./pages/StatsPage'), 'StatsPage', passThrough<StatsSearch>),
     pageRoute('club', () => import('./pages/ClubAdminPage'), 'ClubAdminPage', passThrough<ClubSearch>),

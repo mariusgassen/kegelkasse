@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_committee_or_admin
 from api.v1.comments import activity_rollup
-from api.v1.evenings import _do_calculate_absence_penalties, ensure_can_open_evening, season_is_closed
+from api.v1.evenings import _do_calculate_absence_penalties, _season_closed, ensure_can_open_evening
 from api.v1.schedule import RsvpSet, StartEveningBody, announce_scheduled_evening
 from core.clubtime import wall_now
 from core.database import get_db
@@ -762,7 +762,7 @@ def link_trip_evening(tid: int, data: TripEveningLink, background_tasks: Backgro
             PenaltyLog.evening_id == evening.id, PenaltyLog.penalty_type_name == "Abwesenheit",
             PenaltyLog.player_id.is_(None), PenaltyLog.is_deleted == False,  # noqa: E712
         ).count()
-        if removed and season_is_closed(evening.club_id, evening.date.year, db):
+        if removed and _season_closed(db, evening.club_id, evening.date.year):
             db.rollback()
             raise HTTPException(400, f"Season {evening.date.year} is closed. Reopen the season first.")
         evening.trip_id = trip.id

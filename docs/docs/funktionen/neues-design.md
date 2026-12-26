@@ -170,6 +170,12 @@ funktioniert trotzdem.
 
 ## Verein: Neuigkeiten, Mitglieder, Zeugwart und Dokumente
 
+- **Verein** öffnet eine Übersicht aller Bereiche mit dem jeweils Aktuellen in der zweiten Zeile. Die
+  Leiste zum Wischen gibt es nicht mehr
+- In einem Bereich stehen oben **‹ Verein** und der Name des Bereichs. Der Pfeil und der Tipp auf
+  **Verein** unten führen zurück zur Übersicht
+- Am PC und auf dem Tablet im Querformat stehen die Bereiche direkt in der Seitenleiste, eingeklappt als
+  Symbole. **Verein** öffnet auch dort die Übersicht
 - In den **Neuigkeiten** wählst du oben unter **Beiträge**, was du sehen willst; eine zweite
   Reiterleiste gibt es nicht
 - Beiträge stehen mit größerer Schrift untereinander. **Abstimmen** erscheint, sobald du etwas
@@ -206,7 +212,7 @@ funktioniert trotzdem.
 ## Vereinsverwaltung
 
 - Oben steht der aktuelle Bereich, zum Beispiel **Einstellungen**. Ein Tipp darauf öffnet die Liste
-  aller Bereiche — eine zweite Reiterleiste unter der Vereinsnavigation gibt es nicht
+  aller Bereiche
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
 - Auch der **Saisonabschluss** zeigt die Jahreshistorie und die Schrittlisten als flache Zeilen

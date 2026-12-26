@@ -1,32 +1,24 @@
 import {useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
-import {isAdmin, useAppStore} from '@/store/app.ts'
+import {useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {ChipSelect} from '@/components/ui/ChipSelect.tsx'
-import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
-import {EmojiPickerButton} from '@/components/ui/EmojiPickerButton.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
-import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
-import {toDateTimeInput} from '@/lib/datetime.ts'
-import {playSound} from '@/lib/soundboard'
-import {saveCustomPenaltyTemplate} from '@/lib/customPenalty'
-import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
-import {useAudioCallouts} from '@/hooks/useClub.ts'
-import {parseAmount} from '@/utils/parse.ts'
-import type {PenaltyLogEntry, PenaltyMode} from '@/types.ts'
+import type {PenaltyLogEntry} from '@/types.ts'
 import {PinBadges} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {protocolSections} from '@/lib/protocolTimeline.ts'
 import {ProtocolSections} from '@/components/evening/ProtocolSections.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Beer, ListFilter, Plus, X, Zap} from 'lucide-react'
-import {AmountInput} from '@/components/evening/AmountInput.tsx'
+import {PenaltyAddSheet} from '@/components/evening/PenaltyAddSheet.tsx'
+import {PenaltyEditSheet} from '@/components/evening/PenaltyEditSheet.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
@@ -49,28 +41,8 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
     const penaltyTypes = useAppStore(s => s.penaltyTypes)
     const regularMembers = useAppStore(s => s.regularMembers)
     const guestPenaltyCap = useAppStore(s => s.guestPenaltyCap)
-    const user = useAppStore(s => s.user)
-    const audioCallouts = useAudioCallouts()
     const {data: pins = []} = useQuery({queryKey: ['pins'], queryFn: api.listPins, staleTime: 60000})
     const [sheet, setSheet] = useState(false)
-    const [tab, setTab] = useState<'quick' | 'custom'>('quick')
-
-    // Quick form
-    const [selectedType, setSelectedType] = useState<number | null>(null)
-    const [playerIds, setPlayerIds] = useState<(number | string)[]>([])
-    const [mode, setMode] = useState<PenaltyMode>('count')
-    const [amount, setAmount] = useState('')
-
-    // Custom form
-    const [customIcon, setCustomIcon] = useState('⚠️')
-    const [customName, setCustomName] = useState('')
-    const [customAmount, setCustomAmount] = useState('')
-    const [customMode, setCustomMode] = useState<PenaltyMode>('count')
-    const [customUnitAmount, setCustomUnitAmount] = useState('')
-    const [customPlayerIds, setCustomPlayerIds] = useState<(number | string)[]>([])
-    const [saveAsTemplate, setSaveAsTemplate] = useState(false)
-
-    const [saving, setSaving] = useState(false)
 
     // Drink sheet
     const [drinkSheet, setDrinkSheet] = useState(false)
@@ -100,16 +72,7 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
     }, [captureRequest]) // eslint-disable-line react-hooks/exhaustive-deps
     const [filterOpen, setFilterOpen] = useState(false)
 
-    // Edit sheet
     const [editEntry, setEditEntry] = useState<PenaltyLogEntry | null>(null)
-    const [editTab, setEditTab] = useState<'quick' | 'custom'>('quick')
-    const [editPlayerId, setEditPlayerId] = useState<number | null>(null)
-    const [editType, setEditType] = useState<number | null>(null)
-    const [editIcon, setEditIcon] = useState('⚠️')
-    const [editName, setEditName] = useState('')
-    const [editMode, setEditMode] = useState<PenaltyMode>('euro')
-    const [editAmount, setEditAmount] = useState('')
-    const [editDate, setEditDate] = useState('')
 
     if (!evening && isLoading) return <div className="page-scroll px-3 py-3"><SkeletonRows rows={6}/></div>
     if (!evening) {
@@ -160,108 +123,11 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
         return total
     })()
 
-    const selectedPenaltyType = penaltyTypes.find(pt => pt.id === selectedType)
-
-    function openCustomSheet() {
-        setTab('custom')
-        const first = penaltyTypes[0] ?? null
-        setSelectedType(first?.id ?? null)
-        setPlayerIds([])
-        setMode('count')
-        setAmount('1')
-        setCustomIcon('⚠️')
-        setCustomName('')
-        setCustomAmount('1')
-        setCustomMode('count')
-        setCustomUnitAmount('')
-        setCustomPlayerIds([])
-        setSaveAsTemplate(false)
-        setSheet(true)
-    }
-
     function openDrinkSheet() {
         setDrinkType('beer')
         setDrinkVariety('')
         setDrinkPlayerIds(players.map(p => p.id))
         setDrinkSheet(true)
-    }
-
-    function openEditSheet(entry: PenaltyLogEntry) {
-        setEditEntry(entry)
-        setEditPlayerId(entry.player_id)
-        const pt = penaltyTypes.find(pt => pt.name === entry.penalty_type_name)
-        setEditType(pt?.id ?? null)
-        setEditTab(pt ? 'quick' : 'custom')
-        setEditIcon(entry.icon || '⚠️')
-        setEditName(entry.penalty_type_name)
-        setEditMode(entry.mode)
-        setEditAmount(String(entry.amount))
-        setEditDate(toDateTimeInput(entry.client_timestamp))
-    }
-
-    async function submitQuick() {
-        if (!selectedPenaltyType || playerIds.length === 0) return
-        const effectiveAmount = mode === 'count'
-            ? (parseInt(amount) || 1)
-            : (parseAmount(amount) || selectedPenaltyType.default_amount)
-        setSaving(true)
-        try {
-            await api.addPenalty(evening!.id, {
-                player_ids: playerIds as number[],
-                penalty_type_name: selectedPenaltyType.name,
-                icon: selectedPenaltyType.icon,
-                amount: effectiveAmount,
-                mode,
-                unit_amount: mode === 'count' ? selectedPenaltyType.default_amount : undefined,
-                client_timestamp: Date.now(),
-            })
-            if (audioCallouts) playSound(selectedPenaltyType.sound_key)
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            setSheet(false)
-        } catch (e: unknown) {
-            toastError(e)
-        } finally {
-            setSaving(false)
-        }
-    }
-
-    async function submitCustom() {
-        if (!customName.trim() || customPlayerIds.length === 0) return
-        const effectiveAmount = customMode === 'count'
-            ? (parseInt(customAmount) || 1)
-            : (parseAmount(customAmount) || 0)
-        const effectiveUnitAmount = customMode === 'count' ? (parseAmount(customUnitAmount) || undefined) : undefined
-        setSaving(true)
-        try {
-            await api.addPenalty(evening!.id, {
-                player_ids: customPlayerIds as number[],
-                penalty_type_name: customName,
-                icon: customIcon,
-                amount: effectiveAmount,
-                mode: customMode,
-                unit_amount: effectiveUnitAmount,
-                client_timestamp: Date.now(),
-            })
-            if (saveAsTemplate) {
-                await saveCustomPenaltyTemplate({
-                    icon: customIcon,
-                    name: customName,
-                    mode: customMode,
-                    amount: effectiveAmount,
-                    unitAmount: effectiveUnitAmount,
-                }, qc)
-            }
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            setSheet(false)
-        } catch (e: unknown) {
-            toastError(e)
-        } finally {
-            setSaving(false)
-        }
     }
 
     async function confirmDelete(lid: number) {
@@ -270,9 +136,7 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
                 await cancelPendingItem(lid, 'penalty')
             } else {
                 await api.deletePenalty(evening!.id, lid)
-                invalidate()
-                qc.invalidateQueries({queryKey: ['member-balances']})
-                qc.invalidateQueries({queryKey: ['guest-balances']})
+                onPenaltySaved()
             }
         } catch (e: unknown) {
             toastError(e)
@@ -296,41 +160,10 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
         }
     }
 
-    async function submitEdit() {
-        if (!editEntry) return
-        const pt = penaltyTypes.find(p => p.id === editType)
-        const patch: Parameters<typeof api.updatePenalty>[2] = {}
-        if (editPlayerId !== editEntry.player_id) patch.player_id = editPlayerId ?? undefined
-        if (editTab === 'custom') {
-            const name = editName.trim()
-            if (!name) return
-            if (name !== editEntry.penalty_type_name) patch.penalty_type_name = name
-            if (editIcon !== editEntry.icon) patch.icon = editIcon
-        } else if (pt && pt.name !== editEntry.penalty_type_name) {
-            patch.penalty_type_name = pt.name
-            patch.icon = pt.icon
-        }
-        if (editMode !== editEntry.mode) patch.mode = editMode
-        const newAmount = editMode === 'count'
-            ? (parseInt(editAmount) || 1)
-            : (parseAmount(editAmount) || (editTab === 'quick' ? pt?.default_amount ?? editEntry.amount : editEntry.amount))
-        if (newAmount !== editEntry.amount) patch.amount = newAmount
-        // Compare in local wall-clock; send timezone-aware ISO so the backend
-        // (which treats naive strings as UTC) stores the intended local time
-        const originalDate = toDateTimeInput(editEntry.client_timestamp)
-        if (editDate && editDate !== originalDate) patch.date = new Date(editDate).toISOString()
-        setSaving(true)
-        try {
-            await api.updatePenalty(evening!.id, editEntry.id, patch)
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            setEditEntry(null)
-        } catch (e: unknown) {
-            toastError(e)
-        } finally {
-            setSaving(false)
-        }
+    function onPenaltySaved() {
+        invalidate()
+        qc.invalidateQueries({queryKey: ['member-balances']})
+        qc.invalidateQueries({queryKey: ['guest-balances']})
     }
 
     const allLog = [...evening.penalty_log].reverse()
@@ -369,7 +202,6 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
 
     const sections = protocolSections(evening.games, log, {emptyGames: !isFiltered})
     const drinkRounds = [...evening.drink_rounds].reverse()
-    const editPenaltyType = penaltyTypes.find(pt => pt.id === editType)
 
     const renderEntry = (entry: PenaltyLogEntry) => {
             const isAbsence = entry.player_id === null && entry.penalty_type_name === 'Abwesenheit'
@@ -416,7 +248,7 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
                             // only the queued creation itself can be cancelled.
                             ...(isPendingEntry ? [] : [{
                                 icon: '✏️', label: t('action.edit'),
-                                onClick: () => openEditSheet(entry),
+                                onClick: () => setEditEntry(entry),
                             }]),
                             {
                                 icon: '🗑️', label: t('action.delete'), danger: true,
@@ -591,144 +423,11 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
                               onClose={() => setCaptureOpen(false)}
                               onCustom={() => {
                                   setCaptureOpen(false)
-                                  openCustomSheet()
+                                  setSheet(true)
                               }}/>
             )}
 
-            {/* Add penalty sheet */}
-            <Sheet open={sheet} onClose={() => setSheet(false)} title={t('penalty.enter')}
-                   onSubmit={tab === 'quick' ? submitQuick : submitCustom}>
-                <div className="kce-segment flex gap-1 mb-3">
-                    {([['quick', '⚡', t('penalty.quick')], ['custom', '✏️', t('penalty.custom')]] as const).map(([id, icon, label]) => (
-                        <button key={id} type="button" aria-pressed={tab === id}
-                                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${tab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
-                                onClick={() => setTab(id)}><span aria-hidden="true">{icon}</span> <span>{label}</span>
-                        </button>
-                    ))}
-                </div>
-
-                {tab === 'quick' ? (
-                    <div className="flex flex-col gap-3">
-                        {/* 1 — Players */}
-                        <ChipSelect
-                            label={t('penalty.who')}
-                            options={playerOptions}
-                            selected={playerIds}
-                            onChange={setPlayerIds}
-                            onSelectAll={() => setPlayerIds(players.map(p => p.id))}
-                            onSelectNone={() => setPlayerIds([])}/>
-
-                        {/* 2 — Pick type */}
-                        <div>
-                            <div className="field-label">{t('penalty.type')}</div>
-                            <div className="flex flex-wrap gap-1.5">
-                                {penaltyTypes.map(pt => (
-                                    <PenaltyPickButton key={pt.id} type={pt}
-                                                       className={`chip ${selectedType === pt.id ? 'active' : ''}`}
-                                                       onSelect={() => {
-                                                           setSelectedType(pt.id);
-                                                           setAmount(mode === 'euro' ? String(pt.default_amount) : '')
-                                                       }}>
-                                        {pt.icon} {pt.name}
-                                    </PenaltyPickButton>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* 3 — Mode + Amount (less prominent) */}
-                        <div className="border border-line rounded-xl p-3 flex flex-col gap-2">
-                            <ModeToggle
-                                options={[{value: 'count', label: t('penalty.mode.count')}, {
-                                    value: 'euro',
-                                    label: t('penalty.mode.euro')
-                                }]}
-                                value={mode} onChange={v => {
-                                const m = v as PenaltyMode
-                                setMode(m)
-                                setAmount(m === 'euro' && selectedPenaltyType ? String(selectedPenaltyType.default_amount) : '')
-                            }}/>
-                            {selectedPenaltyType && (
-                                <AmountInput
-                                    mode={mode}
-                                    value={amount}
-                                    onChange={setAmount}
-                                    defaultAmount={mode === 'euro' ? selectedPenaltyType.default_amount : undefined}/>
-                            )}
-                        </div>
-
-                        <Button type="submit" variant="primary" block
-                                disabled={saving || !selectedType || playerIds.length === 0}>
-                            <span aria-hidden="true">✓</span> <span>{t('penalty.confirm')}</span>
-                        </Button>
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-3">
-                        {/* 1 — Players */}
-                        <ChipSelect
-                            label={t('penalty.who')}
-                            options={playerOptions}
-                            selected={customPlayerIds}
-                            onChange={setCustomPlayerIds}
-                            onSelectAll={() => setCustomPlayerIds(players.map(p => p.id))}
-                            onSelectNone={() => setCustomPlayerIds([])}/>
-
-                        {/* 2 — Icon + Name */}
-                        <div className="flex gap-2">
-                            <Field label="Icon">
-                                <EmojiPickerButton value={customIcon} onChange={setCustomIcon}/>
-                            </Field>
-                            <Field label="Name" className="flex-1">
-                                <input className="kce-input" value={customName}
-                                       onChange={e => setCustomName(e.target.value)}
-                                       placeholder="z.B. Zu spät…"/>
-                            </Field>
-                        </div>
-
-                        {/* 3 — Mode + Amount (less prominent) */}
-                        <div className="border border-line rounded-xl p-3 flex flex-col gap-2">
-                            <ModeToggle
-                                options={[{value: 'count', label: t('penalty.mode.count')}, {
-                                    value: 'euro',
-                                    label: t('penalty.mode.euro')
-                                }]}
-                                value={customMode} onChange={v => {
-                                setCustomMode(v as PenaltyMode);
-                                setCustomAmount('');
-                                setCustomUnitAmount('')
-                            }}/>
-                            <AmountInput mode={customMode} value={customAmount} onChange={setCustomAmount}/>
-                            {customMode === 'count' && (
-                                <Field label={t('penalty.unitAmount')}>
-                                    <div className="flex items-center gap-2">
-                                        <span
-                                            className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">€</span>
-                                        <input className="kce-input flex-1"
-                                               type="text" inputMode="decimal"
-                                               value={customUnitAmount}
-                                               placeholder="0,50"
-                                               onChange={e => setCustomUnitAmount(e.target.value)}/>
-                                    </div>
-                                </Field>
-                            )}
-                        </div>
-
-                        {/* 4 — Save as template (admin only) */}
-                        {isAdmin(user) && (
-                            <button type="button"
-                                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${saveAsTemplate ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`}
-                                    onClick={() => setSaveAsTemplate(v => !v)}>
-                                <span>{saveAsTemplate ? '✓' : '+'}</span>
-                                {t('penalty.saveAsTemplate')}
-                            </button>
-                        )}
-
-                        <Button type="submit" variant="primary" block
-                                disabled={saving || !customName.trim() || customPlayerIds.length === 0}>
-                            <span aria-hidden="true">✓</span> <span>{t('penalty.confirm')}</span>
-                        </Button>
-                    </div>
-                )}
-            </Sheet>
+            {sheet && <PenaltyAddSheet evening={evening} onClose={() => setSheet(false)} onSaved={onPenaltySaved}/>}
 
             {/* Drink sheet */}
             <Sheet open={drinkSheet} onClose={() => setDrinkSheet(false)} title={t('drinks.round')}>
@@ -770,97 +469,10 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
                 </div>
             </Sheet>
 
-            {/* Edit penalty sheet */}
-            <Sheet open={!!editEntry} onClose={() => setEditEntry(null)} title={t('penalty.edit')}
-                   onSubmit={submitEdit}>
-                <div className="flex flex-col gap-3">
-                    {/* Quick / custom toggle */}
-                    <div className="kce-segment flex gap-1">
-                        {([['quick', '⚡', t('penalty.quick')], ['custom', '✏️', t('penalty.custom')]] as const).map(([id, icon, label]) => (
-                            <button key={id} type="button" aria-pressed={editTab === id}
-                                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${editTab === id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
-                                    onClick={() => setEditTab(id)}><span aria-hidden="true">{icon}</span> <span>{label}</span>
-                            </button>
-                        ))}
-                    </div>
-
-                    {editTab === 'quick' ? (
-                        /* Penalty type */
-                        <div>
-                            <div className="field-label">{t('penalty.type')}</div>
-                            <div className="flex flex-wrap gap-1.5">
-                                {penaltyTypes.map(pt => (
-                                    <button key={pt.id} type="button"
-                                            className={`chip ${editType === pt.id ? 'active' : ''}`}
-                                            onClick={() => {
-                                                setEditType(pt.id);
-                                                setEditAmount('')
-                                            }}>
-                                        {pt.icon} {pt.name}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    ) : (
-                        /* Icon + Name */
-                        <div className="flex gap-2">
-                            <Field label="Icon">
-                                <EmojiPickerButton value={editIcon} onChange={setEditIcon}/>
-                            </Field>
-                            <Field label="Name" className="flex-1">
-                                <input className="kce-input" value={editName}
-                                       onChange={e => setEditName(e.target.value)}
-                                       placeholder="z.B. Zu spät…"/>
-                            </Field>
-                        </div>
-                    )}
-
-                    {/* Mode */}
-                    <ModeToggle
-                        options={[{value: 'count', label: t('penalty.mode.count')}, {
-                            value: 'euro',
-                            label: t('penalty.mode.euro')
-                        }]}
-                        value={editMode} onChange={v => {
-                        setEditMode(v as PenaltyMode);
-                        setEditAmount('')
-                    }}/>
-
-                    {/* Amount */}
-                    <AmountInput
-                        mode={editMode}
-                        value={editAmount}
-                        onChange={setEditAmount}
-                        defaultAmount={editMode === 'euro' && editTab === 'quick' ? editPenaltyType?.default_amount : undefined}/>
-
-                    {/* Player */}
-                    <div>
-                        <div className="field-label">{t('penalty.who')}</div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {players.map(p => (
-                                <button key={p.id} type="button"
-                                        className={`chip ${editPlayerId === p.id ? 'active' : ''}`}
-                                        onClick={() => setEditPlayerId(p.id)}>
-                                    {p.name}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Date override */}
-                    {(!evening.is_closed || isAdmin(user)) && (
-                        <Field label={t('penalty.date')}>
-                            <input type="datetime-local" className="kce-input" value={editDate}
-                                   onChange={e => setEditDate(e.target.value)}/>
-                        </Field>
-                    )}
-
-                    <Button type="submit" variant="primary" block
-                            disabled={saving || (editTab === 'custom' && !editName.trim()) || (editTab === 'quick' && !editType)}>
-                        {t('action.save')}
-                    </Button>
-                </div>
-            </Sheet>
+            {editEntry && (
+                <PenaltyEditSheet evening={evening} entry={editEntry} onClose={() => setEditEntry(null)}
+                                  onSaved={onPenaltySaved}/>
+            )}
         </div>
     )
 }

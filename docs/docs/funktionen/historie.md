@@ -61,23 +61,36 @@ Die Karte zeigt Vereinslogo und -farben sowie **König**, **teuerste Einzelstraf
 nur, wenn dafür Daten vorliegen. Das Bild wird komplett im Browser gerendert, es gibt dafür keinen
 Server-Aufruf.
 
+## Strafen korrigieren {#strafen-korrigieren}
+
+Fällt bei der Prüfung am nächsten Tag eine falsche oder fehlende Strafe auf, korrigieren **Admins und
+Kassenwarte** sie direkt in der Detailansicht. Der Abend bleibt dabei beendet.
+
+- **Nachtragen**: Tippe unter **Strafen** auf **Strafe nachtragen**. Der **Zeitpunkt** steht auf der letzten
+  Minute des Abends und lässt sich ändern, so liegt die Strafe im Verlauf an der richtigen Stelle
+- **Bearbeiten** oder **Löschen**: Öffne **Vollständiger Verlauf** und tippe an der Strafe auf **⋮**
+
+Summen, **Mein Abend**, Salden, Kasse und Statistik rechnen sofort mit der Korrektur, und jede Änderung steht im
+Änderungsprotokoll. Es spielt kein Ton. Die betroffene Person bekommt wie sonst auch eine Mitteilung über eine
+nachgetragene Strafe mit Eurobetrag und über eine stornierte Strafe.
+
+:::note Gut zu wissen
+- Ist die **Saison abgeschlossen**, sind die Strafen ihrer Abende gesperrt
+- Ändert sich dadurch der **Durchschnitt** des Abends, passen sich die **Abwesenheitsstrafen** automatisch an.
+  Von Hand geänderte oder gelöschte Abwesenheitsstrafen bleiben, wie sie sind
+- Eine geänderte **Spielstrafe** gilt, bis das Spiel selbst neu gewertet wird
+- Zum Korrigieren brauchst du eine Internetverbindung
+:::
+
 ## Abend wiedereröffnen
 
-Falls Korrekturen nötig sind:
+Für Korrekturen an **Spielen, Spielern oder Getränken**:
 
 1. Tippe auf den Abend in der Historie
-2. Tippe auf **Wiedereröffnen**
+2. Tippe auf **⋮** → **Wiedereröffnen**
 3. Der Abend ist wieder aktiv und bearbeitbar
 
 Nach den Korrekturen kann er erneut geschlossen werden.
-
-## Nachtragen
-
-Vergessene Einträge können nachgetragen werden ohne den Abend komplett wiederzueröffnen:
-
-1. In der Detailansicht: Tippe auf **Nachtragen**
-2. Füge fehlende Strafen, Spiele oder Getränke hinzu
-3. Speichern
 
 ## Abend löschen
 

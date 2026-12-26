@@ -131,8 +131,14 @@ Die Animationen folgen der Systemeinstellung „Bewegung reduzieren“; Zahl und
 1. Tippe auf das **⋮**-Menü der Strafe → **Bearbeiten**
 2. Wähle den Reiter **Schnell** (Strafentyp aus der Liste) oder **Individuell** (eigenes **Icon** und **Name** frei editierbar — z. B. für Freitext-Strafen, die keinem Strafentyp entsprechen)
 3. Ändere **Betrag**, **Modus** oder **Spieler**
-4. Admins können zusätzlich das **Datum** ändern — die Uhrzeit wird in lokaler Zeit eingegeben und angezeigt
+4. Ändere bei Bedarf den **Zeitpunkt** — die Uhrzeit wird in lokaler Zeit eingegeben und angezeigt
 5. Speichern
+
+Bei einer Strafe im Anzahl-Modus kommt mit einem anderen Strafentyp auch dessen Betrag pro Stück. Unter
+**Individuell** gibst du ihn selbst ein.
+
+Nach dem Ende des Abends ändern, löschen und ergänzen nur noch **Admins und Kassenwarte** Strafen, und zwar
+[direkt in der Historie](./historie#strafen-korrigieren).
 
 ## Strafe löschen
 

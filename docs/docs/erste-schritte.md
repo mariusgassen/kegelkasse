@@ -150,9 +150,13 @@ Die Leiste ist bewusst kurz gehalten: **🏠 Start · 💰 Kasse · 📅 Termine
 Mitglieder gleich. Läuft gerade ein Kegelabend, erscheint zusätzlich der **🏆 Abend**-Tab; ist keiner
 aktiv, fällt er weg.
 
-**🤝 Verein** ist ein Sammel-Bereich für die selteneren Vereinsseiten. Tippst du darauf, landest du bei
-den **Neuigkeiten**; darüber erscheint eine kleine Sektions-Leiste, mit der du zwischen **Neuigkeiten**,
-**Mitgliedern**, **Stats** und — als Vereinsverwalter:in — der **Verwaltung** wechselst.
+**🤝 Verein** öffnet eine Übersicht: **Neuigkeiten**, **Mitglieder**, **Statistiken**, **Sticker**,
+**Dokumente** und **Zeugwart**, darunter die **Verwaltung** für alle, die dort etwas einstellen dürfen.
+Unter jedem Namen steht, was es dort gerade gibt, zum Beispiel die neueste Neuigkeit. Farbig ist die Zeile
+nur, wenn du etwas tun musst, etwa ein Dokument bestätigen. Ein Tipp öffnet den Bereich, zurück geht es
+mit **‹ Verein** oben links oder mit **Verein** in der Leiste.
+
+In der Seitenleiste auf breiten Bildschirmen stehen die Bereiche direkt unter **Verein**.
 
 Oben im Header bleiben Suche (🔍), Benachrichtigungen (🔔) und dein Profil erreichbar; läuft gerade ein
 Kegelabend, erscheint dort zusätzlich die **AKTIV**-Schaltfläche als Schnellzugriff.
