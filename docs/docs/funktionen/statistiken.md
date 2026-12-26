@@ -170,7 +170,7 @@ Highlights des Jahres:
 - Lieblingsstrafe (häufigster Straftyp)
 - Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
 - Getränkerunden (Bier & Schnaps)
-- Geklebte Sticker und Kegelfahrten, bei denen du zugesagt hattest
+- Geklebte Sticker und ihre Orte
 - Wurfschnitt und bester Abend
 - Strafen-Rang im Verein
 - Eine augenzwinkernde **Kegler-Typ**-Auszeichnung zum Abschluss (z. B.

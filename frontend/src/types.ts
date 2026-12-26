@@ -839,11 +839,9 @@ export interface WrappedStats {
     prediction_tips?: number
     prediction_hits?: number
     prediction_points?: number
-    /** Stickers put up and trips joined; absent in answers cached before these existed. */
+    /** Stickers put up; absent in answers cached before this existed. */
     sticker_count?: number
     sticker_places?: string[]
-    trip_count?: number
-    trip_destinations?: string[]
     game_wins: number
     total_beers: number
     total_shots: number

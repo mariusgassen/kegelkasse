@@ -1153,7 +1153,6 @@ export const de = {
     "wrapped.card.drinks": "Runden getrunken",
     "wrapped.card.drinks.sub": "Bier & Schnaps",
     "wrapped.card.stickers": "Sticker geklebt",
-    "wrapped.card.trips": "Kegelfahrten dabei",
     "wrapped.card.throws": "Schnitt pro Wurf",
     "wrapped.card.throws.sub": "Bester Abend:",
     "wrapped.card.rank": "Dein Strafen-Rang",

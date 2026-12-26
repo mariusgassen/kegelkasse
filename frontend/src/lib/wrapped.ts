@@ -165,17 +165,6 @@ export function buildWrappedCards(
         })
     }
 
-    if ((s.trip_count ?? 0) > 0) {
-        cards.push({
-            id: 'trips',
-            emoji: '🧳',
-            headlineKey: 'wrapped.card.trips',
-            ...counted(s.trip_count!, whole),
-            subtextValue: shortList(s.trip_destinations),
-            accent: 'primary',
-        })
-    }
-
     if (throwTracking && s.avg_pins !== null) {
         cards.push({
             id: 'throws',

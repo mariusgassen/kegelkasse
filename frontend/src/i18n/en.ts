@@ -1153,7 +1153,6 @@ export const en = {
     "wrapped.card.drinks": "Rounds drunk",
     "wrapped.card.drinks.sub": "Beer & shots",
     "wrapped.card.stickers": "Stickers put up",
-    "wrapped.card.trips": "Trips joined",
     "wrapped.card.throws": "Average per throw",
     "wrapped.card.throws.sub": "Best evening:",
     "wrapped.card.rank": "Your penalty rank",

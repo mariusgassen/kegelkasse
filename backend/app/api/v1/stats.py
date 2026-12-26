@@ -10,11 +10,9 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.database import get_db
-from models.committee import ClubTrip, TripRsvp
 from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
 from models.game import Game
 from models.penalty import PenaltyLog
-from models.schedule import RsvpStatus
 from models.season import SeasonSnapshot
 from models.sticker import Sticker
 from models.user import User
@@ -522,8 +520,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     }
 
 
-def _wrapped_extras(db: Session, club_id: int, member_id: int, year: int) -> dict:
-    """What the member did for the club away from the lane: stickers put up and trips joined."""
+def _wrapped_stickers(db: Session, club_id: int, member_id: int, year: int) -> dict:
+    """Stickers the member put up in the year, and where."""
     start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
     stickers = db.query(Sticker).join(User, User.id == Sticker.created_by).filter(
         Sticker.club_id == club_id,
@@ -534,20 +532,9 @@ def _wrapped_extras(db: Session, club_id: int, member_id: int, year: int) -> dic
             and_(Sticker.stuck_on.is_(None), Sticker.created_at >= start, Sticker.created_at < end),
         ),
     ).order_by(Sticker.id).all()
-    # Saying yes to a trip that is still ahead is not a memory yet
-    trips = db.query(ClubTrip).join(TripRsvp, TripRsvp.trip_id == ClubTrip.id).filter(
-        ClubTrip.club_id == club_id,
-        ClubTrip.is_deleted.is_(False),
-        ClubTrip.date >= start,
-        ClubTrip.date < min(end, datetime.now()),
-        TripRsvp.regular_member_id == member_id,
-        TripRsvp.status == RsvpStatus.attending,
-    ).order_by(ClubTrip.date).all()
     return {
         "sticker_count": len(stickers),
         "sticker_places": list(dict.fromkeys(s.place_name for s in stickers)),
-        "trip_count": len(trips),
-        "trip_destinations": list(dict.fromkeys(t.destination for t in trips)),
     }
 
 
@@ -813,7 +800,7 @@ def get_my_wrapped(year: int, db: Session = Depends(get_db), user: User = Depend
         return _compute_wrapped([], 0, year, {})
     preds = _member_predictions(db, user.club_id, mid)
     return {**_compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings), preds),
-            **_wrapped_extras(db, user.club_id, mid, year)}
+            **_wrapped_stickers(db, user.club_id, mid, year)}
 
 
 @router.get("/members/{member_id}/wrapped/{year}")
@@ -837,7 +824,7 @@ def get_member_wrapped(
     ).all()
     preds = _member_predictions(db, user.club_id, member_id)
     return {**_compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings), preds),
-            **_wrapped_extras(db, user.club_id, member_id, year)}
+            **_wrapped_stickers(db, user.club_id, member_id, year)}
 
 
 @router.get("/me/{year}")
