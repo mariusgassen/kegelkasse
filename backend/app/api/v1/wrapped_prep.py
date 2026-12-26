@@ -294,6 +294,13 @@ _SUGGEST_RULES = (
     "was schon erledigt ist."
 )
 
+# The app splits the manuscript at its headings: an answer under its own would be a slide of its own
+_QUIZ_RULES = (
+    "Jede Überschrift, egal welcher Ebene, wird beim Vortragen eine eigene Folie. Bei Ratefragen steht deshalb jede "
+    "Antwort direkt hinter ihrer Frage im selben Abschnitt, nie unter einer eigenen Überschrift und nie gesammelt am "
+    "Schluss. Mehrere Ratefragen hintereinander kommen zusammen unter eine Überschrift, ohne Zwischenüberschriften."
+)
+
 _ANSWER_TASK = _CONTEXT + (
     "Beantworte Fragen zu den Zahlen in reply knapp und mit konkreten Namen und Werten. Für Fun Facts und "
     "Auffälligkeiten darfst du mit den Zahlen rechnen (Summen, Anteile, Vergleiche, Serien über die "
@@ -310,9 +317,8 @@ _ANSWER_TASK = _CONTEXT + (
     "- Bei reinen Fragen ist passage null.\n"
     "Wiederhole den Text aus passage nie in reply.\n\n"
     "Das Manuskript ist zum Vorlesen gedacht: kurze Abschnitte mit Überschriften, erst der Verein, dann die "
-    "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick. Bei Ratefragen steht jede Antwort direkt "
-    "hinter ihrer Frage, nie alle Antworten gesammelt am Schluss. Mehrere zusammen kommen unter eine Überschrift.\n\n"
-) + _SUGGEST_RULES
+    "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick. "
+) + _QUIZ_RULES + "\n\n" + _SUGGEST_RULES
 
 
 def _ai_data(facts: dict, draft: WrappedDraft) -> dict:
@@ -367,8 +373,9 @@ _MERGE_TASK = (
     "den Kassenwart richten (z. B. „Hier ein paar Ideen“), lässt du weg.\n"
     "- Übernimm alle Fakten, Namen und Zahlen aus addition. Was schon im Manuskript steht, kommt nicht doppelt vor. "
     "Widersprechen sich beide, gilt addition.\n"
-    "- Alles andere im Manuskript bleibt wörtlich stehen, nichts fällt weg."
-)
+    "- Alles andere im Manuskript bleibt wörtlich stehen, nichts fällt weg.\n"
+    "- "
+) + _QUIZ_RULES
 
 
 @router.post("/drafts/{draft_id}/merge")

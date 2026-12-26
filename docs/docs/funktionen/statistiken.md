@@ -247,6 +247,9 @@ Wunsch eine Folie:
 | Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti. Mehrere Fragen kommen nacheinander, jede mit ihrer Antwort |
 | Foto | Ein Foto aus Highlights oder Stickern des Jahres oder ein eigenes |
 
+Bei Ratefragen gehört die Antwort in denselben Abschnitt wie die Frage. Unter einer eigenen Überschrift würde sie eine
+eigene Folie.
+
 Ohne Folie erscheint die Überschrift. **Claude Folien vorschlagen lassen** macht Vorschläge für alle
 Abschnitte ohne Folie. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
 Es gilt das [Modell der KI-Funktionen](ki.md#einstellungen-im-verein) des Vereins.
