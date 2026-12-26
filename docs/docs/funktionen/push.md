@@ -29,6 +29,20 @@ Sind **mehrere** Wege aktiv, wird dieselbe Benachrichtigung über jeden davon zu
 Push-Benachrichtigungen sind gerätegebunden. Wer auf mehreren Geräten empfangen möchte, muss sie auf jedem Gerät separat aktivieren.
 :::
 
+## Zahl am App-Icon
+
+Ist Kegelkasse auf dem Homescreen oder Desktop installiert, zeigt das App-Icon, **wie viele Mitteilungen ungelesen sind** — dieselbe Zahl wie an der Glocke in der App (die Glocke kürzt ab zehn auf „9+"). Kommt eine Push-Nachricht an, während die App geschlossen ist, zählt das Icon mit.
+
+Die Zahl verschwindet, sobald du die Glocke öffnest, **Alle löschen** wählst oder dich abmeldest. Beim Abmelden wird auch die Mitteilungsliste auf diesem Gerät geleert, damit auf einem gemeinsam genutzten Gerät nichts vom vorherigen Konto stehen bleibt. Ungelesene Mitteilungen der letzten 30 Tage sind nach der nächsten Anmeldung wieder da.
+
+Eine eigene Einstellung gibt es dafür nicht:
+
+- **iPhone/iPad** (ab iOS 16.4): nur, wenn Kegelkasse über **Teilen → Zum Home-Bildschirm** installiert ist und Mitteilungen erlaubt sind. In den iOS-Einstellungen unter **Mitteilungen → Kegelkasse** muss außerdem **Kennzeichen** eingeschaltet sein.
+- **Computer**: in der installierten App mit Chrome oder Edge (Windows, macOS) und Safari (macOS).
+- **Android**: Browser können dort keine Zahl setzen. Je nach Gerät zeigt Android bei offenen Push-Nachrichten einen eigenen Punkt am Icon.
+
+Wo das nicht unterstützt wird oder nicht erlaubt ist, bleibt das Icon einfach ohne Zahl. Mitteilungen, die nur per E-Mail oder Telegram kommen, zählt das Icon erst mit, wenn die App wieder geöffnet wird.
+
 ## Welche Ereignisse lösen eine Benachrichtigung aus?
 
 | Ereignis | Empfänger |

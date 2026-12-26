@@ -3,6 +3,7 @@ import {t as tl} from '@/i18n'
 import {offlineQueue, isQueuableMutation, type EnqueueMeta, type QueuedRequest} from '@/offlineQueue'
 import {pendingStore} from '@/pendingStore'
 import {persistTokenForSW} from '@/lib/tokenStore'
+import {syncAppBadge} from '@/lib/appBadge'
 import {useAppStore} from '@/store/app'
 import type {ScoreboardData} from '@/lib/scoreboard'
 import {todayDateInput} from '@/lib/datetime.ts'
@@ -173,6 +174,8 @@ export const authState = {
         authState.setToken(null)
         _refreshToken = null
         localStorage.removeItem(REFRESH_KEY)
+        // Not only once the UI has signed out: logout() first waits for the server.
+        void syncAppBadge(0)
     },
     getToken: () => _token,
     getRefreshToken: () => _refreshToken,
