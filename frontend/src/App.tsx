@@ -14,6 +14,7 @@ import {LoginPage} from './pages/LoginPage'
 import {AppLogoAnimated} from './components/Logo'
 import {showToast} from './components/ui/Toast'
 import {useActiveEvening} from './hooks/useEvening'
+import {useAppBadge} from './hooks/useAppBadge'
 import {useNotificationStore, extractReleaseVersion, isUpdateNotification} from './store/notifications'
 import {useWhatsNewStore} from './store/whatsNew'
 import {useBowlingStore} from './store/bowling'
@@ -24,6 +25,7 @@ import {WifiOff} from 'lucide-react'
 import {hexToHsl, hslToHex} from './lib/color'
 import {DEFAULT_DARK_BG, deriveTokens} from './lib/tokens'
 import {applyAppIcon} from './lib/appIcon'
+import {isAlreadySeenRelease} from './lib/releaseNotifications'
 import {Button} from '@/components/ui/Button.tsx'
 
 export {hexToHsl, hslToHex}
@@ -112,12 +114,6 @@ export default function App() {
     // Listen for push messages broadcast from the service worker
     useEffect(() => {
         if (!('serviceWorker' in navigator)) return
-        const isAlreadySeenRelease = (item: {title: string; url: string; tag?: string; category?: string | null}) => {
-            if (!isUpdateNotification(item)) return false
-            const lastSeen = useWhatsNewStore.getState().lastSeen
-            const version = extractReleaseVersion(item.title)
-            return Boolean(lastSeen && version && compareVersions(version, lastSeen) <= 0)
-        }
         const handler = (event: MessageEvent) => {
             if (event.data?.type === 'push-received') {
                 const {title, body, url, tag, category} = event.data
@@ -136,45 +132,16 @@ export default function App() {
         return () => navigator.serviceWorker.removeEventListener('message', handler)
     }, [addNotification])
 
-    // On boot, read any push notifications missed while the app was closed (stored in IndexedDB by SW)
-    useEffect(() => {
-        const req = indexedDB.open('kegelkasse_notifications', 1)
-        req.onsuccess = () => {
-            const db = req.result
-            if (!db.objectStoreNames.contains('missed')) { db.close(); return }
-            const tx = db.transaction('missed', 'readwrite')
-            const store = tx.objectStore('missed')
-            const allReq = store.getAll()
-            allReq.onsuccess = () => {
-                const items = allReq.result as {title: string; body: string; url: string; tag?: string; category?: string}[]
-                const lastSeen = useWhatsNewStore.getState().lastSeen
-                items.forEach(n => {
-                    const normalized = {
-                        title: n.title,
-                        body: n.body,
-                        url: n.url ?? '/',
-                        tag: n.tag,
-                        category: n.category ?? (n.tag === 'kegelkasse-release' ? 'app_updates' : undefined),
-                    }
-                    if (isUpdateNotification(normalized) && lastSeen) {
-                        const version = extractReleaseVersion(normalized.title)
-                        if (version && compareVersions(version, lastSeen) <= 0) return
-                    }
-                    addNotification(normalized)
-                })
-                if (items.length > 0) store.clear()
-            }
-            tx.oncomplete = () => db.close()
-            tx.onerror = () => db.close()
-        }
-        req.onerror = () => {}
-    }, [addNotification])
+    // After the listener above, so a live push is in the bell before its stored copy is picked up.
+    useAppBadge(user?.id)
 
     // Hybrid: fetch unread notifications from server — on boot and every 30 s
     useEffect(() => {
         if (!user) return
+        let active = true
         function fetchNotifications() {
             api.getRecentNotifications().then((items) => {
+                if (!active) return // signed out meanwhile: not for the next account
                 const lastSeen = useWhatsNewStore.getState().lastSeen
                 const alreadySeenIds: number[] = []
                 items.forEach(n => {
@@ -202,7 +169,10 @@ export default function App() {
         }
         fetchNotifications()
         const timer = setInterval(fetchNotifications, 30_000)
-        return () => clearInterval(timer)
+        return () => {
+            active = false
+            clearInterval(timer)
+        }
     }, [user?.id, addNotification])
 
     const {data: club} = useQuery({queryKey: ['club'], queryFn: api.getClub, enabled: !!user, staleTime: 60000})

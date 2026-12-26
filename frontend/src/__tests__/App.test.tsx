@@ -139,6 +139,7 @@ vi.mock('@/store/notifications.ts', async (importOriginal) => {
         useNotificationStore: vi.fn(() => ({
             notifications: [],
             addNotification: vi.fn(),
+            clearAll: vi.fn(),
         })),
         unreadCount: vi.fn(() => 0),
     }

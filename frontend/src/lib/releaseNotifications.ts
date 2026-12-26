@@ -1,5 +1,16 @@
 import {api, authState} from '@/api/client'
-import {useNotificationStore} from '@/store/notifications'
+import {compareVersions} from '@/lib/changelog'
+import {extractReleaseVersion, isUpdateNotification, useNotificationStore} from '@/store/notifications'
+import {useWhatsNewStore} from '@/store/whatsNew'
+import type {NotificationItem} from '@/types'
+
+/** True for a release announcement whose version the member has already opened the notes for. */
+export function isAlreadySeenRelease(item: Pick<NotificationItem, 'title' | 'url' | 'tag' | 'category'>): boolean {
+    if (!isUpdateNotification(item)) return false
+    const lastSeen = useWhatsNewStore.getState().lastSeen
+    const version = extractReleaseVersion(item.title)
+    return Boolean(lastSeen && version && compareVersions(version, lastSeen) <= 0)
+}
 
 /**
  * Mark release/update notifications as read locally and on the server when the

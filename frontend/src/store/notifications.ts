@@ -1,5 +1,6 @@
 import {create} from 'zustand'
 import {persist} from 'zustand/middleware'
+import {MAX_NOTIFICATIONS} from '../lib/pushInbox'
 import type {NotificationItem} from '../types'
 
 export function isUpdateNotification(
@@ -52,12 +53,16 @@ export const useNotificationStore = create<NotificationState>()(
                         }
                     }
                 } else {
-                    const cutoff = Date.now() - 60_000
+                    // A push picked up later brings its arrival time. The bell may already hold its
+                    // server copy, whose timestamp differs by the delivery time.
+                    const arrivedAt = serverCreatedAt ? new Date(serverCreatedAt).getTime() : Date.now()
+                    const windowFor = (n: NotificationItem) =>
+                        serverCreatedAt && n.serverLogId != null ? 5 * 60_000 : 60_000
                     const isDupe = s.notifications.some(n =>
                         n.title === item.title &&
                         n.body === item.body &&
                         n.url === item.url &&
-                        new Date(n.receivedAt).getTime() > cutoff
+                        Math.abs(arrivedAt - new Date(n.receivedAt).getTime()) < windowFor(n)
                     )
                     if (isDupe) return s
                 }
@@ -67,7 +72,7 @@ export const useNotificationStore = create<NotificationState>()(
                         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
                         receivedAt: serverCreatedAt ?? new Date().toISOString(),
                         read: false,
-                    }, ...s.notifications].slice(0, 50),
+                    }, ...s.notifications].slice(0, MAX_NOTIFICATIONS),
                 }
             }),
             markAllRead: () => set((s) => ({

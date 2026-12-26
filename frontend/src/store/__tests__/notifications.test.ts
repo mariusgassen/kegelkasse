@@ -79,6 +79,22 @@ describe('useNotificationStore', () => {
         expect(useNotificationStore.getState().notifications).toHaveLength(2)
     })
 
+    it('does not repeat a push picked up later when its server copy is already in the bell', () => {
+        const {addNotification} = useNotificationStore.getState()
+        addNotification({title: 'T', body: 'B', url: '/', serverLogId: 7, serverCreatedAt: '2026-01-15T20:00:00Z'})
+        addNotification({title: 'T', body: 'B', url: '/', serverCreatedAt: '2026-01-15T20:02:00Z'})
+        expect(useNotificationStore.getState().notifications).toHaveLength(1)
+    })
+
+    it('merges the server copy into a push picked up hours after it arrived', () => {
+        const {addNotification} = useNotificationStore.getState()
+        addNotification({title: 'T', body: 'B', url: '/', serverCreatedAt: '2026-01-15T20:00:05Z'})
+        addNotification({title: 'T', body: 'B', url: '/', serverLogId: 7, serverCreatedAt: '2026-01-15T20:00:00Z'})
+        const ns = useNotificationStore.getState().notifications
+        expect(ns).toHaveLength(1)
+        expect(ns[0].serverLogId).toBe(7)
+    })
+
     it('caps notifications at 50', () => {
         for (let i = 0; i < 55; i++) {
             useNotificationStore.getState().addNotification({ title: `N${i}`, body: `B${i}`, url: `/${i}` })
