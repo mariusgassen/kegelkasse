@@ -340,7 +340,7 @@ def ask(draft_id: int, data: AskRequest, db: Session = Depends(get_db), user: Us
     result = _run(
         SYSTEM_PROMPT, _ai_data(facts, draft), _ANSWER_SCHEMA,
         task=f"{_ANSWER_TASK}\n\nDer Kassenwart sagt jetzt:\n{data.message}",
-        model=cfg["model"], max_tokens=12000,
+        model=cfg["model"], user=user, max_tokens=12000,
     )
     passage = (result["passage"] or "").strip()[:TEXT_MAX] or None
     turns = [
@@ -386,7 +386,7 @@ def merge(draft_id: int, data: MergeRequest, db: Session = Depends(get_db), user
         return {"text": data.text}
     cfg = _require_ai(db, user, "recaps")
     result = _run(SYSTEM_PROMPT, {"manuscript": draft.text, "addition": data.text}, _MERGE_SCHEMA,
-                  task=_MERGE_TASK, model=cfg["model"], max_tokens=16000)
+                  task=_MERGE_TASK, model=cfg["model"], user=user, max_tokens=16000)
     text = result["manuscript"].strip()
     if not text:
         raise HTTPException(status_code=503, detail="ai_unavailable:empty")
@@ -405,7 +405,7 @@ def more_suggestions(draft_id: int, data: SuggestRequest, db: Session = Depends(
     result = _run(
         SYSTEM_PROMPT, {**_ai_data(facts, draft), "already_shown": [s[:200] for s in data.shown]}, _SUGGEST_SCHEMA,
         task=f"{_CONTEXT}{_SUGGEST_RULES} Wiederhole nichts aus already_shown, auch nicht umformuliert.",
-        model=cfg["search_model"], max_tokens=4000,
+        model=cfg["search_model"], user=user, max_tokens=4000,
     )
     return {"suggestions": result["suggestions"][:4]}
 
@@ -433,7 +433,7 @@ def suggest_slides(draft_id: int, data: SlidesRequest, db: Session = Depends(get
         {"facts": facts, "manuscript": draft.text,
          "sections": [{"nr": i, "heading": s["heading"] or "(Anfang ohne Überschrift)"} for i, s in enumerate(sections)],
          "photos": [{"nr": i, "caption": p["caption"], "date": p["date"]} for i, p in enumerate(photos)]},
-        SLIDES_SCHEMA, task=_CONTEXT + SLIDES_TASK, model=cfg["model"], max_tokens=12000,
+        SLIDES_SCHEMA, task=_CONTEXT + SLIDES_TASK, model=cfg["model"], user=user, max_tokens=12000,
     )
     return {"slides": read_suggestions(result["slides"], sections, photos)}
 

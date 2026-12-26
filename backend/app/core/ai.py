@@ -2,7 +2,8 @@
 
 Everything here is off unless ``ANTHROPIC_API_KEY`` is set — ``ai_enabled()`` is what the
 ``/ai/status`` endpoint reports and what every AI endpoint checks first, so an install
-without a key simply never shows the buttons.
+without a key simply never shows the buttons. The one exception is the operator, whose own
+requests can run on their Claude subscription first (``core/claude_code.py``).
 
 Each feature makes exactly one request and gets back JSON that matches a schema
 (structured outputs), so callers never parse free text. Callers pass only the data the
@@ -14,6 +15,7 @@ import json
 import logging
 from typing import Any
 
+from core.claude_code import ClaudeCodeError, is_subscription_user, run_json
 from core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -29,8 +31,9 @@ class AIUnavailable(Exception):
     """Raised when the AI feature can't produce an answer (no key, API error, refusal)."""
 
 
-def ai_enabled() -> bool:
-    return bool(settings.ANTHROPIC_API_KEY.strip())
+def ai_enabled(user=None) -> bool:
+    """Whether AI is available, for ``user`` if given (their own subscription counts too)."""
+    return bool(settings.ANTHROPIC_API_KEY.strip()) or is_subscription_user(user)
 
 
 def _get_client():
@@ -51,19 +54,19 @@ def generate_json(system: str, data: dict, schema: dict, *, task: str,
                   effort: str = "medium", max_tokens: int = 8000,
                   model: str | None = None,
                   pdfs: list[bytes] | None = None,
-                  images: list[tuple[str, bytes]] | None = None) -> dict[str, Any]:
+                  images: list[tuple[str, bytes]] | None = None,
+                  user=None) -> dict[str, Any]:
     """Ask Claude for a JSON object matching ``schema``.
 
     ``task`` is the instruction for this one request, ``data`` the facts it works from
     (serialised as JSON so names and numbers can't be confused with instructions).
     ``model`` is the club's choice from its AI settings; ``ANTHROPIC_MODEL`` otherwise.
     ``pdfs`` are attached as document blocks ahead of the text (in the given order), then
-    ``images`` as (media type, content) pairs.
+    ``images`` as (media type, content) pairs. ``user`` is who asks: the operator's own requests
+    go through their Claude subscription, with the API as the fallback.
     """
-    if not ai_enabled():
+    if not ai_enabled(user):
         raise AIUnavailable("AI is not configured")
-
-    import anthropic
 
     user_content = (
         f"{task}\n\n<daten>\n{json.dumps(data, ensure_ascii=False, default=str)}\n</daten>"
@@ -79,6 +82,16 @@ def generate_json(system: str, data: dict, schema: dict, *, task: str,
                 "type": "base64", "media_type": media_type, "data": base64.b64encode(i).decode("ascii")}}
             for media_type, i in images or []
         ] + [{"type": "text", "text": user_content}]
+    if is_subscription_user(user):
+        try:
+            return run_json(system, content, schema, model=model or settings.ANTHROPIC_MODEL, effort=effort)
+        except ClaudeCodeError as e:
+            logger.warning("Claude Code gave no answer: %s", e)
+            if not ai_enabled():
+                raise AIUnavailable("subscription") from e
+
+    import anthropic
+
     try:
         response = _create_message(
             model=model or settings.ANTHROPIC_MODEL,

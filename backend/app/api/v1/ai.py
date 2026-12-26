@@ -105,9 +105,9 @@ SYSTEM_PROMPT = (
 
 
 def _require_ai(db: Session, user: User, feature: str) -> dict:
-    """Gate one AI call: key set, feature switched on for the club, under its hourly limit.
+    """Gate one AI call: AI available to the user, feature switched on for the club, under its hourly limit.
     Returns the club's AI config so the caller uses the chosen model."""
-    if not ai_enabled():
+    if not ai_enabled(user):
         raise HTTPException(status_code=503, detail="ai_disabled")
     cfg = get_ai_config(db, user.club_id)
     if not cfg[feature]:
@@ -137,8 +137,8 @@ def _alias(member: RegularMember | None, fallback: str | None) -> str:
 
 @router.get("/status")
 def ai_status(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
-    """What the app may show. ``enabled`` is the key; each feature also needs its switch."""
-    enabled = ai_enabled()
+    """What the app may show. ``enabled`` is the key (or the user's own subscription); each feature also needs its switch."""
+    enabled = ai_enabled(user)
     cfg = get_ai_config(db, user.club_id)
     return {"enabled": enabled, **{f: enabled and cfg[f] for f in FEATURES}}
 
@@ -412,7 +412,7 @@ def recap_evening(evening_id: int, data: Optional[RecapRequest] = None, db: Sess
     if hint:
         facts["zusaetzliche_hinweise"] = hint
     return _run(
-        SYSTEM_PROMPT, facts, _RECAP_SCHEMA, model=cfg["model"],
+        SYSTEM_PROMPT, facts, _RECAP_SCHEMA, model=cfg["model"], user=user,
         task=_recap_task(cfg, "recap_evening_prompt", hint),
     )
 
@@ -476,7 +476,7 @@ def suggest_penalty_types(db: Session = Depends(get_db), user: User = Depends(re
     }
     cfg = _require_ai(db, user, "suggestions")
     result = _run(
-        SYSTEM_PROMPT, facts, _PENALTY_SCHEMA, effort="low", model=cfg["model"],
+        SYSTEM_PROMPT, facts, _PENALTY_SCHEMA, effort="low", model=cfg["model"], user=user,
         task=("Schlag 3 bis 5 neue Strafenarten für den Katalog vor. Bevorzuge freie Strafen, die oft "
               "von Hand eingetragen wurden, aber noch nicht im Katalog stehen (nimm dann deren Namen und "
               "üblichen Betrag). Ergänze sonst klassische Kegelstrafen, die fehlen. Keine Dubletten zum "
@@ -586,7 +586,7 @@ def suggest_nickname(member_id: int, data: Optional[NicknameRequest] = None, db:
         facts["wunsch_des_anfragenden"] = hint
     cfg = _require_ai(db, user, "suggestions")
     result = _run(
-        SYSTEM_PROMPT, facts, _NICK_SCHEMA, effort="low", model=cfg["model"],
+        SYSTEM_PROMPT, facts, _NICK_SCHEMA, effort="low", model=cfg["model"], user=user,
         task=("Schlag genau 3 Kegelnamen (Spitznamen) für dieses Mitglied vor, passend zu Statistik, "
               "häufigsten Strafen, Rollen und Vereinszugehörigkeit. Ein Anklang an den Vornamen als "
               "leises Wortspiel ist erlaubt, aber nie der ganze Name und nie das Schema "
@@ -740,7 +740,7 @@ def booking_review(data: BookingReviewRequest, db: Session = Depends(get_db),
     flags = _detect_flags(rows, today)
     result = {"start": start.isoformat(), "end": end.isoformat(), "booking_count": len(rows),
               "flags": flags, "summary": None, "ai": False}
-    if not flags or not data.explain or not ai_enabled() \
+    if not flags or not data.explain or not ai_enabled(user) \
             or not get_ai_config(db, user.club_id)["booking_review"]:
         return result
 
@@ -757,7 +757,7 @@ def booking_review(data: BookingReviewRequest, db: Session = Depends(get_db),
     }
     try:
         review = generate_json(
-            _REVIEW_SYSTEM, facts, _REVIEW_SCHEMA, effort="low", model=cfg["model"],
+            _REVIEW_SYSTEM, facts, _REVIEW_SCHEMA, effort="low", model=cfg["model"], user=user,
             task=("Bewerte jede automatisch gefundene Auffälligkeit für die Kassenprüfung: Wie wichtig ist "
                   "sie (high/medium/low) und was sollten die Prüfer nachfragen? Fasse danach in 2-3 Sätzen "
                   "zusammen. Gib für jede id genau eine Notiz zurück."),
