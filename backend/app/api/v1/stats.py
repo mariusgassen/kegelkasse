@@ -875,13 +875,15 @@ def club_wrapped(db: Session, club_id: int, year: int) -> dict:
 
 @router.get("/me/wrapped")
 def list_my_wrapped_years(db: Session = Depends(get_db), user: User = Depends(require_club_member)) -> list[int]:
-    """Years with a recap for the current user (attended or fined for absence), newest first."""
-    mid = user.regular_member_id
-    if not mid:
-        return []
+    """Years with a recap for the current user, newest first."""
+    return wrapped_years(db, user.club_id, user.regular_member_id) if user.regular_member_id else []
+
+
+def wrapped_years(db: Session, club_id: int, mid: int) -> list[int]:
+    """Years with a recap for a member (attended or fined for absence), newest first."""
     year = extract("year", Evening.date)
     rows = db.query(year).filter(
-        Evening.club_id == user.club_id,
+        Evening.club_id == club_id,
         or_(
             Evening.players.any(EveningPlayer.regular_member_id == mid),
             Evening.penalty_log.any(and_(

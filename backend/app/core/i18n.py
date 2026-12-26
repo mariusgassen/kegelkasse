@@ -152,6 +152,12 @@ _STRINGS: dict[str, dict[str, str]] = {
         "de": "{name} (Geburtstag, {date})",
         "en": "{name} (Birthday, {date})",
     },
+    # The day after the first evening of the new year, see core/wrapped_push.py
+    "wrapped.push.title": {"de": "🎁 Dein Jahresrückblick {year} ist da", "en": "🎁 Your {year} year review is here"},
+    "wrapped.push.body": {
+        "de": "Schau dir an, wie dein Kegeljahr war.",
+        "en": "See how your bowling year went.",
+    },
     "reminder.birthday.title": {
         "de": "🎂 Geburtstage & Jubiläen beim nächsten Termin",
         "en": "🎂 Birthdays & anniversaries at the next session",
