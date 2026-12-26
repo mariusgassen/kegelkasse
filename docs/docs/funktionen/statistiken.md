@@ -184,7 +184,8 @@ Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
 Damit vor dem Neujahrskegeln nichts verraten wird, erscheint der Rückblick eines Jahres erst, wenn
 der **erste Abend des neuen Jahres abgeschlossen** ist. Ab dann steht er einen Monat lang oben in den
 **Neuigkeiten** und bleibt im Profil, bis der nächste erscheint. Ältere Jahre findest du im Profil
-unter **Frühere Rückblicke**.
+unter **Frühere Rückblicke**. Am Tag nach diesem ersten Abend kommt außerdem morgens eine
+[Push-Benachrichtigung](push).
 
 ### Teilen
 

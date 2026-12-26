@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from core.document_reviews import send_review_reminders
 from core.i18n import t as tr
 from core.push import notify_user, push_to_club_admins, push_to_regular_member
+from core.wrapped_push import announce_wrapped
 from models.club import Club
 from models.document import ClubDocumentReviewRequest
 from models.evening import RegularMember
@@ -372,6 +373,10 @@ async def send_all_reminders(db: Session) -> None:
             logger.debug("Club %s document_review_reminders: sent=%d", club.id, n)
         except Exception:
             logger.exception("document_review_reminders failed for club %s", club.id)
+        try:
+            announce_wrapped(db, club, today)
+        except Exception:
+            logger.exception("wrapped announcement failed for club %s", club.id)
         if not club.settings:
             continue
         cfg = get_reminder_settings(club)
