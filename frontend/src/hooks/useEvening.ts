@@ -311,6 +311,7 @@ export function useEveningSnapshot(eveningId: number | null) {
 export function useActiveEvening() {
     const activeEveningId = useAppStore(s => s.activeEveningId)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
+    const resolveActiveEveningId = useAppStore(s => s.resolveActiveEveningId)
     const qc = useQueryClient()
 
     // When a temp evening is resolved to a real ID, update the store so the
@@ -319,13 +320,13 @@ export function useActiveEvening() {
         function onResolved(e: Event) {
             const {tempId, realId} = (e as CustomEvent<{tempId: number; realId: number}>).detail
             if (activeEveningId === tempId) {
-                setActiveEveningId(realId)
+                resolveActiveEveningId(tempId, realId)
                 qc.invalidateQueries({queryKey: ['evening', realId]})
             }
         }
         window.addEventListener('kegelkasse:temp-id-resolved', onResolved)
         return () => window.removeEventListener('kegelkasse:temp-id-resolved', onResolved)
-    }, [activeEveningId, setActiveEveningId, qc])
+    }, [activeEveningId, resolveActiveEveningId, qc])
 
     const queueItems = useQueuedRequests()
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
     useAppStore,
     isAdmin,
@@ -126,6 +126,54 @@ describe('useAppStore', () => {
         useAppStore.getState().setActiveEveningId(42)
         useAppStore.getState().setActiveEveningId(null)
         expect(useAppStore.getState().activeEveningId).toBeNull()
+    })
+
+    describe('open quick entry', () => {
+        const ids = () => {
+            const {activeEveningId, quickEntryEveningId} = useAppStore.getState()
+            return [activeEveningId, quickEntryEveningId]
+        }
+
+        beforeEach(() => useAppStore.setState({activeEveningId: 42, quickEntryEveningId: 42}))
+        afterEach(() => useAppStore.setState({activeEveningId: null, quickEntryEveningId: null}))
+
+        it('is persisted, so that a reload can bring it back', () => {
+            expect(JSON.parse(localStorage.getItem('kegelkasse-app')!).state.quickEntryEveningId).toBe(42)
+        })
+
+        it('stays when the same evening is set again', () => {
+            useAppStore.getState().setActiveEveningId(42)
+            expect(ids()).toEqual([42, 42])
+        })
+
+        it.each([null, 43])('ends with its evening (next: %s)', next => {
+            useAppStore.getState().setActiveEveningId(next)
+            expect(ids()).toEqual([next, null])
+        })
+
+        it('does not come back when the evening is reopened', () => {
+            useAppStore.getState().setActiveEveningId(null)
+            useAppStore.getState().setActiveEveningId(42)
+            expect(ids()).toEqual([42, null])
+        })
+
+        it('follows an evening started offline to its server id, however often that is announced', () => {
+            useAppStore.setState({activeEveningId: -5, quickEntryEveningId: -5})
+            useAppStore.getState().resolveActiveEveningId(-5, 77)
+            useAppStore.getState().resolveActiveEveningId(-5, 77)
+            expect(ids()).toEqual([77, 77])
+        })
+
+        it('stays closed when an offline evening gets its server id', () => {
+            useAppStore.setState({activeEveningId: -5, quickEntryEveningId: null})
+            useAppStore.getState().resolveActiveEveningId(-5, 77)
+            expect(ids()).toEqual([77, null])
+        })
+
+        it('ignores the server id of another evening', () => {
+            useAppStore.getState().resolveActiveEveningId(-5, 77)
+            expect(ids()).toEqual([42, 42])
+        })
     })
 
     it('setPenaltyTypes stores the list', () => {

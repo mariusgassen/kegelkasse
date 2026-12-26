@@ -17,7 +17,7 @@ API docs: http://localhost:8000/api/docs. Env: copy `.env.example` to `.env`.
 ## Architecture
 
 - Backend: `backend/app/` — `main.py`, `core/` (config, security), `api/deps.py` (auth/role deps), `api/v1/*` (routers; `evenings.py` holds the main business logic). API under `/api/v1/`; prod serves the built SPA.
-- Frontend: `frontend/src/` — `App.tsx`/`RootLayout.tsx` (shell), `router.tsx` (TanStack Router), `store/app.ts` (Zustand, persists only `user` + `activeEveningId`), `api/client.ts` (all fetch calls), `types.ts`, `i18n/de.ts` (source of truth) + `en.ts`.
+- Frontend: `frontend/src/` — `App.tsx`/`RootLayout.tsx` (shell), `router.tsx` (TanStack Router), `store/app.ts` (Zustand, persists only `user`, `activeEveningId` + `quickEntryEveningId`), `api/client.ts` (all fetch calls), `types.ts`, `i18n/de.ts` (source of truth) + `en.ts`.
 - Auth: JWT access token + rotating refresh token, invite-based registration, roles `superadmin` / `admin` / `member`.
 - Soft deletes via `is_deleted` (`Game`, `PenaltyLog`, payments/expenses). Game loser penalties are created only by `finish_game` (identified by `penalty_log.game_id`; re-edit deletes and recreates them).
 - Uploaded media goes through `core/storage.py` and is served at `/uploads/<key>`.

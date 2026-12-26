@@ -54,6 +54,7 @@ vi.mock('@/offlineQueue.ts', () => ({
 }))
 
 let mockActiveEveningId: number | null = null
+const mockResolveActiveEveningId = vi.fn()
 const mockSetActiveEveningId = vi.fn((v: number | null) => { mockActiveEveningId = v })
 
 vi.mock('@/store/app.ts', () => ({
@@ -218,6 +219,7 @@ describe('useActiveEvening — temp-id-resolved event', () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         vi.mocked(useAppStore).mockImplementation((sel: (s: any) => any) => sel({
             activeEveningId: -1,
+            resolveActiveEveningId: mockResolveActiveEveningId,
             setActiveEveningId: mockSetActiveEveningId,
         }))
 
@@ -231,7 +233,7 @@ describe('useActiveEvening — temp-id-resolved event', () => {
             window.dispatchEvent(event)
         })
 
-        expect(mockSetActiveEveningId).toHaveBeenCalledWith(42)
+        expect(mockResolveActiveEveningId).toHaveBeenCalledWith(-1, 42)
     })
 })
 

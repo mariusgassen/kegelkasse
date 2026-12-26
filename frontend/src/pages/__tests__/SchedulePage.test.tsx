@@ -195,6 +195,7 @@ async function setupAsAdmin() {
         user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
         regularMembers: [],
         setActiveEveningId: vi.fn(),
+        setQuickEntryEveningId: vi.fn(),
         activeEveningId: null,
     }))
 }
@@ -2302,6 +2303,43 @@ describe('SchedulePage — handleStarted onNavigate callback', () => {
         const allStartBtns = screen.getAllByText('schedule.start')
         fireEvent.click(allStartBtns[allStartBtns.length - 1])
         await waitFor(() => expect(onNavigate).toHaveBeenCalled())
+    })
+
+    describe('quick entry', () => {
+        afterEach(() => vi.unstubAllGlobals())
+
+        async function start(wide: boolean, id = 77) {
+            vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+                matches: wide && query === '(min-width: 1024px)', addEventListener: vi.fn(), removeEventListener: vi.fn(),
+            })))
+            const { useAppStore } = await import('@/store/app.ts')
+            const setQuickEntryEveningId = vi.fn()
+            const store = {
+                user: { id: 1, role: 'admin' }, regularMembers: [], activeEveningId: null,
+                setActiveEveningId: vi.fn(), setQuickEntryEveningId,
+            }
+            vi.mocked(useAppStore).mockImplementation((sel: any) => sel(store))
+            const { api } = await import('@/api/client.ts')
+            vi.mocked(api.startEveningFromSchedule).mockResolvedValue({ id, date: TODAY, venue: null } as any)
+            const onNavigate = vi.fn()
+            const { SchedulePage } = await import('../SchedulePage')
+            render(<SchedulePage onNavigate={onNavigate} />, { wrapper: makeWrapper() })
+            fireEvent.click(await screen.findByText('schedule.start'))
+            await waitFor(() => expect(screen.getAllByText('schedule.start').length).toBeGreaterThan(1))
+            const buttons = screen.getAllByText('schedule.start')
+            fireEvent.click(buttons[buttons.length - 1])
+            await waitFor(() => expect(onNavigate).toHaveBeenCalled())
+            expect(store.setActiveEveningId).toHaveBeenCalledWith(id)
+            return setQuickEntryEveningId
+        }
+
+        it.each([77, -1745678901234])('opens after the start on a wide screen (evening %s)', async id => {
+            expect(await start(true, id)).toHaveBeenCalledWith(id)
+        })
+
+        it('stays closed on a phone', async () => {
+            expect(await start(false)).not.toHaveBeenCalled()
+        })
     })
 })
 

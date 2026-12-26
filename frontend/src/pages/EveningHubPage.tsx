@@ -8,6 +8,8 @@
 import {useEffect, useState} from 'react'
 import {Plus, Settings, X} from 'lucide-react'
 import {useT} from '@/i18n'
+import {router} from '@/router'
+import {useAppStore} from '@/store/app.ts'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
@@ -33,7 +35,11 @@ export function EveningHubPage() {
     const t = useT()
     const {evening, invalidate, activeEveningId} = useActiveEvening()
     const [subTab, setSubTab] = useHashTab<SubTab>('live', ['live', 'penalties', 'games', 'highlights', 'manage'])
-    const [quickEntryOpen, setQuickEntryOpen] = useState(false)
+    const quickEntryEveningId = useAppStore(s => s.quickEntryEveningId)
+    const setQuickEntryEveningId = useAppStore(s => s.setQuickEntryEveningId)
+    const quickEntryOpen = activeEveningId !== null && quickEntryEveningId === activeEveningId
+    const openQuickEntry = () => setQuickEntryEveningId(activeEveningId)
+    const closeQuickEntry = () => setQuickEntryEveningId(null)
     const [highlightText, setHighlightText] = useState('')
     const [highlightMediaUrl, setHighlightMediaUrl] = useState<string | null>(null)
     const [addingHighlight, setAddingHighlight] = useState(false)
@@ -45,12 +51,24 @@ export function EveningHubPage() {
     const hashVersion = useDeepLinkVersion()
     const [captureRequest, setCaptureRequest] = useState<'penalty' | 'voice' | null>(null)
 
+    // Nothing to capture without players. An evening started offline has none until it is synced.
+    const withoutPlayers = !!evening && evening.id > 0 && evening.players.length === 0
+    useEffect(() => {
+        if (withoutPlayers) setQuickEntryEveningId(null)
+    }, [withoutPlayers, setQuickEntryEveningId])
+
+    // Going to another page closes the quick entry for good, only a reload brings it back
+    useEffect(() => () => {
+        if (router.state.location.pathname !== '/evening') setQuickEntryEveningId(null)
+    }, [setQuickEntryEveningId])
+
     // App shortcut "enter a penalty" / "say a penalty": waits until the evening is there
     useEffect(() => {
         const capture = getHashParams().get('capture')
         if (!evening || (capture !== 'penalty' && capture !== 'voice')) return
         clearHashParams()
-        if (!evening.is_closed && evening.players.length > 0) setCaptureRequest(capture)
+        // An open quick entry already offers both
+        if (!evening.is_closed && evening.players.length > 0 && !quickEntryOpen) setCaptureRequest(capture)
     }, [hashVersion, evening?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Parse deep-link params (on mount and on router-search changes)
@@ -62,6 +80,8 @@ export function EveningHubPage() {
         setDeepLinkItemId(parseInt(itemId, 10))
         setDeepLinkCommentId(commentId ? parseInt(commentId, 10) : null)
         clearHashParams()
+        // Opened from a notification: a quick entry restored from before would cover the target
+        if (!evening) closeQuickEntry()
         // Ensure we're on the highlights tab
         setSubTab('highlights')
     }, [hashVersion]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,7 +165,7 @@ export function EveningHubPage() {
                     <div style={{position: 'absolute', inset: 0, overflowY: 'auto'}}>
                         <LiveEveningView
                             evening={evening}
-                            onQuickEntry={(evening.players.length ?? 0) > 0 ? () => setQuickEntryOpen(true) : undefined}
+                            onQuickEntry={(evening.players.length ?? 0) > 0 ? openQuickEntry : undefined}
                             onGoHighlights={() => setSubTab('highlights')}
                             onGoGames={() => setSubTab('games')}
                             onGoManage={() => setSubTab('manage')}
@@ -158,7 +178,7 @@ export function EveningHubPage() {
                         captureRequest={captureRequest}
                         onCaptureRequestHandled={() => setCaptureRequest(null)}
                         onQuickEntry={!isClosed && (evening?.players.length ?? 0) > 0
-                            ? () => setQuickEntryOpen(true)
+                            ? openQuickEntry
                             : undefined}
                     />
                 </div>
@@ -258,11 +278,11 @@ export function EveningHubPage() {
             </div>
 
             {/* Tablet quick-entry overlay */}
-            {quickEntryOpen && evening && !evening.is_closed && (
+            {quickEntryOpen && evening && !evening.is_closed && evening.players.length > 0 && (
                 <TabletQuickEntryPage
                     eveningId={evening.id}
                     players={evening.players}
-                    onClose={() => setQuickEntryOpen(false)}
+                    onClose={closeQuickEntry}
                 />
             )}
         </div>
