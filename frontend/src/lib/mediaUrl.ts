@@ -9,14 +9,25 @@ export function thumbUrl(url: string, width: number): string {
     return isMediaUrl(url) ? `${url}?w=${width}` : url
 }
 
-const preloaded = new Set<string>()
+const preloaded = new Map<string, Promise<void>>()
 
 /** Warm the browser cache with a photo the user is likely to open next (e.g. the neighbours of the
- *  photo shown in the fullscreen viewer). Each URL is requested at most once; non-uploads are skipped. */
-export function preloadImage(url: string | undefined, width: number): void {
-    if (!url || !isMediaUrl(url) || typeof Image === 'undefined') return
+ *  photo shown in the fullscreen viewer). Each URL is requested at most once, unless it failed; non-uploads are skipped.
+ *  Resolves when the photo is there or has failed. */
+export function preloadImage(url: string | undefined, width: number): Promise<void> {
+    if (!url || !isMediaUrl(url) || typeof Image === 'undefined') return Promise.resolve()
     const href = thumbUrl(url, width)
-    if (preloaded.has(href)) return
-    preloaded.add(href)
-    new Image().src = href
+    const known = preloaded.get(href)
+    if (known) return known
+    const loading = new Promise<void>(resolve => {
+        const img = new Image()
+        img.onload = () => resolve()
+        img.onerror = () => {
+            preloaded.delete(href)
+            resolve()
+        }
+        img.src = href
+    })
+    preloaded.set(href, loading)
+    return loading
 }

@@ -436,8 +436,8 @@ def show_on_tv(draft_id: int, view: TvView, background_tasks: BackgroundTasks, d
                user: User = Depends(require_treasurer)):
     """Put a view on the club's TV board, in place of the evening. Sent again every minute to stay there."""
     draft = _draft_or_404(db, user.club_id, draft_id)
-    check_photo(view.media_url, user.club_id)
-    check_photo(view.next_photo, user.club_id)
+    for url in (view.media_url, *view.preload):
+        check_photo(url, user.club_id)
     shown = view.model_dump()
     changed = draft.on_tv != shown
     draft.on_tv, draft.on_tv_at = shown, datetime.now(UTC)

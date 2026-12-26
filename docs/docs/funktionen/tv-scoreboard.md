@@ -47,6 +47,9 @@ Wer den [Jahresrückblick vorträgt](statistiken.md#vortragen), kann mit **Am TV
 Scoreboard bringen. Ein Abend muss dafür nicht laufen, du kannst es also vorher in Ruhe ausprobieren. Es zeigt nur, was schon aufgedeckt ist, nie die Notizen.
 Nach dem Vortrag kehrt es zum Abend zurück. Hört es fünf Minuten nichts vom Handy, tut es das von selbst.
 
+Mit dem Einschalten lädt das Scoreboard nach und nach alle Fotos des Vortrags vorab. Schalte es am besten ein paar
+Minuten vorher ein, dann sind sie da, wenn ihre Folie dran ist.
+
 ## Feier-Momente
 
 Wird jemand **König** oder wirft jemand **Alle Neune**, übernimmt eine Vollbild-Feier den Schirm —
