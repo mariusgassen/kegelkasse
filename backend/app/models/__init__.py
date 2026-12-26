@@ -9,7 +9,7 @@ from models.comment import Comment, CommentReaction  # noqa: F401
 from models.push import PushSubscription  # noqa: F401
 from models.schedule import EveningSeries, ScheduledEvening, MemberRsvp, GuestRequest  # noqa: F401
 from models.user import User, InviteToken, PasswordResetToken, TelegramLinkCode, RefreshToken, UserPasskey, WebAuthnChallenge  # noqa: F401
-from models.season import SeasonSnapshot  # noqa: F401
+from models.season import SeasonSnapshot, WrappedDraft  # noqa: F401
 from models.bowling import BowlingScore  # noqa: F401
 from models.audit import TreasuryAudit, TreasuryAuditSignature, AuditLog  # noqa: F401
 from models.app_state import AppState  # noqa: F401

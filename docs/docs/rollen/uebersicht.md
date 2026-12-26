@@ -20,6 +20,7 @@ Alle Berechtigungen in Kegelkasse werden über **Benutzerrollen** (`User.roles`)
 | **Ankündigungen & Umfragen moderieren** | 🔒 | ✅ | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Vereinsmaterial & Bestandsbewegungen** | 🔒 | 🔒 | ✅ | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Zahlungen, Ausgaben, Saisonabschluss & Export** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
+| **Jahresrückblick ab Dezember vorbereiten** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
 | **Belege zu Ausgaben ansehen** | 🔒 | 🔒 | 🔒 | ✅ | ✅ | ✅ | 🔒 | ✅ |
 | **Kassenprüfung einfrieren** | 🔒 | 🔒 | 🔒 | ✅* | ✅ | 🔒* | 🔒 | ✅ |
 | **Kassenprüfung gegenzeichnen (Vier-Augen-Prinzip)** | 🔒 | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | 🔒 | 🔒 |

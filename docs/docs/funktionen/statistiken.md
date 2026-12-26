@@ -195,6 +195,24 @@ Instagram- und WhatsApp-Status) oder **Quadrat** (für Beiträge und Chats). Auf
 System-Teilen-Dialog (z. B. direkt in die WhatsApp-Gruppe); wo das nicht möglich ist,
 wird das Bild heruntergeladen. Die Übersicht enthält auch deine Strafen und Getränkerunden.
 
+### Rückblick vorbereiten (Kassenwart)
+
+Wer den Rückblick beim ersten Kegeln des neuen Jahres vorstellt, kann ihn ab dem **1. Dezember**
+vorbereiten. Kassenwart und Betreiber (ohne ernannten Kassenwart auch Admins) finden unter **Statistiken →
+Jahr** dann schon den Vereinsrückblick und die Karte **Rückblick vorbereiten**:
+
+- **Zahlen im Detail:** der Verein im Vergleich zum Vorjahr, jedes Mitglied mit allen Werten und
+  Kegler-Typ sowie alle Abende mit König, höchster Strafe und Highlights.
+- **Manuskript:** der Text zum Vortragen. Er wird für den Verein gespeichert und ist auf jedem Gerät
+  wieder da. Du kannst ihn selbst schreiben, bearbeiten und kopieren.
+- **Mit KI ausarbeiten:** Stell Fragen zu den Zahlen („Wer war der größte Pechvogel?“) oder lass das
+  Manuskript schreiben und ändern. Nach jeder Antwort schlägt die KI passende nächste Fragen vor. Eine
+  Änderung der KI nimmst du mit **Rückgängig** zurück. Das Gespräch selbst wird nicht gespeichert.
+  Braucht die eingeschalteten [KI-Rückblicke](ki).
+
+Alle anderen sehen davon nichts. Ihr persönlicher Rückblick und der des Vereins erscheinen, sobald der
+erste Abend abgeschlossen ist.
+
 ### Vereinsrückblick
 
 Unter **Statistiken → Jahr** öffnet **Vereinsrückblick** dieselbe Karten-Story für den ganzen

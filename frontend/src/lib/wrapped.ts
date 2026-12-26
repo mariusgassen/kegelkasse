@@ -42,6 +42,11 @@ export function wrappedNewsYear(years: number[], release: ReturnType<typeof wrap
     return now < until ? release.year : null
 }
 
+/** From December on, a year's review can be prepared for the first evening of the next year. */
+export function wrappedPrepOpen(year: number, now: Date = new Date()): boolean {
+    return now >= new Date(year, 11, 1) && year >= now.getFullYear() - 1
+}
+
 /** `value` and `count` of a card, formatted the same way. */
 function counted(value: number, format: (v: number) => string) {
     return {value: format(value), count: {value, format}}

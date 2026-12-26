@@ -1,4 +1,7 @@
 import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
+import {WrappedPrep} from '@/components/WrappedPrep.tsx'
+import {canManageTreasury} from '@/lib/treasuryAccess.ts'
+import {wrappedPrepOpen} from '@/lib/wrapped.ts'
 import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useMemo, useState} from 'react'
@@ -1276,12 +1279,15 @@ export function StatsPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
     const activeEveningId = useAppStore(s => s.activeEveningId)
+    const regularMembers = useAppStore(s => s.regularMembers)
     const wrappedReleased = useWrappedReleased()
     const currentYear = new Date().getFullYear()
     // Decided once per visit: an evening that starts or ends meanwhile must not switch the tab
     const [defaultTab] = useState(() => activeEveningId ? 'evening' as const : 'year' as const)
     const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>(defaultTab, ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
+    // Whoever presents the review sees it before the members do
+    const preparesWrapped = wrappedPrepOpen(year) && canManageTreasury(user, regularMembers)
     const [memberSearch, setMemberSearch] = useState('')
     const [showAllMembers, setShowAllMembers] = useState(false)
     const [pickedId, setPickedId] = useState<number | null>(null)
@@ -1590,7 +1596,8 @@ export function StatsPage() {
                         <StatTile size="lg" value={fe(yearStats.total_penalties)} label={t('member.totalPenalties')}/>
                         <StatTile size="lg" value={`🍺 ${yearStats.total_beers}`} label={t('drinks.beer')}/>
                     </div>
-                    {wrappedReleased(year) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
+                    {(wrappedReleased(year) || preparesWrapped) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
+                    {preparesWrapped && <div className="mb-4"><WrappedPrep year={year}/></div>}
                     <AiRecapButton target={{kind: 'season', year}} className="btn-secondary btn-sm w-full mb-4"/>
 
                     <YearEveningsBarChart evenings={yearStats.evenings ?? []} t={t}/>

@@ -847,17 +847,27 @@ def _compute_club_wrapped(evenings: list, year: int) -> dict:
 
 @router.get("/club/wrapped/{year}")
 def get_club_wrapped(year: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    return club_wrapped(db, user.club_id, year)
+
+
+def evenings_of_year(db: Session, club_id: int, year: int) -> list[Evening]:
+    return db.query(Evening).filter(
+        Evening.club_id == club_id,
+        Evening.date >= datetime(year, 1, 1),
+        Evening.date < datetime(year + 1, 1, 1),
+    ).all()
+
+
+def club_wrapped(db: Session, club_id: int, year: int) -> dict:
     """The whole club's year review, without any names."""
     start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
-    evenings = db.query(Evening).filter(
-        Evening.club_id == user.club_id, Evening.date >= start, Evening.date < end).all()
-    stickers = _stickers_of_year(db, user.club_id, year).all()
+    stickers = _stickers_of_year(db, club_id, year).all()
     trips = db.query(ClubTrip).filter(
-        ClubTrip.club_id == user.club_id, ClubTrip.is_deleted.is_(False),
+        ClubTrip.club_id == club_id, ClubTrip.is_deleted.is_(False),
         ClubTrip.date >= start, ClubTrip.date < end,
     ).order_by(ClubTrip.date.desc())
     return {
-        **_compute_club_wrapped(evenings, year),
+        **_compute_club_wrapped(evenings_of_year(db, club_id, year), year),
         **_sticker_figures(stickers),
         "trip_destination": next((t.destination for t in trips if t.last_day < wall_now().date()), None),
     }
