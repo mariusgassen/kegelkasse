@@ -32,6 +32,12 @@ Schalte im Formular für einen neuen Termin **Als Serie wiederholen** ein:
 
 Eingetragen ist immer das **nächste Jahr**, auch im [Kalender-Abo](#ical-kalender-abonnieren); weitere Termine kommen jede Nacht automatisch dazu. Tage, an denen schon ein Termin steht, werden ausgelassen. Der Verein bekommt beim Anlegen **eine** Benachrichtigung für die ganze Serie, das spätere Auffüllen läuft still.
 
+Unter den kommenden Terminen steht jede laufende **Serie** mit ihrem Rhythmus und ob sie ohne Ende weiterläuft. Tippe darauf, um sie zu bearbeiten oder zu beenden.
+
+Im Kalender-Abo folgt nach dem letzten eingetragenen Termin ein **wiederkehrender Eintrag** ohne Ende (oder bis zum Enddatum). So siehst du die Abende auch in den Jahren danach. Zu- und absagen kannst du, sobald ein Termin in der App eingetragen ist.
+
+**Vorhandene Termine übernehmen:** Liegen schon einzelne Termine auf Tagen der Serie, fragt die App nach dem Anlegen, ob sie dazugehören sollen. Uhrzeit, Lokal, Zusagen und Gäste bleiben dabei erhalten. Das geht auch später über die Serie in der Liste.
+
 Beim **Bearbeiten** und **Löschen** eines Serientermins fragt die App, was gemeint ist:
 
 | | Nur diesen Termin | Ganze Serie |

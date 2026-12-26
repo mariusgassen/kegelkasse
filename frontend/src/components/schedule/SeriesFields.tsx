@@ -5,7 +5,7 @@ import {effectiveRepeat, nthWeekday, repeatOptions, type SeriesRepeat} from '@/l
 import type {EveningSeriesInfo} from '@/types.ts'
 
 /** "Jeden 2. Freitag im Monat" for a rule and its first date. */
-function useRepeatLabel() {
+export function useRepeatLabel() {
     const t = useT()
     const locale = useI18n(s => s.locale)
     return (start: string, repeat: SeriesRepeat) => {

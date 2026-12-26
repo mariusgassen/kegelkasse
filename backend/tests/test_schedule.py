@@ -709,8 +709,61 @@ class TestEveningSeries:
         self._create(client, auth_headers)
         token = client.get("/api/v1/schedule/ical-token", headers=auth_headers).json()["ical_token"]
         feed = client.get(f"/api/v1/schedule/ical/{token}.ics").text
-        assert feed.count("BEGIN:VEVENT") == 12
         assert "DTSTART:20271210T183000Z" in feed
+        # …and goes on without an end from the first date after it, at the same wall-clock time
+        assert feed.count("BEGIN:VEVENT") == 13
+        assert "DTSTART;TZID=Europe/Berlin:20280114T193000\r\n" in feed
+        assert "RRULE:FREQ=MONTHLY;BYDAY=2FR\r\n" in feed
+        assert "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200" in feed
+
+    def _feed(self, client, headers):
+        token = client.get("/api/v1/schedule/ical-token", headers=headers).json()["ical_token"]
+        return client.get(f"/api/v1/schedule/ical/{token}.ics").text
+
+    def test_calendar_rule_respects_end_and_hand_planned_dates(self, client: TestClient, auth_headers):
+        series_id = self._create(client, auth_headers, repeat="week2", until="2028-06-30").json()["id"]
+        client.post("/api/v1/schedule/", json={"date": "2028-01-21T18:00"}, headers=auth_headers)
+        feed = self._feed(client, auth_headers)
+        assert "DTSTART;TZID=Europe/Berlin:20280107T193000\r\n" in feed
+        assert "RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20280630T215900Z\r\n" in feed
+        assert "EXDATE;TZID=Europe/Berlin:20280121T193000\r\n" in feed
+        client.delete(f"{self.URL}/{series_id}", headers=auth_headers)
+        assert "RRULE:FREQ=WEEKLY" not in self._feed(client, auth_headers)
+
+    def test_no_calendar_rule_when_the_series_ends_within_the_year(self, client: TestClient, auth_headers):
+        self._create(client, auth_headers, until="2027-06-30")
+        assert "RRULE" not in self._feed(client, auth_headers)
+
+    def test_adopts_fitting_single_evenings(self, client: TestClient, db, club, auth_headers):
+        for day in ("2027-01-08T18:00", "2027-02-12T19:30", "2027-02-13T19:30", "2027-03-12T19:30"):
+            client.post("/api/v1/schedule/", json={"date": day}, headers=auth_headers)
+        played = client.get("/api/v1/schedule/", headers=auth_headers).json()[3]
+        evening = Evening(club_id=club.id, scheduled_evening_id=played["id"], is_closed=True,
+                          date=datetime(2027, 3, 12, tzinfo=UTC))
+        db.add(evening)
+        db.commit()
+        resp = self._create(client, auth_headers).json()
+        assert resp["adoptable_count"] == 2
+        assert client.get(self.URL, headers=auth_headers).json()[0]["adoptable_count"] == 2
+        url = f"{self.URL}/{resp['id']}/adopt"
+        assert client.post(url, headers=auth_headers).json() == {"adopted_count": 2}
+        assert client.post(url, headers=auth_headers).json() == {"adopted_count": 0}
+        evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        # Only the fitting days joined, unchanged; neither the other day nor the played evening did
+        assert [(e["scheduled_at"], bool(e["series"])) for e in evenings[:4]] == [
+            ("2027-01-08T18:00", True), ("2027-02-12T19:30", True),
+            ("2027-02-13T19:30", False), ("2027-03-12T19:30", False)]
+        db.delete(evening)
+        db.commit()
+
+    def test_list_only_running_series(self, client: TestClient, auth_headers):
+        series_id = self._create(client, auth_headers).json()["id"]
+        assert [s["id"] for s in client.get(self.URL, headers=auth_headers).json()] == [series_id]
+        client.delete(f"{self.URL}/{series_id}", headers=auth_headers)
+        assert client.get(self.URL, headers=auth_headers).json() == []
+        assert client.post(f"{self.URL}/{series_id}/adopt", headers=auth_headers).status_code == 404
+        assert client.get(self.URL).status_code == 401
+        assert client.post(f"{self.URL}/{series_id}/adopt").status_code == 401
 
     def test_until_limits_the_series(self, client: TestClient, db, auth_headers):
         assert self._create(client, auth_headers, repeat="week2", until="2027-02-05").json()["created_count"] == 3

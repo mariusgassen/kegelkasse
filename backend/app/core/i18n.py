@@ -33,6 +33,10 @@ _STRINGS: dict[str, dict[str, str]] = {
     "ical.open": {"de": "In der App öffnen: {url}", "en": "Open in the app: {url}"},
     "ical.rsvp.link": {"de": "Zu-/Absagen: {url}", "en": "RSVP: {url}"},
     "ical.trip": {"de": "Kegelfahrt", "en": "Bowling trip"},
+    "ical.series.preview": {
+        "de": "Voraussichtlicher Termin der Serie. Zu- und absagen kannst du, sobald er in der App steht.",
+        "en": "Expected date of the series. You can answer as soon as it is listed in the app.",
+    },
     "ical.event": {"de": "Kegelabend", "en": "Bowling evening"},
     "ical.calname": {"de": "Kegeltermine – {club}", "en": "Bowling events – {club}"},
     "digest.subject": {

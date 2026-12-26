@@ -24,6 +24,7 @@ import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {useClub} from '@/hooks/useClub.ts'
 import {GuestRequestsSection} from '@/components/schedule/GuestRequestsSection.tsx'
 import {SeriesFields, type SeriesValue} from '@/components/schedule/SeriesFields.tsx'
+import {SeriesAdoptSheet, SeriesList} from '@/components/schedule/SeriesList.tsx'
 import {SeriesEditSheet, SeriesScopeSheet} from '@/components/schedule/SeriesSheets.tsx'
 import {effectiveRepeat} from '@/lib/series.ts'
 import {Switch} from '@/components/ui/Switch'
@@ -463,12 +464,14 @@ export function StartEveningSheet({se, onClose, onStarted}: {
 // ── Upcoming scheduled evening card ──────────────────────────────────────────
 
 // ── Schedule edit / create sheet ──────────────────────────────────────────────
-function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved}: {
+function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved, onAdoptable}: {
     initial?: ScheduledEvening
     defaultVenue: string
     defaultTime: string
     onClose: () => void
     onSaved: () => void
+    /** A new series found single dates on its days that could join it. */
+    onAdoptable: (seriesId: number, count: number) => void
 }) {
     const t = useT()
     const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${todayDateInput()}T${defaultTime}`
@@ -489,11 +492,12 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
             if (initial) await api.updateScheduledEvening(initial.id, payload)
             else if (series) {
                 const {date: _date, ...shared} = payload
-                await api.createEveningSeries({
+                const {id, adoptable_count} = await api.createEveningSeries({
                     ...shared, start: datetime, repeat: effectiveRepeat(startDay, series.repeat),
                     until: series.until || undefined,
                 })
                 showToast(t('schedule.series.created'))
+                if (adoptable_count > 0) onAdoptable(id, adoptable_count)
             } else await api.createScheduledEvening(payload)
             onSaved()
             onClose()
@@ -1029,6 +1033,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const [seriesScope, setSeriesScope] = useState<{ action: 'edit' | 'delete'; se: ScheduledEvening } | null>(null)
     const [editSeries, setEditSeries] = useState<EveningSeriesInfo | null>(null)
     const [deleting, setDeleting] = useState(false)
+    const [adopt, setAdopt] = useState<{ seriesId: number; count: number } | null>(null)
     const [startFor, setStartFor] = useState<ScheduledEvening | null>(null)
 
     // Deep link: ?event=ID → auto-open RSVP quick sheet (member) or RSVP sheet (admin).
@@ -1051,6 +1056,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
 
     function invalidate() {
         qc.invalidateQueries({queryKey: ['schedule']})
+        qc.invalidateQueries({queryKey: ['evening-series']})
     }
 
     async function handleDelete(id: number) {
@@ -1147,6 +1153,8 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                     </>
             }
 
+            <SeriesList onEnd={handleEndSeries}/>
+
             {/* Below the list: next to the add button it squeezed the heading onto two lines */}
             <LedgerRow lead={<CalendarPlus size={20} strokeWidth={2}/>} title={t('schedule.subscribeCalendar')}
                        onClick={() => setIcalSheet(true)}/>
@@ -1172,6 +1180,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                     defaultTime={defaultTime}
                     onClose={() => setEditSheet(null)}
                     onSaved={invalidate}
+                    onAdoptable={(seriesId, count) => setAdopt({seriesId, count})}
                 />
             )}
             {rsvpSheet && <RsvpSheet se={rsvpSheet} onClose={() => setRsvpSheet(null)}/>}
@@ -1194,6 +1203,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                                   onClose={() => setSeriesScope(null)}
                                   onOne={() => chooseScope('one')} onAll={() => chooseScope('all')}/>
             )}
+            {adopt && <SeriesAdoptSheet {...adopt} onClose={() => setAdopt(null)}/>}
             {editSeries && (
                 <SeriesEditSheet series={editSeries} onClose={() => setEditSeries(null)} onSaved={invalidate}/>
             )}

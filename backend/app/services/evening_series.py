@@ -65,6 +65,26 @@ def occurrences(start: date, repeat: str, until: date) -> Iterator[date]:
         first = (first + timedelta(days=32)).replace(day=1)
 
 
+def ical_rrule(series: EveningSeries) -> str:
+    """The rule as an iCal RRULE without its end; valid for any start that is itself an occurrence."""
+    if series.repeat in _WEEKS:
+        return f"FREQ=WEEKLY;INTERVAL={_WEEKS[series.repeat]}"
+    start = _utc(series.start_at).date()
+    position = -1 if series.repeat == "month_last" else _nth(start)
+    return f"FREQ=MONTHLY;BYDAY={position}{('MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU')[start.weekday()]}"
+
+
+def next_after_window(series: EveningSeries) -> Optional[date]:
+    """First date of the rule that has no evening yet because it lies beyond the window."""
+    if series.is_ended or series.generated_until is None:
+        return None
+    limit = series.generated_until + timedelta(days=70)  # longer than any gap between two dates
+    if series.until:
+        limit = min(limit, series.until)
+    return next((day for day in occurrences(_utc(series.start_at).date(), series.repeat, limit)
+                 if day > series.generated_until), None)
+
+
 def _utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
 
@@ -127,18 +147,39 @@ def extend_all_series(db: Session, today: Optional[date] = None) -> int:
     return count
 
 
-def _changeable_evenings(db: Session, series: EveningSeries, now: datetime) -> list[ScheduledEvening]:
-    """The only evenings a change to the series may touch: still ahead and never started.
+def _untouched_evenings(db: Session, club_id: int, now: datetime):
+    """The only evenings a series may ever touch: still ahead and never started.
 
     Past evenings and anything with a played (or running) evening behind it stay exactly as they are.
     """
     started = db.query(Evening.scheduled_evening_id).filter(Evening.scheduled_evening_id.isnot(None))
     return db.query(ScheduledEvening).filter(
-        ScheduledEvening.series_id == series.id,
+        ScheduledEvening.club_id == club_id,
         ScheduledEvening.is_deleted == False,  # noqa: E712 — SQLAlchemy filter
         ScheduledEvening.scheduled_at > now,
         ScheduledEvening.id.notin_(started),
-    ).all()
+    )
+
+
+def _changeable_evenings(db: Session, series: EveningSeries, now: datetime) -> list[ScheduledEvening]:
+    return _untouched_evenings(db, series.club_id, now).filter(ScheduledEvening.series_id == series.id).all()
+
+
+def adoptable_evenings(db: Session, series: EveningSeries, now: Optional[datetime] = None) -> list[ScheduledEvening]:
+    """Upcoming single evenings on a day of the rule, e.g. planned by hand before the series existed."""
+    if series.is_ended or series.generated_until is None:
+        return []
+    days = set(occurrences(_utc(series.start_at).date(), series.repeat, series.generated_until))
+    singles = _untouched_evenings(db, series.club_id, now or wall_now()).filter(ScheduledEvening.series_id.is_(None))
+    return [se for se in singles if _utc(se.scheduled_at).date() in days]
+
+
+def adopt_evenings(db: Session, series: EveningSeries, now: Optional[datetime] = None) -> int:
+    """Make those evenings part of the series. Their time, venue and answers stay. The caller commits."""
+    evenings = adoptable_evenings(db, series, now)
+    for se in evenings:
+        se.series_id = series.id
+    return len(evenings)
 
 
 def end_series(db: Session, series: EveningSeries, now: Optional[datetime] = None) -> int:
