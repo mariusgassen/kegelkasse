@@ -38,6 +38,8 @@ Configure via env vars (see `.env.example`).
 Compose stack. Coolify then does rolling updates, which it does not support for Compose apps: leave its own
 health check off (the image has one) and set `DRAIN_SECONDS=8`, so the old container leaves the proxy before it
 stops. The stop grace period must be longer than `DRAIN_SECONDS` + 5 s.
+Both sides meet in the Docker network `kegelkasse`. It has to exist before the stack starts: create a Coolify
+destination with that name, or run `docker network create kegelkasse`.
 
 Optional browser error logging via Grafana Faro → Alloy: set `FARO_COLLECTOR_URL` / `FARO_API_KEY`
 (see the operator docs, `docs/docs/rollen/superadmin.md`). Prometheus metrics are served on the internal
