@@ -119,9 +119,6 @@ vi.mock('@/components/ui/EmojiPickerButton.tsx', () => ({
         <button onClick={() => onChange('🎯')}>{value}</button>
     ),
 }))
-vi.mock('../MembersPage', () => ({
-    MembersPage: () => <div data-testid="members-page">MembersPage</div>,
-}))
 vi.mock('@/App.tsx', () => ({
     applyClubTheme: vi.fn(),
     hexToHsl: vi.fn(() => [0, 0, 0]),
@@ -288,10 +285,11 @@ describe('ClubAdminPage — tab navigation', () => {
         expect(screen.getByText('club.tab.settings')).toBeInTheDocument()
     })
 
-    it('offers the members area', async () => {
+    it('leaves the members to their own page', async () => {
         await renderClubAdminPage()
         openAreas()
-        expect(screen.getByText('club.tab.members')).toBeInTheDocument()
+        expect(screen.getByText('club.tab.penalties')).toBeInTheDocument()
+        expect(screen.queryByText('club.tab.members')).not.toBeInTheDocument()
     })
 
     it('offers the penalties area', async () => {
@@ -969,7 +967,7 @@ describe('ClubAdminPage — pins tab', () => {
     })
 })
 
-describe('ClubAdminPage — members tab', () => {
+describe('ClubAdminPage — old members link', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
@@ -978,9 +976,9 @@ describe('ClubAdminPage — members tab', () => {
         await setupAsAdmin()
     })
 
-    it('renders MembersPage inside members tab', async () => {
+    it('sends old links to the members page', async () => {
         await renderClubAdminPage()
-        expect(screen.getByTestId('members-page')).toBeInTheDocument()
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/members', replace: true }))
     })
 })
 

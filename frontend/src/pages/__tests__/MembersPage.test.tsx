@@ -441,12 +441,10 @@ describe('MembersPage — unlinked roster member', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deleteRegularMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
-        // Roster member degrade-to-guest action is subtle (⬇️, not a destructive ✕) and opens a confirmation sheet
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.removeFromClub'))
-        // Confirm via the remove button in the confirmation sheet (i18n returns key)
-        await waitFor(() => screen.getByText('member.removeConfirm'))
-        fireEvent.click(screen.getByText('member.removeFromClub'))
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        await screen.findByText('member.leaveEven')
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
             expect(api.deleteRegularMember).toHaveBeenCalledWith(4, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
         })
@@ -461,10 +459,10 @@ describe('MembersPage — unlinked roster member', () => {
         ] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.removeFromClub'))
-        await waitFor(() => screen.getByText('member.removeConfirm'))
-        await waitFor(() => screen.getByText(/member\.payoutWriteOffInfo/))
-        fireEvent.click(screen.getByText('member.removeFromClub'))
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        fireEvent.click(await screen.findByText('member.settleNow'))
+        expect(screen.getByText('member.settleDebtHint')).toBeInTheDocument()
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
             expect(api.createMemberPayment).toHaveBeenCalledWith({
                 regular_member_id: 4, amount: 179.96, note: 'member.writeOffNote', is_writeoff: true,
@@ -481,8 +479,8 @@ describe('MembersPage — unlinked roster member', () => {
         ] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.removeFromClub'))
-        await waitFor(() => screen.getByText('member.removeConfirm'))
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        fireEvent.click(await screen.findByText('member.settleNow'))
         const input = screen.getByPlaceholderText('0,00') as HTMLInputElement
         await waitFor(() => expect(input.value).toBe('30.00'))
     })
@@ -492,13 +490,14 @@ describe('MembersPage — unlinked roster member', () => {
         const { api } = await import('@/api/client.ts')
         const { todayDateInput } = await import('@/lib/datetime.ts')
         vi.mocked(api.deactivateRegularMember).mockResolvedValueOnce({ id: 4 } as any)
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([{ regular_member_id: 4, balance: -5 }] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.action.deactivateRoster'))
-        await waitFor(() => screen.getByText('member.deactivateConfirm'))
-        const dateInput = screen.getByLabelText('member.deactivateDateLabel') as HTMLInputElement
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        await screen.findByText('member.settleLaterHint')
+        const dateInput = screen.getByLabelText('member.membershipTo') as HTMLInputElement
         expect(dateInput.value).toBe(todayDateInput())
-        fireEvent.click(screen.getByText(/member\.action\.deactivateRoster/))
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
             expect(api.deactivateRegularMember).toHaveBeenCalledWith(4, todayDateInput())
         })
@@ -508,13 +507,14 @@ describe('MembersPage — unlinked roster member', () => {
         await setupWithUnlinked()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deactivateRegularMember).mockResolvedValueOnce({ id: 4 } as any)
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([{ regular_member_id: 4, balance: -5 }] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.action.deactivateRoster'))
-        await waitFor(() => screen.getByText('member.deactivateConfirm'))
-        const dateInput = screen.getByLabelText('member.deactivateDateLabel') as HTMLInputElement
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        await screen.findByText('member.settleLaterHint')
+        const dateInput = screen.getByLabelText('member.membershipTo') as HTMLInputElement
         fireEvent.change(dateInput, { target: { value: '2025-01-15' } })
-        fireEvent.click(screen.getByText(/member\.action\.deactivateRoster/))
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
             expect(api.deactivateRegularMember).toHaveBeenCalledWith(4, '2025-01-15')
         })
@@ -543,7 +543,7 @@ describe('MembersPage — deactivated roster member', () => {
         await setupWithDeactivated()
         await renderMembersPage()
         await waitFor(() => {
-            expect(screen.getByText(/member\.deactivatedSince/)).toBeInTheDocument()
+            expect(screen.getByText('member.leftUnsettled')).toBeInTheDocument()
         })
     })
 
@@ -551,9 +551,9 @@ describe('MembersPage — deactivated roster member', () => {
         await setupWithDeactivated()
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        expect(within(actionSheet).getByText('member.action.undoDeactivate')).toBeInTheDocument()
+        expect(within(actionSheet).getByText('member.action.undoLeave')).toBeInTheDocument()
         expect(within(actionSheet).getByText('member.action.purgePenalties')).toBeInTheDocument()
-        expect(within(actionSheet).queryByText('member.action.deactivateRoster')).not.toBeInTheDocument()
+        expect(within(actionSheet).queryByText('member.action.leave')).not.toBeInTheDocument()
         expect(within(actionSheet).queryByText('member.action.createInvite')).not.toBeInTheDocument()
     })
 
@@ -563,10 +563,40 @@ describe('MembersPage — deactivated roster member', () => {
         await setupWithDeactivated()
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.action.undoDeactivate'))
+        fireEvent.click(within(actionSheet).getByText('member.action.undoLeave'))
         await waitFor(() => {
             expect(api.reactivateRegularMember).toHaveBeenCalledWith(4)
         })
+    })
+
+    it('settles the account of somebody who already left without asking for the day again', async () => {
+        await setupWithDeactivated()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.deleteRegularMember).mockResolvedValueOnce(undefined as any)
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([{ regular_member_id: 4, balance: 12.5 }] as any)
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Klauschen')
+        fireEvent.click(within(actionSheet).getByText('member.action.settle'))
+        await screen.findByText('member.settleCreditHint')
+        expect(screen.queryByLabelText('member.membershipTo')).not.toBeInTheDocument()
+        expect(screen.queryByText('member.settleLater')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText('member.action.settle'))
+        await waitFor(() => expect(api.treasuryPayout).toHaveBeenCalledWith({
+            payouts: [{ regular_member_id: 4, amount: 12.5 }], note: 'member.payoutNote',
+        }))
+        expect(api.deleteRegularMember).toHaveBeenCalledWith(4, undefined)
+        expect(api.deactivateRegularMember).not.toHaveBeenCalled()
+    })
+
+    it('does not settle an account whose balance is unknown', async () => {
+        await setupWithDeactivated()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMemberBalances).mockRejectedValueOnce(new Error('offline'))
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Klauschen')
+        fireEvent.click(within(actionSheet).getByText('member.action.settle'))
+        await screen.findByText('member.leaveBalanceFailed')
+        expect(screen.getByText('member.action.settle')).toBeDisabled()
     })
 
     it('calls api.purgePenaltiesSinceDeactivation and toasts the removed count on confirm', async () => {
@@ -670,8 +700,8 @@ describe('MembersPage — inactive users', () => {
         vi.mocked(api.reactivateMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
         await chooseInMenu(/member\.showInactive/)
-        await waitFor(() => screen.getByText('member.reactivate'))
-        fireEvent.click(screen.getByText('member.reactivate'))
+        await waitFor(() => screen.getByText('member.unlockAccess'))
+        fireEvent.click(screen.getByText('member.unlockAccess'))
         await waitFor(() => {
             expect(api.reactivateMember).toHaveBeenCalledWith(12)
         })
@@ -710,7 +740,9 @@ describe('MembersPage — role management and deactivate', () => {
         await renderMembersPage()
         // Deactivate action is only offered for non-self users — Franz Schmidt (id=11)
         const actionSheet = await openRowActions('Franz Schmidt')
-        fireEvent.click(within(actionSheet).getByText('member.action.deactivate'))
+        fireEvent.click(within(actionSheet).getByText('member.action.lockAccess'))
+        expect(api.deactivateMember).not.toHaveBeenCalled()
+        fireEvent.click(await screen.findByText('member.lockConfirm'))
         await waitFor(() => {
             expect(api.deactivateMember).toHaveBeenCalledWith(11)
         })
@@ -730,7 +762,7 @@ describe('MembersPage — guest members actions', () => {
         await waitFor(() => screen.getByText('Gast Franz'))
         const guestRow = screen.getByText('Gast Franz').closest('.kce-card') as HTMLElement
         expect(within(guestRow).queryByText('✕')).not.toBeInTheDocument()
-        expect(within(guestRow).queryByTitle('member.removeFromClub')).not.toBeInTheDocument()
+        expect(within(guestRow).queryByTitle('member.action.leave')).not.toBeInTheDocument()
     })
 
     it('opens promote confirmation sheet with prefilled pro-rata entry fee from club treasury (excl. member credit)', async () => {
@@ -880,14 +912,15 @@ describe('MembersPage — guest members actions', () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deactivateRegularMember).mockResolvedValueOnce(undefined as any)
+        vi.mocked(api.getMemberBalances).mockResolvedValueOnce([{ regular_member_id: 2, balance: -5 }] as any)
         await renderMembersPage()
         const own = await openRowActions('Hansi')
-        expect(within(own).queryByText('member.removeFromClub')).not.toBeInTheDocument()
+        expect(within(own).queryByText('member.action.leave')).not.toBeInTheDocument()
         const sheet = await openRowActions('Franz Schmidt')
-        expect(within(sheet).getByText('member.removeFromClub')).toBeInTheDocument()
-        fireEvent.click(within(sheet).getByText('member.action.deactivateRoster'))
-        fireEvent.change(await screen.findByLabelText('member.deactivateDateLabel'), { target: { value: '2025-03-01' } })
-        fireEvent.click(screen.getByText('member.action.deactivateRoster'))
+        fireEvent.click(within(sheet).getByText('member.action.leave'))
+        fireEvent.change(await screen.findByLabelText('member.membershipTo'), { target: { value: '2025-03-01' } })
+        await screen.findByText('member.settleLaterHint')
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => expect(api.deactivateRegularMember).toHaveBeenCalledWith(2, '2025-03-01'))
         await waitFor(() => expect(api.getMembers).toHaveBeenCalledTimes(2))
     })
@@ -1459,7 +1492,9 @@ describe('MembersPage — deactivate member', () => {
         await renderMembersPage()
         // The deactivate action is offered for non-self users — Franz Schmidt (id=11)
         const actionSheet = await openRowActions('Franz Schmidt')
-        fireEvent.click(within(actionSheet).getByText('member.action.deactivate'))
+        fireEvent.click(within(actionSheet).getByText('member.action.lockAccess'))
+        expect(api.deactivateMember).not.toHaveBeenCalled()
+        fireEvent.click(await screen.findByText('member.lockConfirm'))
         await waitFor(() => expect(api.deactivateMember).toHaveBeenCalled())
     })
 })
@@ -1507,11 +1542,10 @@ describe('MembersPage — error handlers', () => {
         } as any)
         vi.mocked(api.deleteRegularMember).mockRejectedValueOnce(new Error('delete fail'))
         await renderMembersPage()
-        // Roster member degrade-to-guest action is subtle (⬇️) and opens a confirmation sheet
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('member.removeFromClub'))
-        await waitFor(() => screen.getByText('member.removeConfirm'))
-        fireEvent.click(screen.getByText('member.removeFromClub'))
+        fireEvent.click(within(actionSheet).getByText('member.action.leave'))
+        await screen.findByText('member.leaveEven')
+        fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -1548,7 +1582,9 @@ describe('MembersPage — error handlers', () => {
         vi.mocked(api.deactivateMember).mockRejectedValueOnce(new Error('deactivate fail'))
         await renderMembersPage()
         const actionSheet = await openRowActions('Franz Schmidt')
-        fireEvent.click(within(actionSheet).getByText('member.action.deactivate'))
+        fireEvent.click(within(actionSheet).getByText('member.action.lockAccess'))
+        expect(api.deactivateMember).not.toHaveBeenCalled()
+        fireEvent.click(await screen.findByText('member.lockConfirm'))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -1822,7 +1858,7 @@ describe('MembersPage — lists and club menu', () => {
         fireEvent.click(screen.getByText('+ 1 member.showInactive'))
         expect(screen.getByText('Inactive Pete')).toBeInTheDocument()
         vi.mocked(api.reactivateMember).mockResolvedValue({} as any)
-        fireEvent.click(screen.getByRole('button', {name: 'member.reactivate'}))
+        fireEvent.click(screen.getByRole('button', {name: 'member.unlockAccess'}))
         await waitFor(() => expect(api.reactivateMember).toHaveBeenCalledWith(12))
     })
 

@@ -1,5 +1,5 @@
 import {Plus} from 'lucide-react'
-import {useState} from 'react'
+import {useRef, useState} from 'react'
 import {NicknameSuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
@@ -14,6 +14,8 @@ import {ActionItem, CardActionMenu, type SheetAction} from '@/components/ui/Acti
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {MemberRow} from '@/components/ui/MemberRow.tsx'
+import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
+import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
 import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
@@ -52,16 +54,19 @@ export function MembersPage() {
     const {data: pins = []} = useQuery({queryKey: ['pins'], queryFn: api.listPins, staleTime: 60000})
 
     const [showInactive, setShowInactive] = useState(false)
-    const [removeConfirm, setRemoveConfirm] = useState<RegularMember | null>(null)
-    const [removeDate, setRemoveDate] = useState('')
-    const [removePayoutAmount, setRemovePayoutAmount] = useState('')
-    const [removePaymentsTotal, setRemovePaymentsTotal] = useState<number | null>(null)
-    const [removeOpenDebt, setRemoveOpenDebt] = useState<number | null>(null)
+    // Leaving the club, or settling the account of somebody who already left
+    const [leaving, setLeaving] = useState<RegularMember | null>(null)
+    const [leaveDate, setLeaveDate] = useState('')
+    const [leaveSettle, setLeaveSettle] = useState<'later' | 'now'>('later')
+    // undefined while loading, null when it could not be loaded
+    const [leaveBalance, setLeaveBalance] = useState<number | null | undefined>(undefined)
+    const [leavePayout, setLeavePayout] = useState('')
+    const [leaveBusy, setLeaveBusy] = useState(false)
+    const leaveRequest = useRef(0)
+    const [lockUser, setLockUser] = useState<{ id: number; name: string } | null>(null)
     const [promoteConfirm, setPromoteConfirm] = useState<RegularMember | null>(null)
     const [promoteEntryFee, setPromoteEntryFee] = useState('')
     const [promoteJoinDate, setPromoteJoinDate] = useState('')
-    const [deactivateConfirm, setDeactivateConfirm] = useState<RegularMember | null>(null)
-    const [deactivateDate, setDeactivateDate] = useState('')
     const [purgeConfirm, setPurgeConfirm] = useState<RegularMember | null>(null)
     const [purging, setPurging] = useState(false)
     const [search, setSearch] = useState(() => {
@@ -269,53 +274,64 @@ export function MembersPage() {
         }
     }
 
-    async function openRemoveConfirm(m: RegularMember) {
-        setRemoveConfirm(m)
-        setRemoveDate(todayDateInput())
-        setRemovePayoutAmount('')
-        setRemovePaymentsTotal(null)
-        setRemoveOpenDebt(null)
+    async function openLeave(m: RegularMember) {
+        const request = ++leaveRequest.current
+        setLeaving(m)
+        setLeaveDate(todayDateInput())
+        setLeaveSettle('later')
+        setLeaveBalance(undefined)
+        setLeavePayout('')
+        let balance: number | null = null
         try {
             const balances = await api.getMemberBalances()
-            const b = balances.find(b => b.regular_member_id === m.id)
-            const balance = b?.balance ?? 0
-            setRemovePaymentsTotal(b?.payments_total ?? 0)
-            // Only the still-open debt is written off (no cash moves)…
-            setRemoveOpenDebt(Math.max(0, -balance))
-            // …and only a real credit is paid out. Money already used up by penalties is not refunded.
-            if (balance > 0.01) {
-                setRemovePayoutAmount(balance.toFixed(2))
-            }
+            balance = balances.find(b => b.regular_member_id === m.id)?.balance ?? 0
         } catch {
-            // balance is optional — form still works without it
+            // Without the balance the account cannot be settled, leaving still works
+        }
+        // Another member's sheet may have been opened meanwhile
+        if (request !== leaveRequest.current) return
+        setLeaveBalance(balance)
+        // Only a real credit is paid out. Money already used up by penalties is not refunded.
+        if (balance !== null && balance > 0.01) setLeavePayout(balance.toFixed(2))
+    }
+
+    const settleOnly = !!leaving?.deactivated_at
+    const accountEven = typeof leaveBalance === 'number' && Math.abs(leaveBalance) <= 0.01
+    const settleNow = typeof leaveBalance === 'number' && (settleOnly || accountEven || leaveSettle === 'now')
+
+    async function leave(m: RegularMember) {
+        setLeaveBusy(true)
+        try {
+            if (settleNow) await settleAndRemove(m, leaveBalance)
+            else await api.deactivateRegularMember(m.id, leaveDate)
+            await Promise.all([refetchRoster(), refetchUsers()])
+            invalidateBalances()
+            showToast(t(settleOnly ? 'member.settled' : 'member.left'))
+            setLeaving(null)
+        } catch (e: unknown) {
+            toastError(e)
+        } finally {
+            setLeaveBusy(false)
         }
     }
 
-    async function remove(m: RegularMember) {
-        try {
-            await api.deleteRegularMember(m.id, m.deactivated_at ? undefined : removeDate)
-            // Write off the open debt so the balance reaches zero — not a deposit, no cash moves
-            if ((removeOpenDebt ?? 0) > 0.01) {
-                await api.createMemberPayment({
-                    regular_member_id: m.id,
-                    amount: Math.round(removeOpenDebt! * 100) / 100,
-                    note: t('member.writeOffNote'),
-                    is_writeoff: true,
-                })
-            }
-            const payoutAmt = parseAmount(removePayoutAmount)
-            if (payoutAmt > 0) {
-                await api.treasuryPayout({
-                    payouts: [{regular_member_id: m.id, amount: payoutAmt}],
-                    note: t('member.payoutNote'),
-                })
-            }
-            await Promise.all([refetchRoster(), refetchUsers()])
-            invalidateBalances()
-            showToast(t('member.removedFromClub'))
-            setRemoveConfirm(null)
-        } catch (e: unknown) {
-            toastError(e)
+    async function settleAndRemove(m: RegularMember, balance: number) {
+        await api.deleteRegularMember(m.id, m.deactivated_at ? undefined : leaveDate)
+        // Write off the open debt so the balance reaches zero — not a deposit, no cash moves
+        if (balance < -0.01) {
+            await api.createMemberPayment({
+                regular_member_id: m.id,
+                amount: Math.round(-balance * 100) / 100,
+                note: t('member.writeOffNote'),
+                is_writeoff: true,
+            })
+        }
+        const payoutAmt = parseAmount(leavePayout)
+        if (payoutAmt > 0) {
+            await api.treasuryPayout({
+                payouts: [{regular_member_id: m.id, amount: payoutAmt}],
+                note: t('member.payoutNote'),
+            })
         }
     }
 
@@ -379,23 +395,6 @@ export function MembersPage() {
         }
     }
 
-    function openDeactivateConfirm(m: RegularMember) {
-        setDeactivateConfirm(m)
-        setDeactivateDate(todayDateInput())
-    }
-
-    async function deactivate(m: RegularMember) {
-        try {
-            await api.deactivateRegularMember(m.id, deactivateDate || undefined)
-            await Promise.all([refetchRoster(), refetchUsers()])
-            invalidateBalances()
-            showToast(t('member.deactivated'))
-            setDeactivateConfirm(null)
-        } catch (e: unknown) {
-            toastError(e)
-        }
-    }
-
     async function undoDeactivate(m: RegularMember) {
         try {
             await api.reactivateRegularMember(m.id)
@@ -437,6 +436,7 @@ export function MembersPage() {
         try {
             await api.deactivateMember(userId);
             refetchUsers()
+            setLockUser(null)
         } catch (e: unknown) {
             toastError(e)
         }
@@ -485,11 +485,10 @@ export function MembersPage() {
         }
     }
 
-    /** Leaving the club, with or without app access. */
-    const leaveActions = (m: RegularMember): MemberAction[] => [
-        ...(m.deactivated_at ? [] : [{icon: '⏸️', label: t('member.action.deactivateRoster'), onClick: () => openDeactivateConfirm(m)}]),
-        {icon: '⬇️', label: t('member.removeFromClub'), danger: true, onClick: () => openRemoveConfirm(m)},
-    ]
+    /** Leaving the club, with or without app access. Whoever left already only has the account to settle. */
+    const leaveAction = (m: RegularMember): MemberAction => m.deactivated_at
+        ? {icon: '💶', label: t('member.action.settle'), onClick: () => openLeave(m)}
+        : {icon: '👋', label: t('member.action.leave'), danger: true, onClick: () => openLeave(m)}
 
     function formatEveningCount(count?: number) {
         if (!count) return t('member.eveningCountNone')
@@ -597,10 +596,10 @@ export function MembersPage() {
                         })
                         if (u.role !== 'superadmin' && u.id !== user?.id && !isLastAdminUser) {
                             actions.push({
-                                icon: '✕', label: t('member.action.deactivate'), danger: true,
-                                onClick: () => handleDeactivate(u.id),
+                                icon: '🔒', label: t('member.action.lockAccess'),
+                                onClick: () => setLockUser({id: u.id, name: displayName}),
                             })
-                            if (linked && !linked.is_guest) actions.push(...leaveActions(linked))
+                            if (linked && !linked.is_guest) actions.push(leaveAction(linked))
                         }
                     }
                     const hasActions = actions.length > 0
@@ -643,7 +642,7 @@ export function MembersPage() {
                                    title={<span className="truncate text-muted line-through">{u.name}</span>}
                                    trailing={admin && (
                                        <Button variant="secondary" size="sm" onClick={() => handleReactivate(u.id)}>
-                                           {t('member.reactivate')}
+                                           {t('member.unlockAccess')}
                                        </Button>
                                    )}/>
                     ))}
@@ -677,11 +676,11 @@ export function MembersPage() {
                             onClick: () => { setMergeDiscard(m); setMergeSheet(true) },
                         })
                         if (deactivated) {
-                            actions.push({icon: '↩️', label: t('member.action.undoDeactivate'), onClick: () => undoDeactivate(m)})
+                            actions.push({icon: '↩️', label: t('member.action.undoLeave'), onClick: () => undoDeactivate(m)})
                             actions.push({icon: '⬆️', label: t('member.rejoin'), onClick: () => openPromoteConfirm(m)})
                             actions.push({icon: '🧹', label: t('member.action.purgePenalties'), onClick: () => setPurgeConfirm(m)})
                         }
-                        actions.push(...leaveActions(m))
+                        actions.push(leaveAction(m))
                     }
                     const hasActions = actions.length > 0
 
@@ -696,7 +695,7 @@ export function MembersPage() {
                             memberId={m.id}
                             subtitle={m.nickname ? m.name : undefined}
                             meta={deactivated
-                                ? `${t('member.deactivatedSince')} ${new Date(m.deactivated_at!).toLocaleDateString('de-DE')}`
+                                ? t('member.leftUnsettled').replace('{date}', new Date(m.deactivated_at!).toLocaleDateString('de-DE'))
                                 : undefined}
                             trailing={inEvening
                                 ? <span className="text-accent-fg text-sm flex-shrink-0" aria-hidden="true">✓</span>
@@ -757,53 +756,78 @@ export function MembersPage() {
                 </div>
             </Sheet>
 
-            {/* Confirm remove from club sheet */}
-            <Sheet open={!!removeConfirm} onClose={() => setRemoveConfirm(null)}
-                   title={t('member.removeConfirm')}>
+            {/* Leaving the club / settling the account afterwards */}
+            <Sheet open={!!leaving} onClose={() => setLeaving(null)}
+                   title={t(settleOnly ? 'member.settleTitle' : 'member.leaveTitle')}>
                 <div className="flex flex-col gap-4">
-                    <p className="text-sm text-muted">{t('member.removeConfirmHint')}</p>
-                    {removeConfirm && (
+                    {!settleOnly && <p className="text-sm text-muted">{t('member.leaveHint')}</p>}
+                    {leaving && (
                         <div className="kce-card p-3 flex items-center gap-3">
-                            <Avatar name={removeConfirm.nickname || removeConfirm.name} size="sm" variant="muted"/>
-                            <div className="font-bold text-sm">{removeConfirm.nickname || removeConfirm.name}</div>
+                            <Avatar name={leaving.nickname || leaving.name} size="sm" variant="muted"/>
+                            <div className="font-bold text-sm">{leaving.nickname || leaving.name}</div>
                         </div>
                     )}
-                    {removeConfirm && !removeConfirm.deactivated_at && (
-                        <Field label={t('member.membershipTo')} htmlFor="remove-date" hint={t('member.deactivateDateHint')}>
-                            <input id="remove-date" className="kce-input w-full" type="date" required max={todayDateInput()}
-                                   value={removeDate} onChange={e => setRemoveDate(e.target.value)}/>
+                    {!settleOnly && (
+                        <Field label={t('member.membershipTo')} htmlFor="leave-date" hint={t('member.leaveDateHint')}>
+                            <input id="leave-date" className="kce-input w-full" type="date" required max={todayDateInput()}
+                                   value={leaveDate} onChange={e => setLeaveDate(e.target.value)}/>
                         </Field>
                     )}
-                    {/* Payout on departure */}
-                    <Field label={t('member.payoutLabel')}>
-                        <p className="text-xs text-muted mb-1.5">{t('member.payoutHint')}</p>
-                        {removeOpenDebt !== null && removeOpenDebt > 0.01 && (
-                            <p className="text-xs text-accent-fg mb-1.5">
-                                {t('member.payoutWriteOffInfo')} ({removeOpenDebt.toFixed(2).replace('.', ',')} €)
-                            </p>
-                        )}
-                        <div className="flex items-center gap-2">
-                            <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">€</span>
-                            <input
-                                className="kce-input flex-1"
-                                type="text" inputMode="decimal"
-                                placeholder="0,00"
-                                value={removePayoutAmount}
-                                onChange={e => setRemovePayoutAmount(e.target.value)}
-                            />
-                        </div>
-                    </Field>
+                    <div>
+                        <div className="field-label">{t('member.leaveAccount')}</div>
+                        {leaveBalance === undefined ? <SkeletonRows rows={1}/>
+                            : leaveBalance === null ? <p className="text-sm text-muted">{t('member.leaveBalanceFailed')}</p>
+                            : accountEven ? <p className="text-sm text-muted">{t('member.leaveEven')}</p>
+                            : <>
+                                <p className={`mb-2 text-sm font-bold ${leaveBalance < 0 ? 'text-danger-fg' : 'text-ink'}`}>
+                                    {t(leaveBalance < 0 ? 'member.leaveDebt' : 'member.leaveCredit')
+                                        .replace('{amount}', Math.abs(leaveBalance).toFixed(2).replace('.', ','))}
+                                </p>
+                                {!settleOnly && (
+                                    <ModeToggle value={leaveSettle} onChange={v => setLeaveSettle(v as 'later' | 'now')} options={[
+                                        {value: 'later', label: t('member.settleLater')},
+                                        {value: 'now', label: t('member.settleNow')},
+                                    ]}/>
+                                )}
+                                <p className="text-xs text-muted">
+                                    {t(!settleNow ? 'member.settleLaterHint'
+                                        : leaveBalance < 0 ? 'member.settleDebtHint' : 'member.settleCreditHint')}
+                                </p>
+                            </>}
+                    </div>
+                    {settleNow && leaveBalance > 0.01 && (
+                        <Field label={t('member.payoutLabel')} htmlFor="leave-payout">
+                            <div className="flex items-center gap-2">
+                                <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">€</span>
+                                <input
+                                    id="leave-payout"
+                                    className="kce-input flex-1"
+                                    type="text" inputMode="decimal"
+                                    placeholder="0,00"
+                                    value={leavePayout}
+                                    onChange={e => setLeavePayout(e.target.value)}
+                                />
+                            </div>
+                        </Field>
+                    )}
                     <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" className="flex-1" onClick={() => setRemoveConfirm(null)}>
+                        <Button variant="secondary" size="sm" className="flex-1" onClick={() => setLeaving(null)}>
                             {t('action.cancel')}
                         </Button>
-                        <Button variant="primary" size="sm" className="flex-1" disabled={!removeConfirm?.deactivated_at && !removeDate}
-                                onClick={() => removeConfirm && remove(removeConfirm)}>
-                            {t('member.removeFromClub')}
+                        <Button variant="primary" size="sm" className="flex-1"
+                                disabled={leaveBusy || leaveBalance === undefined
+                                    || (settleOnly ? leaveBalance === null : !leaveDate || leaveDate > todayDateInput())}
+                                onClick={() => leaving && leave(leaving)}>
+                            {t(settleOnly ? 'member.action.settle' : 'member.leaveConfirm')}
                         </Button>
                     </div>
                 </div>
             </Sheet>
+
+            <ConfirmSheet open={!!lockUser} onClose={() => setLockUser(null)} title={t('member.lockTitle')}
+                          message={t('member.lockHint').replace('{name}', () => lockUser?.name ?? '')}
+                          confirmLabel={t('member.lockConfirm')} withCancel
+                          onConfirm={() => lockUser && handleDeactivate(lockUser.id)}/>
 
             {/* Confirm promote guest to member sheet */}
             <Sheet open={!!promoteConfirm} onClose={() => setPromoteConfirm(null)}
@@ -851,39 +875,6 @@ export function MembersPage() {
                                 disabled={!!promoteConfirm?.deactivated_at && promoteJoinDate < promoteConfirm.deactivated_at.slice(0, 10)}
                                 onClick={() => promoteConfirm && promote(promoteConfirm)}>
                             {t(promoteConfirm?.deactivated_at ? 'member.rejoin' : 'member.reactivateRoster')}
-                        </Button>
-                    </div>
-                </div>
-            </Sheet>
-
-            {/* Confirm deactivate roster member sheet */}
-            <Sheet open={!!deactivateConfirm} onClose={() => setDeactivateConfirm(null)}
-                   title={t('member.deactivateConfirm')}>
-                <div className="flex flex-col gap-4">
-                    <p className="text-sm text-muted">{t('member.deactivateConfirmHint')}</p>
-                    {deactivateConfirm && (
-                        <div className="kce-card p-3 flex items-center gap-3">
-                            <Avatar name={deactivateConfirm.nickname || deactivateConfirm.name} size="sm" variant="muted"/>
-                            <div className="font-bold text-sm">{deactivateConfirm.nickname || deactivateConfirm.name}</div>
-                        </div>
-                    )}
-                    <Field label={t('member.deactivateDateLabel')} htmlFor="deactivate-date">
-                        <p className="text-xs text-muted mb-1.5">{t('member.deactivateDateHint')}</p>
-                        <input
-                            id="deactivate-date"
-                            className="kce-input w-full"
-                            type="date"
-                            value={deactivateDate}
-                            onChange={e => setDeactivateDate(e.target.value)}
-                        />
-                    </Field>
-                    <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" className="flex-1" onClick={() => setDeactivateConfirm(null)}>
-                            {t('action.cancel')}
-                        </Button>
-                        <Button variant="primary" size="sm" className="flex-1" disabled={!deactivateDate}
-                                onClick={() => deactivateConfirm && deactivate(deactivateConfirm)}>
-                            {t('member.action.deactivateRoster')}
                         </Button>
                     </div>
                 </div>

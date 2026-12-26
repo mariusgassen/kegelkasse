@@ -669,10 +669,10 @@ const SETTING_CATALOG: NavCatalogEntry[] = [
     {
         id: 118,
         kind: 'setting',
-        title: {de: 'Verwaltung → Mitglieder & Einladungen', en: 'Admin → Members & invites'},
+        title: {de: 'Mitglieder → Einladungen & Rollen', en: 'Members → Invites & roles'},
         subtitle: {de: 'Rollen, Einladungslinks & Verknüpfung', en: 'Roles, invite links & linking'},
         keywords: ['verwaltung', 'mitglieder', 'einladung', 'einladungslink', 'rollen', 'passwort zurücksetzen', 'invites', 'members'],
-        nav: {to: '/club', search: {tab: 'members'}},
+        nav: {to: '/members', search: {}},
         visible: ctx => isNavAdmin(ctx) || isNavItAdmin(ctx) || isNavTreasurer(ctx),
     },
     {
