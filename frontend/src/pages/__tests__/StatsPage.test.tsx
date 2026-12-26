@@ -19,6 +19,8 @@ vi.mock('@/hooks/usePage.ts', () => ({
     },
 }))
 
+vi.mock('@/components/ai/AiRecapButton.tsx', () => ({AiRecapButton: () => <div>season recap</div>}))
+
 vi.mock('@/hooks/useEvening.ts', () => ({
     useEveningList: vi.fn(),
 }))
@@ -1071,11 +1073,13 @@ describe('StatsPage — club review', () => {
         const {unmount} = await renderStatsPage('year')
         await screen.findByText('stats.yearPenalties')
         expect(screen.queryByText(/wrapped\.(prep|club)\.title/)).toBeNull()
+        expect(screen.queryByText('season recap')).toBeNull()
         unmount()
         storeState.user = {role: 'treasurer'}
         await renderStatsPage('year')
         expect(await screen.findByText(/wrapped\.prep\.title/)).toBeInTheDocument()
         expect(screen.getByText(/wrapped\.club\.title/)).toBeInTheDocument()
+        expect(screen.getByText('season recap')).toBeInTheDocument()
     })
 
     it('offers it for the running year only once an evening of the next one is closed', async () => {
@@ -1089,5 +1093,6 @@ describe('StatsPage — club review', () => {
         } as any)
         await renderStatsPage('year')
         expect(await screen.findByText(`wrapped.club.title ${new Date().getFullYear()}`)).toBeInTheDocument()
+        expect(screen.getByText('season recap')).toBeInTheDocument()
     })
 })

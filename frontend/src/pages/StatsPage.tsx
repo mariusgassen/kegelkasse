@@ -1287,7 +1287,8 @@ export function StatsPage() {
     const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>(defaultTab, ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
     // Whoever presents the review sees it before the members do
-    const preparesWrapped = wrappedPrepOpen(year) && canManageTreasury(user, regularMembers)
+    const presenter = canManageTreasury(user, regularMembers)
+    const preparesWrapped = wrappedPrepOpen(year) && presenter
     const [memberSearch, setMemberSearch] = useState('')
     const [showAllMembers, setShowAllMembers] = useState(false)
     const [pickedId, setPickedId] = useState<number | null>(null)
@@ -1598,7 +1599,9 @@ export function StatsPage() {
                     </div>
                     {(wrappedReleased(year) || preparesWrapped) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
                     {preparesWrapped && <div className="mb-4"><WrappedPrep year={year}/></div>}
-                    <AiRecapButton target={{kind: 'season', year}} className="btn-secondary btn-sm w-full mb-4"/>
+                    {(wrappedReleased(year) || presenter) && (
+                        <AiRecapButton target={{kind: 'season', year}} className="btn-secondary btn-sm w-full mb-4"/>
+                    )}
 
                     <YearEveningsBarChart evenings={yearStats.evenings ?? []} t={t}/>
 

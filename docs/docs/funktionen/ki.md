@@ -76,7 +76,9 @@ Suchbegriff und Antwort bleiben erhalten, auch wenn du einem Link folgst: Öffne
   Rückkehrer nach längerer Pause (ab 3 verpassten Abenden) und das Präsidentenspiel. Was nicht erfasst wurde (z. B. kein
   Highlight), erwähnt sie nicht und erfindet nichts dazu.
 - **Saison:** Im Statistik-Tab „Jahr“ fasst „KI-Saisonrückblick“ das ganze Jahr zusammen und vergibt
-  augenzwinkernde Titel.
+  augenzwinkernde Titel. Für Mitglieder gibt es ihn wie den
+  [Jahresrückblick](statistiken) erst, wenn der erste Abend des neuen Jahres
+  abgeschlossen ist, für Kassenwart und Betreiber jederzeit. Die Statistiken selbst sieht jeder immer.
 - **Jahresrückblick vorstellen:** Ab Dezember arbeitet der Kassenwart im Gespräch mit der KI ein
   [Manuskript](statistiken#rückblick-vorbereiten-kassenwart) für das erste Kegeln des neuen Jahres aus.
 - **Zusätzliche Hinweise:** Vor dem Schreiben kannst du bei Abend- und Saisonrückblick optional einen

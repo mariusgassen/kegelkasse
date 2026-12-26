@@ -314,12 +314,31 @@ def test_evening_recap_other_club_404(client, auth_headers, db, claude):
         db.commit()
 
 
-def test_season_recap(client, auth_headers, evening, claude):
+def test_season_recap(client, auth_headers, evening, claude, db, club):
     claude.payload = {"title": "Saison 2026", "text": "Hoch die Tassen"}
+    db.add(Evening(club_id=club.id, date=datetime(2027, 1, 8, 20, tzinfo=timezone.utc), is_closed=True))
+    db.commit()
     r = client.post("/api/v1/ai/recap/season/2026", headers=auth_headers)
     assert r.status_code == 200
     facts = claude.data
     assert '"jahr": 2026' in facts and "Pudelkönig" in facts and "Mustermann" not in facts
+
+
+def test_season_recap_waits_for_the_next_year(client, auth_headers, evening, claude, db, club):
+    claude.payload = {"title": "Saison 2026", "text": "Hoch die Tassen"}
+    db.add(Evening(club_id=club.id, date=datetime(2027, 1, 8, 20, tzinfo=timezone.utc), is_closed=False))
+    treasurer = User(email="treasurer_ai@test.de", name="Kasse", hashed_password=get_password_hash("x"),
+                     roles=[UserRole.treasurer.value], club_id=club.id, is_active=True)
+    db.add(treasurer)
+    db.commit()
+    try:
+        assert client.post("/api/v1/ai/recap/season/2026", headers=auth_headers).status_code == 403
+        assert claude.calls == []
+        headers = {"Authorization": f"Bearer {create_access_token({'sub': str(treasurer.id)})}"}
+        assert client.post("/api/v1/ai/recap/season/2026", headers=headers).status_code == 200
+    finally:
+        db.delete(treasurer)
+        db.commit()
 
 
 def test_season_recap_empty_year_404(client, auth_headers, claude):

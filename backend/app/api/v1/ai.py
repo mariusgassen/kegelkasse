@@ -491,12 +491,22 @@ def _season_facts(db: Session, club_id: int, year: int) -> dict | None:
     }
 
 
+def _review_released(db: Session, club_id: int, year: int) -> bool:
+    """A year's review is out once an evening of a later year is closed (``wrappedRelease`` in the frontend)."""
+    return db.query(Evening.id).filter(
+        Evening.club_id == club_id, Evening.is_closed.is_(True), Evening.date >= datetime(year + 1, 1, 1),
+    ).first() is not None
+
+
 @router.post("/recap/season/{year}")
 def recap_season(year: int, data: Optional[RecapRequest] = None, db: Session = Depends(get_db),
                  user: User = Depends(require_club_member)):
     facts = _season_facts(db, user.club_id, year)
     if facts is None:
         raise HTTPException(status_code=404, detail="No evenings in this season")
+    # Whoever presents the year review may prepare it earlier
+    if not _review_released(db, user.club_id, year) and not can_manage_treasury(user, db):
+        raise HTTPException(status_code=403, detail="The review is not out yet")
     cfg = _require_ai(db, user, "recaps")
     hint = _recap_hint(data)
     if hint:
