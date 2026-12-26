@@ -47,11 +47,6 @@ export function wrappedPrepOpen(year: number, now: Date = new Date()): boolean {
     return now >= new Date(year, 11, 1) && year >= now.getFullYear() - 1
 }
 
-/** The manuscript with a text from the conversation added to its end or, with `replaces`, in its place. */
-export function addPassage(manuscript: string, passage: string, replaces: boolean): string {
-    return replaces || !manuscript.trim() ? passage.trim() : `${manuscript.trimEnd()}\n\n${passage.trim()}`
-}
-
 /** `value` and `count` of a card, formatted the same way. */
 function counted(value: number, format: (v: number) => string) {
     return {value: format(value), count: {value, format}}

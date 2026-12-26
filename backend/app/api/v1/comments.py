@@ -172,6 +172,7 @@ def _assert_parent_access(parent_type: str, parent_id: int, user: User, db: Sess
             ClubAnnouncement.id == parent_id,
             ClubAnnouncement.club_id == user.club_id,
             ClubAnnouncement.is_deleted == False,  # noqa: E712
+            ClubAnnouncement.publish_at.is_(None),
         ).first()
         if not item:
             raise HTTPException(404, "Announcement not found")

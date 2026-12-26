@@ -113,7 +113,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
         <>
             {head && createPortal(
                 <div className="flex min-w-0 items-center gap-2 text-sm">
-                    <button type="button" disabled={busy} onClick={() => setDraftsOpen(true)}
+                    <button type="button" disabled={busy || drafts.merging} onClick={() => setDraftsOpen(true)}
                             className="flex min-w-0 items-center gap-1 font-bold text-accent-fg active:opacity-60 disabled:opacity-50">
                         <span className="truncate">{drafts.current.title}</span>
                         <ChevronDown size={16} aria-hidden="true" className="flex-shrink-0"/>
@@ -121,6 +121,11 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                     <span role="status" className={`flex-shrink-0 text-xs ${drafts.saveState === 'failed' ? 'text-danger-fg' : 'text-muted'}`}>
                         {t(SAVE_LABEL[drafts.saveState])}
                     </span>
+                    {drafts.current.created_by_name && (
+                        <span className="min-w-0 truncate text-xs text-muted">
+                            {t('wrapped.prep.createdBy').replace('{name}', drafts.current.created_by_name)}
+                        </span>
+                    )}
                 </div>, head)}
 
             <div className="flex border-b border-line px-4">

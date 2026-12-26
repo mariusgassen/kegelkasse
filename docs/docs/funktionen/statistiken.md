@@ -206,12 +206,12 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
 
 - **Ideen** (optional, braucht die eingeschalteten [KI-Rückblicke](ki)): Lass dir aus den Zahlen Fun
   Facts und Auffälligkeiten heraussuchen oder stell Fragen („Wer war der größte Pechvogel?“). Über dem
-  Eingabefeld stehen passende Vorschläge, **Mehr Vorschläge** holt weitere. Unter jeder Antwort landet
-  der Text mit **Ins Manuskript übernehmen** im Manuskript, **Rückgängig** nimmt ihn wieder heraus. Von
-  selbst ändert die KI am Manuskript nichts.
+  Eingabefeld stehen passende Vorschläge, **Mehr Vorschläge** holt weitere. Unter jeder Antwort steht
+  **Ins Manuskript einarbeiten**: Die KI baut den Text an der passenden Stelle ein, gleicht den Ton an und
+  lässt den Rest stehen. **Rückgängig** stellt den Stand davor wieder her. Von selbst ändert die KI am
+  Manuskript nichts.
 - **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Vortragen** zum Ablesen in
-  großer Schrift. Sobald der Rückblick für alle da ist, veröffentlichst du ihn mit **In Neuigkeiten
-  posten**.
+  großer Schrift. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
 - **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
   Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
@@ -221,7 +221,13 @@ jedem Abend getrennt.
 
 Alles speichert sich von selbst. Oben tippst du auf den Namen des Entwurfs, um weitere **Entwürfe**
 anzulegen, zu wechseln, umzubenennen, zu duplizieren oder zu löschen. Jeder Entwurf hat sein eigenes
-Gespräch. Wer die Vorbereitung sehen darf, sieht alle Entwürfe und wer sie angelegt hat.
+Gespräch. Wer die Vorbereitung sehen darf, sieht alle Entwürfe und wer sie angelegt hat. Bei Entwürfen aus der
+Zeit, als das noch nicht gespeichert wurde, gilt als Autor, wer sie als Nächstes bearbeitet.
+
+Mit **Veröffentlichen…** erscheint der Entwurf in den Neuigkeiten, sofort oder zu einem Zeitpunkt, den du
+wählst, z. B. nach dem ersten Kegeln. Ein vorgemerkter Entwurf lässt sich bis dahin weiter bearbeiten, die
+Änderungen kommen mit. Du kannst den Zeitpunkt ändern oder mit **Doch nicht** alles zurücknehmen. Pro Jahr
+ist nur ein Entwurf vorgemerkt: Merkst du einen anderen vor, ersetzt er den bisherigen.
 
 Alle anderen sehen davon nichts. Ihr persönlicher Rückblick und der des Vereins erscheinen, sobald der
 erste Abend abgeschlossen ist.

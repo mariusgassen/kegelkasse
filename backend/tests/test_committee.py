@@ -149,6 +149,46 @@ class TestCreateAnnouncement:
 # DELETE /api/v1/committee/announcements/{aid}
 # ---------------------------------------------------------------------------
 
+class TestScheduledAnnouncements:
+    URL = "/api/v1/committee/announcements"
+    LATER = "2099-01-05T20:00:00+01:00"
+
+    @pytest.fixture()
+    def post(self, client: TestClient, auth_headers) -> dict:
+        return client.post(self.URL, json={"title": "Bald", "text": "Alt", "publish_at": self.LATER},
+                           headers=auth_headers).json()
+
+    def test_only_the_author_sees_it(self, client: TestClient, post, auth_headers, admin_headers):
+        assert post["publish_at"] == "2099-01-05T19:00:00+00:00"
+        assert client.get(self.URL, headers=auth_headers).json() == []
+        assert [a["id"] for a in client.get(f"{self.URL}/scheduled", headers=auth_headers).json()] == [post["id"]]
+        assert client.get(f"{self.URL}/scheduled", headers=admin_headers).json() == []
+        aid = post["id"]
+        assert client.patch(f"{self.URL}/{aid}", json={"title": "x"}, headers=admin_headers).status_code == 404
+        assert client.delete(f"{self.URL}/{aid}", headers=admin_headers).status_code == 404
+        assert client.post(f"/api/v1/comments/announcement/{aid}", json={"text": "x"},
+                           headers=admin_headers).status_code == 404
+        assert client.get(f"{self.URL}/scheduled").status_code in (401, 403)
+
+    def test_change_then_publish_now(self, client: TestClient, post, auth_headers, admin_headers):
+        url = f"{self.URL}/{post['id']}"
+        r = client.patch(url, json={"text": "Neu", "publish_at": "2098-01-01T10:00:00Z"}, headers=auth_headers)
+        assert (r.json()["title"], r.json()["text"], r.json()["publish_at"]) == (
+            "Bald", "Neu", "2098-01-01T10:00:00+00:00")
+        assert client.patch(url, json={"publish_at": None}, headers=auth_headers).json()["publish_at"] is None
+        assert [a["text"] for a in client.get(self.URL, headers=admin_headers).json()] == ["Neu"]
+        assert client.patch(url, json={"text": "x"}, headers=auth_headers).status_code == 404
+
+    def test_a_past_time_publishes_at_once(self, client: TestClient, auth_headers):
+        r = client.post(self.URL, json={"title": "Jetzt", "publish_at": "2020-01-01T10:00:00Z"}, headers=auth_headers)
+        assert r.json()["publish_at"] is None
+        assert len(client.get(self.URL, headers=auth_headers).json()) == 1
+
+    def test_author_can_delete_it(self, client: TestClient, post, auth_headers):
+        assert client.delete(f"{self.URL}/{post['id']}", headers=auth_headers).status_code == 204
+        assert client.get(f"{self.URL}/scheduled", headers=auth_headers).json() == []
+
+
 class TestDeleteAnnouncement:
     def test_admin_can_delete(self, client: TestClient, db, club, admin_user, admin_headers):
         ann = ClubAnnouncement(

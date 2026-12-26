@@ -2,11 +2,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 
-vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
+vi.mock('@/i18n', () => ({useT: () => (key: string) => key, useI18n: () => 'de'}))
 vi.mock('@/api/client.ts', () => ({
     api: {
         getWrappedPrep: vi.fn(), createWrappedDraft: vi.fn(), updateWrappedDraft: vi.fn(), deleteWrappedDraft: vi.fn(),
-        askWrappedDraft: vi.fn(), suggestForWrappedDraft: vi.fn(), createAnnouncement: vi.fn(),
+        askWrappedDraft: vi.fn(), suggestForWrappedDraft: vi.fn(),
+        mergeIntoWrappedDraft: vi.fn(), postWrappedDraft: vi.fn(), withdrawWrappedPost: vi.fn(),
     },
 }))
 let released = false
@@ -15,9 +16,11 @@ let aiEnabled = true
 vi.mock('@/hooks/useAiEnabled.ts', () => ({useAiEnabled: () => aiEnabled}))
 vi.mock('@/hooks/useOnline.ts', () => ({useOnline: () => true}))
 vi.mock('@/hooks/useMediaQuery.ts', () => ({useMediaQuery: () => true}))
+vi.mock('@/store/app.ts', () => ({useAppStore: (sel: any) => sel({user: {id: 5}})}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 vi.mock('@/components/ui/Sheet.tsx', () => ({
-    Sheet: ({open, title, children}: any) => open ? <div role="dialog" aria-label={title}>{children}</div> : null,
+    Sheet: ({open, title, children, onSubmit}: any) => open
+        ? <div role="dialog" aria-label={title}><form onSubmit={e => { e.preventDefault(); onSubmit?.() }}>{children}</form></div> : null,
 }))
 
 import {api} from '@/api/client.ts'
@@ -53,7 +56,7 @@ const FACTS = {
     polls: [],
 }
 const draft = (id: number, over = {}) => ({
-    id, title: `Entwurf ${id}`, text: 'Mein Anfang', messages: [], created_by_name: 'Tina', updated_at: null, ...over,
+    id, title: `Entwurf ${id}`, text: 'Mein Anfang', messages: [], created_by: 5, created_by_name: 'Tina', post: null, updated_at: null, ...over,
 })
 const reply = (over = {}) => ({messages: [
     {role: 'user', text: 'Frage'},
@@ -107,7 +110,7 @@ describe('WrappedPrep', () => {
         expect(api.createWrappedDraft).toHaveBeenCalledWith(2026, {title: 'wrapped.prep.draftName'})
     })
 
-    it('adds an answer to the manuscript only on request, and can undo it', async () => {
+    it('works an answer into the manuscript only on request, and can undo it', async () => {
         vi.mocked(api.askWrappedDraft).mockResolvedValue(reply() as any)
         await openPrep()
         fireEvent.click(button('wrapped.prep.starter.draft'))
@@ -117,22 +120,44 @@ describe('WrappedPrep', () => {
         expect(manuscript()).toHaveValue('Mein Anfang')
 
         fireEvent.click(button('wrapped.prep.tab.chat'))
+        let finish = (_: {text: string}) => {}
+        vi.mocked(api.mergeIntoWrappedDraft).mockReturnValue(new Promise(r => { finish = r }))
         fireEvent.click(button('wrapped.prep.take'))
+        expect(await screen.findByText('wrapped.prep.taking')).toBeInTheDocument()
+        expect(manuscript()).toHaveAttribute('readonly')
+        finish({text: 'Mein Anfang mit neuem Absatz'})
+        await waitFor(() => expect(manuscript()).toHaveValue('Mein Anfang mit neuem Absatz'))
+        expect(api.mergeIntoWrappedDraft).toHaveBeenCalledWith(1, 'Neuer Absatz')
+        fireEvent.click(button('wrapped.prep.tab.chat'))
         expect(screen.getByText('wrapped.prep.taken')).toBeInTheDocument()
-        expect(manuscript()).toHaveValue('Mein Anfang\n\nNeuer Absatz')
+        await waitFor(() => expect(api.updateWrappedDraft).toHaveBeenCalledWith(1, {taken: {text: 'Neuer Absatz', taken: true}}))
 
         fireEvent.click(button('wrapped.prep.tab.chat'))
         fireEvent.click(button('action.undo'))
         expect(manuscript()).toHaveValue('Mein Anfang')
+        await waitFor(() => expect(api.updateWrappedDraft).toHaveBeenCalledWith(1, {taken: {text: 'Neuer Absatz', taken: false}}))
+        fireEvent.click(button('wrapped.prep.tab.chat'))
+        expect(button('wrapped.prep.take')).toBeInTheDocument()
+    })
+
+    it('leaves the manuscript alone when working in fails', async () => {
+        vi.mocked(api.mergeIntoWrappedDraft).mockRejectedValue(new Error('ai_unavailable:api_error'))
+        await openPrep([draft(1, {messages: reply().messages})])
+        fireEvent.click(button('wrapped.prep.take'))
+        expect(await screen.findByRole('alert')).toHaveTextContent('ai.error.unavailable')
+        expect(button('wrapped.prep.take')).toBeEnabled()
+        expect(manuscript()).toHaveValue('Mein Anfang')
     })
 
     it('offers plain answers for the manuscript too, and replaces it when the answer is a rewrite', async () => {
-        await openPrep([draft(1, {messages: [
+        await openPrep([draft(1, {text: '', messages: [
             ...reply({passage: null}).messages, ...reply({passage: 'Alles neu', replaces: true}).messages]})])
         const [plain, rewrite] = screen.getAllByRole('button', {name: 'wrapped.prep.take'})
         fireEvent.click(plain)
+        await waitFor(() => expect(rewrite).toBeEnabled())
         fireEvent.click(rewrite)
-        expect(manuscript()).toHaveValue('Alles neu')
+        await waitFor(() => expect(manuscript()).toHaveValue('Alles neu'))
+        expect(api.mergeIntoWrappedDraft).not.toHaveBeenCalled()
     })
 
     it('fetches more suggestions and passes on the ones shown', async () => {
@@ -184,6 +209,7 @@ describe('WrappedPrep', () => {
         fireEvent.click(button('Entwurf 1'))
         const sheet = screen.getByRole('dialog', {name: 'wrapped.prep.drafts'})
         expect(within(sheet).getAllByText('wrapped.prep.createdBy')).toHaveLength(2)
+        expect(within(sheet).getAllByText('common.me')).toHaveLength(2)
         fireEvent.click(within(sheet).getByText('Entwurf 2'))
         await waitFor(() => expect(screen.queryByRole('dialog', {name: 'wrapped.prep.drafts'})).toBeNull())
         expect(manuscript()).toHaveValue('Zweiter')
@@ -200,20 +226,39 @@ describe('WrappedPrep', () => {
         expect(await screen.findByRole('button', {name: 'Entwurf 1'})).toBeInTheDocument()
     })
 
-    it('posts the manuscript to the news, but not before the review is out', async () => {
+    it('schedules a draft, moves it and takes it back', async () => {
+        const post = (at: string, over = {}) => draft(1, {post: {id: 3, title: 'Titel', published: false, at, ...over}}) as any
+        vi.mocked(api.postWrappedDraft).mockResolvedValue(post('2099-01-05T19:00:00Z'))
+        vi.mocked(api.withdrawWrappedPost).mockResolvedValue(draft(1) as any)
         await openPrep()
-        manuscript()
-        expect(screen.queryByRole('button', {name: 'wrapped.prep.post'})).toBeNull()
-        expect(screen.getByText('wrapped.prep.postLater')).toBeInTheDocument()
+        fireEvent.change(manuscript(), {target: {value: 'Fertig'}})
+        fireEvent.click(button('wrapped.prep.publish'))
+        // Not presented yet: a time is suggested, publishing at once comes with a warning
+        expect(button('publish.schedule')).toBeDisabled()
+        fireEvent.click(button('publish.now'))
+        expect(screen.getByText('wrapped.prep.publishEarly')).toBeInTheDocument()
+        fireEvent.click(button('publish.later'))
+        fireEvent.change(screen.getByLabelText('publish.at'), {target: {value: '2099-01-05T20:00'}})
+        fireEvent.click(button('publish.schedule'))
+        await screen.findByText('wrapped.prep.scheduled')
+        expect(api.postWrappedDraft).toHaveBeenCalledWith(1, {
+            title: 'wrapped.prep.postTitle', publish_at: new Date('2099-01-05T20:00').toISOString()})
+        expect(vi.mocked(api.updateWrappedDraft).mock.calls[0]).toEqual([1, {text: 'Fertig'}])
 
-        cleanup()
+        fireEvent.click(button('wrapped.prep.withdraw'))
+        expect(await screen.findByRole('button', {name: 'wrapped.prep.publish'})).toBeInTheDocument()
+    })
+
+    it('publishes at once when the review is out', async () => {
         released = true
-        vi.mocked(api.createAnnouncement).mockResolvedValue({} as any)
+        vi.mocked(api.postWrappedDraft).mockResolvedValue(
+            draft(1, {post: {id: 3, title: 'Titel', published: true, at: '2027-01-05T19:00:00Z'}}) as any)
         await openPrep()
         manuscript()
-        fireEvent.click(button('wrapped.prep.post'))
-        await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith({title: 'wrapped.prep.postTitle', text: 'Mein Anfang'}))
-        expect(await screen.findByText('wrapped.prep.posted')).toBeInTheDocument()
+        fireEvent.click(button('wrapped.prep.publish'))
+        fireEvent.click(screen.getAllByRole('button', {name: 'publish.now'})[1])
+        expect(await screen.findByText('wrapped.prep.published')).toBeInTheDocument()
+        expect(api.postWrappedDraft).toHaveBeenCalledWith(1, {title: 'wrapped.prep.postTitle', publish_at: undefined})
     })
 
     it('works by hand without the AI', async () => {

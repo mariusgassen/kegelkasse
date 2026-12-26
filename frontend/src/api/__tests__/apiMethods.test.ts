@@ -1919,6 +1919,11 @@ describe('api: evening series, date polls and year review preparation', () => {
         ['updateWrappedDraft', [3, { text: 'T' }], 'PATCH', '/api/v1/wrapped-prep/drafts/3'],
         ['deleteWrappedDraft', [3], 'DELETE', '/api/v1/wrapped-prep/drafts/3'],
         ['askWrappedDraft', [3, 'Hallo'], 'POST', '/api/v1/wrapped-prep/drafts/3/ask'],
+        ['mergeIntoWrappedDraft', [3, 'Text'], 'POST', '/api/v1/wrapped-prep/drafts/3/merge'],
+        ['postWrappedDraft', [3, { title: 'A' }], 'PUT', '/api/v1/wrapped-prep/drafts/3/post'],
+        ['withdrawWrappedPost', [3], 'DELETE', '/api/v1/wrapped-prep/drafts/3/post'],
+        ['listScheduledAnnouncements', [], 'GET', '/api/v1/committee/announcements/scheduled'],
+        ['updateScheduledAnnouncement', [3, { publish_at: null }], 'PATCH', '/api/v1/committee/announcements/3'],
         ['suggestForWrappedDraft', [3, []], 'POST', '/api/v1/wrapped-prep/drafts/3/suggestions'],
         ['adoptPollOption', [1, 2, { target: 'evening' }], 'POST', '/api/v1/committee/polls/1/options/2/adopt'],
     ] as const)('%s calls its endpoint', async (name, args, method, path) => {

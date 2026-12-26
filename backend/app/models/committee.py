@@ -19,6 +19,8 @@ class ClubAnnouncement(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     # Last edit (migration 078); null until first change. The news feed sorts by updated_at or created_at.
     updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
+    # Set while it waits to go out (migration 105), see services/announcements.py. Only the author sees it until then.
+    publish_at = Column(DateTime(timezone=True), nullable=True)
     is_deleted = Column(Boolean, default=False, nullable=False)
 
 

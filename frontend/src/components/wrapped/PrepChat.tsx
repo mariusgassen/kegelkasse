@@ -7,7 +7,6 @@ import type {WrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
 import {aiErrorKey} from '@/lib/aiErrors.ts'
-import {addPassage} from '@/lib/wrapped.ts'
 import type {WrappedMessage} from '@/types.ts'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 
@@ -24,12 +23,12 @@ interface PrepChatProps {
     onBusy: (busy: boolean) => void
 }
 
-/** The conversation about the figures. Whatever is useful goes into the manuscript with one tap. */
+/** The conversation about the figures. Claude works whatever is useful into the manuscript with one tap. */
 export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     const t = useT()
     const online = useOnline()
     const mouse = useMediaQuery('(pointer: fine)')
-    const {current: draft, patch, write, flush} = drafts
+    const {current: draft, patch, write, flush, take, markTaken, merging} = drafts
     const {messages} = draft
     const [message, setMessage] = useState('')
     const [pending, setPending] = useState<string | null>(null)
@@ -38,13 +37,15 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     const [loadingMore, setLoadingMore] = useState(false)
     // The last takeover, as long as the manuscript has not changed since
     const [taken, setTaken] = useState<{index: number; before: string; after: string} | null>(null)
+    // The answer being worked in
+    const [taking, setTaking] = useState<number | null>(null)
     const logRef = useRef<HTMLDivElement>(null)
     const chipsRef = useRef<HTMLDivElement>(null)
     const inputRef = useRef<HTMLTextAreaElement>(null)
 
     const latest = messages[messages.length - 1]?.suggestions
     const suggestions = [...extra, ...(latest?.length ? latest : STARTERS.map(k => t(k)))]
-    const blocked = pending !== null || !online
+    const blocked = pending !== null || merging || !online
 
     // Newest at the bottom, but a long answer is read from its start
     useEffect(() => {
@@ -63,7 +64,8 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     }, [message])
 
     function fail(e: unknown) {
-        const key = aiErrorKey(e)
+        const tooLong = e instanceof Error && e.message === 'manuscript_too_long'
+        const key = tooLong ? 'wrapped.prep.tooLong' : aiErrorKey(e)
         setError(key ? t(key) : e instanceof Error && e.message ? e.message : t('error.generic'))
     }
 
@@ -104,10 +106,24 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
         }
     }
 
-    function take(index: number, m: WrappedMessage) {
-        const after = addPassage(draft.text, m.passage ?? m.text, !!m.replaces)
-        setTaken({index, before: draft.text, after})
-        write(after)
+    async function workIn(index: number, m: WrappedMessage) {
+        setTaking(index)
+        setError(null)
+        try {
+            const change = await take(m)
+            if (change) setTaken({index, ...change})
+        } catch (e) {
+            fail(e)
+        } finally {
+            setTaking(null)
+        }
+    }
+
+    function undo(m: WrappedMessage) {
+        if (!taken) return
+        write(taken.before)
+        markTaken(m, false)
+        setTaken(null)
     }
 
     const lastQuestion = pending === null ? messages.map(m => m.role).lastIndexOf('user') : -1
@@ -124,9 +140,9 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
                 )}
                 {messages.map((m, i) => m.role === 'user'
                     ? <Question key={i} text={m.text} latest={i === lastQuestion}/>
-                    : <Answer key={i} message={m} manuscript={draft.text} onTake={() => take(i, m)}
-                              onUndo={taken?.index === i && taken.after === draft.text
-                                  ? () => { write(taken.before); setTaken(null) } : undefined}/>)}
+                    : <Answer key={i} message={m} manuscript={draft.text} onTake={() => void workIn(i, m)}
+                              taking={taking === i} disabled={blocked}
+                              onUndo={taken?.index === i && taken.after === draft.text ? () => undo(m) : undefined}/>)}
                 {pending !== null && <>
                     <Question text={pending} latest/>
                     <p role="status" className="flex items-center gap-2 text-sm text-muted">
@@ -180,9 +196,12 @@ function Question({text, latest}: {text: string; latest: boolean}) {
     )
 }
 
-function Answer({message, manuscript, onTake, onUndo}: {
+function Answer({message, manuscript, taking, disabled, onTake, onUndo}: {
     message: WrappedMessage
     manuscript: string
+    /** Being worked into the manuscript right now. */
+    taking: boolean
+    disabled: boolean
     onTake: () => void
     /** Set right after taking the text over. */
     onUndo?: () => void
@@ -191,8 +210,8 @@ function Answer({message, manuscript, onTake, onUndo}: {
     const [copied, setCopied] = useState(false)
     const {passage, replaces} = message
     const text = passage ?? message.text
-    const inManuscript = manuscript.includes(text.trim())
-    const action = 'flex min-h-11 items-center gap-1.5 text-sm font-bold active:opacity-60'
+    const inManuscript = !!manuscript.trim() && (!!message.taken || manuscript.includes(text.trim()))
+    const action = 'flex min-h-11 items-center gap-1.5 text-sm font-bold active:opacity-60 disabled:opacity-50'
 
     async function copy() {
         try {
@@ -214,8 +233,12 @@ function Answer({message, manuscript, onTake, onUndo}: {
             <div className="flex flex-wrap items-center gap-x-5">
                 {inManuscript ? (
                     <span className={`${action} text-positive-fg`}><Check size={16} aria-hidden="true"/>{t('wrapped.prep.taken')}</span>
+                ) : taking ? (
+                    <span role="status" className={`${action} text-muted`}>
+                        <Sparkles size={16} aria-hidden="true" className="animate-pulse text-accent-fg"/>{t('wrapped.prep.taking')}
+                    </span>
                 ) : (
-                    <button type="button" className={`${action} text-accent-fg`} onClick={onTake}>
+                    <button type="button" className={`${action} text-accent-fg`} disabled={disabled} onClick={onTake}>
                         <NotebookPen size={16} aria-hidden="true"/>{t('wrapped.prep.take')}
                     </button>
                 )}

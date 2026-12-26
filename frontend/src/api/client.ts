@@ -1231,11 +1231,17 @@ export const api = {
     getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
     createWrappedDraft: (year: number, d: { title: string; text?: string }) =>
         request<import('../types').WrappedDraft>('POST', `/wrapped-prep/${year}/drafts`, d),
-    updateWrappedDraft: (id: number, d: { title?: string; text?: string }) =>
+    updateWrappedDraft: (id: number, d: { title?: string; text?: string; taken?: { text: string; taken: boolean } }) =>
         request<import('../types').WrappedDraft>('PATCH', `/wrapped-prep/drafts/${id}`, d),
     deleteWrappedDraft: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}`),
     askWrappedDraft: (id: number, message: string) =>
         request<{ messages: import('../types').WrappedMessage[] }>('POST', `/wrapped-prep/drafts/${id}/ask`, {message}),
+    mergeIntoWrappedDraft: (id: number, text: string) =>
+        request<{ text: string }>('POST', `/wrapped-prep/drafts/${id}/merge`, {text}),
+    postWrappedDraft: (id: number, d: { title: string; publish_at?: string }) =>
+        request<import('../types').WrappedDraft>('PUT', `/wrapped-prep/drafts/${id}/post`, d),
+    withdrawWrappedPost: (id: number) =>
+        request<import('../types').WrappedDraft>('DELETE', `/wrapped-prep/drafts/${id}/post`),
     suggestForWrappedDraft: (id: number, shown: string[]) =>
         request<{ suggestions: string[] }>('POST', `/wrapped-prep/drafts/${id}/suggestions`, {shown}),
     getMemberWrapped: (memberId: number, year: number) =>
@@ -1301,7 +1307,11 @@ export const api = {
 
     // Committee (Vergnügungsausschuss)
     listAnnouncements: () => request<ClubAnnouncement[]>('GET', '/committee/announcements'),
-    createAnnouncement: (d: { title: string; text?: string; media_url?: string }) => request<ClubAnnouncement>('POST', '/committee/announcements', d),
+    createAnnouncement: (d: { title: string; text?: string; media_url?: string; publish_at?: string }) => request<ClubAnnouncement>('POST', '/committee/announcements', d),
+    listScheduledAnnouncements: () => request<ClubAnnouncement[]>('GET', '/committee/announcements/scheduled'),
+    /** Only while it waits. `publish_at` null publishes it now. */
+    updateScheduledAnnouncement: (id: number, d: { title?: string; text?: string; media_url?: string | null; publish_at?: string | null }) =>
+        request<ClubAnnouncement>('PATCH', `/committee/announcements/${id}`, d),
     deleteAnnouncement: (id: number) => request<void>('DELETE', `/committee/announcements/${id}`),
     // Optional Claude-powered features (hidden when the server has no ANTHROPIC_API_KEY)
     getAiStatus: () => request<AiStatus>('GET', '/ai/status'),
