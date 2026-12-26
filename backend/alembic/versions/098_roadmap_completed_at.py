@@ -1,18 +1,14 @@
 """Add completed_at timestamp to roadmap_item and backfill completed rows.
 
 Revision ID: 098
-Revises: 095
+Revises: 097
 Create Date: 2026-12-26
-
-Note: Parallel work on Roadmap #61 reserves revisions 096 (date_polls) and 097
-(evening_series). Once those land on main, update down_revision from '095' to
-'097' before merging this PR.
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = '098'
-down_revision = '095'
+down_revision = '097'
 branch_labels = None
 depends_on = None
 
