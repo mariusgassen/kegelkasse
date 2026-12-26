@@ -20,7 +20,9 @@ import {
     redirect,
 } from '@tanstack/react-router'
 import {RootLayout} from './RootLayout'
+import {PageError} from './components/PageError'
 import {type RoutePage, legacyHashToLocation, locationToPath} from './lib/legacyHash'
+import {loadPage} from './lib/pageError'
 import {useAppStore} from './store/app'
 
 // Boot redirect: if the app is opened at a legacy hash deep link (e.g. a stored push URL
@@ -84,7 +86,7 @@ function pageRoute<S>(
         getParentRoute: () => rootRoute,
         path: `/${page}`,
         validateSearch,
-        component: lazyRouteComponent(loader as never, exportName),
+        component: lazyRouteComponent((() => loadPage(page, loader)) as never, exportName),
     })
 }
 
@@ -112,6 +114,7 @@ export const router = createRouter({
     history: createBrowserHistory(),
     scrollRestoration: true,
     defaultPreload: false,
+    defaultErrorComponent: PageError,
 })
 
 declare module '@tanstack/react-router' {

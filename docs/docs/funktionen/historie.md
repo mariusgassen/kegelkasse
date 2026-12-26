@@ -24,11 +24,15 @@ Die Liste zeigt alle **geschlossenen Abende** mit:
 Tippe auf einen Abend, um ihn aufzuklappen. Standardmäßig kompakt gehalten, damit ein normaler
 Abend nicht zu einer langen Scroll-Strecke wird:
 
+- **Mein Abend** — deine eigenen Strafen und ihre Summe, ganz oben. Der Block fehlt, wenn du an dem
+  Abend nicht dabei warst oder dein Konto mit keinem Mitglied verknüpft ist
 - Summenzeile (Spieler, Spiele, Kasse)
 - **📤 Abend teilen** — direkt sichtbar, siehe unten
 - Alle **Spieler** des Abends
 - Alle **Spiele** mit Ergebnissen
-- **Strafen-Summe pro Spieler** (wer hat wie viel gezahlt)
+- **Strafen-Summe pro Spieler** (wer hat wie viel gezahlt); dein eigener Name ist mit **Ich** markiert.
+  Für Gäste gilt der **Gäste-Deckel**, wie in der Kasse: Ihre Summe und die Gesamtsumme rechnen höchstens
+  mit dem Deckel. Greift er bei dir, steht der Abzug als eigene Zeile unter „Mein Abend"
 - **Getränke-Anzahl** als eine Zeile („12× Bier · 3× Schnaps")
 - Die vorhandenen **Highlights**
 
