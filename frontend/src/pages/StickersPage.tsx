@@ -28,12 +28,12 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {readFileExif} from '@/lib/exifGps.ts'
-import {reverseGeocode, searchPlaces, type PlaceHit} from '@/lib/geocode.ts'
-import {placeCount, matchesSticker, posterNames, stickerCountKey} from '@/lib/stickers.ts'
+import {reverseGeocode, searchPlaces} from '@/lib/geocode.ts'
+import {knownPlaces, placeCount, matchesSticker, posterNames, stickerCountKey} from '@/lib/stickers.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useClub} from '@/hooks/useClub.ts'
-import type {MapStyle, Sticker} from '@/types.ts'
+import type {MapStyle, PlaceHit, Sticker} from '@/types.ts'
 import type {LatLng} from '@/components/stickers/StickerMap.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
@@ -59,10 +59,16 @@ function MapBox({online, className, children}: { online: boolean; className?: st
     )
 }
 
+/** Suggestions start at this many characters, once typing has paused for the delay. */
+const SUGGEST_MIN = 3
+const SUGGEST_DELAY_MS = 300
+
 // ── Post / edit form ──────────────────────────────────────────────────────────
 
-function StickerForm({sticker, mapStyle, onClose, onSaved}: {
+function StickerForm({sticker, stickers, mapStyle, onClose, onSaved}: {
     sticker: Sticker | null
+    /** All posts, to suggest places the club has already been to. */
+    stickers: Sticker[]
     mapStyle?: MapStyle | string
     onClose: () => void
     onSaved: () => void
@@ -92,6 +98,9 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
     const seenFiles = useRef(new Set<File>())
     const [searching, setSearching] = useState(false)
     const [hits, setHits] = useState<PlaceHit[]>([])
+    /** The member is typing a place: also offer the club's own places. */
+    const [typing, setTyping] = useState(false)
+    const suggestTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
     /** The position taken from the place search; the map zooms to it while it is the current pin. */
     const [found, setFound] = useState<LatLng | null>(null)
     // Bumped whenever a running search is outdated, so its late result is dropped.
@@ -168,9 +177,33 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
 
     function resetSearch() {
         searchRun.current++
+        clearTimeout(suggestTimer.current)
         setSearching(false)
+        setTyping(false)
         setHits([])
     }
+    useEffect(() => () => clearTimeout(suggestTimer.current), [])
+
+    function typePlace(text: string) {
+        if (split) updateCurrentPhoto({place: text})
+        else setPlace(text)
+        const run = ++searchRun.current
+        clearTimeout(suggestTimer.current)
+        setSearching(false)
+        setTyping(true)
+        // Earlier suggestions stay until the new ones arrive, so the list doesn't flicker.
+        if (!online || text.trim().length < SUGGEST_MIN) { setHits([]); return }
+        suggestTimer.current = setTimeout(async () => {
+            // Suggestions are only a convenience: when they fail, "find place" still works and reports errors.
+            const res = await api.suggestPlaces(text.trim(), locale).catch(() => [])
+            if (run === searchRun.current) setHits(res)
+        }, SUGGEST_DELAY_MS)
+    }
+
+    const known: PlaceHit[] = typing ? knownPlaces(stickers, shownPlace).map(s => ({
+        label: s.place_name, detail: t('stickers.form.knownPlace'), latitude: s.latitude, longitude: s.longitude,
+    })) : []
+    const options = [...known, ...hits]
 
     // Results belong to the fields they were searched from: drop them when another photo is shown.
     const fieldsKey = split ? cur?.url : null
@@ -298,11 +331,8 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
                 {photos.length > 0 && (<>
                     <Field label={t('stickers.form.place')} htmlFor="sticker-place">
                         <input id="sticker-place" className="kce-input" value={shownPlace} maxLength={120}
-                               onChange={e => {
-                                   resetSearch()
-                                   if (split) updateCurrentPhoto({place: e.target.value})
-                                   else setPlace(e.target.value)
-                               }}
+                               autoComplete="off"
+                               onChange={e => typePlace(e.target.value)}
                                placeholder={t('stickers.form.placeHint')}/>
                         {online && shownPlace.trim() && (
                             <Button type="button" variant="secondary" size="xs" className="mt-2 inline-flex items-center gap-1"
@@ -311,10 +341,10 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
                                 {t(searching ? 'stickers.form.searching' : 'stickers.form.searchPlace')}
                             </Button>
                         )}
-                        {hits.length > 0 && (
+                        {options.length > 0 && (
                             <div role="group" aria-label={t('stickers.form.searchResults')} className="mt-1 flex flex-col">
-                                {hits.map(h => (
-                                    <button key={h.detail} type="button" onClick={() => applyHit(h)}
+                                {options.map(h => (
+                                    <button key={`${h.label}|${h.detail}`} type="button" onClick={() => applyHit(h)}
                                             className="flex min-h-11 w-full items-center gap-2 border-b border-line/70 py-2 text-left active:opacity-70">
                                         <span className="flex-1 min-w-0">
                                             <span className="block text-sm font-bold text-ink truncate">{h.label}</span>
@@ -586,7 +616,7 @@ export function StickersPage() {
             )}
 
             {form !== null && (
-                <StickerForm sticker={form === 'new' ? null : form} mapStyle={mapStyle} onClose={() => setForm(null)}
+                <StickerForm sticker={form === 'new' ? null : form} stickers={stickers} mapStyle={mapStyle} onClose={() => setForm(null)}
                              onSaved={async () => { setForm(null); await refresh() }}/>
             )}
 

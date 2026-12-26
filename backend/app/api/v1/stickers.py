@@ -1,7 +1,8 @@
 """Sticker wall — photos of club stickers put up on trips and holidays, with their location."""
 import logging
 from datetime import UTC, date as date_type, datetime, timedelta
-from typing import Optional
+from functools import lru_cache
+from typing import Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from pydantic import Field
@@ -256,6 +257,59 @@ def _fetch_carto_tile(url: str, params: dict[str, str], headers: dict[str, str])
     resp = httpx.get(url, params=params, headers=headers, timeout=10, follow_redirects=True)
     resp.raise_for_status()
     return resp.content, resp.headers.get("content-type", "image/png")
+
+
+def _fetch_photon(q: str, lang: str) -> dict:
+    import httpx
+    resp = httpx.get(settings.PHOTON_URL, params={"q": q, "lang": lang, "limit": "8"},
+                     headers={"User-Agent": "Kegelkasse/1.0"}, timeout=5)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _place_from_feature(feature: dict) -> Optional[dict]:
+    """A Photon feature as "City, Country" plus the full address that tells namesakes apart."""
+    p = feature.get("properties") or {}
+    coords = (feature.get("geometry") or {}).get("coordinates") or []
+    name, country = p.get("name"), p.get("country")
+    # A settlement is its own locality; places without one (mountains, islands) keep their name.
+    locality = name if p.get("type") == "city" else (p.get("city") or name)
+    label = ", ".join(dict.fromkeys(x for x in (locality, country) if x))
+    if not label or len(coords) != 2:
+        return None
+    parts = (name, p.get("street"), p.get("district"), p.get("city"), p.get("county"), p.get("state"), country)
+    return {
+        "label": label[:PLACE_MAX],
+        "detail": ", ".join(dict.fromkeys(x for x in parts if x)),
+        "latitude": coords[1],
+        "longitude": coords[0],
+    }
+
+
+@lru_cache(maxsize=1024)
+def _suggest_places(q: str, lang: str) -> list[dict]:
+    """Cached per query: Photon's public server asks for fair use. Failures raise and aren't cached."""
+    places: dict[tuple[str, str], dict] = {}
+    for feature in _fetch_photon(q, lang).get("features") or []:
+        place = _place_from_feature(feature)
+        if place:
+            places.setdefault((place["label"], place["detail"]), place)
+    return list(places.values())[:5]
+
+
+@router.get("/places")
+def suggest_places(
+    q: str = Query(min_length=1, max_length=PLACE_MAX),
+    lang: Literal["de", "en"] = "de",
+    user: User = Depends(require_club_member),
+):
+    """Place suggestions while typing, proxied so members' IP addresses never reach Photon."""
+    try:
+        return _suggest_places(" ".join(q.lower().split()), lang)
+    except Exception as exc:
+        # Only the error type: the message would contain what the member typed.
+        logger.warning("Photon place lookup failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Place search unavailable")
 
 
 @router.get("/tiles/{z}/{x}/{y}.png", include_in_schema=False)

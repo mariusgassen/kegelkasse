@@ -18,7 +18,7 @@ vi.mock('@/hooks/useOnline.ts', () => ({useOnline: () => mockOnline}))
 let mockOnline = true
 
 vi.mock('@/api/client.ts', () => ({
-    api: {listStickers: vi.fn(), createSticker: vi.fn(), updateSticker: vi.fn(), deleteSticker: vi.fn(), getClub: vi.fn()},
+    api: {listStickers: vi.fn(), createSticker: vi.fn(), updateSticker: vi.fn(), deleteSticker: vi.fn(), getClub: vi.fn(), suggestPlaces: vi.fn(async () => [])},
 }))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 const mockGetHashParams = vi.fn(() => new URLSearchParams(''))
@@ -179,6 +179,46 @@ describe('StickersPage', () => {
         fireEvent.click(screen.getByText('stickers.form.searchPlace'))
         await waitFor(() => expect(showToast).toHaveBeenCalledWith('stickers.form.searchFailed', 'error'))
         expect(screen.getByLabelText('stickers.form.place')).toHaveValue('xyz')
+    })
+
+    async function openFormAndType(text: string) {
+        vi.mocked(readFileExif).mockResolvedValueOnce({gps: null, takenOn: null})
+        renderPage()
+        await waitFor(() => screen.getByText('Lisbon'))
+        fireEvent.click(screen.getByLabelText('stickers.add'))
+        fireEvent.click(screen.getByText('upload-photo'))
+        const input = await screen.findByLabelText('stickers.form.place')
+        for (let i = 1; i <= text.length; i++) fireEvent.change(input, {target: {value: text.slice(0, i)}})
+        return input
+    }
+
+    it('suggests places after a typing pause and takes the tapped one', async () => {
+        vi.mocked(api.suggestPlaces).mockResolvedValueOnce([hit('Paris, Frankreich', 'Eiffelturm, Paris', 48)])
+        const input = await openFormAndType('Eiffel')
+        fireEvent.click(await screen.findByText('Eiffelturm, Paris'))
+        expect(api.suggestPlaces).toHaveBeenCalledTimes(1)
+        expect(api.suggestPlaces).toHaveBeenCalledWith('Eiffel', 'de')
+        expect(input).toHaveValue('Paris, Frankreich')
+        expect(screen.getByTestId('sticker-map').dataset.picked).toBe('48')
+        expect(screen.queryByText('Eiffelturm, Paris')).not.toBeInTheDocument()
+    })
+
+    it("suggests the club's own places at once, without a request for short text", async () => {
+        const input = await openFormAndType('Ro')
+        fireEvent.click(screen.getByText('stickers.form.knownPlace'))
+        expect(input).toHaveValue('Rome')
+        expect(screen.getByTestId('sticker-map').dataset.picked).toBe('38.7')
+        await new Promise(r => setTimeout(r, 350))
+        expect(api.suggestPlaces).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when suggestions fail', async () => {
+        vi.mocked(api.suggestPlaces).mockRejectedValueOnce(new Error('502'))
+        const input = await openFormAndType('Porto')
+        await waitFor(() => expect(api.suggestPlaces).toHaveBeenCalled())
+        expect(showToast).not.toHaveBeenCalled()
+        expect(input).toHaveValue('Porto')
+        expect(screen.getByText('stickers.form.searchPlace')).toBeInTheDocument()
     })
 
     it('drops a late search result once the member typed something else', async () => {

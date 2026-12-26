@@ -36,6 +36,7 @@ import {
     ClubTrip,
     Sticker,
     StickerInput,
+    PlaceHit,
     TripExpenses,
     ExpenseCategory,
     ExpenseReceipt,
@@ -1282,6 +1283,8 @@ export const api = {
 
     // Sticker wall
     listStickers: () => request<Sticker[]>('GET', '/stickers/'),
+    suggestPlaces: (q: string, lang: string) =>
+        request<PlaceHit[]>('GET', `/stickers/places?${new URLSearchParams({q, lang: lang === 'en' ? 'en' : 'de'})}`),
     createSticker: (d: StickerInput) => request<Sticker>('POST', '/stickers/', d),
     updateSticker: (id: number, d: Partial<StickerInput>) => request<Sticker>('PATCH', `/stickers/${id}`, d),
     deleteSticker: (id: number) => request<void>('DELETE', `/stickers/${id}`),
