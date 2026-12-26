@@ -13,7 +13,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
-from core.clubtime import wall_to_utc, wall_now
+from core.clubtime import club_tz, club_vtimezone, wall_to_utc, wall_now
 from api.v1.evenings import _parse_date, _do_calculate_absence_penalties
 from services.audit_log import eur, record_audit
 from core.database import get_db
@@ -34,7 +34,17 @@ from services.celebrations import (
     celebrations_for_schedule_list,
     celebrations_for_scheduled_evening,
 )
-from services.evening_series import SeriesRepeat, end_series, extend_series, rule_fits, update_series
+from services.evening_series import (
+    SeriesRepeat,
+    adopt_evenings,
+    adoptable_evenings,
+    end_series,
+    extend_series,
+    ical_rrule,
+    next_after_window,
+    rule_fits,
+    update_series,
+)
 from services.king_predictions import (
     batch_prediction_summaries_for_schedules,
     build_prediction_context,
@@ -266,6 +276,27 @@ def announce_scheduled_evening(se: ScheduledEvening, background_tasks: Backgroun
     )
 
 
+@router.get("/series")
+def list_evening_series(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """The running series, each with the number of single evenings that would fit into it."""
+    running = db.query(EveningSeries).filter(
+        EveningSeries.club_id == user.club_id,
+        EveningSeries.is_ended == False,  # noqa: E712 — SQLAlchemy filter
+        or_(EveningSeries.until.is_(None), EveningSeries.until >= wall_now().date()),
+    ).order_by(EveningSeries.id).all()
+    return [{**_serialize_series(s), "adoptable_count": len(adoptable_evenings(db, s))} for s in running]
+
+
+@router.post("/series/{series_id}/adopt")
+def adopt_into_series(series_id: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """Take fitting single evenings into the series. Nothing about the evenings themselves changes."""
+    series = _get_running_series(series_id, user.club_id, db)
+    adopted = adopt_evenings(db, series)
+    db.commit()
+    logger.info("Evenings adopted into series: id=%d club=%d user=%d count=%d", series_id, user.club_id, user.id, adopted)
+    return {"adopted_count": adopted}
+
+
 class EveningSeriesCreate(TrimmedModel):
     start: str  # first evening, YYYY-MM-DDTHH:MM
     repeat: SeriesRepeat
@@ -320,7 +351,7 @@ def create_evening_series(
             "/#schedule",
             category="schedule",
         )
-    return {"id": series.id, "created_count": len(created)}
+    return {"id": series.id, "created_count": len(created), "adoptable_count": len(adoptable_evenings(db, series))}
 
 
 class EveningSeriesUpdate(TrimmedModel):
@@ -964,6 +995,50 @@ def _trip_events(db: Session, club: Club, locale: str | None, app_url: str | Non
     return out
 
 
+def _series_events(db: Session, club: Club, locale: str | None, dtstamp: str) -> list[str]:
+    """What comes after the evenings already created: one endless (or limited) recurring event per series.
+
+    It starts where the created evenings stop and moves along with them, so no day shows up twice.
+    """
+    out: list[str] = []
+    for series in db.query(EveningSeries).filter(
+        EveningSeries.club_id == club.id, EveningSeries.is_ended == False,  # noqa: E712 — SQLAlchemy filter
+    ).order_by(EveningSeries.id):
+        first = next_after_window(series)
+        if first is None:
+            continue
+        tz = f"TZID={club_tz().key}"
+        time = series.start_at.strftime('%H%M%S')
+        rule = ical_rrule(series)
+        if series.until:
+            rule += f";UNTIL={wall_to_utc(datetime.combine(series.until, time_type(23, 59))).strftime(_ICAL_UTC)}"
+        # A date planned by hand further ahead already has its own entry.
+        planned = sorted({_utc_day(at) for (at,) in db.query(ScheduledEvening.scheduled_at).filter(
+            ScheduledEvening.club_id == club.id,
+            ScheduledEvening.is_deleted == False,  # noqa: E712 — SQLAlchemy filter
+            ScheduledEvening.scheduled_at >= datetime.combine(first, time_type(0, 0), tzinfo=UTC),
+        )})
+        summary = " · ".join(filter(None, [tr(locale, "ical.event"), series.venue]))
+        out += [
+            "BEGIN:VEVENT\r\n",
+            f"UID:kegelkasse-series-{series.id}@kegelkasse\r\n",
+            f"DTSTAMP:{dtstamp}\r\n",
+            f"DTSTART;{tz}:{first.strftime('%Y%m%d')}T{time}\r\n",
+            "DURATION:PT3H\r\n",
+            f"RRULE:{rule}\r\n",
+            *(f"EXDATE;{tz}:{day.strftime('%Y%m%d')}T{time}\r\n" for day in planned),
+            "STATUS:TENTATIVE\r\n",
+            _ical_fold(f"SUMMARY:{_ical_escape(summary)}"),
+        ]
+        if series.venue:
+            out.append(_ical_fold(f"LOCATION:{_ical_escape(series.venue)}"))
+        out.append(_ical_fold(f"DESCRIPTION:{_ical_escape(tr(locale, 'ical.series.preview'))}"))
+        out.append("END:VEVENT\r\n")
+    if out:
+        out = [f"{line}\r\n" for line in club_vtimezone()] + out
+    return out
+
+
 @router.get("/ical/{token}.ics", include_in_schema=False)
 def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
     """Public iCal feed, authenticated by a secret token in the URL.
@@ -1098,6 +1173,7 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
             lines.append(_ical_fold(f"DESCRIPTION:{_ical_escape(description)}"))
         lines.append("END:VEVENT\r\n")
 
+    lines.extend(_series_events(db, club, locale, dtstamp))
     if subscriber:
         lines.extend(_trip_events(db, club, locale, app_url, dtstamp))
 

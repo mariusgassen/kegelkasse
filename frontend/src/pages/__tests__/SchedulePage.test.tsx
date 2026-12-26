@@ -44,6 +44,8 @@ vi.mock('@/api/client.ts', () => ({
         createScheduledEvening: vi.fn(),
         createEveningSeries: vi.fn(),
         endEveningSeries: vi.fn(),
+        listEveningSeries: vi.fn().mockResolvedValue([]),
+        adoptIntoSeries: vi.fn().mockResolvedValue({ adopted_count: 6 }),
         updateEveningSeries: vi.fn(),
         updateScheduledEvening: vi.fn(),
         addPenalty: vi.fn(),
@@ -2097,7 +2099,7 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { home_venue: 'Gasthaus' } } as any)
         vi.mocked(api.listScheduledEvenings).mockResolvedValue([])
         vi.mocked(api.listPins).mockResolvedValue([])
-        vi.mocked(api.createEveningSeries).mockResolvedValue({ id: 1, created_count: 6 })
+        vi.mocked(api.createEveningSeries).mockResolvedValue({ id: 1, created_count: 6, adoptable_count: 6 })
         const { container } = await renderSchedulePage()
         await waitFor(() => expect(api.getClub).toHaveBeenCalled())
         fireEvent.click(await screen.findByText(/schedule\.add/))
@@ -2108,6 +2110,9 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
             expect.objectContaining({ start: '2027-01-08T19:30', repeat: 'month_nth', until: undefined })
         ))
         expect(api.createScheduledEvening).not.toHaveBeenCalled()
+        // Existing single dates on the same days: asked once, then taken in
+        fireEvent.click(await screen.findByText('schedule.series.adopt'))
+        await waitFor(() => expect(api.adoptIntoSeries).toHaveBeenCalledWith(1))
     })
 
     describe('a date of a series', () => {
