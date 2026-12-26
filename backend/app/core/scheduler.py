@@ -16,7 +16,9 @@ def start_scheduler() -> None:
     scheduler.add_job(run_refresh_token_purge, CronTrigger(hour=3, minute=30),
                       id="refresh_token_purge", replace_existing=True)
 
+    # Also right after the start, so a longer horizon or a missed night shows up without waiting.
     scheduler.add_job(run_extend_evening_series, CronTrigger(hour=4, minute=0),
+                      next_run_time=datetime.now(timezone.utc) + timedelta(seconds=10),
                       id="extend_evening_series", replace_existing=True)
 
     from core.config import settings

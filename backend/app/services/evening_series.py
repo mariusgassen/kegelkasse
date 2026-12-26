@@ -20,7 +20,7 @@ from models.schedule import EveningSeries, ScheduledEvening
 
 logger = logging.getLogger(__name__)
 
-SERIES_HORIZON_DAYS = 182
+SERIES_HORIZON_DAYS = 365
 
 SeriesRepeat = Literal["week1", "week2", "week4", "month_nth", "month_last"]
 _WEEKS = {"week1": 1, "week2": 2, "week4": 4}

@@ -30,7 +30,7 @@ Schalte im Formular für einen neuen Termin **Als Serie wiederholen** ein:
 - **Wiederholung:** jede Woche, alle 2 oder 4 Wochen, oder monatlich passend zum gewählten Datum (z. B. *Jeden 2. Freitag im Monat* oder *Jeden letzten Freitag im Monat*)
 - **Bis (optional):** Ohne Enddatum läuft die Serie weiter, bis sie jemand beendet. Du musst sie nicht jedes Jahr neu anlegen.
 
-Eingetragen sind immer die **nächsten 6 Monate**; weitere Termine kommen jede Nacht automatisch dazu. Tage, an denen schon ein Termin steht, werden ausgelassen. Der Verein bekommt beim Anlegen **eine** Benachrichtigung für die ganze Serie, das spätere Auffüllen läuft still.
+Eingetragen ist immer das **nächste Jahr**, auch im [Kalender-Abo](#ical-kalender-abonnieren); weitere Termine kommen jede Nacht automatisch dazu. Tage, an denen schon ein Termin steht, werden ausgelassen. Der Verein bekommt beim Anlegen **eine** Benachrichtigung für die ganze Serie, das spätere Auffüllen läuft still.
 
 Beim **Bearbeiten** und **Löschen** eines Serientermins fragt die App, was gemeint ist:
 
