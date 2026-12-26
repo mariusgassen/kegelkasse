@@ -839,30 +839,57 @@ describe('MembersPage — guest members actions', () => {
         })
     })
 
-    it('lets an admin add an earlier membership, the first start may stay open', async () => {
+    it('corrects known memberships but does not add new ones', async () => {
         await setupAdmin([
             ...REGULAR_MEMBERS.filter(m => m.id !== 2),
-            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true, memberships: [{ from: null, to: null }] },
+            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true,
+                memberships: [{ from: null, to: '2023-05-01' }, { from: '2024-01-01', to: null }] },
         ] as any)
         const { api } = await import('@/api/client.ts')
         await renderMembersPage()
         vi.mocked(api.updateRegularMember).mockResolvedValueOnce({} as any)
         const memberSheet = await openRowActions('Franz Schmidt')
         fireEvent.click(within(memberSheet).getByText('action.edit'))
-        fireEvent.click(await screen.findByText('member.membershipAdd'))
+        const since = await screen.findByLabelText('member.joinDateLabel')
+        expect(screen.getAllByLabelText('member.membershipTo')).toHaveLength(1)
+        fireEvent.change(since, { target: { value: '2023-01-01' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         expect(screen.getByRole('alert')).toHaveTextContent('member.membershipsInvalid')
         expect(api.updateRegularMember).not.toHaveBeenCalled()
-        fireEvent.change(screen.getByLabelText('member.membershipTo'), { target: { value: '2023-05-01' } })
-        fireEvent.change(screen.getByLabelText('member.membershipFrom'), { target: { value: '2024-03-15' } })
+        fireEvent.change(since, { target: { value: '2024-03-15' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.updateRegularMember).toHaveBeenCalledWith(2, expect.objectContaining({
-                name: 'Franz Schmidt',
-                is_guest: false,
                 memberships: [{ from: null, to: '2023-05-01' }, { from: '2024-03-15', to: null }],
             }))
         })
+    })
+
+    it('shows no membership on somebody who was only ever a guest', async () => {
+        await setupAdmin([
+            ...REGULAR_MEMBERS.filter(m => m.id !== 3),
+            { id: 3, name: 'Gast Franz', nickname: null, is_guest: true, is_active: true, memberships: [] },
+        ] as any)
+        await renderMembersPage()
+        fireEvent.click(within(await openRowActions('Gast Franz')).getByText('action.edit'))
+        await screen.findByText('member.email')
+        expect(screen.queryByText('member.memberships')).not.toBeInTheDocument()
+    })
+
+    it('lets members with app access leave the club, but not the admin themselves', async () => {
+        await setupAdmin()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.deactivateRegularMember).mockResolvedValueOnce(undefined as any)
+        await renderMembersPage()
+        const own = await openRowActions('Hansi')
+        expect(within(own).queryByText('member.removeFromClub')).not.toBeInTheDocument()
+        const sheet = await openRowActions('Franz Schmidt')
+        expect(within(sheet).getByText('member.removeFromClub')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByText('member.action.deactivateRoster'))
+        fireEvent.change(await screen.findByLabelText('member.deactivateDateLabel'), { target: { value: '2025-03-01' } })
+        fireEvent.click(screen.getByText('member.action.deactivateRoster'))
+        await waitFor(() => expect(api.deactivateRegularMember).toHaveBeenCalledWith(2, '2025-03-01'))
+        await waitFor(() => expect(api.getMembers).toHaveBeenCalledTimes(2))
     })
 
     it('keeps the stored membership when an unrelated field is edited', async () => {
@@ -875,7 +902,7 @@ describe('MembersPage — guest members actions', () => {
         await renderMembersPage()
         const memberSheet = await openRowActions('Franz Schmidt')
         fireEvent.click(within(memberSheet).getByText('action.edit'))
-        const dateInput = await waitFor(() => screen.getByLabelText('member.membershipFromOptional') as HTMLInputElement)
+        const dateInput = await waitFor(() => screen.getByLabelText('member.joinDateLabel') as HTMLInputElement)
         expect(dateInput.value).toBe('2024-05-01')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.updateRegularMember).toHaveBeenCalled())
@@ -894,12 +921,12 @@ describe('MembersPage — guest members actions', () => {
         await renderMembersPage()
         expect(await screen.findByText(/member\.formerMember member\.membershipUntil 01\.01\.2025/)).toBeInTheDocument()
         const actionSheet = await openRowActions('Gast Franz')
-        fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
+        fireEvent.click(within(actionSheet).getByText('member.rejoin'))
         const back = await screen.findByLabelText('member.rejoinDateLabel')
         fireEvent.change(back, { target: { value: '' } })
-        expect(screen.getByText(/member\.reactivateRoster/)).toBeDisabled()
+        expect(screen.getByText('member.rejoin')).toBeDisabled()
         fireEvent.change(back, { target: { value: '2025-06-01' } })
-        fireEvent.click(screen.getByText(/member\.reactivateRoster/))
+        fireEvent.click(screen.getByText('member.rejoin'))
         await waitFor(() => expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, '2025-06-01'))
     })
 })
