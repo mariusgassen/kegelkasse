@@ -30,4 +30,8 @@ COPY docs/docs ./docs_src
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 EXPOSE 8000
+# One failed probe is enough, so that a draining container leaves the proxy within one interval (see
+# entrypoint.sh). A slow answer is forgiven by curl's own retries instead (about 20 s).
+HEALTHCHECK --interval=5s --timeout=30s --retries=1 --start-period=60s --start-interval=1s \
+    CMD test ! -e /tmp/draining && curl -fsS --max-time 5 --retry 3 --retry-delay 1 --retry-connrefused http://localhost:8000/api/health
 ENTRYPOINT ["/entrypoint.sh"]

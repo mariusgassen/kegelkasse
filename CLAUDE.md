@@ -35,7 +35,7 @@ API docs: http://localhost:8000/api/docs. Env: copy `.env.example` to `.env`.
 - Workflows trigger on `pull_request`, never `pull_request_target`: GitHub no longer allows `pull_request_target` by default, so such runs end in `startup_failure`.
 
 **Backend**
-- Migrations: one file per DB change, numbered `NNN_description.py`; never modify existing ones.
+- Migrations: one file per DB change, numbered `NNN_description.py`; never modify existing ones. During a rolling update the old version still runs on the migrated database, so a migration must not break it: only add (nullable or with a server default); drop, rename or tighten a column one release after the code stopped using it.
 - Admin guards: `require_club_admin` (backend), `isAdmin(user)` / `<AdminGuard>` (frontend).
 - After changing `backend/pyproject.toml`, run `cd backend && poetry lock` and commit both files.
 - Keep dependencies current; handle Dependabot PRs promptly (merge safe patch/minor, do major migrations immediately). Known caps: `eslint-plugin-react-hooks@7` requires ESLint `^9`; `typescript` stays `^6.x` until `@typescript-eslint` supports TS7.
