@@ -85,6 +85,9 @@ Falls ein Stammspieler fehlt, können Abwesenheitsstrafen berechnet werden:
 2. Tippe auf **Abwesenheitsstrafen berechnen**
 3. Die konfigurierten Abwesenheitsstrafen werden eingetragen
 
+Berechnet wird nur für Mitglieder. Wer am Abend noch nicht eingetreten war, zahlt nichts, auch wenn der Abend
+später neu berechnet wird.
+
 Während der Berechnung zeigt der Knopf einen Ladezustand; danach meldet ein **Hinweis in der Island**,
 wie viele Abwesende eingetragen wurden und wie hoch die Ø-Strafe ist — bzw. dass **niemand
 gefehlt hat** und deshalb nichts eingetragen wurde. Das gilt auch beim *Neuberechnen*, wo sich

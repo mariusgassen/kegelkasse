@@ -217,6 +217,15 @@ class TestAbsenceFees:
         assert _state(client, treasurer)["fees"] == []
         assert client.post(url, headers=treasurer).status_code == 409
 
+    def test_only_for_members_of_that_day(self, client: TestClient, db: Session, treasurer, year):
+        """Recalculating an old evening does not charge somebody who joined later."""
+        year.eileen.joined_at = datetime(2026, 3, 1)
+        db.commit()
+        for e in (year.february, year.march):
+            assert client.post(f"/api/v1/evening/{e.id}/absence-penalties", headers=treasurer).status_code == 200
+        fees = db.query(PenaltyLog).filter_by(regular_member_id=year.eileen.id, penalty_type_name="Abwesenheit").all()
+        assert [fee.evening_id for fee in fees] == [year.march.id]
+
     def test_undone_leaves_nothing_to_decide(self, client: TestClient, treasurer, year):
         _sort(client, treasurer, year.opening, "opening")
         _sort(client, treasurer, year.opening, None)

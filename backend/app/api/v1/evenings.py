@@ -35,6 +35,7 @@ from services.king_predictions import (
     remove_king_prediction,
     upsert_king_prediction,
 )
+from services.membership import was_guest
 from services.treasury import CENT, ZERO, penalty_euro, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -833,14 +834,14 @@ def _do_calculate_absence_penalties(
         for r in db.query(MemberRsvp).filter(MemberRsvp.scheduled_evening_id == scheduled.id).all():
             rsvp_map[r.regular_member_id] = r.status
 
-    # Absent non-guest RegularMembers
-    absent_members = db.query(RegularMember).filter(
+    # Absent non-guest RegularMembers. Whoever joined after this evening was no member yet and owes nothing
+    absent_members = [m for m in db.query(RegularMember).filter(
         RegularMember.club_id == e.club_id,
         RegularMember.is_active == True,
         RegularMember.is_guest == False,
         RegularMember.deactivated_at.is_(None),
         ~RegularMember.id.in_(present_regular_ids),
-    ).all()
+    ).all() if not was_guest(m, e.date)]
 
     now_ts = _as_utc(e.ended_at or datetime.now(UTC)).timestamp() * 1000
     for member in absent_members:
