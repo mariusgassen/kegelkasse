@@ -180,6 +180,38 @@ class TestLogout:
         client.post("/api/v1/auth/logout", json={"refresh_token": phone, "all_devices": True})
         assert client.post("/api/v1/auth/refresh", json={"refresh_token": tablet}).status_code == 401
 
+    def test_ends_push_for_this_device_only(self, client: TestClient, db, user):
+        from models.push import PushSubscription
+        endpoints = [f"https://push.example.com/logout-{n}" for n in ("phone", "tablet")]
+        db.add_all(PushSubscription(user_id=user.id, endpoint=e, p256dh="p", auth="a") for e in endpoints)
+        db.commit()
+        refresh = _login(client)["refresh_token"]
+
+        def left():
+            return [e for (e,) in db.query(PushSubscription.endpoint).filter(PushSubscription.endpoint.in_(endpoints))]
+
+        # Only the holder of a real session can end a subscription
+        client.post("/api/v1/auth/logout", json={"refresh_token": "nope", "push_endpoint": endpoints[0]})
+        assert len(left()) == 2
+        r = client.post("/api/v1/auth/logout", json={"refresh_token": refresh, "push_endpoint": endpoints[0]})
+        assert r.status_code == 200
+        assert left() == [endpoints[1]]
+
+        db.query(PushSubscription).filter(PushSubscription.endpoint.in_(endpoints)).delete()
+        db.commit()
+
+    def test_cannot_end_push_of_another_member(self, client: TestClient, db, user, second_user):
+        from models.push import PushSubscription
+        endpoint = "https://push.example.com/logout-foreign"
+        db.add(PushSubscription(user_id=second_user.id, endpoint=endpoint, p256dh="p", auth="a"))
+        db.commit()
+        refresh = _login(client)["refresh_token"]
+        client.post("/api/v1/auth/logout", json={"refresh_token": refresh, "push_endpoint": endpoint})
+        q = db.query(PushSubscription).filter(PushSubscription.endpoint == endpoint)
+        assert q.count() == 1
+        q.delete()
+        db.commit()
+
     def test_unknown_token_still_succeeds(self, client: TestClient, user):
         """A logout that can fail is a logout users learn to distrust."""
         assert client.post("/api/v1/auth/logout", json={"refresh_token": "nope"}).status_code == 200

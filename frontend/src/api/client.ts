@@ -4,6 +4,7 @@ import {offlineQueue, isQueuableMutation, type EnqueueMeta, type QueuedRequest} 
 import {pendingStore} from '@/pendingStore'
 import {persistTokenForSW} from '@/lib/tokenStore'
 import {syncAppBadge} from '@/lib/appBadge'
+import {currentPushSubscription} from '@/lib/pushDevice'
 import {useAppStore} from '@/store/app'
 import type {ScoreboardData} from '@/lib/scoreboard'
 import {todayDateInput} from '@/lib/datetime.ts'
@@ -250,7 +251,7 @@ async function authedFetch(url: string, init: RequestInit = {}, isRetry = false)
 
 /**
  * End the session. Clears locally first, then tells the server to revoke the
- * refresh token — a logout the network can't refuse.
+ * refresh token and stop pushing to this device — a logout the network can't refuse.
  * Also clears queued offline work so the next account on a shared device never sends it.
  */
 export async function logout(): Promise<void> {
@@ -265,11 +266,12 @@ export async function logout(): Promise<void> {
         window.dispatchEvent(new CustomEvent('kegelkasse:queue-changed'))
     }
     if (!refresh) return
+    const push = await currentPushSubscription()
     try {
         await fetch(`${API_BASE}/auth/logout`, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({refresh_token: refresh}),
+            body: JSON.stringify({refresh_token: refresh, push_endpoint: push?.endpoint}),
         })
     } catch {
         // Best effort: the token stays valid server-side until it expires or is

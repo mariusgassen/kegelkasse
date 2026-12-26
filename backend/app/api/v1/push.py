@@ -67,11 +67,12 @@ class SubscribeRequest(TrimmedModel):
 @router.post("/subscribe", status_code=201)
 def subscribe(data: SubscribeRequest, db: Session = Depends(get_db),
               user: User = Depends(require_club_member)):
-    # Upsert: update keys if endpoint already exists for this user
+    # Upsert: an endpoint is one browser, so it follows whoever is signed in there now
     existing = db.query(PushSubscription).filter(
         PushSubscription.endpoint == data.endpoint
     ).first()
     if existing:
+        existing.user_id = user.id
         existing.p256dh = data.p256dh
         existing.auth = data.auth
         logger.info("Push subscription updated: user=%d endpoint_prefix=%s", user.id, data.endpoint[:40])

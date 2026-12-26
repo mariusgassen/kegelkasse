@@ -366,6 +366,15 @@ describe('api.logout', () => {
         expect(authState.getRefreshToken()).toBeNull()
     })
 
+    it('ends push for this device', async () => {
+        const pushManager = {getSubscription: async () => ({endpoint: 'https://push.test/1'})}
+        vi.stubGlobal('navigator', {onLine: true, serviceWorker: {getRegistration: async () => ({pushManager})}})
+        vi.mocked(fetch).mockResolvedValueOnce(jsonOk({ ok: true }))
+        await api.logout()
+        expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string))
+            .toEqual({ refresh_token: 'refresh-1', push_endpoint: 'https://push.test/1' })
+    })
+
     it('still clears locally when the revoke call fails', async () => {
         vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
         await expect(api.logout()).resolves.toBeUndefined()
