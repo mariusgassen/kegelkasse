@@ -17,7 +17,11 @@ Den Schlüssel als Umgebungsvariable setzen und den Container neu starten:
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-`ANTHROPIC_MODEL` legt das Standardmodell fest (Standard: `claude-opus-5-5`).
+`ANTHROPIC_MODEL` legt das Standardmodell fest (Standard: `claude-opus-5-6`).
+
+Claude Opus 5.6 setzt voraus, dass Anthropic Anfragen 30 Tage speichern darf. Wer für sein
+Anthropic-Konto „Zero Data Retention“ vereinbart hat, setzt `ANTHROPIC_MODEL` auf
+`claude-sonnet-5-6` und wählt im Verein Sonnet oder Haiku.
 
 ## Einstellungen im Verein
 

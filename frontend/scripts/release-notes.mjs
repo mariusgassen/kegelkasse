@@ -18,7 +18,7 @@ import {parseChangelog, mergeTranslations, missingTranslations, applyTranslation
 const here = dirname(fileURLToPath(import.meta.url))
 const CHANGELOG = resolve(here, '../../CHANGELOG.md')
 const OUT = resolve(here, '../src/whatsNew/releases.json')
-const MODEL = process.env.RELEASE_NOTES_MODEL || 'claude-sonnet-5-5'
+const MODEL = process.env.RELEASE_NOTES_MODEL || 'claude-sonnet-5-6'
 
 const SYSTEM = `You translate release notes of "Kegelkasse", a web app for a German 9-pin bowling club
 (Kegelclub), from English into German. The readers are club members, many of them older and not technical.
@@ -43,6 +43,7 @@ async function translate(items) {
                 content: `Translate the "en" text of every item to German. Return one entry per id.\n\n${JSON.stringify(items)}`,
             }],
             output_config: {
+                effort: 'medium',
                 format: {
                     type: 'json_schema',
                     schema: {
@@ -67,7 +68,7 @@ async function translate(items) {
     })
     if (!res.ok) throw new Error(`Claude API ${res.status}: ${await res.text()}`)
     const body = await res.json()
-    if (body.stop_reason === 'refusal' || body.stop_reason === 'max_tokens') throw new Error(`stop_reason ${body.stop_reason}`)
+    if (body.stop_reason !== 'end_turn') throw new Error(`stop_reason ${body.stop_reason}`)
     const text = body.content?.find(b => b.type === 'text')?.text
     const parsed = JSON.parse(text ?? '{}')
     return Object.fromEntries((parsed.translations ?? []).map(t => [t.id, t.de]))
