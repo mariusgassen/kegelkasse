@@ -157,7 +157,7 @@ export const offlineQueue = {
  *  - Adding a guest to a scheduled evening
  *  - All sub-resources of an active evening (penalties, drinks, games, players,
  *    highlights, teams, throws, active-player)
- *  - Schedule RSVP (add / remove)
+ *  - Schedule RSVP (add / remove) and answers to trips
  *  - Light user-preference updates
  *
  * Auth, financial, reporting, and superadmin endpoints are excluded because
@@ -182,6 +182,8 @@ export function isQueuableMutation(method: string, path: string): boolean {
         /^\/evening\/-?\d+$/.test(path) ||
         // Schedule RSVP (add / remove)
         /^\/schedule\/\d+\/rsvp/.test(path) ||
+        // Answer to a trip
+        /^\/committee\/trips\/\d+\/rsvp/.test(path) ||
         // Mark push notifications read
         /^\/push\/notifications\/read$/.test(path) ||
         // Light user preferences
@@ -215,7 +217,7 @@ export function categorizeRequest(req: QueuedRequest): QueueCategory {
     if (method === 'POST' && /^\/evening$/.test(path)) return 'evening'
     if (/^\/schedule\/\d+\/start$/.test(path)) return 'evening'
     if (/^\/club\/regular-members$/.test(path)) return 'member'
-    if (/^\/schedule\/\d+\/rsvp/.test(path)) return 'rsvp'
+    if (/^\/(schedule|committee\/trips)\/\d+\/rsvp/.test(path)) return 'rsvp'
     if (/^\/schedule\/\d+\/guests/.test(path)) return 'member'
     if (/^\/evening\/-?\d+\/penalties/.test(path)) return 'penalty'
     if (/^\/evening\/-?\d+\/drinks/.test(path)) return 'drink'

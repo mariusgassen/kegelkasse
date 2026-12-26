@@ -595,6 +595,29 @@ class TestIcalTripsAndRsvpLink:
         ev = self._event(self._feed(client, auth_headers), f"kegelkasse-trip-{trip.id}@kegelkasse")
         assert "STATUS:CANCELLED" in ev and "URL:" not in ev
 
+    def test_trip_carries_the_members_answer(self, client: TestClient, db, club, member_with_roster):
+        from models.committee import TripRsvp
+        headers = {"Authorization": f"Bearer {create_access_token({'sub': str(member_with_roster.id)})}"}
+        trip = self._trip(db, club, datetime(2090, 9, 15, tzinfo=UTC))
+        uid = f"kegelkasse-trip-{trip.id}@kegelkasse"
+        assert "STATUS:TENTATIVE" in self._event(self._feed(client, headers), uid)
+        rsvp = TripRsvp(trip_id=trip.id, regular_member_id=member_with_roster.regular_member_id, status="attending")
+        db.add(rsvp)
+        db.commit()
+        ev = self._event(self._feed(client, headers), uid)
+        assert "STATUS:CONFIRMED" in ev and "Deine Antwort: Zugesagt" in ev
+        rsvp.status = "absent"
+        db.commit()
+        ev = self._event(self._feed(client, headers), uid)
+        assert "STATUS:CANCELLED" in ev and "Deine Antwort: Abgesagt" in ev
+        db.delete(rsvp)
+        db.commit()
+
+    def test_unanswered_past_trip_has_no_status(self, client: TestClient, db, club, member_with_roster):
+        headers = {"Authorization": f"Bearer {create_access_token({'sub': str(member_with_roster.id)})}"}
+        trip = self._trip(db, club, datetime(2020, 9, 15, tzinfo=UTC))
+        assert "STATUS:" not in self._event(self._feed(client, headers), f"kegelkasse-trip-{trip.id}@kegelkasse")
+
     def test_trips_are_only_in_personal_feeds(self, client: TestClient, db, club):
         from models.club import ClubSettings
         self._trip(db, club, datetime(2030, 9, 15, tzinfo=UTC))
