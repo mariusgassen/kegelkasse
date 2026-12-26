@@ -8,7 +8,7 @@ import {currentPushSubscription} from '@/lib/pushDevice'
 import {useAppStore} from '@/store/app'
 import type {ScoreboardData} from '@/lib/scoreboard'
 import {todayDateInput} from '@/lib/datetime.ts'
-import {withQueueLock} from '@/lib/queueLock.ts'
+import {QUEUE_WAIT_MS, QueueBusyError, withQueueLock} from '@/lib/queueLock.ts'
 import {deliverFile} from '@/lib/deliverFile'
 import {
     ActiveSession,
@@ -432,6 +432,34 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     return res.status === 204 ? (null as T) : res.json()
 }
 
+/** Whether changes of an evening still wait to be sent; waits for a running sync first. */
+async function hasQueuedChanges(eveningId: number): Promise<boolean> {
+    try {
+        const items = await withQueueLock(() => offlineQueue.getAll(), QUEUE_WAIT_MS)
+        return items.some(item => item.path.startsWith(`/evening/${eveningId}/`))
+    } catch (e) {
+        if (e instanceof QueueBusyError) throw e
+        return false // IndexedDB unavailable: nothing can be waiting
+    }
+}
+
+/**
+ * The server takes no more bookings from members once the evening has ended, so ending it must not overtake
+ * what this device still has to send. What cannot be sent now goes first later, with the end queued behind it.
+ */
+async function closeEvening(id: number, d: object): Promise<Evening> {
+    const path = `/evening/${id}`
+    if (navigator.onLine && await hasQueuedChanges(id)) {
+        await flushOfflineQueue()
+        if (await hasQueuedChanges(id)) {
+            const queued = await enqueueOfflineMutation<Evening>('PATCH', path, d)
+            scheduleRetry()
+            return queued
+        }
+    }
+    return request<Evening>('PATCH', path, d)
+}
+
 export const UPLOAD_STATUS_EVENT = 'kegelkasse:upload-status'
 
 export interface UploadStatusDetail {
@@ -832,7 +860,7 @@ export const api = {
         request<Evening>('POST', '/evening/', d),
     getEvening: (id: number) => request<Evening>('GET', `/evening/${id}`),
     updateEvening: (id: number, d: { date?: string; venue?: string; note?: string; is_closed?: boolean; ended_at?: string }) =>
-        request<Evening>('PATCH', `/evening/${id}`, d),
+        d.is_closed ? closeEvening(id, d) : request<Evening>('PATCH', `/evening/${id}`, d),
     deleteEvening: (id: number) => request<void>('DELETE', `/evening/${id}`),
 
     // Evening players
@@ -859,18 +887,20 @@ export const api = {
         mode: string;
         unit_amount?: number;
         client_timestamp: number
-    }) =>
-        request<PenaltyLogEntry[]>('POST', `/evening/${eid}/penalties`, d),
+    }, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<PenaltyLogEntry[]>('POST', `/evening/${eid}/penalties`, d, options),
     updatePenalty: (eid: number, lid: number, d: {
         player_id?: number;
         penalty_type_name?: string;
         icon?: string;
         amount?: number;
         mode?: string;
+        unit_amount?: number;
         date?: string;
-    }) =>
-        request<void>('PATCH', `/evening/${eid}/penalties/${lid}`, d),
-    deletePenalty: (eid: number, lid: number) => request<void>('DELETE', `/evening/${eid}/penalties/${lid}`),
+    }, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<void>('PATCH', `/evening/${eid}/penalties/${lid}`, d, options),
+    deletePenalty: (eid: number, lid: number, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<void>('DELETE', `/evening/${eid}/penalties/${lid}`, undefined, options),
     calculateAbsencePenalties: (eid: number) =>
         request<{ avg: number; absent_count: number }>('POST', `/evening/${eid}/absence-penalties`),
     markCancelled: (eid: number, member_ids: number[]) =>

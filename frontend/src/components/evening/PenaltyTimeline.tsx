@@ -1,19 +1,23 @@
 /**
- * Read-only rendering of a `PenaltyTimelineEvent[]` — penalty entries interleaved with
- * game start/finish dividers, visually matching `ProtocolPage`'s live timeline but
- * without any edit/delete affordances. Used by the History section's closed-evening
- * detail (#86 follow-up).
+ * Rendering of a `PenaltyTimelineEvent[]` — penalty entries interleaved with game start/finish
+ * dividers, visually matching `ProtocolPage`'s live timeline. Used by the History section's
+ * closed-evening detail (#86 follow-up). Read-only unless `actions` offers something for an entry.
  */
+import {CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useT} from '@/i18n'
 import type {PenaltyTimelineEvent} from '@/lib/protocolTimeline.ts'
+import type {PenaltyLogEntry} from '@/types.ts'
 import {euro as fe} from '@/lib/format.ts'
 
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
 }
 
-export function PenaltyTimeline({events}: {events: PenaltyTimelineEvent[]}) {
+export function PenaltyTimeline({events, actions}: {
+    events: PenaltyTimelineEvent[]
+    actions?: (entry: PenaltyLogEntry) => SheetAction[]
+}) {
     const t = useT()
 
     if (events.length === 0) {
@@ -64,6 +68,12 @@ export function PenaltyTimeline({events}: {events: PenaltyTimelineEvent[]}) {
                             </div>
                             <div className="text-xs text-muted">{fTime(entry.client_timestamp)}</div>
                         </div>
+                        {actions && (
+                            <CardActionMenu
+                                title={`${entry.icon} ${entry.penalty_type_name} · ${entry.player_name}`}
+                                label={`${t('action.more')}: ${entry.penalty_type_name} · ${entry.player_name}`}
+                                actions={actions(entry)}/>
+                        )}
                     </div>
                 )
             })}

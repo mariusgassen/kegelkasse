@@ -4,6 +4,7 @@ import {useT} from '@/i18n'
 import {AiRecapButton} from '@/components/ai/AiRecapButton.tsx'
 import {EventTicker} from '@/components/evening/EventTicker.tsx'
 import {CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
+import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
@@ -25,7 +26,7 @@ function Line({name, value}: {name: ReactNode; value: ReactNode}) {
 }
 
 /** What happened on a past evening, unfolded below its row. */
-export function HistoryDetailNew({detail, title, actions, sharing, onShare, timeline, memberId, guests}: {
+export function HistoryDetailNew({detail, title, actions, sharing, onShare, timeline, onAddPenalty, memberId, guests}: {
     detail: Evening
     title: string
     /** Reopen and delete, as far as they apply. */
@@ -34,6 +35,8 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
     onShare: () => void
     /** The full penalty timeline with its filters. */
     timeline: ReactNode
+    /** Books a forgotten penalty; absent without the right to correct this evening. */
+    onAddPenalty?: () => void
     /** The viewer's own member, if their account has one. */
     memberId: number | null | undefined
     guests: GuestRules
@@ -80,7 +83,7 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
                 </>
             )}
 
-            {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at)) && (
+            {(detail.penalty_log.length > 0 || detail.games.some(g => g.started_at || g.finished_at) || onAddPenalty) && (
                 <>
                     <LedgerHeading as="h3" title={t('nav.penalties')} aside={money(totals.sum)}/>
                     {totals.byPlayer.map(p => (
@@ -96,6 +99,9 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
                                     title={<span className="text-sm font-bold text-accent-fg">{t('history.fullTimeline')}</span>}>
                         {timeline}
                     </ExpandableCard>
+                    {onAddPenalty && detail.players.length > 0 && (
+                        <AddButton label={t('history.addPenalty')} onClick={onAddPenalty}/>
+                    )}
                 </>
             )}
 

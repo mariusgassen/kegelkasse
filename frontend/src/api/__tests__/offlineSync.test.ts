@@ -259,3 +259,32 @@ describe('session expiry & shared device isolation (#42, #43)', () => {
         expect(localStorage.getItem('kegelkasse_temp_ids')).toBeNull()
     })
 })
+
+describe('ending an evening while bookings still wait', () => {
+    it('sends them first', async () => {
+        const {api} = await import('../client')
+        fetchMock.mockImplementation(async () => answer({id: 5}))
+        queued('/evening/5/penalties')
+        await api.updateEvening(5, {is_closed: true})
+        expect(sentTo()).toEqual(['/evening/5/penalties', '/evening/5'])
+        expect(queue).toEqual([])
+    })
+
+    it('queues the end behind them when they cannot be sent', async () => {
+        const {api} = await import('../client')
+        fetchMock.mockImplementation(async () => answer({}, 503))
+        queued('/evening/5/penalties')
+        await api.updateEvening(5, {is_closed: true})
+        expect(sentTo()).toEqual(['/evening/5/penalties'])
+        expect(queue.map(item => `${item.method} ${item.path}`)).toEqual(['POST /evening/5/penalties', 'PATCH /evening/5'])
+        expect(queue[1].body).toEqual({is_closed: true})
+    })
+
+    it('goes straight ahead when nothing waits for this evening', async () => {
+        const {api} = await import('../client')
+        fetchMock.mockImplementation(async () => answer({id: 5}))
+        queued('/evening/9/penalties')
+        await api.updateEvening(5, {is_closed: true})
+        expect(sentTo()).toEqual(['/evening/5'])
+    })
+})

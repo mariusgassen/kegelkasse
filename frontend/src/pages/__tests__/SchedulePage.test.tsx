@@ -24,6 +24,7 @@ vi.mock('@/store/app.ts', () => ({
         { getState: () => rosterState },
     ),
     isAdmin: vi.fn(() => false),
+    canCorrectPenalties: vi.fn(() => false),
 }))
 
 vi.mock('@/api/client.ts', () => ({
@@ -49,6 +50,8 @@ vi.mock('@/api/client.ts', () => ({
         updateEveningSeries: vi.fn(),
         updateScheduledEvening: vi.fn(),
         addPenalty: vi.fn(),
+        updatePenalty: vi.fn(),
+        deletePenalty: vi.fn(),
         getEvening: vi.fn(),
         listEvenings: vi.fn(),
         listPins: vi.fn(),
@@ -853,7 +856,7 @@ const CLOSED_EVENING_DETAIL = {
         },
     ],
     penalty_log: [
-        { id: 1, player_name: 'Hans', amount: 2.50, mode: 'euro', unit_amount: null, player_id: 1, game_id: 1, client_timestamp: 1765829400000, is_deleted: false },
+        { id: 1, player_name: 'Hans', penalty_type_name: 'Spielstrafe', icon: '🏆', amount: 2.50, mode: 'euro', unit_amount: null, player_id: 1, game_id: 1, client_timestamp: 1765829400000, is_deleted: false },
     ],
     drink_rounds: [
         { id: 1, drink_type: 'beer', participant_ids: [1, 2] },
@@ -2502,7 +2505,7 @@ describe('SchedulePage — dates, guests and history', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: admin ? 'admin' : 'member' }, regularMembers: [],
+            user: { id: 1, role: admin ? 'admin' : 'member' }, regularMembers: [], penaltyTypes: [],
             setActiveEveningId: vi.fn(), activeEveningId,
         }))
         await setupDefaultMocks()
@@ -2634,6 +2637,54 @@ describe('SchedulePage — dates, guests and history', () => {
         expect(screen.queryByText(/▶ Eröffnungsspiel/)).not.toBeInTheDocument()
         fireEvent.click(button(/history\.fullTimeline/))
         expect(screen.getByText(/▶ Eröffnungsspiel/)).toBeInTheDocument()
+    })
+
+    describe('correcting a past evening', () => {
+        afterEach(async () => {
+            const { canCorrectPenalties } = await import('@/store/app.ts')
+            vi.mocked(canCorrectPenalties).mockReturnValue(false)
+        })
+
+        async function unfoldAs(allowed: boolean, extra = {}) {
+            const { canCorrectPenalties } = await import('@/store/app.ts')
+            vi.mocked(canCorrectPenalties).mockReturnValue(allowed)
+            const api = await unfold({ ...CLOSED_EVENING, ...extra })
+            fireEvent.click(button(/history\.fullTimeline/))
+            return api
+        }
+        const entryMenus = () => screen.queryAllByRole('button', { name: /^action\.more: / })
+
+        it('deletes a penalty and leaves the evening closed', async () => {
+            const api = await unfoldAs(true)
+            vi.mocked(api.deletePenalty).mockResolvedValue(undefined as any)
+            const fetched = vi.mocked(api.getEvening).mock.calls.length
+            fireEvent.click(entryMenus()[0])
+            fireEvent.click(screen.getByText('action.delete'))
+            expect(api.deletePenalty).not.toHaveBeenCalled()
+            fireEvent.click(screen.getByText('action.confirmDelete'))
+            await waitFor(() => expect(api.deletePenalty).toHaveBeenCalledWith(20, expect.any(Number), { noQueue: true }))
+            await waitFor(() => expect(vi.mocked(api.getEvening).mock.calls.length).toBeGreaterThan(fetched))
+            expect(api.updateEvening).not.toHaveBeenCalled()
+        })
+
+        it('opens the forms to add and to edit', async () => {
+            await unfoldAs(true)
+            fireEvent.click(button('history.addPenalty'))
+            expect(screen.getByText('penalty.enter')).toBeInTheDocument()
+            fireEvent.click(screen.getByText('close-sheet'))
+            fireEvent.click(entryMenus()[0])
+            fireEvent.click(screen.getByText('action.edit'))
+            expect(screen.getByText('penalty.edit')).toBeInTheDocument()
+        })
+
+        it.each([
+            ['without the right to', false, {}],
+            ['once the season is closed', true, { season_closed: true }],
+        ])('offers nothing %s', async (_, allowed, extra) => {
+            await unfoldAs(allowed, extra)
+            expect(entryMenus()).toHaveLength(0)
+            expect(screen.queryByText('history.addPenalty')).not.toBeInTheDocument()
+        })
     })
 
     it('reopens a past evening from its menu', async () => {
