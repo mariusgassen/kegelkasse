@@ -11,24 +11,26 @@ import {Sheet} from '@/components/ui/Sheet.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {formatShortDate} from '@/lib/datetime.ts'
 import {toastError} from '@/utils/error.ts'
-import type {EveningSeries} from '@/types.ts'
+import type {AdoptableEvening, EveningSeries} from '@/types.ts'
 import {useRepeatLabel} from './SeriesFields.tsx'
 import {SeriesEditSheet} from './SeriesSheets.tsx'
 
-/** Offers to take single dates on days of the rule into the series. */
-export function SeriesAdoptSheet({seriesId, count, onClose}: {
+/** Lets the user pick single dates for the series; those that follow its rhythm are preselected. */
+export function SeriesAdoptSheet({seriesId, evenings, onClose}: {
     seriesId: number
-    count: number
+    evenings: AdoptableEvening[]
     onClose: () => void
 }) {
     const t = useT()
     const qc = useQueryClient()
+    const locale = useI18n(s => s.locale)
     const [busy, setBusy] = useState(false)
+    const [chosen, setChosen] = useState(() => evenings.filter(e => e.on_rule).map(e => e.id))
 
     async function adopt() {
         setBusy(true)
         try {
-            await api.adoptIntoSeries(seriesId)
+            await api.adoptIntoSeries(seriesId, chosen)
             await Promise.all([
                 qc.invalidateQueries({queryKey: ['schedule']}), qc.invalidateQueries({queryKey: ['evening-series']}),
             ])
@@ -44,10 +46,25 @@ export function SeriesAdoptSheet({seriesId, count, onClose}: {
     return (
         <Sheet open onClose={onClose} title={t('schedule.series.adoptAsk')}>
             <div className="flex flex-col gap-3">
-                <p className="text-sm text-muted">
-                    {t(count === 1 ? 'schedule.series.adoptTextOne' : 'schedule.series.adoptText').replace('{n}', String(count))}
-                </p>
-                <Button type="button" variant="primary" block disabled={busy} onClick={adopt}>
+                <p className="text-sm text-muted">{t('schedule.series.adoptText')}</p>
+                <div className="flex flex-col">
+                    {evenings.map(e => (
+                        <label key={e.id} className="flex min-h-11 items-center gap-3 text-sm">
+                            <input type="checkbox" checked={chosen.includes(e.id)} disabled={busy}
+                                   onChange={ev => setChosen(ev.target.checked
+                                       ? [...chosen, e.id] : chosen.filter(id => id !== e.id))}/>
+                            <span>
+                                {new Date(e.scheduled_at).toLocaleDateString(locale, {
+                                    weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric',
+                                })} · {e.scheduled_at.slice(11)}
+                                {!e.on_rule && (
+                                    <span className="block text-xs text-muted">{t('schedule.series.offRule')}</span>
+                                )}
+                            </span>
+                        </label>
+                    ))}
+                </div>
+                <Button type="button" variant="primary" block disabled={busy || chosen.length === 0} onClick={adopt}>
                     {t('schedule.series.adopt')}
                 </Button>
                 <Button type="button" variant="secondary" block disabled={busy} onClick={onClose}>
@@ -97,8 +114,8 @@ export function SeriesList({onEnd}: {
                 <Sheet open onClose={close} title={label(series.start_date, series.repeat)}>
                     <ActionItem icon="✏️" label={t('schedule.series.edit')}
                                 onClick={() => setOpen({step: 'edit', series})}/>
-                    {series.adoptable_count > 0 && (
-                        <ActionItem icon="+" label={`${t('schedule.series.adoptAsk')} (${series.adoptable_count})`}
+                    {series.adoptable.length > 0 && (
+                        <ActionItem icon="+" label={`${t('schedule.series.adoptAsk')} (${series.adoptable.length})`}
                                     onClick={() => setOpen({step: 'adopt', series})}/>
                     )}
                     <ActionItem icon="🗑️" label={t('schedule.series.end')} danger
@@ -112,7 +129,7 @@ export function SeriesList({onEnd}: {
                 }}/>
             )}
             {series && open.step === 'adopt' && (
-                <SeriesAdoptSheet seriesId={series.id} count={series.adoptable_count} onClose={close}/>
+                <SeriesAdoptSheet seriesId={series.id} evenings={series.adoptable} onClose={close}/>
             )}
             {series && open.step === 'end' && (
                 <ConfirmSheet open onClose={close} title={t('schedule.series.end')} withCancel busy={ending}

@@ -42,6 +42,7 @@ from services.evening_series import (
     extend_series,
     ical_rrule,
     next_after_window,
+    on_rule,
     rule_fits,
     update_series,
 )
@@ -276,22 +277,42 @@ def announce_scheduled_evening(se: ScheduledEvening, background_tasks: Backgroun
     )
 
 
+def _serialize_adoptable(series: EveningSeries, db: Session) -> list[dict]:
+    return [
+        {
+            "id": se.id,
+            "scheduled_at": se.scheduled_at.strftime('%Y-%m-%dT%H:%M'),
+            "on_rule": on_rule(series, _utc_day(se.scheduled_at)),
+        }
+        for se in adoptable_evenings(db, series)
+    ]
+
+
 @router.get("/series")
 def list_evening_series(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
-    """The running series, each with the number of single evenings that would fit into it."""
+    """The running series, each with the single evenings that could join it."""
     running = db.query(EveningSeries).filter(
         EveningSeries.club_id == user.club_id,
         EveningSeries.is_ended == False,  # noqa: E712 — SQLAlchemy filter
         or_(EveningSeries.until.is_(None), EveningSeries.until >= wall_now().date()),
     ).order_by(EveningSeries.id).all()
-    return [{**_serialize_series(s), "adoptable_count": len(adoptable_evenings(db, s))} for s in running]
+    return [{**_serialize_series(s), "adoptable": _serialize_adoptable(s, db)} for s in running]
+
+
+class AdoptEvenings(TrimmedModel):
+    evening_ids: list[int]
 
 
 @router.post("/series/{series_id}/adopt")
-def adopt_into_series(series_id: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
-    """Take fitting single evenings into the series. Nothing about the evenings themselves changes."""
+def adopt_into_series(
+    series_id: int,
+    data: AdoptEvenings,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Take the chosen single evenings into the series. Nothing about the evenings themselves changes."""
     series = _get_running_series(series_id, user.club_id, db)
-    adopted = adopt_evenings(db, series)
+    adopted = adopt_evenings(db, series, data.evening_ids)
     db.commit()
     logger.info("Evenings adopted into series: id=%d club=%d user=%d count=%d", series_id, user.club_id, user.id, adopted)
     return {"adopted_count": adopted}
@@ -351,7 +372,7 @@ def create_evening_series(
             "/#schedule",
             category="schedule",
         )
-    return {"id": series.id, "created_count": len(created), "adoptable_count": len(adoptable_evenings(db, series))}
+    return {"id": series.id, "created_count": len(created), "adoptable": _serialize_adoptable(series, db)}
 
 
 class EveningSeriesUpdate(TrimmedModel):

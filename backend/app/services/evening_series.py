@@ -165,18 +165,31 @@ def _changeable_evenings(db: Session, series: EveningSeries, now: datetime) -> l
     return _untouched_evenings(db, series.club_id, now).filter(ScheduledEvening.series_id == series.id).all()
 
 
+def on_rule(series: EveningSeries, day: date) -> bool:
+    """Whether a day follows the rhythm, also before the first date of the series."""
+    start = _utc(series.start_at).date()
+    if series.until and day > series.until:
+        return False
+    if series.repeat in _WEEKS:
+        return (day - start).days % (7 * _WEEKS[series.repeat]) == 0
+    if day.weekday() != start.weekday():
+        return False
+    return _is_last(day) if series.repeat == "month_last" else _nth(day) == _nth(start)
+
+
 def adoptable_evenings(db: Session, series: EveningSeries, now: Optional[datetime] = None) -> list[ScheduledEvening]:
-    """Upcoming single evenings on a day of the rule, e.g. planned by hand before the series existed."""
-    if series.is_ended or series.generated_until is None:
-        return []
-    days = set(occurrences(_utc(series.start_at).date(), series.repeat, series.generated_until))
-    singles = _untouched_evenings(db, series.club_id, now or wall_now()).filter(ScheduledEvening.series_id.is_(None))
-    return [se for se in singles if _utc(se.scheduled_at).date() in days]
+    """Upcoming single evenings that can join the series.
+
+    Any day qualifies: evenings planned by hand often lie before the first date of the series or were
+    moved off the rhythm. ``on_rule`` tells which ones fit, the user decides.
+    """
+    return _untouched_evenings(db, series.club_id, now or wall_now()).filter(
+        ScheduledEvening.series_id.is_(None)).order_by(ScheduledEvening.scheduled_at).all()
 
 
-def adopt_evenings(db: Session, series: EveningSeries, now: Optional[datetime] = None) -> int:
-    """Make those evenings part of the series. Their time, venue and answers stay. The caller commits."""
-    evenings = adoptable_evenings(db, series, now)
+def adopt_evenings(db: Session, series: EveningSeries, evening_ids: list[int], now: Optional[datetime] = None) -> int:
+    """Make the chosen evenings part of the series. Their time, venue and answers stay. The caller commits."""
+    evenings = [se for se in adoptable_evenings(db, series, now) if se.id in evening_ids]
     for se in evenings:
         se.series_id = series.id
     return len(evenings)
