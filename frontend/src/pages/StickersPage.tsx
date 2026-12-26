@@ -228,7 +228,9 @@ function StickerForm({sticker, stickers, mapStyle, onClose, onSaved}: {
         resetSearch()
         const run = searchRun.current
         setSearching(true)
+        // Nominatim is asked from the device and can be down or block its network: then ask Photon via our server.
         const res = await searchPlaces(shownPlace, locale)
+            ?? await api.suggestPlaces(shownPlace.trim(), locale).catch(() => null)
         if (run !== searchRun.current) return
         setSearching(false)
         if (!res) showToast(t('stickers.form.searchFailed'), 'error')
