@@ -149,7 +149,7 @@ function MemberFigures({m}: {m: WrappedPrepMember}) {
                 <span>{fe(m.penalty_total)}</span>
             </div>
             <p className="text-muted">{m.title_icon} {t(`wrapped.title.${m.title_key}` as TranslationKey)}</p>
-            <p className="text-muted">{details.filter(d => !!d).map(d => String(d).replaceAll(' ', '\u00a0')).join(' · ')}</p>
+            <p className="text-muted">{details.filter(d => !!d).map(d => String(d).replace(/ /g, '\u00a0')).join(' · ')}</p>
         </li>
     )
 }
