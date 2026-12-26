@@ -87,6 +87,18 @@ class TestSubscribe:
         db.delete(subs[0])
         db.commit()
 
+    def test_endpoint_moves_to_the_member_now_signed_in(self, client, auth_headers, db, user, second_user):
+        payload = {**SUBSCRIBE_PAYLOAD, "endpoint": "https://push.example.com/shared-device"}
+        db.add(PushSubscription(user_id=second_user.id, **payload))
+        db.commit()
+        assert client.post("/api/v1/push/subscribe", json=payload, headers=auth_headers).status_code == 201
+
+        db.expire_all()
+        sub = db.query(PushSubscription).filter(PushSubscription.endpoint == payload["endpoint"]).one()
+        assert sub.user_id == user.id
+        db.delete(sub)
+        db.commit()
+
     def test_401_without_auth(self, client):
         r = client.post("/api/v1/push/subscribe", json=SUBSCRIBE_PAYLOAD)
         assert r.status_code == 401

@@ -27,6 +27,8 @@ Sind **mehrere** Wege aktiv, wird dieselbe Benachrichtigung über jeden davon zu
 
 :::info
 Push-Benachrichtigungen sind gerätegebunden. Wer auf mehreren Geräten empfangen möchte, muss sie auf jedem Gerät separat aktivieren.
+
+Beim **Abmelden** enden die Push-Nachrichten auf diesem Gerät. Meldest du dich dort wieder an, sind sie automatisch wieder aktiv. Hat sich in der Zwischenzeit ein anderes Mitglied angemeldet, schaltest du sie im Profil neu ein; so bekommt auf einem gemeinsam genutzten Gerät niemand die Mitteilungen eines anderen Kontos.
 :::
 
 ## Zahl am App-Icon

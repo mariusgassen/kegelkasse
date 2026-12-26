@@ -131,6 +131,7 @@ def refresh_session(req: RefreshRequest, request: Request, db: Session = Depends
 class LogoutRequest(TrimmedModel):
     refresh_token: Optional[str] = None
     all_devices: bool = False
+    push_endpoint: Optional[str] = None  # this device's Web Push subscription, to be ended too
 
 
 @router.post("/logout")
@@ -144,10 +145,17 @@ def logout(req: LogoutRequest, db: Session = Depends(get_db)):
     """
     if not req.refresh_token:
         return {"ok": True}
+    from core.refresh import hash_refresh_token
+    from models.user import RefreshToken as _RT
+    row = db.query(_RT).filter(_RT.token_hash == hash_refresh_token(req.refresh_token)).first()
+    if row and req.push_endpoint:
+        from models.push import PushSubscription
+        db.query(PushSubscription).filter(
+            PushSubscription.user_id == row.user_id,
+            PushSubscription.endpoint == req.push_endpoint,
+        ).delete(synchronize_session=False)
+        db.commit()
     if req.all_devices:
-        from core.refresh import hash_refresh_token
-        from models.user import RefreshToken as _RT
-        row = db.query(_RT).filter(_RT.token_hash == hash_refresh_token(req.refresh_token)).first()
         if row:
             revoke_all_for_user(db, row.user_id)
         return {"ok": True}

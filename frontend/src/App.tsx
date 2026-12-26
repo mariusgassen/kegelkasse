@@ -25,6 +25,7 @@ import {WifiOff} from 'lucide-react'
 import {hexToHsl, hslToHex} from './lib/color'
 import {DEFAULT_DARK_BG, deriveTokens} from './lib/tokens'
 import {applyAppIcon} from './lib/appIcon'
+import {syncPushOwner} from './lib/pushSubscribe'
 import {isAlreadySeenRelease} from './lib/releaseNotifications'
 import {Button} from '@/components/ui/Button.tsx'
 
@@ -134,6 +135,10 @@ export default function App() {
 
     // After the listener above, so a live push is in the bell before its stored copy is picked up.
     useAppBadge(user?.id)
+
+    useEffect(() => {
+        if (user?.id != null) void syncPushOwner(user.id)
+    }, [user?.id])
 
     // Hybrid: fetch unread notifications from server — on boot and every 30 s
     useEffect(() => {
