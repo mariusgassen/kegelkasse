@@ -86,11 +86,16 @@ describe('searchPlaces', () => {
     })
 
     it('tells no match apart from a failed lookup', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: true, json: async () => []}))
         expect(await searchPlaces('xyz', 'de')).toEqual([])
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: false}))
         expect(await searchPlaces('xyz', 'de')).toBeNull()
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
         expect(await searchPlaces('xyz', 'de')).toBeNull()
+        // Reported for diagnosis, but never with the text the member typed
+        expect(warn).toHaveBeenCalledTimes(2)
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('xyz')
+        warn.mockRestore()
     })
 })

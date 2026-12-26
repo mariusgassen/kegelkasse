@@ -77,7 +77,7 @@ export async function searchPlaces(query: string, locale: string): Promise<Place
             const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs}`, {
                 signal: AbortSignal.timeout(6000),
             })
-            if (!res.ok) return null
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const seen = new Set<string>()
             return (await res.json() as NominatimResult[]).flatMap(r => {
                 if (seen.has(r.display_name)) return []
@@ -87,7 +87,9 @@ export async function searchPlaces(query: string, locale: string): Promise<Place
                 if (r.name && label === r.address?.country && r.name !== label) label = `${r.name}, ${label}`
                 return [{label, detail: r.display_name, latitude: Number(r.lat), longitude: Number(r.lon)}]
             })
-        } catch {
+        } catch (e) {
+            // Captured by the error telemetry; without the typed text, which stays private.
+            console.warn('Nominatim place search failed:', e instanceof Error ? `${e.name} ${e.message}` : 'unknown')
             return null
         }
     })

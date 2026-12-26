@@ -172,8 +172,18 @@ describe('StickersPage', () => {
         expect(screen.queryByText('Neustadt, Bayern')).not.toBeInTheDocument()
     })
 
+    it('falls back to the server search when the direct one fails', async () => {
+        vi.mocked(searchPlaces).mockResolvedValueOnce(null)
+        vi.mocked(api.suggestPlaces).mockResolvedValueOnce([hit('Paris, Frankreich', 'Eiffelturm, Paris', 48)])
+        await openFormWithPlace('Eiffelturm')
+        await waitFor(() => expect(screen.getByLabelText('stickers.form.place')).toHaveValue('Paris, Frankreich'))
+        expect(api.suggestPlaces).toHaveBeenCalledWith('Eiffelturm', 'de')
+        expect(showToast).not.toHaveBeenCalled()
+    })
+
     it('reports no match and a failed search, keeping the typed place', async () => {
         vi.mocked(searchPlaces).mockResolvedValueOnce([]).mockResolvedValueOnce(null)
+        vi.mocked(api.suggestPlaces).mockRejectedValueOnce(new Error('502'))
         await openFormWithPlace('xyz')
         await waitFor(() => expect(showToast).toHaveBeenCalledWith('stickers.form.searchEmpty', 'error'))
         fireEvent.click(screen.getByText('stickers.form.searchPlace'))
