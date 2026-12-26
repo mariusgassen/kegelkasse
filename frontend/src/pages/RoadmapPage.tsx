@@ -147,12 +147,14 @@ export function RoadmapPage() {
             if (selectedTag && !it.tags.some(t => t.toLowerCase() === selectedTag.toLowerCase())) return false
             if (searchQuery.trim()) {
                 const q = searchQuery.toLowerCase().trim()
+                const numStr = it.number != null ? String(it.number) : ''
+                const matchNumber = numStr !== '' && (q === numStr || q === `#${numStr}` || q === `r${numStr}`)
                 const matchTitle = it.title.toLowerCase().includes(q)
                 const matchDesc = it.description ? it.description.toLowerCase().includes(q) : false
                 const matchAuthor = it.author_name ? it.author_name.toLowerCase().includes(q) : false
                 const matchTags = it.tags.some(t => t.toLowerCase().includes(q))
                 const matchCategory = it.category ? it.category.toLowerCase().includes(q) : false
-                if (!matchTitle && !matchDesc && !matchAuthor && !matchTags && !matchCategory) return false
+                if (!matchNumber && !matchTitle && !matchDesc && !matchAuthor && !matchTags && !matchCategory) return false
             }
             return true
         })
@@ -584,7 +586,7 @@ export function RoadmapPage() {
                                         {item.duplicate_of_id && (
                                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-2 text-muted border border-line">
                                                 <Copy className="w-3 h-3 text-muted" />
-                                                <span>{t('roadmap.badge.duplicateOf')} {item.duplicate_of_title || `#${item.duplicate_of_id}`}</span>
+                                                <span>{t('roadmap.badge.duplicateOf')} {item.duplicate_of_title || `#${item.duplicate_of_number ?? item.duplicate_of_id}`}</span>
                                             </span>
                                         )}
 
@@ -606,7 +608,10 @@ export function RoadmapPage() {
 
                                 {/* Title & Description */}
                                 <h2 className="text-base font-bold text-ink leading-snug">
-                                    {item.title}
+                                    <span className="text-muted font-mono text-sm font-semibold mr-1.5 tabular-nums">
+                                        #{item.number}
+                                    </span>
+                                    <span>{item.title}</span>
                                 </h2>
 
                                 {item.description && (
@@ -786,7 +791,7 @@ export function RoadmapPage() {
             <Sheet
                 open={!!editingItem}
                 onClose={() => setEditingItem(null)}
-                title={t('roadmap.edit.title')}
+                title={editingItem ? `#${editingItem.number} · ${t('roadmap.edit.title')}` : t('roadmap.edit.title')}
             >
                 {editingItem && (
                     <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
@@ -855,7 +860,7 @@ export function RoadmapPage() {
                                         .filter(it => it.id !== editingItem.id)
                                         .map(it => (
                                             <option key={it.id} value={it.id}>
-                                                #{it.id}: {it.title}
+                                                #{it.number}: {it.title}
                                             </option>
                                         ))}
                                 </select>

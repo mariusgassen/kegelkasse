@@ -1219,6 +1219,7 @@ export type RoadmapCategory = 'feature' | 'improvement' | 'design' | 'evening' |
 
 export interface RoadmapItem {
     id: number
+    number: number
     club_id: number | null
     created_by_user_id: number | null
     author_name: string
@@ -1230,6 +1231,7 @@ export interface RoadmapItem {
     tags_raw?: string
     is_pinned: boolean
     duplicate_of_id: number | null
+    duplicate_of_number?: number | null
     duplicate_of_title: string | null
     admin_notes: string | null
     target_version: string | null

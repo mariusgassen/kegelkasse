@@ -46,6 +46,7 @@ import {RoadmapPage} from '../RoadmapPage'
 const MOCK_ITEMS: RoadmapItem[] = [
     {
         id: 1,
+        number: 1,
         club_id: null,
         created_by_user_id: null,
         author_name: 'Kegelkasse Team',
@@ -68,6 +69,7 @@ const MOCK_ITEMS: RoadmapItem[] = [
     },
     {
         id: 2,
+        number: 2,
         club_id: 1,
         created_by_user_id: 10,
         author_name: 'Hansi',
@@ -90,6 +92,7 @@ const MOCK_ITEMS: RoadmapItem[] = [
     },
     {
         id: 3,
+        number: 3,
         club_id: null,
         created_by_user_id: null,
         author_name: 'Kegelkasse Team',
@@ -136,6 +139,10 @@ describe('RoadmapPage', () => {
             expect(screen.getByText('Desktop-Master-Detail')).toBeInTheDocument()
             expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument()
             expect(screen.getByText('Sticker-Wand')).toBeInTheDocument()
+            // Item numbers rendered
+            expect(screen.getByText('#1')).toBeInTheDocument()
+            expect(screen.getByText('#2')).toBeInTheDocument()
+            expect(screen.getByText('#3')).toBeInTheDocument()
             // Tags rendered
             expect(screen.getByText('#desktop')).toBeInTheDocument()
             expect(screen.getByText('#tippspiel')).toBeInTheDocument()
@@ -168,6 +175,21 @@ describe('RoadmapPage', () => {
 
         expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument()
         expect(screen.queryByText('Desktop-Master-Detail')).not.toBeInTheDocument()
+    })
+
+    it('filters items by item number (N, #N, RN)', async () => {
+        renderPage()
+        await waitFor(() => {
+            expect(screen.getByText('Desktop-Master-Detail')).toBeInTheDocument()
+        })
+
+        const searchInput = screen.getByPlaceholderText('roadmap.search.placeholder')
+        for (const query of ['2', '#2', 'R2']) {
+            fireEvent.change(searchInput, {target: {value: query}})
+            expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument()
+            expect(screen.queryByText('Desktop-Master-Detail')).not.toBeInTheDocument()
+            expect(screen.queryByText('Sticker-Wand')).not.toBeInTheDocument()
+        }
     })
 
     it('filters items by version pill and toggles it off again', async () => {
@@ -227,6 +249,7 @@ describe('RoadmapPage', () => {
     it('opens propose idea sheet and submits a new idea', async () => {
         const newItem: RoadmapItem = {
             id: 4,
+            number: 4,
             club_id: 1,
             created_by_user_id: 10,
             author_name: 'Hansi',
