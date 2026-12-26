@@ -20,7 +20,6 @@ from api.v1.stats import (
     _year_penalty_by_member,
     club_wrapped,
     evenings_of_year,
-    is_paper_sum,
 )
 from models.committee import ClubPoll, ClubTrip, PollOption, PollVote, TripRsvp
 from models.evening import Evening, EveningPlayer, KingPrediction, RegularMember
@@ -52,7 +51,8 @@ def _by_type(logs: list[PenaltyLog]) -> list[dict]:
     groups: dict[str, list[PenaltyLog]] = defaultdict(list)
     for log in logs:
         groups[log.penalty_type_name].append(log)
-    return sorted(({"name": name, "count": len(group), "amount": _sum(group)} for name, group in groups.items()),
+    return sorted(({"name": name, "count": len(group), "amount": _sum(group),
+                     "correction": group[0].is_correction} for name, group in groups.items()),
                   key=lambda t: (-t["amount"], t["name"]))
 
 
@@ -77,8 +77,8 @@ def _game_row(e: Evening, g: Game) -> dict:
 
 def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingPrediction],
                  cancelled: set[int], trips: dict[int, str]) -> dict:
-    paper = [log for log in _logs(e) if is_paper_sum(log)]
-    logs = [log for log in _logs(e) if not is_paper_sum(log)]
+    corrections = [log for log in _logs(e) if log.is_correction]
+    logs = [log for log in _logs(e) if not log.is_correction]
     games = [g for g in e.games if not g.is_deleted and g.status == "finished"]
     kings = {p.regular_member_id for p in e.players if p.is_king and p.regular_member_id}
     players = []
@@ -100,7 +100,7 @@ def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingP
         "king": next((_alias(p.regular_member, p.name) for p in e.players if p.is_king), None),
         "penalty_total": _sum([log for log in logs if not _is_absence(log)]),
         "absence_total": _sum([log for log in logs if _is_absence(log)]),
-        "paper_total": _sum(paper),  # only entered on this evening, see is_paper_sum
+        "correction_total": _sum(corrections),  # only entered on this evening
         "players": players,
         "absences": [{
             "name": _alias(members.get(log.regular_member_id), log.player_name),

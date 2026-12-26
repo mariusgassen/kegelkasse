@@ -181,6 +181,7 @@ def snapshot_penalty_type(pt: PenaltyType) -> dict[str, Any]:
         "icon": pt.icon,
         "default_amount": float(pt.default_amount) if pt.default_amount is not None else None,
         "sound_key": pt.sound_key,
+        "is_correction": bool(pt.is_correction),
         "is_active": bool(pt.is_active),
     }
 

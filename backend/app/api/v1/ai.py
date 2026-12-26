@@ -225,8 +225,9 @@ def _evening_facts(e: Evening) -> dict:
             s = per_player[name[l.player_id]]
             s["euro"] += _penalty_euro(l)
             s["count"] += 1
-            s["types"][l.penalty_type_name] += 1
-    present_logs = [l for l in logs if l.player_id in name]
+            if not l.is_correction:
+                s["types"][l.penalty_type_name] += 1
+    present_logs = [l for l in logs if l.player_id in name and not l.is_correction]
     top = max(present_logs, key=_penalty_euro, default=None)
 
     beers: Counter = Counter()

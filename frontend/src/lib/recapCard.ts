@@ -55,7 +55,7 @@ export function computeEveningRecap(evening: Evening | null | undefined): Evenin
     // since they *do* belong in the evening's pot.
     let topPenalty: RecapTopPenalty | null = null
     for (const p of evening.penalty_log) {
-        if (p.player_id == null) continue
+        if (p.player_id == null || p.is_correction) continue
         const amount = penaltyEuro(p.unit_amount, p.amount)
         if (!topPenalty || amount > topPenalty.amount) {
             topPenalty = {playerName: p.player_name, icon: p.icon || '⚠️', typeName: p.penalty_type_name, amount}

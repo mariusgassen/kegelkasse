@@ -190,6 +190,14 @@ sortiert — in der Schnellauswahl, in der Verwaltung und im Konfigurations-Expo
 manuelles Sortierfeld mehr: Der Preis ist das, wonach am Kegelabend gesucht wird, und der Name
 entscheidet Gleichstände eindeutig.
 
+## Nachtrag oder Korrektur
+
+Übertragt ihr Strafen als Summe von Papier in die App oder gleicht ihr beides ab, legt dafür eine eigene
+Strafenart an und schaltet dort **Nachtrag oder Korrektur** ein. Diese Strafen zählen in Summen und
+Ranglisten ganz normal mit, aber nicht als höchste oder häufigste Strafe im Abend- und Jahresrückblick und
+nicht bei den Vereinsrekorden. Das gilt auch für bereits gebuchte Einträge mit diesem Namen. Eine
+Strafenart namens „Nachtrag“ ist schon markiert.
+
 ## Strafenprotokoll filtern
 
 Im Strafenprotokoll können Einträge nach **Spieler** und/oder **Spiel** gefiltert werden:

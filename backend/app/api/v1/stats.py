@@ -58,15 +58,6 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
     return round(cov / denom, 3)
 
 
-def is_paper_sum(log: PenaltyLog) -> bool:
-    """A member's penalties from before the app, brought over from paper as one sum ("Nachtrag").
-
-    They were real penalties, so they count in totals and rankings. But neither their kinds nor their
-    evenings are known: as a single penalty or as part of that evening they would beat every record.
-    """
-    return log.penalty_type_name.strip().lower() == "nachtrag"
-
-
 def _is_guest_player(p: EveningPlayer) -> bool:
     """True for one-off evening guests (no regular_member_id) and saved guest roster entries."""
     return p.regular_member_id is None or bool(p.regular_member and p.regular_member.is_guest)
@@ -433,7 +424,7 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
                 amt = _penalty_euro(log)
                 penalty_total += amt
                 penalty_count += 1
-                if is_paper_sum(log):
+                if log.is_correction:
                     continue
                 pt = penalty_type_counts[log.penalty_type_name]
                 pt["count"] += 1
@@ -667,14 +658,14 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
             attendance[mid].append(mid in attending)
 
         evening_penalty = 0.0
-        paper_sums = 0.0
+        corrections = 0.0
         per_player_penalty: dict = defaultdict(float)
         for log in e.penalty_log:
             if log.is_deleted:
                 continue
             euro = _penalty_euro(log)
-            if is_paper_sum(log):
-                paper_sums += euro
+            if log.is_correction:
+                corrections += euro
                 continue
             evening_penalty += euro
             if log.player_id is not None:
@@ -720,7 +711,7 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
         year = e.date.year
         season = seasons[year]
         season["evening_count"] += 1
-        season["penalty_total"] += evening_penalty + paper_sums
+        season["penalty_total"] += evening_penalty + corrections
         season["drink_count"] += evening_drinks
         season["player_ids"].update(p.id for p in e.players)
 
@@ -837,7 +828,7 @@ def _compute_club_wrapped(evenings: list, year: int) -> dict:
         for r in e.drink_rounds:
             if not r.is_deleted:
                 drinks["beer" if r.drink_type == "beer" else "shots"] += len(r.participant_ids or [])
-    types = Counter(log.penalty_type_name for log in logs if log.player_id is not None and not is_paper_sum(log))
+    types = Counter(log.penalty_type_name for log in logs if log.player_id is not None and not log.is_correction)
     top = types.most_common(1)
     pins = [th.pins for e in evenings for g in e.games if not g.is_deleted for th in g.throws]
     return {

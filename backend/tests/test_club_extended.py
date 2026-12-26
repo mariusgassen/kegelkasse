@@ -702,6 +702,15 @@ class TestPenaltyTypes:
             assert resp.status_code == 200, key
             assert resp.json()["sound_key"] == key
 
+    def test_correction_mark_survives_older_clients(self, client: TestClient, admin_headers: dict):
+        body = {"icon": "📄", "name": "Korrektur", "default_amount": 0}
+        pt = client.post("/api/v1/club/penalty-types", headers=admin_headers, json={**body, "is_correction": True}).json()
+        assert pt["is_correction"] is True
+        url = f"/api/v1/club/penalty-types/{pt['id']}"
+        assert client.put(url, headers=admin_headers, json=body).json()["is_correction"] is True
+        r = client.put(url, headers=admin_headers, json={**body, "is_correction": False})
+        assert r.json()["is_correction"] is False
+
     def test_create_unknown_sound_key_is_dropped(self, client: TestClient, admin_headers: dict):
         resp = client.post("/api/v1/club/penalty-types", headers=admin_headers,
                            json={"name": "X", "icon": "⚠️", "default_amount": 1.0, "sort_order": 0,

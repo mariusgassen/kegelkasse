@@ -381,6 +381,7 @@ class PenaltyTypeCreate(TrimmedModel):
     name: str
     default_amount: float = 0.5
     sound_key: Optional[str] = None  # preset audio call-out key, see SOUND_PRESET_KEYS
+    is_correction: Optional[bool] = None  # None (older app version) leaves it as it is
 
 
 def _clean_sound_key(value: Optional[str]) -> Optional[str]:
@@ -392,6 +393,8 @@ def _clean_sound_key(value: Optional[str]) -> Optional[str]:
 def create_penalty_type(data: PenaltyTypeCreate, db: Session = Depends(get_db),
                         user: User = Depends(require_club_admin)):
     payload = data.model_dump()
+    if payload["is_correction"] is None:
+        del payload["is_correction"]
     payload["sound_key"] = _clean_sound_key(payload.get("sound_key"))
     pt = PenaltyType(club_id=user.club_id, **payload)
     db.add(pt)
@@ -419,6 +422,8 @@ def update_penalty_type(ptid: int, data: PenaltyTypeCreate, db: Session = Depend
     if not pt: raise HTTPException(404)
     before_pt = snapshot_penalty_type(pt)
     payload = data.model_dump()
+    if payload["is_correction"] is None:
+        del payload["is_correction"]
     payload["sound_key"] = _clean_sound_key(payload.get("sound_key"))
     for k, v in payload.items(): setattr(pt, k, v)
     db.flush()
@@ -1197,6 +1202,7 @@ class ConfigPenaltyType(TrimmedModel):
     name: str
     default_amount: float = 0.5
     sound_key: Optional[str] = None
+    is_correction: bool = False
 
 
 class ConfigGameTemplate(TrimmedModel):
@@ -1286,7 +1292,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
         ),
         penalty_types=[
             ConfigPenaltyType(icon=pt.icon, name=pt.name, default_amount=pt.default_amount,
-                               sound_key=pt.sound_key)
+                               sound_key=pt.sound_key, is_correction=pt.is_correction)
             for pt in penalty_types
         ],
         game_templates=[
@@ -1347,7 +1353,7 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
     for pt in data.penalty_types:
         db.add(PenaltyType(
             club_id=user.club_id, icon=pt.icon, name=pt.name, default_amount=pt.default_amount,
-            sound_key=_clean_sound_key(pt.sound_key),
+            sound_key=_clean_sound_key(pt.sound_key), is_correction=pt.is_correction,
         ))
     for gt in data.game_templates:
         wt = gt.winner_type if gt.winner_type in ("team", "individual") else "individual"

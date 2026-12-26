@@ -216,8 +216,8 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
   Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
 
-Strafen aus der Zeit vor der App, die als Summe unter dem Namen **Nachtrag** eingetragen sind, zählen in
-Summen und Rängen mit, aber nicht als teuerste oder häufigste Strafe und nicht bei den Vereinsrekorden.
+Strafarten, die als [Nachtrag oder Korrektur](strafen#nachtrag-oder-korrektur) markiert sind, stehen bei
+jedem Abend getrennt.
 
 Alles speichert sich von selbst. Oben tippst du auf den Namen des Entwurfs, um weitere **Entwürfe**
 anzulegen, zu wechseln, umzubenennen, zu duplizieren oder zu löschen. Jeder Entwurf hat sein eigenes

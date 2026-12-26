@@ -37,6 +37,8 @@ class PenaltyType(Base):
     default_amount = Column(Numeric(10, 2, asdecimal=False), default=0.5)
     is_active = Column(Boolean, default=True)
     sound_key = Column(String, nullable=True)  # optional preset audio call-out, played when logged
+    # Carries over or corrects a sum (from paper, say) instead of standing for an offence (migration 104)
+    is_correction = Column(Boolean, nullable=False, default=False, server_default="false")
     club = relationship("Club", back_populates="penalty_types")
 
 
@@ -62,3 +64,15 @@ class PenaltyLog(Base):
     evening = relationship("Evening", back_populates="penalty_log")
     player = relationship("EveningPlayer")
     team = relationship("Team")
+
+    @property
+    def is_correction(self) -> bool:
+        """A sum carried over or corrected by hand, see PenaltyType.is_correction.
+
+        It counts in totals and rankings, but neither its kinds nor its evenings are known: as a single
+        penalty or as part of that evening it would beat every record. Entries only know the name of
+        their type. "Nachtrag" typed in freely, without a type of that name, counts as one, too.
+        """
+        name = self.penalty_type_name.strip().lower()
+        types = [t for t in self.evening.club.penalty_types if t.name.strip().lower() == name]
+        return any(t.is_correction for t in types) if types else name == "nachtrag"

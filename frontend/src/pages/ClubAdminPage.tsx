@@ -1588,8 +1588,11 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
         setName('')
         setAmount('0.50')
         setSoundKey(null)
+        setCorrection(false)
         setAdding(true)
     }
+
+    const [correction, setCorrection] = useState(false)
 
     // edit sheet
     const [editPt, setEditPt] = useState<PenaltyType | null>(null)
@@ -1597,6 +1600,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
     const [editName, setEditName] = useState('')
     const [editAmount, setEditAmount] = useState('')
     const [editSoundKey, setEditSoundKey] = useState<string | null>(null)
+    const [editCorrection, setEditCorrection] = useState(false)
 
     function openEdit(pt: PenaltyType) {
         setEditPt(pt)
@@ -1604,6 +1608,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
         setEditName(pt.name)
         setEditAmount(String(pt.default_amount))
         setEditSoundKey(pt.sound_key)
+        setEditCorrection(!!pt.is_correction)
     }
 
     return (
@@ -1631,7 +1636,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                    onSubmit={async () => {
                        if (!name.trim()) return
                        try {
-                           await api.createPenaltyType({icon, name, default_amount: parseAmount(amount), sound_key: soundKey})
+                           await api.createPenaltyType({icon, name, default_amount: parseAmount(amount), sound_key: soundKey, is_correction: correction})
                            setAdding(false)
                            onChanged()
                        } catch (err) { toastError(err) }
@@ -1656,6 +1661,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                                    onChange={e => setAmount(e.target.value)}/>
                         </div>
                     </Field>
+                    <Switch checked={correction} onChange={setCorrection} label={t('club.penalty.correction')} hint={t('club.penalty.correctionHint')}/>
                     <Button type="submit" variant="primary" block disabled={!isOnline || !name.trim()}>
                         {isOnline ? t('action.add') : t('offline.btnLabel')}
                     </Button>
@@ -1676,6 +1682,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                                name: editName,
                                default_amount: parseAmount(editAmount),
                                sound_key: editSoundKey,
+                               is_correction: editCorrection,
                            })
                            setEditPt(null)
                            onChanged()
@@ -1702,6 +1709,7 @@ function PenaltyTypesTab({penaltyTypes, onChanged}: { penaltyTypes: PenaltyType[
                                    value={editAmount} onChange={e => setEditAmount(e.target.value)}/>
                         </div>
                     </Field>
+                    <Switch checked={editCorrection} onChange={setEditCorrection} label={t('club.penalty.correction')} hint={t('club.penalty.correctionHint')}/>
                     <Button type="submit" variant="primary" block className="mt-1"
                             disabled={!editName.trim()}>{t('action.save')}</Button>
                 </div>

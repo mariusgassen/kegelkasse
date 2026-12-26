@@ -17,7 +17,7 @@ from models.committee import ClubPoll, ClubTrip, PollOption, TripRsvp
 from models.evening import Evening, EveningHighlight, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
 from models.payment import ClubExpense, MemberPayment
-from models.penalty import PenaltyLog
+from models.penalty import PenaltyLog, PenaltyType
 from models.season import WrappedDraft
 from models.user import User, UserRole
 
@@ -189,11 +189,12 @@ class TestFigures:
         assert next(m for m in facts["members"] if m["name"] == "Tina")["joined_on"] is None
         assert (facts["club"]["absence_total"], facts["club"]["penalty_total"]) == (1.25, 3.75)
         assert facts["club"]["penalties_by_type"] == [
-            {"name": "Handy", "count": 1, "amount": 2.0}, {"name": "Pudel", "count": 1, "amount": 0.5}]
+            {"name": "Handy", "count": 1, "amount": 2.0, "correction": False},
+            {"name": "Pudel", "count": 1, "amount": 0.5, "correction": False}]
         assert facts["evenings"][0]["absences"] == [{"name": "Eileen", "amount": 1.25, "cancelled": False}]
         assert facts["evenings"][0]["penalty_total"] == 2.5
 
-    def test_sums_from_paper_count_but_set_no_records(self, client: TestClient, db: Session, treasurer, year_2026):
+    def test_corrections_count_but_set_no_records(self, client: TestClient, db: Session, treasurer, year_2026):
         tina = db.query(EveningPlayer).filter_by(name="Tina Beispiel").one()
         db.add(PenaltyLog(evening_id=tina.evening_id, player_id=tina.id, player_name=tina.name,
                           penalty_type_name="Nachtrag", amount=40, client_timestamp=5))
@@ -205,13 +206,24 @@ class TestFigures:
         assert facts["club"]["penalty_total"] == 42.5
         assert facts["club"]["top_penalty_type"]["name"] != "Nachtrag"
         evening = facts["evenings"][0]
-        assert (evening["penalty_total"], evening["paper_total"], evening["players"][0]["penalties"]) == (2.5, 40, 2)
+        assert (evening["penalty_total"], evening["correction_total"], evening["players"][0]["penalties"]) == (2.5, 40, 2)
 
         records = client.get("/api/v1/stats/records", headers=treasurer).json()
         values = {r["key"]: r["value"] for r in records["records"]}
         assert (values["biggest_single_penalty"], values["most_expensive_evening"], values["worst_evening_member"]) == (
             2, 2.5, 2)
         assert records["seasons"][0]["penalty_total"] == 42.5
+
+    def test_marked_types_are_corrections(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        """The mark on the type decides, for entries made before as well."""
+        kind = PenaltyType(club_id=club.id, name="Handy", is_correction=True)
+        db.add(kind)
+        db.commit()
+        tina = client.get(URL, headers=treasurer).json()["facts"]["members"][0]
+        assert (tina["penalty_total"], tina["biggest_penalty"], tina["penalties_by_type"][0]["correction"]) == (
+            2, None, True)
+        db.delete(kind)
+        db.commit()
 
     def test_treasury_trips_and_polls(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
         tina = db.query(RegularMember).filter_by(name="Tina Beispiel").one()
