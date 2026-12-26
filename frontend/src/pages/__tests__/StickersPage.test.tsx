@@ -33,7 +33,7 @@ vi.mock('@/components/ui/Toast.tsx', () => ({showToast: vi.fn()}))
 vi.mock('@/lib/exifGps.ts', () => ({
     readFileExif: vi.fn(async () => ({gps: {latitude: 38.7, longitude: -9.1}, takenOn: '2024-08-15'})),
 }))
-vi.mock('@/lib/geocode.ts', () => ({reverseGeocode: vi.fn(async () => 'Lissabon, Portugal')}))
+vi.mock('@/lib/geocode.ts', () => ({reverseGeocode: vi.fn(async () => 'Lissabon, Portugal'), searchPlaces: vi.fn()}))
 vi.mock('@/components/stickers/PhotoPicker.tsx', () => ({
     PhotoPicker: ({photos, onChange, onFiles, onSelect}: any) => (
         <div>
@@ -59,9 +59,10 @@ vi.mock('@/components/ui/Sheet.tsx', () => ({
 }))
 // Leaflet needs a real layout engine; the map itself is exercised by lib tests.
 vi.mock('@/components/stickers/StickerMap.tsx', () => ({
-    default: ({stickers, onOpen, onPick, picked, mapStyle}: any) => (
+    default: ({stickers, onOpen, onPick, picked, focus, mapStyle}: any) => (
         <div data-testid="sticker-map" data-count={stickers?.length ?? 0}
              data-picked={picked ? `${picked.latitude}` : ''}
+             data-focus={focus ? `${focus.id ?? ''}@${focus.latitude}` : ''}
              data-mapstyle={mapStyle ?? ''}>
             {onOpen && <button onClick={() => onOpen(stickers[0].id)}>pin</button>}
             {onPick && <button onClick={() => onPick({latitude: 10, longitude: 20})}>drop-pin</button>}
@@ -71,8 +72,9 @@ vi.mock('@/components/stickers/StickerMap.tsx', () => ({
 
 import {StickersPage} from '../StickersPage'
 import {api} from '@/api/client.ts'
+import {showToast} from '@/components/ui/Toast.tsx'
 import {readFileExif} from '@/lib/exifGps.ts'
-import {reverseGeocode} from '@/lib/geocode.ts'
+import {reverseGeocode, searchPlaces} from '@/lib/geocode.ts'
 
 const S = (over: Partial<Sticker> = {}): Sticker => ({
     id: 1, media_url: '/uploads/media/media_1_a.jpg', media_urls: ['/uploads/media/media_1_a.jpg'], place_name: 'Lisbon', latitude: 38.7, longitude: -9.1,
@@ -112,7 +114,81 @@ describe('StickersPage', () => {
     it('only offers edit/delete on own posts', async () => {
         renderPage()
         await waitFor(() => screen.getByText('Lisbon'))
-        expect(screen.getAllByLabelText('action.more')).toHaveLength(1)
+        const [own, other] = screen.getAllByLabelText('action.more')
+        fireEvent.click(other)
+        expect(screen.getByText('stickers.showOnMap')).toBeInTheDocument()
+        expect(screen.queryByText('action.edit')).not.toBeInTheDocument()
+        expect(screen.queryByText('action.delete')).not.toBeInTheDocument()
+        fireEvent.click(own)
+        expect(screen.getByText('action.edit')).toBeInTheDocument()
+        expect(screen.getByText('action.delete')).toBeInTheDocument()
+    })
+
+    it('shows a post on the map, and all pins again after using the toggle', async () => {
+        mockSetTab.mockImplementation((v: string) => { mockTab = v })
+        renderPage()
+        await waitFor(() => screen.getByText('Rome'))
+        fireEvent.click(screen.getAllByLabelText('action.more')[1])
+        fireEvent.click(screen.getByText('stickers.showOnMap'))
+        expect((await screen.findByTestId('sticker-map')).dataset.focus).toBe('2@38.7')
+        fireEvent.click(screen.getByText('stickers.view.map'))
+        await waitFor(() => expect(screen.getByTestId('sticker-map').dataset.focus).toBe(''))
+        mockSetTab.mockReset()
+    })
+
+    async function openFormWithPlace(text: string) {
+        vi.mocked(readFileExif).mockResolvedValueOnce({gps: null, takenOn: null})
+        renderPage()
+        await waitFor(() => screen.getByText('Lisbon'))
+        fireEvent.click(screen.getByLabelText('stickers.add'))
+        fireEvent.click(screen.getByText('upload-photo'))
+        await waitFor(() => screen.getByTestId('sticker-map'))
+        expect(screen.queryByText('stickers.form.searchPlace')).not.toBeInTheDocument()
+        fireEvent.change(screen.getByLabelText('stickers.form.place'), {target: {value: text}})
+        fireEvent.click(screen.getByText('stickers.form.searchPlace'))
+    }
+    const hit = (label: string, detail: string, latitude: number) => ({label, detail, latitude, longitude: 2})
+
+    it('finds the typed place, sets the pin and fills in city and country', async () => {
+        vi.mocked(api.createSticker).mockResolvedValue(S())
+        vi.mocked(searchPlaces).mockResolvedValueOnce([hit('Paris, Frankreich', 'Eiffelturm, Paris', 48)])
+        await openFormWithPlace('Eiffelturm')
+        await waitFor(() => expect(screen.getByLabelText('stickers.form.place')).toHaveValue('Paris, Frankreich'))
+        expect(searchPlaces).toHaveBeenCalledWith('Eiffelturm', 'de')
+        expect(screen.getByTestId('sticker-map').dataset.picked).toBe('48')
+        expect(screen.getByTestId('sticker-map').dataset.focus).toBe('@48')
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createSticker).toHaveBeenCalledWith(expect.objectContaining({
+            place_name: 'Paris, Frankreich', latitude: 48, longitude: 2})))
+    })
+
+    it('lets the member choose between several places', async () => {
+        vi.mocked(searchPlaces).mockResolvedValueOnce([
+            hit('Neustadt, Deutschland', 'Neustadt, Bayern', 49), hit('Neustadt, Deutschland', 'Neustadt, Hessen', 50)])
+        await openFormWithPlace('Neustadt')
+        fireEvent.click(await screen.findByText('Neustadt, Hessen'))
+        expect(screen.getByLabelText('stickers.form.place')).toHaveValue('Neustadt, Deutschland')
+        expect(screen.getByTestId('sticker-map').dataset.picked).toBe('50')
+        expect(screen.queryByText('Neustadt, Bayern')).not.toBeInTheDocument()
+    })
+
+    it('reports no match and a failed search, keeping the typed place', async () => {
+        vi.mocked(searchPlaces).mockResolvedValueOnce([]).mockResolvedValueOnce(null)
+        await openFormWithPlace('xyz')
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('stickers.form.searchEmpty', 'error'))
+        fireEvent.click(screen.getByText('stickers.form.searchPlace'))
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('stickers.form.searchFailed', 'error'))
+        expect(screen.getByLabelText('stickers.form.place')).toHaveValue('xyz')
+    })
+
+    it('drops a late search result once the member typed something else', async () => {
+        vi.mocked(searchPlaces).mockImplementationOnce(() => new Promise(r =>
+            setTimeout(() => r([hit('Paris, Frankreich', 'Paris', 48)]), 20)))
+        await openFormWithPlace('Paris')
+        fireEvent.change(screen.getByLabelText('stickers.form.place'), {target: {value: 'Porto'}})
+        await new Promise(r => setTimeout(r, 40))
+        expect(screen.getByLabelText('stickers.form.place')).toHaveValue('Porto')
+        expect(screen.getByTestId('sticker-map').dataset.picked).toBe('')
     })
 
     it('renders the map view with all stickers and opens a post from a pin', async () => {
@@ -223,7 +299,7 @@ describe('StickersPage', () => {
         vi.mocked(api.listStickers).mockResolvedValue([S({media_urls: ['/a.jpg', '/b.jpg']})])
         renderPage()
         await waitFor(() => screen.getByText('Lisbon'))
-        fireEvent.click(screen.getByLabelText('action.more'))
+        fireEvent.click(screen.getAllByLabelText('action.more')[0])
         fireEvent.click(await screen.findByText('action.edit'))
         expect(screen.getByTestId('photo-count')).toHaveTextContent('2')
     })
@@ -352,7 +428,7 @@ describe('StickersPage', () => {
         vi.mocked(api.updateSticker).mockResolvedValue(S())
         renderPage()
         await waitFor(() => screen.getByText('Lisbon'))
-        fireEvent.click(screen.getByLabelText('action.more'))
+        fireEvent.click(screen.getAllByLabelText('action.more')[0])
         fireEvent.click(await screen.findByText('action.edit'))
         fireEvent.change(screen.getByLabelText('stickers.form.place'), {target: {value: 'Lisboa'}})
         fireEvent.click(screen.getByText('submit-sheet'))
@@ -363,7 +439,7 @@ describe('StickersPage', () => {
         vi.mocked(api.deleteSticker).mockResolvedValue(undefined as any)
         renderPage()
         await waitFor(() => screen.getByText('Lisbon'))
-        fireEvent.click(screen.getByLabelText('action.more'))
+        fireEvent.click(screen.getAllByLabelText('action.more')[0])
         fireEvent.click(await screen.findByText('action.delete'))
         await waitFor(() => screen.getByText('stickers.deleteConfirm'))
         expect(api.deleteSticker).not.toHaveBeenCalled()
@@ -378,7 +454,7 @@ describe('StickersPage', () => {
         expect(screen.getByText('Pier').tagName).toBe('EM')
         expect(screen.getByText('Sichtbar')).toBeInTheDocument()
 
-        fireEvent.click(screen.getByLabelText('action.more'))
+        fireEvent.click(screen.getAllByLabelText('action.more')[0])
         fireEvent.click(await screen.findByText('action.edit'))
         fireEvent.click(screen.getByTestId('sticker-caption-preview-tab'))
         expect(screen.getByTestId('sticker-caption-preview')).toHaveTextContent('Direkt am Pier')
