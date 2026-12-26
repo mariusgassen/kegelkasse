@@ -18,6 +18,11 @@ def start_scheduler() -> None:
     scheduler.add_job(run_refresh_token_purge, CronTrigger(hour=3, minute=30),
                       id="refresh_token_purge", replace_existing=True)
 
+    # A plain function, so it runs in a thread: sending the pushes must not hold up the app
+    scheduler.add_job(run_publish_announcements, CronTrigger(minute="*"),
+                      id="publish_announcements", replace_existing=True)
+    logging.getLogger("apscheduler.executors.default").setLevel(logging.WARNING)  # else two lines a minute
+
     # Also right after the start, so a longer horizon or a missed night shows up without waiting.
     scheduler.add_job(run_extend_evening_series, CronTrigger(hour=4, minute=0),
                       next_run_time=datetime.now(timezone.utc) + timedelta(seconds=10),
@@ -107,6 +112,14 @@ async def run_refresh_token_purge() -> None:
     from core.refresh import purge_expired
     with SessionLocal() as db:
         purge_expired(db)
+
+
+def run_publish_announcements() -> None:
+    """Entry point for publishing the announcements whose time has come."""
+    from core.database import SessionLocal
+    from services.announcements import publish_due
+    with SessionLocal() as db:
+        publish_due(db)
 
 
 async def run_extend_evening_series() -> None:

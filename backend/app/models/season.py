@@ -32,9 +32,11 @@ class WrappedDraft(Base):
     year = Column(Integer, nullable=False)
     title = Column(String(80), nullable=False, server_default="Entwurf 1")
     text = Column(Text, nullable=False)
-    # [{role: "user", text}, {role: "assistant", text, passage, replaces, suggestions}, ...]
+    # [{role: "user", text}, {role: "assistant", text, passage, replaces, suggestions, taken}, ...]
     messages = Column(JSON, nullable=False, default=list, server_default="[]")
     created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    # The post it goes out as (migration 105); a deleted one counts as none
+    announcement_id = Column(Integer, ForeignKey("club_announcement.id", ondelete="SET NULL"), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (Index("ix_wrapped_draft_club_year", "club_id", "year"),)

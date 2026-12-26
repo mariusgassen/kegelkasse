@@ -5,12 +5,13 @@ from datetime import UTC, date as date_type, datetime, time as time_type
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from pydantic import AwareDatetime, Field
 from core.schemas import TrimmedModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_committee_or_admin
-from api.v1.comments import activity_rollup
+from api.v1.comments import _as_utc, activity_rollup
 from api.v1.evenings import _do_calculate_absence_penalties, _season_closed, ensure_can_open_evening
 from api.v1.schedule import RsvpSet, StartEveningBody, announce_scheduled_evening
 from core.clubtime import wall_now
@@ -21,7 +22,9 @@ from models.evening import Evening, EveningPlayer, RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog
 from models.schedule import RsvpStatus, ScheduledEvening
+from models.season import WrappedDraft
 from models.user import User, UserRole
+from services.announcements import push_announcement, release
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
 from services.receipts import check_category, current_receipts, serialize_receipt, update_category
 
@@ -56,6 +59,7 @@ def _serialize_announcement(
         "created_by_name": creator_name,
         "created_at": a.created_at.isoformat() if a.created_at else None,
         "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+        "publish_at": _as_utc(a.publish_at).isoformat() if a.publish_at else None,
         "can_edit": can_edit,
         "comment_count": activity[0],
         "reaction_count": activity[1],
@@ -169,6 +173,7 @@ def list_announcements(
     items = db.query(ClubAnnouncement).filter(
         ClubAnnouncement.club_id == user.club_id,
         ClubAnnouncement.is_deleted == False,
+        ClubAnnouncement.publish_at.is_(None),
     ).order_by(func.coalesce(ClubAnnouncement.updated_at, ClubAnnouncement.created_at).desc()).all()
     activity = activity_rollup("announcement", [a.id for a in items], db)
     return [
@@ -180,10 +185,30 @@ def list_announcements(
     ]
 
 
+@router.get("/announcements/scheduled")
+def list_scheduled_announcements(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """What the user has prepared and nobody else can see yet, the next one first."""
+    items = db.query(ClubAnnouncement).filter(
+        ClubAnnouncement.club_id == user.club_id,
+        ClubAnnouncement.created_by == user.id,
+        ClubAnnouncement.is_deleted.is_(False),
+        ClubAnnouncement.publish_at.isnot(None),
+    ).order_by(ClubAnnouncement.publish_at).all()
+    return [_serialize_announcement(a, _creator_name(user.id, db), True) for a in items]
+
+
 class AnnouncementCreate(TrimmedModel):
     title: str
     text: Optional[str] = None
     media_url: Optional[str] = None
+    publish_at: Optional[AwareDatetime] = None  # in the past or empty: at once
+
+
+class ScheduledAnnouncementUpdate(TrimmedModel):
+    title: Optional[str] = Field(None, min_length=1)
+    text: Optional[str] = None
+    media_url: Optional[str] = None
+    publish_at: Optional[AwareDatetime] = None  # null: publish now
 
 
 @router.post("/announcements")
@@ -199,23 +224,51 @@ def create_announcement(
         text=data.text.strip() if data.text else None,
         media_url=data.media_url or None,
         created_by=user.id,
+        publish_at=data.publish_at.astimezone(UTC) if data.publish_at and data.publish_at > datetime.now(UTC) else None,
     )
     db.add(ann)
     db.commit()
     db.refresh(ann)
     logger.info("Announcement created: id=%d club=%d user=%d title=%r", ann.id, user.club_id, user.id, ann.title)
-    author = _creator_name(user.id, db)
-    push_body = data.text.strip()[:120] if data.text else data.title.strip()
-    background_tasks.add_task(
-        push_to_club,
-        db,
-        user.club_id,
-        f"📣 {data.title.strip()}",
-        push_body,
-        f"/#committee:announcements?item={ann.id}",
-        # No category — announcements are always delivered, not filterable
-    )
-    return _serialize_announcement(ann, author, True)
+    if ann.publish_at is None:
+        background_tasks.add_task(push_announcement, db, ann)
+    return _serialize_announcement(ann, _creator_name(user.id, db), True)
+
+
+@router.patch("/announcements/{aid}")
+def update_scheduled_announcement(
+    aid: int,
+    data: ScheduledAnnouncementUpdate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Change what is still waiting to go out, or publish it now."""
+    ann = db.query(ClubAnnouncement).filter(
+        ClubAnnouncement.id == aid,
+        ClubAnnouncement.club_id == user.club_id,
+        ClubAnnouncement.created_by == user.id,
+        ClubAnnouncement.is_deleted.is_(False),
+        ClubAnnouncement.publish_at.isnot(None),
+    ).first()
+    if not ann:
+        raise HTTPException(404, "Announcement not found")
+    changes = data.model_dump(exclude_unset=True)
+    if changes.get("title"):
+        ann.title = changes["title"]
+    if "text" in changes:
+        ann.text = changes["text"] or None
+        # The draft it came from stays the same text
+        db.query(WrappedDraft).filter(WrappedDraft.announcement_id == aid).update({"text": ann.text or ""})
+    if "media_url" in changes:
+        ann.media_url = changes["media_url"] or None
+    if "publish_at" in changes:
+        ann.publish_at = (data.publish_at or datetime.now(UTC)).astimezone(UTC)
+    db.commit()
+    if release(db, aid):
+        db.refresh(ann)
+        background_tasks.add_task(push_announcement, db, ann)
+    return _serialize_announcement(ann, _creator_name(user.id, db), True)
 
 
 @router.delete("/announcements/{aid}", status_code=204)
@@ -229,7 +282,7 @@ def delete_announcement(
         ClubAnnouncement.club_id == user.club_id,
         ClubAnnouncement.is_deleted == False,
     ).first()
-    if not ann:
+    if not ann or (ann.publish_at is not None and ann.created_by != user.id):
         raise HTTPException(404, "Announcement not found")
     _require_manage(user, ann.created_by, db)
     ann.is_deleted = True

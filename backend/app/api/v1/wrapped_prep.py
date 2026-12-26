@@ -3,24 +3,27 @@
 Members see a year's review only after the first evening of the next year. Whoever presents it
 there (Kassenwart, Betreiber) gets the figures from December on, in more detail than the review
 shows, and writes a manuscript from them, optionally in a conversation with Claude. There can be
-several drafts, each with its own conversation.
+several drafts, each with its own conversation. One of them goes out as a post in the news.
 """
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import Field
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import AwareDatetime, Field
 from sqlalchemy.orm import Session
 
 from api.deps import require_treasurer
 from api.v1.ai import SYSTEM_PROMPT, _require_ai, _run
 from api.v1.audit import _user_names
+from api.v1.comments import _as_utc
 from api.v1.wrapped_facts import prep_facts
 from core.clubtime import wall_now
 from core.database import get_db
 from core.schemas import TrimmedModel
+from models.committee import ClubAnnouncement
 from models.season import WrappedDraft
 from models.user import User
+from services.announcements import push_announcement, release
 
 router = APIRouter(prefix="/wrapped-prep", tags=["wrapped-prep"])
 
@@ -44,8 +47,22 @@ def _facts_or_404(db: Session, club_id: int, year: int) -> dict:
     return facts
 
 
+def _post(db: Session, draft: WrappedDraft) -> Optional[ClubAnnouncement]:
+    """The post the draft goes or went out as, unless it was deleted."""
+    if draft.announcement_id is None:
+        return None
+    return db.query(ClubAnnouncement).filter(
+        ClubAnnouncement.id == draft.announcement_id, ClubAnnouncement.is_deleted.is_(False)).first()
+
+
 def _serialize(db: Session, draft: WrappedDraft) -> dict:
+    post = _post(db, draft)
     return {
+        "created_by": draft.created_by,
+        "post": post and {
+            "id": post.id, "title": post.title, "published": post.publish_at is None,
+            "at": _as_utc(post.publish_at or post.created_at).isoformat(),
+        },
         "created_by_name": _user_names(db, {draft.created_by}).get(draft.created_by),
         "id": draft.id, "title": draft.title, "text": draft.text, "messages": draft.messages,
         "updated_at": draft.updated_at.isoformat() if draft.updated_at else None,
@@ -57,6 +74,12 @@ def _draft_or_404(db: Session, club_id: int, draft_id: int) -> WrappedDraft:
     if draft is None:
         raise HTTPException(status_code=404, detail="Draft not found")
     return draft
+
+
+def _adopt(draft: WrappedDraft, user: User) -> None:
+    """Drafts from before migration 103 have no author: whoever works on one next becomes it."""
+    if draft.created_by is None:
+        draft.created_by = user.id
 
 
 @router.get("/{year}")
@@ -74,9 +97,15 @@ class DraftCreate(TrimmedModel):
     text: str = Field("", max_length=TEXT_MAX)
 
 
+class TakenMark(TrimmedModel):
+    text: str = Field(max_length=TEXT_MAX)
+    taken: bool
+
+
 class DraftUpdate(TrimmedModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE_MAX)
     text: Optional[str] = Field(None, max_length=TEXT_MAX)
+    taken: Optional[TakenMark] = None  # an answer that went into the manuscript, or was taken out again
 
 
 @router.post("/{year}/drafts")
@@ -94,16 +123,82 @@ def create_draft(year: int, data: DraftCreate, db: Session = Depends(get_db),
 def update_draft(draft_id: int, data: DraftUpdate, db: Session = Depends(get_db),
                  user: User = Depends(require_treasurer)):
     draft = _draft_or_404(db, user.club_id, draft_id)
-    for key, value in data.model_dump(exclude_none=True).items():
-        setattr(draft, key, value)
+    _adopt(draft, user)
+    if data.title is not None:
+        draft.title = data.title
+    if data.text is not None:
+        draft.text = data.text
+        post = _post(db, draft)
+        if post and post.publish_at is not None:
+            post.text = data.text
+    if data.taken is not None:
+        draft.messages = [
+            {**m, "taken": data.taken.taken}
+            if m["role"] == "assistant" and (m.get("passage") or m["text"]).strip() == data.taken.text else m
+            for m in draft.messages]
     db.commit()
     return _serialize(db, draft)
 
 
 @router.delete("/drafts/{draft_id}", status_code=204)
 def delete_draft(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
-    db.delete(_draft_or_404(db, user.club_id, draft_id))
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    _withdraw(db, draft)
+    db.delete(draft)
     db.commit()
+
+
+def _withdraw(db: Session, draft: WrappedDraft) -> None:
+    """Drop the draft's post if it is still waiting. One that is out stays."""
+    post = _post(db, draft)
+    if post and post.publish_at is not None:
+        post.is_deleted = True
+        draft.announcement_id = None
+
+
+class PostRequest(TrimmedModel):
+    title: str = Field(min_length=1, max_length=TITLE_MAX)
+    publish_at: Optional[AwareDatetime] = None  # in the past or empty: at once
+
+
+@router.put("/drafts/{draft_id}/post")
+def post_draft(draft_id: int, data: PostRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+               user: User = Depends(require_treasurer)):
+    """Make this draft the final one: it goes out as a post, at once or at a set time.
+
+    Until then the post follows the manuscript. Only one draft of a year can be waiting.
+    """
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    if not draft.text.strip():
+        raise HTTPException(status_code=400, detail="The manuscript is empty")
+    post = _post(db, draft)
+    if post and post.publish_at is None:
+        raise HTTPException(status_code=409, detail="Already published")
+    for other in db.query(WrappedDraft).filter(
+            WrappedDraft.club_id == user.club_id, WrappedDraft.year == draft.year, WrappedDraft.id != draft.id):
+        _withdraw(db, other)
+    if post is None:
+        post = ClubAnnouncement(club_id=user.club_id, created_by=user.id)
+        db.add(post)
+    post.title, post.text = data.title, draft.text
+    post.publish_at = (data.publish_at or datetime.now(UTC)).astimezone(UTC)
+    db.flush()
+    draft.announcement_id = post.id
+    _adopt(draft, user)
+    db.commit()
+    if release(db, post.id):
+        db.refresh(post)
+        background_tasks.add_task(push_announcement, db, post)
+    return _serialize(db, draft)
+
+
+@router.delete("/drafts/{draft_id}/post")
+def withdraw_post(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+    """Not final after all: the post does not go out."""
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    _withdraw(db, draft)
+    db.commit()
+    return _serialize(db, draft)
 
 
 class AskRequest(TrimmedModel):
@@ -124,7 +219,7 @@ _ANSWER_SCHEMA = {
         "passage": {"type": ["string", "null"],
                     "description": "Text fürs Manuskript als Markdown, null wenn nur geantwortet wird"},
         "replaces": {"type": "boolean",
-                     "description": "true, wenn passage das ganze Manuskript ersetzt, false zum Anhängen"},
+                     "description": "true, wenn passage das ganze Manuskript ersetzt, false für einen Abschnitt zum Einarbeiten"},
         "suggestions": _SUGGESTIONS,
     },
     "required": ["reply", "passage", "replaces", "suggestions"],
@@ -172,7 +267,8 @@ _ANSWER_TASK = _CONTEXT + (
     "Würfe erfasst wurden. Fehlt etwas in den Daten, sag das, statt zu raten.\n\n"
     "Du änderst das Manuskript nicht selbst, der Kassenwart übernimmt deine Texte mit einem Knopf. Soll "
     "etwas fürs Manuskript entstehen, steht es fertig formuliert in passage und reply sagt nur in einem "
-    "Satz, was es ist, ohne den Text zu wiederholen. Ein neuer Abschnitt wird angehängt (replaces false). "
+    "Satz, was es ist, ohne den Text zu wiederholen. Ein neuer Abschnitt (replaces false) wird danach an "
+    "passender Stelle eingearbeitet, schreib ihn also ohne Anrede und Schluss. "
     "Bei Änderungen am bestehenden Text enthält passage das vollständige Manuskript (replaces true): "
     "Ändere dann nur, worum gebeten wurde, und lass den Rest wörtlich stehen. Bei reinen Fragen ist passage "
     "null.\n\n"
@@ -207,8 +303,50 @@ def ask(draft_id: int, data: AskRequest, db: Session = Depends(get_db), user: Us
          "replaces": bool(passage and result["replaces"]), "suggestions": result["suggestions"][:4]},
     ]
     draft.messages = [*draft.messages, *turns][-MESSAGES_MAX:]
+    _adopt(draft, user)
     db.commit()
     return {"messages": draft.messages}
+
+
+class MergeRequest(TrimmedModel):
+    text: str = Field(min_length=1, max_length=TEXT_MAX)
+
+
+_MERGE_SCHEMA = {
+    "type": "object",
+    "properties": {"manuscript": {"type": "string", "description": "Das vollständige neue Manuskript als Markdown"}},
+    "required": ["manuscript"], "additionalProperties": False,
+}
+
+_MERGE_TASK = (
+    "In <daten> stehen unter manuscript das Manuskript, mit dem der Kassenwart beim ersten Kegeln des neuen Jahres "
+    "den Jahresrückblick vorträgt, und unter addition ein Text, den er darin haben will. Arbeite addition in das "
+    "Manuskript ein und gib das vollständige neue Manuskript zurück.\n"
+    "- Setz den Inhalt dorthin, wo er thematisch passt, auch verteilt auf mehrere Stellen. Häng ihn nur ans Ende, "
+    "wenn er dort hingehört, und nie hinter einen Ausblick oder Schluss.\n"
+    "- Gleich Ton, Anrede und Überschriften an das Manuskript an und glätte die Übergänge. Sätze, die sich nur an "
+    "den Kassenwart richten (z. B. „Hier ein paar Ideen“), lässt du weg.\n"
+    "- Übernimm alle Fakten, Namen und Zahlen aus addition. Was schon im Manuskript steht, kommt nicht doppelt vor. "
+    "Widersprechen sich beide, gilt addition.\n"
+    "- Alles andere im Manuskript bleibt wörtlich stehen, nichts fällt weg."
+)
+
+
+@router.post("/drafts/{draft_id}/merge")
+def merge(draft_id: int, data: MergeRequest, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+    """The manuscript with a text worked into it. Nothing is saved: the app does that and offers to undo it."""
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    if not draft.text.strip():
+        return {"text": data.text}
+    cfg = _require_ai(db, user, "recaps")
+    result = _run(SYSTEM_PROMPT, {"manuscript": draft.text, "addition": data.text}, _MERGE_SCHEMA,
+                  task=_MERGE_TASK, model=cfg["model"], max_tokens=16000)
+    text = result["manuscript"].strip()
+    if not text:
+        raise HTTPException(status_code=503, detail="ai_unavailable:empty")
+    if len(text) > TEXT_MAX:
+        raise HTTPException(status_code=422, detail="manuscript_too_long")
+    return {"text": text}
 
 
 @router.post("/drafts/{draft_id}/suggestions")

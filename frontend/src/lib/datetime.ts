@@ -62,3 +62,12 @@ export function formatShortDate(value: string | null | undefined, locale: string
         year: 'numeric',
     })
 }
+
+/** Localized date with time, e.g. "05.01.2027, 20:00". */
+export function formatDateTime(value: string | null | undefined, locale: string): string {
+    const d = asDate(value)
+    if (!d) return ''
+    return d.toLocaleString(locale === 'en' ? 'en-GB' : 'de-DE', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    })
+}

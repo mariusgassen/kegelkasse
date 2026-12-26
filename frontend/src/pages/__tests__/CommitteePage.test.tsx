@@ -24,6 +24,8 @@ vi.mock('@/api/client.ts', () => ({
         listTrips: vi.fn(),
         listClubDocuments: vi.fn(),
         createAnnouncement: vi.fn(),
+        listScheduledAnnouncements: vi.fn().mockResolvedValue([]),
+        updateScheduledAnnouncement: vi.fn(),
         deleteAnnouncement: vi.fn(),
         createTrip: vi.fn(),
         deleteTrip: vi.fn(),
@@ -686,6 +688,55 @@ describe('CommitteePage — announcement CRUD', () => {
         await waitFor(() => {
             expect(api.deleteAnnouncement).toHaveBeenCalledWith(1)
         })
+    })
+})
+
+describe('CommitteePage — scheduled announcements', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
+        await setupAsAdmin()
+        await setupDefaultMocks()
+    })
+
+    it('schedules a new one, but only for a time to come', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.createAnnouncement).mockResolvedValueOnce({} as any)
+        await renderCommitteePage()
+        await openAdd('announcement')
+        fireEvent.change(await screen.findByPlaceholderText('committee.announcement.title'), { target: { value: 'Bald' } })
+        fireEvent.click(screen.getByText('publish.later'))
+        const at = screen.getByLabelText('publish.at')
+        fireEvent.change(at, { target: { value: '2020-01-05T20:00' } })
+        expect(screen.getByRole('alert')).toHaveTextContent('publish.past')
+        fireEvent.click(screen.getByText('submit-sheet'))
+        expect(api.createAnnouncement).not.toHaveBeenCalled()
+
+        fireEvent.change(at, { target: { value: '2099-01-05T20:00' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createAnnouncement).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Bald', publish_at: new Date('2099-01-05T20:00').toISOString(),
+        })))
+    })
+
+    it('lists the own waiting ones and can publish them at once', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.listScheduledAnnouncements).mockResolvedValue([
+            { id: 7, title: 'Geheim', text: 'Alt', media_url: null, publish_at: '2099-01-05T19:00:00Z' },
+        ] as any)
+        vi.mocked(api.updateScheduledAnnouncement).mockResolvedValueOnce({} as any)
+        await renderCommitteePage()
+        await screen.findByText('Geheim')
+        expect(screen.queryByText('committee.none')).toBeNull()
+        await clickCardAction('action.edit')
+        expect(await screen.findByText('committee.announcement.edit')).toBeInTheDocument()
+        fireEvent.click(screen.getAllByText('publish.now')[0])
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updateScheduledAnnouncement).toHaveBeenCalledWith(7, {
+            title: 'Geheim', text: 'Alt', media_url: null, publish_at: null,
+        }))
+        vi.mocked(api.listScheduledAnnouncements).mockResolvedValue([])
     })
 })
 

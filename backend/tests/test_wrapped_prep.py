@@ -13,13 +13,14 @@ from api.v1 import wrapped_prep
 from core.config import settings
 from core.security import create_access_token, get_password_hash
 from models.club import Club
-from models.committee import ClubPoll, ClubTrip, PollOption, TripRsvp
+from models.committee import ClubAnnouncement, ClubPoll, ClubTrip, PollOption, TripRsvp
 from models.evening import Evening, EveningHighlight, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
 from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog, PenaltyType
 from models.season import WrappedDraft
 from models.user import User, UserRole
+from services import announcements
 
 URL = "/api/v1/wrapped-prep/2026"
 
@@ -29,7 +30,7 @@ def cleanup(db: Session, club: Club):
     ai_api._limiter.reset()
     yield
     db.rollback()
-    for model in (WrappedDraft, KingPrediction, TripRsvp, ClubTrip, PollOption, ClubPoll, ClubExpense, MemberPayment,
+    for model in (WrappedDraft, ClubAnnouncement, KingPrediction, TripRsvp, ClubTrip, PollOption, ClubPoll, ClubExpense, MemberPayment,
                   PenaltyLog, Game, EveningHighlight, EveningPlayer, Evening, RegularMember):
         db.query(model).delete(synchronize_session=False)
     db.query(User).filter(User.email.like("%@prep.de")).delete(synchronize_session=False)
@@ -277,6 +278,13 @@ class TestDrafts:
         client.patch(draft, headers=treasurer, json={"text": "Neu"})
         assert client.get(URL, headers=treasurer).json()["drafts"][0]["created_by_name"] == "treasurer"
 
+    def test_whoever_continues_an_old_draft_becomes_its_author(self, client: TestClient, db: Session, treasurer,
+                                                               year_2026, draft):
+        db.query(WrappedDraft).update({"created_by": None})
+        db.commit()
+        assert client.get(URL, headers=treasurer).json()["drafts"][0]["created_by_name"] is None
+        assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).json()["created_by_name"] == "treasurer"
+
     def test_text_can_be_emptied(self, client: TestClient, treasurer, draft):
         assert client.patch(draft, headers=treasurer, json={"text": ""}).json()["text"] == ""
 
@@ -325,3 +333,102 @@ class TestAsk:
 
     def test_404_without_evenings(self, client: TestClient, treasurer, draft, claude):
         assert client.post(f"{draft}/ask", headers=treasurer, json={"message": "Hallo"}).status_code == 404
+
+
+class TestMerge:
+    def test_works_the_text_in_without_saving(self, client: TestClient, treasurer, year_2026, draft, claude):
+        claude.payload = {"manuscript": "Meins, jetzt mit Pudel\n"}
+        r = client.post(f"{draft}/merge", headers=treasurer, json={"text": "Es gab Pudel"})
+        assert r.json() == {"text": "Meins, jetzt mit Pudel"}
+        sent = claude.calls[0]["messages"][0]["content"]
+        assert "Meins" in sent and "Es gab Pudel" in sent
+        assert client.get(URL, headers=treasurer).json()["drafts"][0]["text"] == "Meins"
+
+    def test_an_empty_manuscript_needs_no_ai(self, client: TestClient, treasurer, draft, claude):
+        client.patch(draft, headers=treasurer, json={"text": ""})
+        r = client.post(f"{draft}/merge", headers=treasurer, json={"text": "Es gab Pudel"})
+        assert (r.json(), claude.calls) == ({"text": "Es gab Pudel"}, [])
+
+    def test_never_returns_a_broken_manuscript(self, client: TestClient, treasurer, draft, claude):
+        for manuscript, status in ((" ", 503), ("x" * 20001, 422)):
+            claude.payload = {"manuscript": manuscript}
+            assert client.post(f"{draft}/merge", headers=treasurer, json={"text": "Neu"}).status_code == status
+
+    def test_access(self, client: TestClient, db: Session, club: Club, draft, claude):
+        assert client.post(f"{draft}/merge", json={"text": "x"}).status_code in (401, 403)
+        admin = _headers(db, club, UserRole.admin)
+        assert client.post(f"{draft}/merge", headers=admin, json={"text": "x"}).status_code == 403
+
+    def test_remembers_what_was_taken(self, client: TestClient, treasurer, year_2026, draft, claude):
+        claude.payload.update(passage="# Unser Jahr")
+        client.post(f"{draft}/ask", headers=treasurer, json={"message": "Los"})
+        for taken in (True, False):
+            r = client.patch(draft, headers=treasurer, json={"taken": {"text": "# Unser Jahr", "taken": taken}})
+            assert r.json()["messages"][1]["taken"] is taken
+            assert "taken" not in r.json()["messages"][0]
+
+
+LATER = "2099-01-05T20:00:00+01:00"
+NEWS = "/api/v1/committee/announcements"
+
+
+@pytest.fixture()
+def pushes(monkeypatch) -> list:
+    sent: list = []
+    monkeypatch.setattr(announcements, "push_to_club", lambda db, club_id, title, *rest: sent.append(title))
+    return sent
+
+
+class TestPost:
+    def test_waits_and_follows_the_manuscript(self, client: TestClient, db: Session, treasurer, draft, pushes):
+        r = client.put(f"{draft}/post", headers=treasurer, json={"title": "Kegeljahr", "publish_at": LATER})
+        post = r.json()["post"]
+        assert (post["title"], post["published"], post["at"]) == ("Kegeljahr", False, "2099-01-05T19:00:00+00:00")
+        client.patch(draft, headers=treasurer, json={"text": "Letzter Schliff"})
+        assert announcements.publish_due(db) == 0
+        assert (client.get(NEWS, headers=treasurer).json(), pushes) == ([], [])
+
+        db.query(ClubAnnouncement).update({"publish_at": datetime(2020, 1, 5, 19, tzinfo=timezone.utc)})
+        db.commit()
+        assert (announcements.publish_due(db), announcements.publish_due(db)) == (1, 0)
+        assert pushes == ["📣 Kegeljahr"]
+        # Out is out
+        client.patch(draft, headers=treasurer, json={"text": "Zu spät"})
+        news = client.get(NEWS, headers=treasurer).json()
+        assert (news[0]["text"], news[0]["created_at"][:10]) == ("Letzter Schliff", "2020-01-05")
+        assert client.put(f"{draft}/post", headers=treasurer, json={"title": "x"}).status_code == 409
+
+    def test_at_once(self, client: TestClient, treasurer, draft, pushes):
+        r = client.put(f"{draft}/post", headers=treasurer, json={"title": "Kegeljahr"})
+        assert r.json()["post"]["published"] is True
+        assert [a["title"] for a in client.get(NEWS, headers=treasurer).json()] == ["Kegeljahr"]
+        assert pushes == ["📣 Kegeljahr"]
+
+    def test_only_one_draft_is_final(self, client: TestClient, treasurer, year_2026, draft, pushes):
+        other = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Zwei", "text": "Anders"}).json()["id"]
+        for url in (draft, f"/api/v1/wrapped-prep/drafts/{other}"):
+            client.put(f"{url}/post", headers=treasurer, json={"title": "Kegeljahr", "publish_at": LATER})
+        drafts = client.get(URL, headers=treasurer).json()["drafts"]
+        assert [d["id"] for d in drafts if d["post"]] == [other]
+        assert [a["text"] for a in client.get(f"{NEWS}/scheduled", headers=treasurer).json()] == ["Anders"]
+
+    def test_can_be_withdrawn(self, client: TestClient, treasurer, draft, pushes):
+        for undo in (f"{draft}/post", draft):
+            client.put(f"{draft}/post", headers=treasurer, json={"title": "Kegeljahr", "publish_at": LATER})
+            assert client.delete(undo, headers=treasurer).status_code in (200, 204)
+            assert client.get(f"{NEWS}/scheduled", headers=treasurer).json() == []
+
+    def test_changes_in_the_news_reach_the_draft(self, client: TestClient, treasurer, year_2026, draft, pushes):
+        post = client.put(f"{draft}/post", headers=treasurer, json={"title": "x", "publish_at": LATER}).json()["post"]
+        client.patch(f"{NEWS}/{post['id']}", headers=treasurer, json={"text": "Von dort"})
+        assert client.get(URL, headers=treasurer).json()["drafts"][0]["text"] == "Von dort"
+
+    def test_errors(self, client: TestClient, db: Session, club: Club, treasurer, draft):
+        admin = _headers(db, club, UserRole.admin)
+        assert client.put(f"{draft}/post", json={"title": "x"}).status_code in (401, 403)
+        assert client.put(f"{draft}/post", headers=admin, json={"title": "x"}).status_code == 403
+        assert client.delete(f"{draft}/post", headers=admin).status_code == 403
+        assert client.put(f"{draft}/post", headers=treasurer, json={
+            "title": "x", "publish_at": "2099-01-05T20:00"}).status_code == 422
+        client.patch(draft, headers=treasurer, json={"text": ""})
+        assert client.put(f"{draft}/post", headers=treasurer, json={"title": "x"}).status_code == 400

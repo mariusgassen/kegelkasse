@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {api} from '@/api/client.ts'
-import type {WrappedDraft} from '@/types.ts'
+import type {WrappedDraft, WrappedMessage} from '@/types.ts'
 import {toastError} from '@/utils/error.ts'
 
 /** How long typing has to pause before the manuscript is saved. */
@@ -17,6 +17,9 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     const unsaved = useRef<{id: number; text: string} | null>(null)
     // One save after the other, so that an older text never overtakes a newer one
     const queue = useRef<Promise<void>>(Promise.resolve())
+    // While Claude works a text in, the manuscript must not change
+    const [merging, setMerging] = useState(false)
+    const mounted = useRef(false)
 
     const current = drafts.find(d => d.id === currentId) ?? drafts[0]
 
@@ -44,10 +47,12 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     }, [])
 
     useEffect(() => {
+        mounted.current = true
         const retry = () => void flush()
         window.addEventListener('online', retry)
         window.addEventListener('pagehide', retry)
         return () => {
+            mounted.current = false
             window.removeEventListener('online', retry)
             window.removeEventListener('pagehide', retry)
             void flush()
@@ -60,6 +65,62 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setSaveState('saving')
         clearTimeout(timer.current)
         timer.current = setTimeout(() => void flush(), SAVE_DELAY)
+    }
+
+    /** Like `flush`, but fails if the server does not have the latest text afterwards. */
+    async function settle() {
+        await flush()
+        const left = unsaved.current
+        if (!left) return
+        await api.updateWrappedDraft(left.id, {text: left.text})
+        unsaved.current = null
+        setSaveState('saved')
+    }
+
+    /** Works an answer into the manuscript. Returns the text before and after, or null if the view was closed meanwhile. */
+    async function take(message: WrappedMessage): Promise<{before: string; after: string} | null> {
+        const {id, text: before} = current
+        const passage = (message.passage ?? message.text).trim()
+        let after = passage
+        setMerging(true)
+        try {
+            if (!message.replaces && before.trim()) {
+                await settle()
+                after = (await api.mergeIntoWrappedDraft(id, passage)).text
+            }
+        } finally {
+            setMerging(false)
+        }
+        if (!mounted.current) return null
+        write(after)
+        markTaken(message, true)
+        return {before, after}
+    }
+
+    /** Remembers whether an answer is in the manuscript. */
+    function markTaken(message: WrappedMessage, taken: boolean) {
+        const {id, messages} = current
+        const text = (message.passage ?? message.text).trim()
+        patch(id, {messages: messages.map(m => m.role === 'assistant' && (m.passage ?? m.text).trim() === text ? {...m, taken} : m)})
+        queue.current = queue.current.then(async () => {
+            try {
+                await api.updateWrappedDraft(id, {taken: {text, taken}})
+            } catch (e) {
+                toastError(e)
+            }
+        })
+    }
+
+    /** Lets the open draft go out as a post, at once without a time. No other draft of the year waits any more. */
+    async function publish(title: string, publishAt?: string) {
+        await settle()
+        const {id, post} = await api.postWrappedDraft(current.id, {title, publish_at: publishAt})
+        setDrafts(all => all.map(d => d.id === id ? {...d, post} : d.post?.published ? d : {...d, post: null}))
+    }
+
+    async function withdraw() {
+        const {id, post} = await api.withdrawWrappedPost(current.id)
+        patch(id, {post})
     }
 
     async function open(id: number) {
@@ -96,7 +157,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setSaveState('saved')
     }
 
-    return {drafts, current, saveState, write, flush, patch, open, create, rename, remove}
+    return {drafts, current, saveState, merging, write, flush, patch, take, markTaken, publish, withdraw, open, create, rename, remove}
 }
 
 export type WrappedDrafts = ReturnType<typeof useWrappedDrafts>

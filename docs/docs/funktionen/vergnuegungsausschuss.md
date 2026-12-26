@@ -32,6 +32,7 @@ Admins können im **Verein-Tab → 🛠️ VGA-Verwaltung** beliebige Stammspiel
 
 - Alle Mitglieder können Ankündigungen (mit Titel und optionalem Markdown-Text samt Vorschau) sowie Abstimmungen (Beschreibung ebenfalls mit Markdown und Vorschau) einstellen
 - Beim Posten erhalten alle Clubmitglieder eine **Push-Notification**
+- Ankündigungen lassen sich vorbereiten: Unter **Später** gibst du an, wann sie erscheinen. Bis dahin siehst nur du sie, oben im Feed, und kannst sie dort bearbeiten, sofort veröffentlichen oder löschen. Die Push-Notification kommt erst beim Erscheinen
 - Ankündigungen erscheinen im Neuigkeiten-Feed
 
 ## Datums-Umfragen

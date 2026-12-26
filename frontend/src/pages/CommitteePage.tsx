@@ -30,11 +30,12 @@ import {TripExpenses} from '@/components/committee/TripExpenses.tsx'
 import {TripRsvps} from '@/components/committee/TripRsvps.tsx'
 import {router} from '@/router'
 import type {ClubAnnouncement, ClubDocument, ClubPoll, ClubTrip} from '@/types.ts'
-import {todayDateInput} from '@/lib/datetime.ts'
+import {todayDateInput, toDateTimeInput} from '@/lib/datetime.ts'
 import {formatTripRange, isTripPast} from '@/lib/tripDates.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {PUBLISH_NOW, PublishTime, publishTimeIso, publishTimeValid} from '@/components/ui/PublishTime.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
 import {useWrappedNewsYear} from '@/hooks/useWrapped.tsx'
@@ -111,6 +112,9 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
     const [title, setTitle] = useState('')
     const [text, setText] = useState('')
     const [mediaUrl, setMediaUrl] = useState<string | null>(null)
+    const [time, setTime] = useState(PUBLISH_NOW)
+    // A post that still waits to go out
+    const [editing, setEditing] = useState<ClubAnnouncement | null>(null)
     const [saving, setSaving] = useState(false)
     const [openCommentId, setOpenCommentId] = useState<number | null>(null)
     const [highlightCommentId, setHighlightCommentId] = useState<number | null>(null)
@@ -120,29 +124,68 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
         queryFn: api.listAnnouncements,
     })
 
+    const {data: scheduled = []} = useQuery({
+        queryKey: ['scheduled-announcements'],
+        queryFn: api.listScheduledAnnouncements,
+    })
+
     const sq = search.trim().toLowerCase()
-    const filteredAnnouncements = sq
-        ? (announcements as ClubAnnouncement[]).filter(a =>
-            a.title.toLowerCase().includes(sq) || (a.text ?? '').toLowerCase().includes(sq))
-        : announcements as ClubAnnouncement[]
+    const matches = (a: ClubAnnouncement) =>
+        !sq || a.title.toLowerCase().includes(sq) || (a.text ?? '').toLowerCase().includes(sq)
+    const filteredAnnouncements = (announcements as ClubAnnouncement[]).filter(matches)
 
     useDeepLinkScroll(
         announcements as ClubAnnouncement[], deepLink, onDeepLinkHandled, setOpenCommentId, setHighlightCommentId,
         setSearch, (a: ClubAnnouncement) => a.title,
     )
 
-    async function handleCreate() {
-        if (!title.trim()) return
+    async function refresh() {
+        qc.invalidateQueries({queryKey: ['announcements']})
+        await Promise.all([
+            qc.invalidateQueries({queryKey: ['committee-announcements']}),
+            qc.invalidateQueries({queryKey: ['scheduled-announcements']}),
+        ])
+    }
+
+    function openEdit(a: ClubAnnouncement) {
+        setTitle(a.title)
+        setText(a.text ?? '')
+        setMediaUrl(a.media_url)
+        setTime({later: true, at: toDateTimeInput(a.publish_at)})
+        setEditing(a)
+    }
+
+    function closeSheet() {
+        setAddOpen(false)
+        if (editing) {
+            setEditing(null)
+            resetForm()
+        }
+    }
+
+    function resetForm() {
+        setTitle('')
+        setText('')
+        setMediaUrl(null)
+        setTime(PUBLISH_NOW)
+    }
+
+    async function handleSave() {
+        if (!title.trim() || !publishTimeValid(time)) return
         setSaving(true)
+        const publishAt = publishTimeIso(time)
         try {
-            await api.createAnnouncement({title: title.trim(), text: text.trim() || undefined, media_url: mediaUrl || undefined})
-            await qc.invalidateQueries({queryKey: ['committee-announcements']})
-            qc.invalidateQueries({queryKey: ['announcements']})
-            setAddOpen(false)
-            setTitle('')
-            setText('')
-            setMediaUrl(null)
-            showToast('✓ Ankündigung veröffentlicht')
+            if (editing) {
+                await api.updateScheduledAnnouncement(editing.id, {
+                    title: title.trim(), text: text.trim(), media_url: mediaUrl, publish_at: publishAt ?? null})
+            } else {
+                await api.createAnnouncement({
+                    title: title.trim(), text: text.trim() || undefined, media_url: mediaUrl || undefined, publish_at: publishAt})
+            }
+            await refresh()
+            closeSheet()
+            resetForm()
+            showToast(`✓ ${t(publishAt ? 'committee.announcement.scheduledToast' : 'committee.announcement.publishedToast')}`)
         } catch (e) {
             toastError(e)
         } finally {
@@ -153,8 +196,7 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
     async function handleDelete(id: number) {
         try {
             await api.deleteAnnouncement(id)
-            await qc.invalidateQueries({queryKey: ['committee-announcements']})
-            qc.invalidateQueries({queryKey: ['announcements']})
+            await refresh()
             setDelId(null)
         } catch (e) {
             toastError(e)
@@ -164,6 +206,23 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
     return (
         <div style={{display: 'contents'}}>
             <div style={{display: 'contents'}}>
+                {visible && (scheduled as ClubAnnouncement[]).filter(matches).map(a => (
+                    <div key={a.id} style={{order: -1}} className="kce-card flex items-start justify-between gap-2 p-4">
+                        <div className="min-w-0 flex-1">
+                            <p className="kce-feed-title font-bold text-ink text-sm leading-snug">{a.title}</p>
+                            <p className="mt-1 text-sm text-muted">
+                                {t('committee.announcement.scheduled').replace('{at}', fDateTime(a.publish_at!))}
+                            </p>
+                        </div>
+                        <CardActionMenu
+                            title={a.title}
+                            actions={[
+                                {icon: '✏️', label: t('action.edit'), onClick: () => openEdit(a)},
+                                {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => setDelId(a.id)},
+                            ]}
+                        />
+                    </div>
+                ))}
                 {visible && filteredAnnouncements.map((a: ClubAnnouncement) => (
                     <div key={a.id} id={`item-announcement-${a.id}`} style={{order: order[`announcement-${a.id}`]}}
                          className="kce-card p-4">
@@ -213,9 +272,9 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
             </div>
 
             {/* Add sheet */}
-            {addOpen && (
-                <Sheet open onClose={() => setAddOpen(false)} title={t('committee.announcement.new')}
-                       onSubmit={handleCreate}>
+            {(addOpen || editing) && (
+                <Sheet open onClose={closeSheet} title={t(editing ? 'committee.announcement.edit' : 'committee.announcement.new')}
+                       onSubmit={handleSave}>
                     <div className="flex flex-col gap-3">
                         <Field label={t('committee.announcement.title')}>
                             <input
@@ -241,8 +300,9 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
                                 onRemove={() => setMediaUrl(null)}
                             />
                         </Field>
-                        <Button type="submit" variant="primary" block disabled={!title.trim() || saving}>
-                            {saving ? t('action.saving') : t('action.save')}
+                        <PublishTime value={time} onChange={setTime}/>
+                        <Button type="submit" variant="primary" block disabled={!title.trim() || !publishTimeValid(time) || saving}>
+                            {saving ? t('action.saving') : t(time.later ? 'publish.schedule' : 'publish.now')}
                         </Button>
                     </div>
                 </Sheet>
@@ -948,6 +1008,7 @@ export function CommitteePage() {
 
     // Same query keys as the item components, so these share the cache (no extra requests).
     const {data: announcements = [], isLoading: l1} = useQuery({queryKey: ['committee-announcements'], queryFn: api.listAnnouncements})
+    const {data: scheduled = []} = useQuery({queryKey: ['scheduled-announcements'], queryFn: api.listScheduledAnnouncements})
     const {data: trips = [], isLoading: l2} = useQuery({queryKey: ['committee-trips'], queryFn: api.listTrips})
     const {data: polls = [], isLoading: l3} = useQuery({queryKey: ['committee-polls'], queryFn: api.listPolls})
     const {data: docData, isLoading: l4} = useQuery({queryKey: ['club-documents'], queryFn: api.listClubDocuments})
@@ -999,7 +1060,7 @@ export function CommitteePage() {
     const match = (...fields: (string | null)[]) => !sq || fields.some(f => (f ?? '').toLowerCase().includes(sq))
     const filteredDocs = documents.filter(d => match(d.title, d.summary, d.change_summary))
     const empty =
-        (tab !== 'all' && tab !== 'announcements' ? 0 : (announcements as ClubAnnouncement[]).filter(a => match(a.title, a.text)).length) +
+        (tab !== 'all' && tab !== 'announcements' ? 0 : [...announcements, ...scheduled].filter(a => match(a.title, a.text)).length) +
         (tab !== 'all' && tab !== 'trips' ? 0 : (trips as ClubTrip[]).filter(x => match(x.destination, x.note)).length) +
         (tab !== 'all' && tab !== 'polls' ? 0 : (polls as ClubPoll[]).filter(p => match(p.title, p.text)).length) +
         (tab !== 'all' && tab !== 'documents' ? 0 : filteredDocs.length) === 0

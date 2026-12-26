@@ -365,6 +365,8 @@ export interface ClubAnnouncement {
     created_at: string | null
     /** Last edit; null until changed. The news feed sorts by `updated_at ?? created_at`. */
     updated_at?: string | null
+    /** Set while it waits to go out; until then only the author gets it. */
+    publish_at?: string | null
     /** Author, committee member or admin. */
     can_edit?: boolean
     comment_count?: number
@@ -997,16 +999,22 @@ export interface WrappedDraft {
     title: string
     text: string
     messages: WrappedMessage[]
+    /** User ID; null for drafts from before authors were recorded. */
+    created_by: number | null
     created_by_name: string | null
+    /** The news post it goes (`published` false) or went out as at the time `at`. */
+    post: { id: number; title: string; published: boolean; at: string } | null
     updated_at: string | null
 }
 
 export interface WrappedMessage {
     role: 'user' | 'assistant'
     text: string
-    /** Text for the manuscript, to be appended or, with `replaces`, to take its place. */
+    /** Text for the manuscript, to be worked in or, with `replaces`, to take its place. */
     passage?: string | null
     replaces?: boolean
+    /** Went into the manuscript, where it may read differently. */
+    taken?: boolean
     suggestions?: string[]
 }
 

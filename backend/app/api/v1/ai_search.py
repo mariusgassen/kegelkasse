@@ -283,6 +283,7 @@ def club_snapshot(db: Session, user: User) -> tuple[dict, dict[str, set[int]]]:
 
     anns = db.query(ClubAnnouncement).filter(
         ClubAnnouncement.club_id == cid, ClubAnnouncement.is_deleted == False,  # noqa: E712
+        ClubAnnouncement.publish_at.is_(None),
     ).order_by(ClubAnnouncement.created_at.desc()).limit(5).all()
     trips = db.query(ClubTrip).filter(
         ClubTrip.club_id == cid, ClubTrip.is_deleted == False,  # noqa: E712

@@ -2,11 +2,14 @@ import {useState} from 'react'
 import {Check} from 'lucide-react'
 import {useOnline} from '@/hooks/useOnline.ts'
 import type {WrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
-import {useT} from '@/i18n'
+import {useI18n, useT} from '@/i18n'
+import {formatDateTime} from '@/lib/datetime.ts'
+import {useAppStore} from '@/store/app.ts'
 import {ActionItem} from '@/components/ui/ActionSheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 
 const TITLE_MAX = 80
@@ -16,6 +19,8 @@ export function PrepDrafts({drafts, onClose}: {drafts: WrappedDrafts; onClose: (
     const t = useT()
     const online = useOnline()
     const {current} = drafts
+    const user = useAppStore(s => s.user)
+    const locale = useI18n(s => s.locale)
     const [title, setTitle] = useState(current.title)
     const [deleting, setDeleting] = useState(false)
     const [busy, setBusy] = useState(false)
@@ -37,7 +42,8 @@ export function PrepDrafts({drafts, onClose}: {drafts: WrappedDrafts; onClose: (
 
     if (deleting) return (
         <ConfirmSheet open onClose={() => setDeleting(false)} title={t('wrapped.prep.deleteDraft')} busy={busy} withCancel
-                      message={t('wrapped.prep.deleteDraftText').replace('{name}', current.title)}
+                      message={t(current.post && !current.post.published ? 'wrapped.prep.deleteScheduledText' : 'wrapped.prep.deleteDraftText')
+                          .replace('{name}', current.title)}
                       onConfirm={() => void run(drafts.remove)}/>
     )
 
@@ -55,8 +61,15 @@ export function PrepDrafts({drafts, onClose}: {drafts: WrappedDrafts; onClose: (
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate text-base font-bold text-ink">{d.title}</span>
                                     {d.created_by_name && (
-                                        <span className="block truncate text-sm text-muted">
-                                            {t('wrapped.prep.createdBy').replace('{name}', d.created_by_name)}
+                                        <span className="flex gap-1.5 text-sm text-muted">
+                                            <span className="truncate">{t('wrapped.prep.createdBy').replace('{name}', d.created_by_name)}</span>
+                                            {d.created_by === user?.id && <MeBadge/>}
+                                        </span>
+                                    )}
+                                    {d.post && (
+                                        <span className="block text-sm font-bold text-positive-fg">
+                                            {t(d.post.published ? 'wrapped.prep.published' : 'wrapped.prep.scheduledShort')
+                                                .replace('{at}', formatDateTime(d.post.at, locale))}
                                         </span>
                                     )}
                                     <span className="block truncate text-sm text-muted">
