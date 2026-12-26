@@ -15,19 +15,14 @@ import {
     Wallet,
     CalendarDays,
     Users,
-    UserRound,
-    BarChart2,
-    Settings,
-    Tag,
-    Package,
-    FileText,
     Bell,
     Search,
+    ChevronLeft,
     ChevronsLeft,
     ChevronsRight,
     type LucideIcon,
 } from 'lucide-react'
-import {hasRole, useAppStore} from './store/app'
+import {useAppStore} from './store/app'
 import {useT} from './i18n'
 import {api} from './api/client'
 import {SYNC_FLUSHED_EVENT} from './offlineQueue'
@@ -35,6 +30,8 @@ import {invalidateTripRsvps} from './lib/tripRsvps'
 import {router} from './router'
 import {usePage} from './hooks/usePage'
 import {useHeaderHeightVar} from './hooks/useHeaderHeightVar'
+import {useVereinReturn} from './hooks/useVereinReturn'
+import {WIDE_SCREEN, useMediaQuery} from './hooks/useMediaQuery'
 import {useNavCollapsedStore} from './store/navCollapsed'
 import {usePullToRefresh} from './hooks/usePullToRefresh'
 import {PullToRefreshIndicator} from './components/PullToRefreshIndicator'
@@ -52,6 +49,7 @@ import {GlobalSearch} from './components/GlobalSearch'
 import {BowlingGame} from './components/BowlingGame'
 import {useNotificationStore, unreadCount} from './store/notifications'
 import {ROUTE_PAGES, type RoutePage, legacyHashToLocation} from './lib/legacyHash'
+import {vereinArea, vereinAreas} from './lib/verein'
 import {OPEN_PROFILE_EVENT, type OpenProfileDetail} from './lib/aiLinks'
 import {useThemeStore} from './store/theme'
 import {DEFAULT_DARK_BG} from './lib/tokens'
@@ -62,12 +60,12 @@ declare const __APP_VERSION__: string
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
 
 type PageId = RoutePage
-type PrimaryNavId = RoutePage | 'verein'
 
 // Primary bottom-bar / side-rail destinations. Kept deliberately short (4 + the contextual
-// evening tab): the low-frequency club/people/analytics pages live behind the "Verein" hub
-// below instead of each eating a permanent slot.
-const PRIMARY_NAV: { id: PrimaryNavId; Icon: LucideIcon; labelKey: string }[] = [
+// evening tab): the low-frequency club/people/analytics pages (lib/verein.ts) live behind
+// "Verein", an overview page, instead of each eating a permanent slot. The side rail has the
+// room and lists them below it.
+const PRIMARY_NAV: { id: PageId; Icon: LucideIcon; labelKey: string }[] = [
     {id: 'home', Icon: Home, labelKey: 'nav.home'},
     {id: 'evening', Icon: Trophy, labelKey: 'nav.evening'},
     {id: 'treasury', Icon: Wallet, labelKey: 'nav.treasury'},
@@ -75,24 +73,11 @@ const PRIMARY_NAV: { id: PrimaryNavId; Icon: LucideIcon; labelKey: string }[] = 
     {id: 'verein', Icon: Users, labelKey: 'nav.verein'},
 ]
 
-// The "Verein" hub groups these real routes. The primary Verein tab is active for the whole
-// group and lands on the first section; a secondary strip (rendered under the header while on
-// any group page) switches between them. Keeping them as real routes means every deep link,
-// push URL and per-page test is untouched — only the top-level navigation is reorganised.
-const VEREIN_PAGES: RoutePage[] = ['committee', 'stickers', 'members', 'stats', 'zeugwart', 'documents', 'club']
-
-const VEREIN_SECTIONS: { id: RoutePage; Icon: LucideIcon; labelKey: string; adminOnly?: boolean }[] = [
-    {id: 'committee', Icon: Users, labelKey: 'nav.committee'},
-    {id: 'stickers', Icon: Tag, labelKey: 'nav.stickers'},
-    {id: 'members', Icon: UserRound, labelKey: 'nav.members'},
-    {id: 'stats', Icon: BarChart2, labelKey: 'nav.stats'},
-    {id: 'zeugwart', Icon: Package, labelKey: 'nav.zeugwart'},
-    {id: 'documents', Icon: FileText, labelKey: 'nav.documents'},
-    {id: 'club', Icon: Settings, labelKey: 'nav.manage', adminOnly: true},
-]
-
 /** Where a link's profile tab leads on the profile page. */
 const PROFILE_AREA = {season: 'season', settings: 'account', notifications: 'notifications'} as const
+
+/** On a low screen the rail scrolls: the current area must not be out of sight. */
+const revealInRail = (el: HTMLElement | null) => el?.scrollIntoView?.({block: 'nearest'})
 
 const EveningIsland = lazy(() => import('./components/evening/EveningIsland'))
 
@@ -102,9 +87,9 @@ export function RootLayout() {
     const t = useT()
     const queryClient = useQueryClient()
     const [page, setPage] = usePage<PageId>('evening', [...ROUTE_PAGES])
-    // Treasurers and IT admins have areas of their own there; roles can come on top of "member"
-    const canManageClub = hasRole(user, 'admin', 'it_admin', 'treasurer')
-    const inVerein = VEREIN_PAGES.includes(page)
+    const area = vereinArea(page)
+    const isRail = useMediaQuery(WIDE_SCREEN)
+    const backToVerein = useVereinReturn()
     // Side-rail collapse (≥lg only — the bottom bar on mobile ignores this entirely).
     const navCollapsed = useNavCollapsedStore(s => s.collapsed)
     const toggleNavCollapsed = useNavCollapsedStore(s => s.toggle)
@@ -188,7 +173,8 @@ export function RootLayout() {
         const onHash = () => {
             const legacy = legacyHashToLocation(window.location.hash)
             if (!legacy) return
-            router.navigate({to: legacy.pathname, search: legacy.search, hash: ''}).catch(() => {})
+            // `replace`: going back to the entry with the hash would lead straight here again
+            router.navigate({to: legacy.pathname, search: legacy.search, hash: '', replace: true}).catch(() => {})
         }
         window.addEventListener('hashchange', onHash)
         return () => window.removeEventListener('hashchange', onHash)
@@ -304,23 +290,17 @@ export function RootLayout() {
                 <OfflineBanner/>
                 <InstallPrompt/>
 
-                {/* ── Verein hub secondary section strip ──
-                    Shown only while on a Verein-group page. Switches between Neuigkeiten /
-                    Mitglieder / Stats / (admin) Verwaltung without those each needing a primary
-                    tab. Lives in the header region so it stays put as the page scrolls. */}
-                {inVerein && (
-                    <nav aria-label={t('nav.verein')}
-                         className="verein-subnav kce-tabs flex gap-1 overflow-x-auto px-3 py-2"
-                         style={{background: 'var(--canvas)', borderBottom: '1px solid var(--line)'}}>
-                        {VEREIN_SECTIONS.filter(s => !s.adminOnly || canManageClub).map(s => (
-                            <button key={s.id} type="button" aria-current={page === s.id ? 'page' : undefined}
-                                    onClick={() => setPage(s.id)}
-                                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${page === s.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
-                                <s.Icon size={14} strokeWidth={page === s.id ? 2.5 : 2}/>
-                                {t(s.labelKey as never)}
-                            </button>
-                        ))}
-                    </nav>
+                {/* Inside a Verein area: the way back to the overview and where one is. The side rail
+                    shows both itself. Lives in the header region so it stays put as the page scrolls. */}
+                {area && !isRail && (
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center px-3" data-testid="verein-header">
+                        <button type="button" onClick={backToVerein}
+                                className="-ml-1 flex min-h-11 items-center gap-1 justify-self-start pr-3 text-sm font-bold text-accent-fg active:opacity-70">
+                            <ChevronLeft size={18} strokeWidth={2} aria-hidden="true"/>
+                            {t('nav.verein')}
+                        </button>
+                        <p className="text-base font-bold text-ink">{t(area.labelKey)}</p>
+                    </div>
                 )}
             </div>
 
@@ -365,17 +345,29 @@ export function RootLayout() {
                     // nothing is active. Admins start one from the home dashboard / schedule.
                     n.id !== 'evening' || !!activeEveningId,
                 ).map(n => {
-                    // "Verein" is a virtual group: active for any of its member pages, and lands
-                    // on the first section (Neuigkeiten). Everything else is a plain page tab.
-                    const active = n.id === 'verein' ? inVerein : page === n.id
-                    const onClick = n.id === 'verein'
-                        ? () => { router.navigate({to: `/${VEREIN_SECTIONS[0].id}`}).catch(() => {}) }
-                        : () => setPage(n.id as PageId)
-                    return (
-                        <button key={n.id} className={`nav-btn ${active ? 'active' : ''}`} onClick={onClick}>
+                    // Verein stands for its areas too, unless the rail marks the area itself
+                    const active = page === n.id || (n.id === 'verein' && !!area && !isRail)
+                    const onClick = n.id === 'verein' && area ? backToVerein : () => setPage(n.id)
+                    const button = (
+                        <button key={n.id} type="button" className={`nav-btn ${active ? 'active' : ''}`}
+                                aria-current={page === n.id ? 'page' : undefined} onClick={onClick}>
                             <n.Icon size={20} strokeWidth={active ? 2.5 : 2}/>
                             <span className="truncate max-w-full">{t(n.labelKey as never)}</span>
                         </button>
+                    )
+                    if (n.id !== 'verein' || !isRail) return button
+                    return (
+                        <div key={n.id} role="group" aria-label={t('nav.verein')} className="nav-group">
+                            {button}
+                            {vereinAreas(user).map(a => (
+                                <button key={a.id} type="button" ref={a.id === page ? revealInRail : undefined}
+                                        className={`nav-btn nav-sub ${a.id === page ? 'active' : ''}`}
+                                        aria-current={a.id === page ? 'page' : undefined} onClick={() => setPage(a.id)}>
+                                    <a.Icon size={18} strokeWidth={a.id === page ? 2.5 : 2}/>
+                                    <span className="truncate max-w-full">{t(a.labelKey)}</span>
+                                </button>
+                            ))}
+                        </div>
                     )
                 })}
                 {/* Meta footer — desktop rail only (mobile bottom bar has no room). Gives the

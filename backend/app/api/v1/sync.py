@@ -7,6 +7,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
+from api.v1.evenings import absence_fees_follow, require_penalty_access
 from core.database import get_db
 from models.drink import DrinkRound, DrinkType
 from models.evening import Evening, EveningPlayer
@@ -39,6 +40,7 @@ def _get_evening(evening_id: int, club_id: int, db: Session) -> Evening:
 def _apply_add_penalty(data: Any, user: User, db: Session) -> None:
     evening_id = int(data.get("evening_id"))
     e = _get_evening(evening_id, user.club_id, db)
+    require_penalty_access(e, user, db)
     player_ids: List[int] = data.get("player_ids") or []
     team_id: Optional[int] = data.get("team_id")
     if team_id:
@@ -60,7 +62,8 @@ def _apply_add_penalty(data: Any, user: User, db: Session) -> None:
             client_timestamp=float(data.get("client_timestamp", time.time())),
             created_by=user.id,
         )
-        db.add(log)
+        with absence_fees_follow(e, user, db):
+            db.add(log)
         db.flush()
         record_audit(
             db,
@@ -79,12 +82,14 @@ def _apply_delete_penalty(data: Any, user: User, db: Session) -> None:
     evening_id = int(data.get("evening_id"))
     penalty_id = int(data.get("penalty_id"))
     e = _get_evening(evening_id, user.club_id, db)
+    require_penalty_access(e, user, db)
     log = db.query(PenaltyLog).filter(
         PenaltyLog.id == penalty_id, PenaltyLog.evening_id == e.id
     ).first()
     if log and not log.is_deleted:
         before_pen = snapshot_penalty(log)
-        log.is_deleted = True
+        with absence_fees_follow(e, user, db):
+            log.is_deleted = True
         record_audit(
             db,
             club_id=e.club_id,

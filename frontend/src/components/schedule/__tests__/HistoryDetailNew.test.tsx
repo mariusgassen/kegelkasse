@@ -1,4 +1,4 @@
-import {render, screen, within} from '@testing-library/react'
+import {fireEvent, render, screen, within} from '@testing-library/react'
 import {describe, expect, it, vi} from 'vitest'
 import {HistoryDetailNew} from '../HistoryDetailNew'
 
@@ -40,6 +40,15 @@ describe('HistoryDetailNew', () => {
         expect(within(block).getByText('history.guestCap').nextSibling).toHaveTextContent('−4,00')
         expect(screen.getAllByText(/^5,00/)).toHaveLength(2)
         expect(screen.getByText(/^7,00/)).toBeInTheDocument()
+    })
+
+    it('offers to add a forgotten penalty, also when none was booked', () => {
+        const onAddPenalty = vi.fn()
+        render(<HistoryDetailNew detail={{...DETAIL, penalty_log: []}} title="Abend" actions={[]} sharing={false}
+                                 onShare={() => {}} timeline={null} memberId={null}
+                                 guests={{cap: null, members: []}} onAddPenalty={onAddPenalty}/>)
+        fireEvent.click(screen.getByRole('button', {name: 'history.addPenalty'}))
+        expect(onAddPenalty).toHaveBeenCalled()
     })
 
     it.each([[3], [null]])('has no block for member %s', (memberId) => {

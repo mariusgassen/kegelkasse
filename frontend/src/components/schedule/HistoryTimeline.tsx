@@ -1,19 +1,25 @@
 import {useT} from '@/i18n'
 import {PenaltyTimeline} from '@/components/evening/PenaltyTimeline.tsx'
 import {buildPenaltyTimeline, gamesWithPenalties, hasManualPenalties} from '@/lib/protocolTimeline.ts'
-import type {Evening} from '@/types.ts'
+import type {SheetAction} from '@/components/ui/ActionSheet.tsx'
+import type {Evening, PenaltyLogEntry} from '@/types.ts'
 
 /** A past evening's penalties in order, narrowed by player and game chips. */
-export function HistoryTimeline({detail, playerId, onPlayer, gameId, onGame}: {
+export function HistoryTimeline({detail, playerId, onPlayer, gameId: chosenGame, onGame, actions}: {
     detail: Evening
     playerId: number | null
     onPlayer: (id: number | null) => void
     /** -1 stands for the penalties booked outside a game. */
     gameId: number | null
     onGame: (id: number | null) => void
+    /** What can be done with an entry, for those who may correct it. */
+    actions?: (entry: PenaltyLogEntry) => SheetAction[]
 }) {
     const t = useT()
     const gamesWithPen = gamesWithPenalties(detail)
+    // Deleting the last penalty of a game takes its chip away, and the filter with it
+    const gameId = (chosenGame === -1 ? hasManualPenalties(detail) : gamesWithPen.some(g => g.id === chosenGame))
+        ? chosenGame : null
     return (
         <>
             {/* Player filter chips */}
@@ -55,6 +61,7 @@ export function HistoryTimeline({detail, playerId, onPlayer, gameId, onGame}: {
                 </div>
             )}
             <PenaltyTimeline
+                actions={actions}
                 events={buildPenaltyTimeline(detail, {filterPlayerId: playerId, filterGameId: gameId})}/>
         </>
     )

@@ -10,15 +10,15 @@ Als **Mitglied** nimmst du aktiv am Kegelabend teil. Du kannst Spiele erfassen, 
 
 ## Navigation
 
-Die App hat fünf Navigationsbereiche, die für Mitglieder alle zugänglich sind:
+Diese Bereiche der Navigation sind für alle Mitglieder zugänglich:
 
 | Symbol | Bereich | Beschreibung |
 |--------|---------|-------------|
-| 🎳 | **Abend** | Aktiver Kegelabend |
-| 💰 | **Kasse** | Finanzübersicht & Ranking |
-| 📚 | **Historie** | Vergangene Abende |
-| 📊 | **Statistiken** | Jahresranking |
-| ⚙️ | **Verein** | Vereinsinfos (Lesen) |
+| 🏠 | **Start** | Dein nächster Termin, dein Konto und Neuigkeiten |
+| 🏆 | **Abend** | Aktiver Kegelabend, nur während er läuft |
+| 💰 | **Kasse** | Kassenstand, Konten und Kassenbuch |
+| 📅 | **Termine** | Kommende und vergangene Abende |
+| 🤝 | **Verein** | Neuigkeiten, Mitglieder, Statistiken, Sticker, Dokumente und Zeugwart |
 
 ---
 
