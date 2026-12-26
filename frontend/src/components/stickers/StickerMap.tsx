@@ -30,6 +30,8 @@ interface Props {
     picked?: LatLng | null
     onPick?: (p: LatLng) => void
     attribution?: string
+    /** Zooms to this position whenever it changes; in the overview, `id` also opens that sticker's pin. */
+    focus?: (LatLng & { id?: number }) | null
     mapStyle?: MapStyle | string
     className?: string
 }
@@ -94,7 +96,7 @@ function previewStrip(urls: string[]): HTMLElement {
     return row
 }
 
-export default function StickerMap({stickers = [], onOpen, openLabel = '', picked, onPick, mapStyle = 'voyager', className}: Props) {
+export default function StickerMap({stickers = [], onOpen, openLabel = '', picked, onPick, focus, mapStyle = 'voyager', className}: Props) {
     const el = useRef<HTMLDivElement>(null)
     const map = useRef<L.Map | null>(null)
     const tileLayer = useRef<L.TileLayer | null>(null)
@@ -103,6 +105,8 @@ export default function StickerMap({stickers = [], onOpen, openLabel = '', picke
     const cb = useRef({onOpen, onPick})
     cb.current = {onOpen, onPick}
     const fitted = useRef(false)
+    // Sticker whose pin still has to be opened once the map shows it at the focus zoom.
+    const pendingOpen = useRef<number | null>(null)
     const [zoom, setZoom] = useState(2)
     const isClubTint = mapStyle === 'club_dark' || mapStyle === 'club_light'
 
@@ -130,6 +134,14 @@ export default function StickerMap({stickers = [], onOpen, openLabel = '', picke
     useEffect(() => {
         tileLayer.current?.setUrl(tileUrl(mapStyle))
     }, [mapStyle])
+
+    // Declared before the marker effect: a focused map must not be framed around all pins afterwards.
+    useEffect(() => {
+        if (!focus || !map.current) return
+        fitted.current = true
+        pendingOpen.current = focus.id ?? null
+        map.current.setView([focus.latitude, focus.longitude], focus.id !== undefined ? 17 : 12, {animate: false})
+    }, [focus?.latitude, focus?.longitude, focus?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         const m = map.current
@@ -171,6 +183,11 @@ export default function StickerMap({stickers = [], onOpen, openLabel = '', picke
             btn.onclick = () => cb.current.onOpen?.(grp.stickers[0].id)
             box.append(title, previewStrip(photos), btn)
             marker.bindPopup(box)
+            // Until the zoom state has caught up with the focus, the pins are about to be redrawn.
+            if (m.getZoom() === zoom && grp.stickers.some(s => s.id === pendingOpen.current)) {
+                pendingOpen.current = null
+                marker.openPopup()
+            }
         }
         // Frame all pins once, the first time data arrives — not on every refetch.
         if (!fitted.current && bounds.length) {

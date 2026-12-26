@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {clearGeocodeCache, placeLabel, reverseGeocode} from '../geocode'
+import {clearGeocodeCache, placeLabel, reverseGeocode, searchPlaces} from '../geocode'
 
 describe('placeLabel', () => {
     it('joins city and country', () => {
@@ -58,5 +58,39 @@ describe('reverseGeocode', () => {
         expect(await reverseGeocode(1, 1, 'de')).toBeNull()
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
         expect(await reverseGeocode(2, 2, 'de')).toBeNull()
+    })
+})
+
+describe('searchPlaces', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('returns "City, Country" labels with positions and drops duplicates', async () => {
+        const paris = {lat: '48.858', lon: '2.294', name: 'Eiffelturm', display_name: 'Eiffelturm, Paris, Frankreich',
+            address: {city: 'Paris', country: 'Frankreich'}}
+        const fetchMock = vi.fn().mockResolvedValue({ok: true, json: async () => [paris, paris]})
+        vi.stubGlobal('fetch', fetchMock)
+        expect(await searchPlaces(' Eiffelturm ', 'de')).toEqual([
+            {label: 'Paris, Frankreich', detail: 'Eiffelturm, Paris, Frankreich', latitude: 48.858, longitude: 2.294}])
+        const url = String(fetchMock.mock.calls[0][0])
+        expect(url).toContain('/search?')
+        expect(url).toContain('q=Eiffelturm&')
+        expect(url).toContain('accept-language=de')
+    })
+
+    it('keeps the name of a place without a settlement', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: true, json: async () => [
+            {lat: '1', lon: '2', name: 'Tokio', display_name: 'Tokio, Japan', address: {country: 'Japan'}},
+            {lat: '3', lon: '4', name: 'Japan', display_name: 'Japan', address: {country: 'Japan'}},
+        ]}))
+        expect((await searchPlaces('Tokio', 'de'))?.map(h => h.label)).toEqual(['Tokio, Japan', 'Japan'])
+    })
+
+    it('tells no match apart from a failed lookup', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: true, json: async () => []}))
+        expect(await searchPlaces('xyz', 'de')).toEqual([])
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok: false}))
+        expect(await searchPlaces('xyz', 'de')).toBeNull()
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+        expect(await searchPlaces('xyz', 'de')).toBeNull()
     })
 })

@@ -5,7 +5,7 @@
  */
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {MapPin, Search} from 'lucide-react'
+import {ChevronRight, MapPin, Search} from 'lucide-react'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
@@ -28,7 +28,7 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {readFileExif} from '@/lib/exifGps.ts'
-import {reverseGeocode} from '@/lib/geocode.ts'
+import {reverseGeocode, searchPlaces, type PlaceHit} from '@/lib/geocode.ts'
 import {placeCount, matchesSticker, posterNames, stickerCountKey} from '@/lib/stickers.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {useAppStore} from '@/store/app.ts'
@@ -90,6 +90,12 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
     posRef.current = pos
     const exifCache = useRef(new Map<File, Promise<{gps: LatLng | null; takenOn: string | null} | null>>())
     const seenFiles = useRef(new Set<File>())
+    const [searching, setSearching] = useState(false)
+    const [hits, setHits] = useState<PlaceHit[]>([])
+    /** The position taken from the place search; the map zooms to it while it is the current pin. */
+    const [found, setFound] = useState<LatLng | null>(null)
+    // Bumped whenever a running search is outdated, so its late result is dropped.
+    const searchRun = useRef(0)
 
     function getExif(file: File) {
         let p = exifCache.current.get(file)
@@ -160,7 +166,46 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
         setPhotos(prev => prev.map((p, k) => k === idx ? {...p, ...patch} : p))
     }
 
+    function resetSearch() {
+        searchRun.current++
+        setSearching(false)
+        setHits([])
+    }
+
+    // Results belong to the fields they were searched from: drop them when another photo is shown.
+    const fieldsKey = split ? cur?.url : null
+    useEffect(resetSearch, [fieldsKey])
+
+    function applyHit(hit: PlaceHit) {
+        const at = {latitude: hit.latitude, longitude: hit.longitude}
+        resetSearch()
+        setFound(at)
+        setShowMap(true)
+        if (split) {
+            updateCurrentPhoto({place: hit.label, gps: at, fromPhoto: false})
+            return
+        }
+        posRef.current = at
+        setPos(at)
+        setFromPhoto(false)
+        setPlace(hit.label)
+    }
+
+    async function searchPlace() {
+        resetSearch()
+        const run = searchRun.current
+        setSearching(true)
+        const res = await searchPlaces(shownPlace, locale)
+        if (run !== searchRun.current) return
+        setSearching(false)
+        if (!res) showToast(t('stickers.form.searchFailed'), 'error')
+        else if (res.length === 0) showToast(t('stickers.form.searchEmpty'), 'error')
+        else if (res.length === 1) applyHit(res[0])
+        else setHits(res)
+    }
+
     async function setPinForCurrent(p: LatLng, photo: boolean) {
+        resetSearch()
         if (!split) {
             setPin(p, photo)
             return
@@ -253,8 +298,33 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
                 {photos.length > 0 && (<>
                     <Field label={t('stickers.form.place')} htmlFor="sticker-place">
                         <input id="sticker-place" className="kce-input" value={shownPlace} maxLength={120}
-                               onChange={e => split ? updateCurrentPhoto({place: e.target.value}) : setPlace(e.target.value)}
+                               onChange={e => {
+                                   resetSearch()
+                                   if (split) updateCurrentPhoto({place: e.target.value})
+                                   else setPlace(e.target.value)
+                               }}
                                placeholder={t('stickers.form.placeHint')}/>
+                        {online && shownPlace.trim() && (
+                            <Button type="button" variant="secondary" size="xs" className="mt-2 inline-flex items-center gap-1"
+                                    disabled={searching} onClick={() => { void searchPlace() }}>
+                                <Search size={14} aria-hidden="true"/>
+                                {t(searching ? 'stickers.form.searching' : 'stickers.form.searchPlace')}
+                            </Button>
+                        )}
+                        {hits.length > 0 && (
+                            <div role="group" aria-label={t('stickers.form.searchResults')} className="mt-1 flex flex-col">
+                                {hits.map(h => (
+                                    <button key={h.detail} type="button" onClick={() => applyHit(h)}
+                                            className="flex min-h-11 w-full items-center gap-2 border-b border-line/70 py-2 text-left active:opacity-70">
+                                        <span className="flex-1 min-w-0">
+                                            <span className="block text-sm font-bold text-ink truncate">{h.label}</span>
+                                            <span className="block text-xs text-muted">{h.detail}</span>
+                                        </span>
+                                        <ChevronRight size={16} aria-hidden="true" className="flex-shrink-0 text-muted"/>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </Field>
                     <Field label={t('stickers.form.location')}>
                         <div className="flex flex-wrap items-center gap-2">
@@ -277,6 +347,7 @@ function StickerForm({sticker, mapStyle, onClose, onSaved}: {
                             <div className="mt-2">
                                 <MapBox online={online}>
                                     <StickerMap picked={shownPos} onPick={p => { void setPinForCurrent(p, false) }}
+                                                focus={found && shownPos === found ? found : null}
                                                 mapStyle={mapStyle}
                                                 className="w-full h-56 rounded-xl overflow-hidden border border-line"/>
                                 </MapBox>
@@ -312,6 +383,8 @@ export function StickersPage() {
     const [tab, setTab] = useHashTab<'feed' | 'map'>('feed', ['feed', 'map'])
     const [form, setForm] = useState<Sticker | 'new' | null>(null)
     const [searchOpen, setSearchOpen] = useState(false)
+    /** The post opened via "show on map"; null shows all pins. */
+    const [mapFocus, setMapFocus] = useState<Sticker | null>(null)
     const [delId, setDelId] = useState<number | null>(null)
     const [openComment, setOpenComment] = useState<number | null>(null)
     const [highlightComment, setHighlightComment] = useState<number | null>(null)
@@ -402,7 +475,7 @@ export function StickersPage() {
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             <div className="flex-shrink-0 px-4 pt-2 flex items-start gap-2">
                 <div className="flex-1 min-w-0">
-                    <ModeToggle value={tab} onChange={v => setTab(v as 'feed' | 'map')}
+                    <ModeToggle value={tab} onChange={v => { setMapFocus(null); setTab(v as 'feed' | 'map') }}
                                 options={[{value: 'feed', label: t('stickers.view.feed')},
                                           {value: 'map', label: t('stickers.view.map')}]}/>
                 </div>
@@ -442,7 +515,7 @@ export function StickersPage() {
                     {stickers.length > 0 && shown.length === 0 && <Empty text={t('stickers.search.empty')}/>}
                     {shown.length > 0 && (
                         <MapBox online={online} className="flex-1 min-h-0 w-full h-full flex flex-col">
-                            <StickerMap stickers={shown} mapStyle={mapStyle}
+                            <StickerMap stickers={shown} mapStyle={mapStyle} focus={mapFocus}
                                         openLabel={t('stickers.map.open')}
                                         className="w-full h-full flex-1 rounded-xl overflow-hidden border border-line"
                                         onOpen={id => { setQ(''); setTarget(id); setTab('feed') }}/>
@@ -478,16 +551,18 @@ export function StickersPage() {
                                             </span>
                                         </p>
                                     </div>
-                                    {s.can_edit && (
-                                        <CardActionMenu
-                                            title={s.place_name}
-                                            actions={[
+                                    <CardActionMenu
+                                        title={s.place_name}
+                                        actions={[
+                                            {icon: <MapPin size={18} strokeWidth={2}/>, label: t('stickers.showOnMap'),
+                                                onClick: () => { setMapFocus(s); setTab('map') }},
+                                            ...(s.can_edit ? [
                                                 {icon: '✏️', label: t('action.edit'), onClick: () => setForm(s)},
                                                 {icon: '🗑️', label: t('action.delete'), danger: true,
                                                     onClick: () => setDelId(s.id)},
-                                            ]}
-                                        />
-                                    )}
+                                            ] : []),
+                                        ]}
+                                    />
                                 </div>
                                 <PhotoGallery urls={s.media_urls} title={s.place_name}
                                               subtitle={s.stuck_on ? fDay(s.stuck_on, locale) : undefined}
