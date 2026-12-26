@@ -63,6 +63,7 @@ Wo das nicht unterstützt wird oder nicht erlaubt ist, bleibt das Icon einfach o
 | **RSVP-Erinnerung** (automatisch) | Mitglieder ohne Rückmeldung |
 | **Schulden am Kegeltag** (automatisch) | Mitglieder mit offenem Betrag |
 | **Ausstehende Zahlungsanfragen** (automatisch) | Admins |
+| **Jahresrückblick ist da** (automatisch, am Tag nach dem ersten abgeschlossenen Abend des neuen Jahres) | Mitglieder, die einen Rückblick haben — zählt zu den Ankündigungen |
 | **Broadcast** | Alle Mitglieder (Admin-Versand) |
 | **Neue Gastanfrage** (über die Vereins-Homepage) | Alle Mitglieder — Kategorie „Gastanfragen", standardmäßig **per E-Mail** statt Push |
 | **Prüf-/Zustimmungsanfrage zu einem Dokument** | Adressierte Mitglieder — Kategorie „Dokumente prüfen", standardmäßig **Push und E-Mail**. Ein Tipp öffnet direkt das Dokument |

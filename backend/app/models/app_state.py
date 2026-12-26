@@ -5,10 +5,11 @@ from core.database import Base
 
 
 class AppState(Base):
-    """Instance-wide key/value state that has to survive restarts (not per club).
+    """Instance-wide key/value state that has to survive restarts.
 
-    ``announced_version``: the last app version a release push went out for.
-    ``job_run:<job id>``: the minute (UTC) a scheduled job last ran, see ``claim_job_run``.
+    - ``announced_version``: the last app version a release push went out for
+    - ``wrapped_announced:<club>:<year>``: the day a club's year review push went out
+    - ``job_run:<job id>``: the minute (UTC) a scheduled job last ran, see ``claim_job_run``
     """
     __tablename__ = "app_state"
     key = Column(Text, primary_key=True)
