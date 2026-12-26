@@ -859,18 +859,20 @@ export const api = {
         mode: string;
         unit_amount?: number;
         client_timestamp: number
-    }) =>
-        request<PenaltyLogEntry[]>('POST', `/evening/${eid}/penalties`, d),
+    }, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<PenaltyLogEntry[]>('POST', `/evening/${eid}/penalties`, d, options),
     updatePenalty: (eid: number, lid: number, d: {
         player_id?: number;
         penalty_type_name?: string;
         icon?: string;
         amount?: number;
         mode?: string;
+        unit_amount?: number;
         date?: string;
-    }) =>
-        request<void>('PATCH', `/evening/${eid}/penalties/${lid}`, d),
-    deletePenalty: (eid: number, lid: number) => request<void>('DELETE', `/evening/${eid}/penalties/${lid}`),
+    }, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<void>('PATCH', `/evening/${eid}/penalties/${lid}`, d, options),
+    deletePenalty: (eid: number, lid: number, options?: Pick<RequestOptions, 'noQueue'>) =>
+        request<void>('DELETE', `/evening/${eid}/penalties/${lid}`, undefined, options),
     calculateAbsencePenalties: (eid: number) =>
         request<{ avg: number; absent_count: number }>('POST', `/evening/${eid}/absence-penalties`),
     markCancelled: (eid: number, member_ids: number[]) =>

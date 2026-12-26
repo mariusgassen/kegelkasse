@@ -3,7 +3,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {CalendarPlus, Plus} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
-import {isAdmin, useAppStore} from '@/store/app.ts'
+import {canCorrectPenalties, isAdmin, useAppStore} from '@/store/app.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Field} from '@/components/ui/Field.tsx'
@@ -14,7 +14,7 @@ import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {router} from '@/router'
 import {useEveningList} from '@/hooks/useEvening.ts'
-import {AdoptableEvening, ClubPin, ClubTeam, Evening, EveningListItem, EveningSeriesInfo, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
+import {AdoptableEvening, ClubPin, ClubTeam, Evening, EveningListItem, EveningSeriesInfo, PenaltyLogEntry, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {UnplannedAttendanceSheet} from '@/pages/EveningPage.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {type SheetAction} from '@/components/ui/ActionSheet.tsx'
@@ -39,6 +39,7 @@ import {SYNC_FLUSHED_EVENT} from '@/offlineQueue.ts'
 import {AddGuestForm} from '@/components/schedule/AddGuestForm.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AppointmentNew} from '@/components/schedule/AppointmentNew.tsx'
+import {type Correction, HistoryCorrection} from '@/components/schedule/HistoryCorrection.tsx'
 import {HistoryDetailNew} from '@/components/schedule/HistoryDetailNew.tsx'
 import {HistoryTimeline} from '@/components/schedule/HistoryTimeline.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
@@ -766,11 +767,13 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
     // whenever the expanded card changes so a filter from a previous evening doesn't linger.
     const [historyFilterPlayer, setHistoryFilterPlayer] = useState<number | null>(null)
     const [historyFilterGame, setHistoryFilterGame] = useState<number | null>(null)
+    const [correction, setCorrection] = useState<Correction | null>(null)
     const [sharingId, setSharingId] = useState<number | null>(null)
     function toggleExpanded(id: number, isExpanded: boolean) {
         setExpandedId(isExpanded ? null : id)
         setHistoryFilterPlayer(null)
         setHistoryFilterGame(null)
+        setCorrection(null)
     }
     const hashVersion = useDeepLinkVersion()
 
@@ -782,6 +785,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
         const id = parseInt(eveningId, 10)
         clearHashParams()
         setExpandedId(id)
+        setCorrection(null)
         return flashDeepLinkTarget(`history-evening-${id}`)
     }, [hashVersion, evenings]) // eslint-disable-line react-hooks/exhaustive-deps
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
@@ -892,9 +896,18 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
         setBacklogSheet(true)
     }
 
-    const timeline = (detail: Evening) => (
+    /** Penalties can be corrected without reopening the evening, until its season is closed. */
+    const canCorrect = (ev: EveningListItem) => !ev.season_closed && canCorrectPenalties(user)
+
+    const penaltyActions = (entry: PenaltyLogEntry): SheetAction[] => [
+        {icon: '✏️', label: t('action.edit'), onClick: () => setCorrection({kind: 'edit', entry})},
+        {icon: '🗑️', label: t('action.delete'), onClick: () => setCorrection({kind: 'delete', entry}), danger: true},
+    ]
+
+    const timeline = (detail: Evening, correctable: boolean) => (
         <HistoryTimeline detail={detail} playerId={historyFilterPlayer} onPlayer={setHistoryFilterPlayer}
-                         gameId={historyFilterGame} onGame={setHistoryFilterGame}/>
+                         gameId={historyFilterGame} onGame={setHistoryFilterGame}
+                         actions={correctable ? penaltyActions : undefined}/>
     )
 
     function historyActions(ev: EveningListItem): SheetAction[] {
@@ -940,7 +953,8 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                     <HistoryDetailNew detail={expandedEvening} title={fDate(ev.date)}
                                                       actions={historyActions(ev)} sharing={sharingId === ev.id}
                                                       onShare={() => handleShareRecap(ev, expandedEvening)}
-                                                      timeline={timeline(expandedEvening)}
+                                                      timeline={timeline(expandedEvening, canCorrect(ev))}
+                                                      onAddPenalty={canCorrect(ev) ? () => setCorrection({kind: 'add'}) : undefined}
                                                       memberId={user?.regular_member_id} guests={guestRules}/>
                                 ) : <SkeletonChart height="4rem" className="py-2"/>)}
                             </div>
@@ -948,6 +962,9 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                     })
             }
 
+            {correction && expandedEvening && (
+                <HistoryCorrection evening={expandedEvening} correction={correction} onClose={() => setCorrection(null)}/>
+            )}
             {confirmDeleteId !== null && (
                 <ConfirmSheet open onClose={() => setConfirmDeleteId(null)} title={t('history.deleteConfirm')}
                               withCancel onConfirm={() => doDelete(confirmDeleteId)}/>

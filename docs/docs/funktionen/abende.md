@@ -141,7 +141,8 @@ Wenn der Abend beendet ist:
 1. Tippe auf das **Menü** des Abends
 2. Wähle **Abend schließen**
 
-Der Abend wird in die **Historie** verschoben und kann nicht mehr bearbeitet werden (außer durch Wiedereröffnen).
+Der Abend wird in die **Historie** verschoben und bleibt beendet. Strafen korrigieren Admins und Kassenwarte danach
+[direkt in der Historie](./historie#strafen-korrigieren), für alles andere lässt er sich wiedereröffnen.
 
 Beim Beenden kannst du den **Endzeitpunkt** direkt setzen — vorausgefüllt mit dem zuletzt gespeicherten Endzeitpunkt (bzw. jetzt, falls noch keiner existiert), **in deiner lokalen Uhrzeit**. Das ist z. B. hilfreich, wenn du das Beenden am eigentlichen Kegelabend vergessen hast und den korrekten Zeitpunkt nachträglich einträgst. Alle automatisch berechneten **Abwesenheitsstrafen** verwenden diesen Endzeitpunkt statt des Bearbeitungszeitpunkts, damit sie im Strafenprotokoll chronologisch korrekt einsortiert sind.
 

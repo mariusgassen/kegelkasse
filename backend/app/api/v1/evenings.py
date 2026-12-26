@@ -33,7 +33,7 @@ from services.king_predictions import (
     remove_king_prediction,
     upsert_king_prediction,
 )
-from services.treasury import CENT, ZERO, penalty_euro_decimal, round_money, to_decimal
+from services.treasury import CENT, ZERO, penalty_euro, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/evening", tags=["evening"])
@@ -45,6 +45,27 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     e = db.query(Evening).filter(Evening.id == evening_id, Evening.club_id == user.club_id).first()
     if not e: raise HTTPException(404, "Evening not found")
     return e
+
+
+def _season_closed(db: Session, club_id: int, year: int) -> bool:
+    return db.query(SeasonSnapshot).filter(
+        SeasonSnapshot.club_id == club_id, SeasonSnapshot.year == year).first() is not None
+
+
+def require_penalty_access(e: Evening, user: User, db: Session) -> None:
+    """While an evening runs, every member books penalties. Once it has ended, only an admin or
+    treasurer corrects them, and nobody does after its season has been closed."""
+    if not e.is_closed:
+        return
+    if not user.has_role(UserRole.admin, UserRole.treasurer):
+        raise HTTPException(403, "Admin or treasurer required to change penalties of a closed evening")
+    if _season_closed(db, e.club_id, e.date.year):
+        raise HTTPException(400, f"Season {e.date.year} is closed. Reopen the season first.")
+
+
+def _penalty_link(e: Evening, open_link: str) -> str:
+    """Where a penalty push leads: a past evening is found in the history, not on the evening page."""
+    return f"/#schedule?evening={e.id}" if e.is_closed else open_link
 
 
 def _as_utc(stored: datetime) -> datetime:
@@ -154,11 +175,7 @@ def create_evening(data: EveningCreate, db: Session = Depends(get_db),
         raise HTTPException(400, "Another evening is already active")
     payload = data.model_dump()
     payload["date"] = _parse_date(payload["date"])
-    season_snap = db.query(SeasonSnapshot).filter(
-        SeasonSnapshot.club_id == user.club_id,
-        SeasonSnapshot.year == payload["date"].year,
-    ).first()
-    if season_snap:
+    if _season_closed(db, user.club_id, payload["date"].year):
         raise HTTPException(400, f"Season {payload['date'].year} is closed")
     e = Evening(club_id=user.club_id, created_by=user.id, **payload)
     db.add(e)
@@ -199,11 +216,7 @@ def update_evening(eid: int,
     # Reopening: ensure no other evening is currently open for this club
     if updates.get("is_closed") is False and e.is_closed:
         year = e.date.year
-        season_snap = db.query(SeasonSnapshot).filter(
-            SeasonSnapshot.club_id == e.club_id,
-            SeasonSnapshot.year == year,
-        ).first()
-        if season_snap:
+        if _season_closed(db, e.club_id, year):
             raise HTTPException(400, f"Season {year} is closed. Reopen the season first.")
         other_open = db.query(Evening).filter(
             Evening.club_id == e.club_id,
@@ -494,6 +507,7 @@ class PenaltyCreate(TrimmedModel):
 def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
                 user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
+    require_penalty_access(e, user, db)
     target_players: List[int] = []
     if data.team_id:
         # Team penalty — applies to all team members
@@ -503,6 +517,10 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
         target_players = [p.id for p in team_players]
     else:
         target_players = data.player_ids or []
+    players = {p.id: p for p in db.query(EveningPlayer).filter(
+        EveningPlayer.evening_id == e.id, EveningPlayer.id.in_(target_players))}
+    if any(pid not in players for pid in target_players):
+        raise HTTPException(404, "Player not found")
     _one_booking_at_a_time(e, db)
     # A booking is identified by player, type and the device's timestamp. Sent again (the answer got
     # lost), it must not charge twice — and one that has been deleted since must not come back
@@ -516,10 +534,9 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
         if pid in known:
             booked.append(known[pid])
             continue
-        player = db.query(EveningPlayer).filter(EveningPlayer.id == pid).first()
         log = PenaltyLog(
             evening_id=e.id, player_id=pid, team_id=data.team_id,
-            player_name=player.name if player else "?",
+            player_name=players[pid].name,
             penalty_type_name=data.penalty_type_name, icon=data.icon,
             amount=data.amount, mode=PenaltyMode(data.mode),
             unit_amount=data.unit_amount,
@@ -556,7 +573,8 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
                     player.regular_member_id,
                     f"{data.icon} {data.penalty_type_name}",
                     f"{fee}€ — {e.date.strftime('%d.%m.%Y')}",
-                    f"/#evening:penalties?penalty={log.id}&player={log.player_id}&playerName={log.player_name}",
+                    _penalty_link(
+                        e, f"/#evening:penalties?penalty={log.id}&player={log.player_id}&playerName={log.player_name}"),
                     category="penalties",
                 )
     return [{"id": l.id, "player_name": l.player_name, "amount": l.amount} for l in booked]
@@ -568,6 +586,7 @@ class PenaltyUpdate(TrimmedModel):
     icon: Optional[str] = None
     amount: Optional[float] = None
     mode: Optional[str] = None
+    unit_amount: Optional[float] = None  # price per piece (count mode only)
     date: Optional[str] = None  # ISO date string for admin date override
 
 
@@ -575,14 +594,20 @@ class PenaltyUpdate(TrimmedModel):
 def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depends(get_db),
                    user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
+    require_penalty_access(e, user, db)
     l = db.query(PenaltyLog).filter(PenaltyLog.id == lid, PenaltyLog.evening_id == e.id).first()
     if not l: raise HTTPException(404)
     before_pen = snapshot_penalty(l)
     updates = data.model_dump(exclude_none=True)
-    # Date override: allowed for any member while evening is open; admin/treasurer required when closed
+    if "player_id" in updates and updates["player_id"] != l.player_id:
+        player = db.query(EveningPlayer).filter(
+            EveningPlayer.id == updates["player_id"], EveningPlayer.evening_id == e.id).first()
+        if not player:
+            raise HTTPException(404, "Player not found")
+        # The entry carries the name; only absence fees point at a member directly
+        l.player_name = player.name
+        l.regular_member_id = None
     if "date" in updates:
-        if e.is_closed and not user.has_role(UserRole.admin, UserRole.treasurer):
-            raise HTTPException(403, "Admin or treasurer required to change penalty date on a closed evening")
         date_str = updates.pop("date")
         try:
             dt = _parse_date(date_str)
@@ -592,7 +617,15 @@ def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depend
     for k, v in updates.items(): setattr(l, k, v)
     db.flush()
     before_val = eur(before_pen["amount"]) if before_pen["mode"] == PenaltyMode.euro.value else f"{int(before_pen['amount'])}×"
+    after_pen = snapshot_penalty(l)
     after_val = eur(l.amount) if l.mode == PenaltyMode.euro else f"{int(l.amount)}×"
+    details = [f"{old} → {new}" for old, new in (
+        (before_pen["player_name"], after_pen["player_name"]),
+        (before_pen["penalty_type_name"], after_pen["penalty_type_name"]),
+        (before_val, after_val),
+    ) if old != new]
+    if before_pen["booked_at"] != after_pen["booked_at"]:
+        details.append("Zeitpunkt")
     record_audit(
         db,
         club_id=e.club_id,
@@ -601,9 +634,10 @@ def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depend
         action="penalty.update",
         entity_type="penalty_log",
         entity_id=l.id,
-        summary=f"Strafe {l.penalty_type_name} ({l.player_name}) geändert: {before_val} → {after_val}",
+        summary=f"Strafe {before_pen['penalty_type_name']} ({before_pen['player_name']}) geändert"
+                + (f": {', '.join(details)}" if details else ""),
         before=before_pen,
-        after=snapshot_penalty(l),
+        after=after_pen,
     )
     db.commit()
     return {"ok": True}
@@ -630,6 +664,7 @@ def delete_penalty(eid: int,
                    db: Session = Depends(get_db),
                    user: User = Depends(require_club_member)):
     e = get_club_evening(eid, user, db)
+    require_penalty_access(e, user, db)
     l = db.query(PenaltyLog).filter(PenaltyLog.id == lid, PenaltyLog.evening_id == e.id).first()
     if not l: raise HTTPException(404)
     before_pen = snapshot_penalty(l)
@@ -657,12 +692,12 @@ def delete_penalty(eid: int,
     db.commit()
     if notify_member_id:
         icon = l.icon or "↩️"
-        fee = f"{l.amount:.2f}".replace('.', ',')
+        fee = f"{penalty_euro(l):.2f}".replace('.', ',')
         background_tasks.add_task(
             push_to_regular_member, db,
             notify_member_id, "↩️ Strafe storniert",
            f"{icon} {l.penalty_type_name}: {fee}€ wurde rückgängig gemacht.",
-            "/#evening:penalties", category="penalties")
+            _penalty_link(e, "/#evening:penalties"), category="penalties")
     return {"ok": True}
 
 
@@ -788,6 +823,7 @@ background_tasks: BackgroundTasks,
                                 user: User = Depends(require_club_member)):
     """Calculate absence penalties for all absent members. RSVP-aware."""
     e = get_club_evening(eid, user, db)
+    require_penalty_access(e, user, db)
     res = _do_calculate_absence_penalties(e, background_tasks, db, user.id, commit=False)
     record_audit(
         db,

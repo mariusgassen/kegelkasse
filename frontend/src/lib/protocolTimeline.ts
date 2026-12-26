@@ -46,10 +46,10 @@ export function buildPenaltyTimeline(evening: Evening, opts: PenaltyTimelineOpti
             if (g.started_at) timeline.push({kind: 'game_started', game: g, ts: new Date(g.started_at).getTime()})
             if (g.finished_at) timeline.push({kind: 'game_finished', game: g, ts: new Date(g.finished_at).getTime()})
         }
-        timeline.sort((a, b) => b.ts - a.ts)
     }
 
-    return timeline
+    // By time, not by booking: a penalty added the next day belongs where it happened
+    return timeline.sort((a, b) => b.ts - a.ts)
 }
 
 /** Games that have at least one associated penalty entry — the candidates for the game filter chips. */

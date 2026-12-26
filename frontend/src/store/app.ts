@@ -89,6 +89,10 @@ export const isItAdmin = (user: User | null) =>
 export const isTreasurer = (user: User | null) =>
     hasRole(user, 'treasurer')
 
+/** Who may change the penalties of an evening that has ended; the backend applies the same rule. */
+export const canCorrectPenalties = (user: User | null) =>
+    hasRole(user, 'admin', 'treasurer')
+
 export const isAuditor = (user: User | null) =>
     getUserRoles(user).includes('auditor')
 
