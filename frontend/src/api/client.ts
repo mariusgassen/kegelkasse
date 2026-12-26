@@ -1230,9 +1230,9 @@ export const api = {
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
     getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
-    createWrappedDraft: (year: number, d: { title: string; text?: string }) =>
+    createWrappedDraft: (year: number, d: { title: string; text?: string; slides?: import('../types').WrappedSlide[] }) =>
         request<import('../types').WrappedDraft>('POST', `/wrapped-prep/${year}/drafts`, d),
-    updateWrappedDraft: (id: number, d: { title?: string; text?: string; taken?: { text: string; taken: boolean } }) =>
+    updateWrappedDraft: (id: number, d: { title?: string; text?: string; taken?: { text: string; taken: boolean }; slides?: import('../types').WrappedSlide[] }) =>
         request<import('../types').WrappedDraft>('PATCH', `/wrapped-prep/drafts/${id}`, d),
     deleteWrappedDraft: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}`),
     askWrappedDraft: (id: number, message: string) =>
@@ -1243,6 +1243,10 @@ export const api = {
         request<import('../types').WrappedDraft>('PUT', `/wrapped-prep/drafts/${id}/post`, d),
     withdrawWrappedPost: (id: number) =>
         request<import('../types').WrappedDraft>('DELETE', `/wrapped-prep/drafts/${id}/post`),
+    suggestWrappedSlides: (id: number, sections: { heading: string; position: number }[]) =>
+        request<{ slides: import('../types').WrappedSlide[] }>('POST', `/wrapped-prep/drafts/${id}/slides/suggest`, {sections}),
+    showOnTv: (id: number, view: import('../types').TvView) => request<void>('PUT', `/wrapped-prep/drafts/${id}/tv`, view),
+    leaveTv: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}/tv`),
     suggestForWrappedDraft: (id: number, shown: string[]) =>
         request<{ suggestions: string[] }>('POST', `/wrapped-prep/drafts/${id}/suggestions`, {shown}),
     getMemberWrapped: (memberId: number, year: number) =>

@@ -40,6 +40,12 @@ Strafen-Anzeige gar nicht erst auf.
 Läuft gerade kein Abend, zeigt der Bildschirm einen Ruhezustand — er springt automatisch an, sobald
 ein Kegelabend gestartet wird.
 
+## Jahresrückblick vortragen
+
+Wer den [Jahresrückblick vorträgt](statistiken.md#vortragen), kann mit **Am TV zeigen** die Folien auf das
+Scoreboard bringen, auch wenn gerade kein Abend läuft. Es zeigt nur, was schon aufgedeckt ist, nie die Notizen.
+Nach dem Vortrag kehrt es zum Abend zurück. Hört es fünf Minuten nichts vom Handy, tut es das von selbst.
+
 ## Feier-Momente
 
 Wird jemand **König** oder wirft jemand **Alle Neune**, übernimmt eine Vollbild-Feier den Schirm —

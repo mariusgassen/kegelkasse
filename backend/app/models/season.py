@@ -37,6 +37,11 @@ class WrappedDraft(Base):
     created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     # The post it goes out as (migration 105); a deleted one counts as none
     announcement_id = Column(Integer, ForeignKey("club_announcement.id", ondelete="SET NULL"), nullable=True)
+    # One per section of the manuscript (migration 107), see api/v1/wrapped_slides.py
+    slides = Column(JSON, nullable=False, default=list, server_default="[]")
+    # What the TV board shows while this draft is presented, and when the presenter last said so
+    on_tv = Column(JSON(none_as_null=True), nullable=True)
+    on_tv_at = Column(DateTime(timezone=True), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (Index("ix_wrapped_draft_club_year", "club_id", "year"),)

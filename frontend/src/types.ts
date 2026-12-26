@@ -1008,6 +1008,44 @@ export interface WrappedPrep {
         polls: { question: string; closed: boolean; results: Record<string, number> }[]
     }
     drafts: WrappedDraft[]
+    photos: WrappedPhoto[]
+}
+
+/** A photo of the year that can go on a slide. */
+export interface WrappedPhoto {
+    url: string
+    caption: string
+    date: string
+}
+
+export interface WrappedSlide {
+    /** Heading of the section it goes with; empty for the text before the first one. */
+    heading: string
+    /** Place of that section, finds it again after the heading was reworded. */
+    position: number
+    kind: 'number' | 'ranking' | 'question' | 'photo'
+    title: string
+    /** The figure, or the answer to the question. */
+    value: string
+    caption: string
+    /** Best first. */
+    rows: { name: string; value: string }[]
+    media_url: string | null
+    /** By Claude and not accepted yet: it is not presented. */
+    suggested: boolean
+}
+
+/** What everybody may see of a slide at this moment. */
+export interface TvView {
+    slide: number
+    kind: WrappedSlide['kind'] | 'title'
+    title: string
+    value: string | null
+    caption: string | null
+    /** Null: still covered. */
+    rows: { name: string | null; value: string | null }[]
+    media_url: string | null
+    celebrate: boolean
 }
 
 export interface WrappedDraft {
@@ -1015,6 +1053,7 @@ export interface WrappedDraft {
     title: string
     text: string
     messages: WrappedMessage[]
+    slides: WrappedSlide[]
     /** User ID; null for drafts from before authors were recorded. */
     created_by: number | null
     created_by_name: string | null

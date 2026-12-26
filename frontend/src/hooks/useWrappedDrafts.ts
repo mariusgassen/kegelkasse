@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {api} from '@/api/client.ts'
-import type {WrappedDraft, WrappedMessage} from '@/types.ts'
+import type {WrappedDraft, WrappedMessage, WrappedSlide} from '@/types.ts'
 import {toastError} from '@/utils/error.ts'
 
 /** How long typing has to pause before the manuscript is saved. */
@@ -14,7 +14,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     const [currentId, setCurrentId] = useState(initial[0].id)
     const [saveState, setSaveState] = useState<SaveState>('saved')
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-    const unsaved = useRef<{id: number; text: string} | null>(null)
+    const unsaved = useRef<{id: number; text?: string; slides?: WrappedSlide[]} | null>(null)
     // One save after the other, so that an older text never overtakes a newer one
     const queue = useRef<Promise<void>>(Promise.resolve())
     // While Claude works a text in, the manuscript must not change
@@ -34,10 +34,10 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         if (next) {
             queue.current = queue.current.then(async () => {
                 try {
-                    await api.updateWrappedDraft(next.id, {text: next.text})
+                    await api.updateWrappedDraft(next.id, {text: next.text, slides: next.slides})
                     if (!unsaved.current) setSaveState('saved')
                 } catch (e) {
-                    unsaved.current ??= next // goes along with the next attempt
+                    unsaved.current = {...next, ...unsaved.current} // goes along with the next attempt
                     setSaveState('failed')
                     toastError(e)
                 }
@@ -61,10 +61,17 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
 
     function write(text: string) {
         patch(current.id, {text})
-        unsaved.current = {id: current.id, text}
+        unsaved.current = {...unsaved.current, id: current.id, text}
         setSaveState('saving')
         clearTimeout(timer.current)
         timer.current = setTimeout(() => void flush(), SAVE_DELAY)
+    }
+
+    function setSlides(slides: WrappedSlide[]) {
+        patch(current.id, {slides})
+        unsaved.current = {...unsaved.current, id: current.id, slides}
+        setSaveState('saving')
+        void flush()
     }
 
     /** Like `flush`, but fails if the server does not have the latest text afterwards. */
@@ -72,7 +79,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         await flush()
         const left = unsaved.current
         if (!left) return
-        await api.updateWrappedDraft(left.id, {text: left.text})
+        await api.updateWrappedDraft(left.id, {text: left.text, slides: left.slides})
         unsaved.current = null
         setSaveState('saved')
     }
@@ -128,9 +135,9 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setCurrentId(id)
     }
 
-    async function create(title: string, text = '') {
+    async function create(title: string, text = '', slides: WrappedSlide[] = []) {
         await flush()
-        const draft = await api.createWrappedDraft(year, {title, text})
+        const draft = await api.createWrappedDraft(year, {title, text, slides})
         setDrafts(all => [draft, ...all])
         setCurrentId(draft.id)
     }
@@ -157,7 +164,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setSaveState('saved')
     }
 
-    return {drafts, current, saveState, merging, write, flush, patch, take, markTaken, publish, withdraw, open, create, rename, remove}
+    return {drafts, current, saveState, merging, write, setSlides, flush, settle, patch, take, markTaken, publish, withdraw, open, create, rename, remove}
 }
 
 export type WrappedDrafts = ReturnType<typeof useWrappedDrafts>

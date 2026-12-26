@@ -97,7 +97,7 @@ export function PrepDrafts({drafts, onClose}: {drafts: WrappedDrafts; onClose: (
                 <div>
                     <ActionItem icon="📄" label={t('wrapped.prep.duplicate')} disabled={off}
                                 onClick={() => void run(() => drafts.create(
-                                    t('wrapped.prep.copyName').replace('{name}', current.title).slice(0, TITLE_MAX), current.text))}/>
+                                    t('wrapped.prep.copyName').replace('{name}', current.title).slice(0, TITLE_MAX), current.text, current.slides))}/>
                     {drafts.drafts.length > 1 && (
                         <ActionItem icon="🗑️" label={t('wrapped.prep.deleteDraft')} danger disabled={off} onClick={() => setDeleting(true)}/>
                     )}

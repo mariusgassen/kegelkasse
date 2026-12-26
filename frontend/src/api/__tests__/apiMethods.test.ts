@@ -1924,6 +1924,9 @@ describe('api: evening series, date polls and year review preparation', () => {
         ['withdrawWrappedPost', [3], 'DELETE', '/api/v1/wrapped-prep/drafts/3/post'],
         ['listScheduledAnnouncements', [], 'GET', '/api/v1/committee/announcements/scheduled'],
         ['updateScheduledAnnouncement', [3, { publish_at: null }], 'PATCH', '/api/v1/committee/announcements/3'],
+        ['suggestWrappedSlides', [3, [{ heading: 'A', position: 0 }]], 'POST', '/api/v1/wrapped-prep/drafts/3/slides/suggest'],
+        ['showOnTv', [3, { slide: 0 }], 'PUT', '/api/v1/wrapped-prep/drafts/3/tv'],
+        ['leaveTv', [3], 'DELETE', '/api/v1/wrapped-prep/drafts/3/tv'],
         ['suggestForWrappedDraft', [3, []], 'POST', '/api/v1/wrapped-prep/drafts/3/suggestions'],
         ['adoptPollOption', [1, 2, { target: 'evening' }], 'POST', '/api/v1/committee/polls/1/options/2/adopt'],
     ] as const)('%s calls its endpoint', async (name, args, method, path) => {
