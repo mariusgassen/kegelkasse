@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -59,7 +59,9 @@ vi.mock('../GamesPage', () => ({
 }))
 
 vi.mock('../TabletQuickEntryPage', () => ({
-    TabletQuickEntryPage: () => <div data-testid="tablet-quick-entry">Quick Entry</div>,
+    TabletQuickEntryPage: ({ onClose }: { onClose: () => void }) => (
+        <div data-testid="tablet-quick-entry"><button type="button" onClick={onClose}>close-quick-entry</button></div>
+    ),
 }))
 
 vi.mock('../EveningPage', () => ({
@@ -104,7 +106,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     const { useAppStore } = await import('@/store/app.ts')
-    useAppStore.setState({ user: null })
+    useAppStore.setState({ user: null, quickEntryEveningId: null })
 })
 
 describe('EveningHubPage — no active evening', () => {
@@ -726,6 +728,90 @@ describe('EveningHubPage — app shortcuts', () => {
 
     it('opens nothing on a closed evening or one without players', async () => {
         await openWith('capture=penalty', makeEvening({ is_closed: true }))
+        expect(screen.getByTestId('protocol-page')).toHaveAttribute('data-capture', '')
+    })
+})
+
+describe('EveningHubPage — restoring the quick entry', () => {
+    async function setup(evening: ReturnType<typeof makeEvening> | undefined, openFor: number | null, activeId = evening?.id ?? 1) {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening, isLoading: !evening, invalidate: vi.fn(), activeEveningId: activeId, isPending: activeId < 0,
+        } as any)
+        useAppStore.setState({ quickEntryEveningId: openFor })
+        const { EveningHubPage } = await import('../EveningHubPage')
+        // As in the app: StrictMode runs effect cleanups once on mount
+        return render(<React.StrictMode><EveningHubPage/></React.StrictMode>, { wrapper })
+    }
+    const stored = async () => (await import('@/store/app.ts')).useAppStore.getState().quickEntryEveningId
+    const goTo = async (to: string) => {
+        const { router } = await import('@/router')
+        await act(async () => { await router.navigate({ to } as never) })
+    }
+
+    beforeEach(() => goTo('/evening'))
+
+    it('opens again for the same running evening', async () => {
+        await setup(makeEvening(), 1)
+        expect(screen.getByTestId('tablet-quick-entry')).toBeInTheDocument()
+    })
+
+    it('stays closed for another evening', async () => {
+        await setup(makeEvening(), 2)
+        expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
+    })
+
+    it('stays closed for an ended evening', async () => {
+        await setup(makeEvening({ is_closed: true }), 1)
+        expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
+    })
+
+    it('is remembered when opened and forgotten when closed', async () => {
+        await setup(makeEvening(), null)
+        fireEvent.click(screen.getByText('open-quick-entry'))
+        expect(await stored()).toBe(1)
+        fireEvent.click(screen.getByText('close-quick-entry'))
+        expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
+        expect(await stored()).toBeNull()
+    })
+
+    it('does not open later on when an evening starts without players', async () => {
+        await setup(makeEvening({ players: [] }), 1)
+        expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
+        expect(await stored()).toBeNull()
+    })
+
+    it('waits for the players of an evening started offline', async () => {
+        await setup(makeEvening({ id: -5, players: [] }), -5)
+        expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
+        expect(await stored()).toBe(-5)
+    })
+
+    it('is forgotten when leaving for another page, not when the page just goes away', async () => {
+        const first = await setup(makeEvening(), 1)
+        first.unmount()
+        expect(await stored()).toBe(1)
+        const second = await setup(makeEvening(), 1)
+        await goTo('/schedule')
+        second.unmount()
+        expect(await stored()).toBeNull()
+    })
+
+    it('gives way to a highlight opened from a notification', async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams('item=9'))
+        await setup(undefined, 1)
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+        expect(await stored()).toBeNull()
+    })
+
+    it('leaves the penalty shortcut to the open quick entry', async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams('capture=penalty'))
+        await setup(makeEvening(), 1)
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+        expect(screen.getByTestId('tablet-quick-entry')).toBeInTheDocument()
         expect(screen.getByTestId('protocol-page')).toHaveAttribute('data-capture', '')
     })
 })

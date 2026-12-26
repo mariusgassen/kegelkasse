@@ -19,6 +19,7 @@ import {sortPenaltyTypes} from '@/lib/penaltyTypes'
 import {
     hasOpenerGame, manualPenaltyPayload, manualPenaltyRefs, penaltiesWithoutGame, scoreLeader, shouldCelebrateKing,
 } from '@/lib/liveEvening.ts'
+import {useWakeLock} from '@/hooks/useWakeLock.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
 import type {EveningPlayer, Game, GameTemplate, PenaltyLogEntry, PenaltyType} from '@/types.ts'
@@ -61,6 +62,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         setIslandFullscreen(true)
         return () => setIslandFullscreen(false)
     }, [setIslandFullscreen])
+    useWakeLock()
     // Kegelname: evening-player nickname, else the roster member's nickname, else the full name
     const dn = (p: {nickname?: string | null; name: string; regular_member_id?: number | null} | null | undefined): string => {
         if (!p) return ''

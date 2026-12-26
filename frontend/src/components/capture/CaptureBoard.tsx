@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Mic, X} from 'lucide-react'
 import {useT} from '@/i18n'
-import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
+import {useMediaQuery, WIDE_SCREEN} from '@/hooks/useMediaQuery.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Switch} from '@/components/ui/Switch.tsx'
 import type {CaptureController, DrinkKind} from '@/hooks/useCaptureController.ts'
@@ -45,7 +45,7 @@ export function CaptureBoard({
 }: CaptureBoardProps) {
     const t = useT()
     // Three columns on a landscape tablet, one below the other elsewhere
-    const wide = useMediaQuery('(min-width: 1024px)', true)
+    const wide = useMediaQuery(WIDE_SCREEN, true)
     // `null`: capturing penalties. Otherwise a drink round is being put together.
     const [round, setRound] = useState<{ kind: DrinkKind; without: number[] } | null>(null)
     const [customOpen, setCustomOpen] = useState(false)

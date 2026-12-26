@@ -954,6 +954,36 @@ describe('App — boot success path', () => {
         })
     })
 
+    describe('evening started offline', () => {
+        async function boot(queue: unknown[], duringList = () => {}) {
+            storeState.activeEveningId = -5
+            const { offlineQueue } = await import('@/offlineQueue')
+            const getAll = vi.spyOn(offlineQueue, 'getAll').mockResolvedValue(queue as any)
+            const { api } = await import('@/api/client.ts')
+            vi.mocked(api.me).mockResolvedValue(mockUser as any)
+            vi.mocked(api.listEvenings).mockImplementation(async () => { duringList(); return [] })
+            await renderApp()
+            // Booted; without a user in the mocked store that means the login page
+            expect(await screen.findByTestId('login-page')).toBeInTheDocument()
+            getAll.mockRestore()
+        }
+
+        it('stays active while its start waits to be synced', async () => {
+            await boot([{ tempId: -5 }])
+            expect(storeState.setActiveEveningId).not.toHaveBeenCalled()
+        })
+
+        it('stays active when it gets its server id while the list is loading', async () => {
+            await boot([], () => { storeState.activeEveningId = 77 })
+            expect(storeState.setActiveEveningId).not.toHaveBeenCalled()
+        })
+
+        it('is dropped when its start is no longer queued', async () => {
+            await boot([])
+            expect(storeState.setActiveEveningId).toHaveBeenCalledWith(null)
+        })
+    })
+
     it('clears token and user on generic boot error', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.me).mockRejectedValue(new Error('something broke'))

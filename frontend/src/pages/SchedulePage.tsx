@@ -22,6 +22,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {computeEveningRecap, renderRecapCardImage, shareOrDownloadRecapImage} from '@/lib/recapCard'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {useClub} from '@/hooks/useClub.ts'
+import {useMediaQuery, WIDE_SCREEN} from '@/hooks/useMediaQuery.ts'
 import {GuestRequestsSection} from '@/components/schedule/GuestRequestsSection.tsx'
 import {SeriesFields, type SeriesValue} from '@/components/schedule/SeriesFields.tsx'
 import {SeriesEditSheet, SeriesScopeSheet} from '@/components/schedule/SeriesSheets.tsx'
@@ -995,6 +996,8 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
+    const setQuickEntryEveningId = useAppStore(s => s.setQuickEntryEveningId)
+    const wideScreen = useMediaQuery(WIDE_SCREEN)
     const activeEveningId = useAppStore(s => s.activeEveningId)
     const isAdminUser = isAdmin(user)
 
@@ -1091,6 +1094,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
 
     function handleStarted(eveningId: number) {
         setActiveEveningId(eveningId)
+        if (wideScreen) setQuickEntryEveningId(eveningId)
         qc.invalidateQueries({queryKey: ['evenings']})
         qc.invalidateQueries({queryKey: ['schedule']})
         onNavigate?.()

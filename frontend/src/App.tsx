@@ -17,6 +17,7 @@ import {useActiveEvening} from './hooks/useEvening'
 import {useNotificationStore, extractReleaseVersion, isUpdateNotification} from './store/notifications'
 import {useWhatsNewStore} from './store/whatsNew'
 import {useBowlingStore} from './store/bowling'
+import {offlineQueue} from './offlineQueue'
 import {compareVersions} from './lib/changelog'
 import {router} from './router'
 import {WifiOff} from 'lucide-react'
@@ -65,6 +66,15 @@ export function applyTheme(club: Parameters<typeof applyClubTheme>[0], theme: Th
     const baseBg = club?.settings?.bg_color ?? DEFAULT_DARK_BG
     const bg = resolveThemedBg(baseBg, resolveEffectiveMode(theme))
     applyClubTheme({settings: {...club?.settings, bg_color: bg}})
+}
+
+/** Whether an evening started offline still waits to be created on the server. */
+async function isQueuedTempId(tempId: number): Promise<boolean> {
+    try {
+        return (await offlineQueue.getAll()).some(item => item.tempId === tempId)
+    } catch {
+        return false // IndexedDB unavailable
+    }
 }
 
 export default function App() {
@@ -226,10 +236,15 @@ export default function App() {
                 applyTheme(club, useThemeStore.getState().theme)
                 applyAppIcon(club.settings?.app_icon)
                 // Validate persisted activeEveningId and auto-select if needed
+                const idBefore = useAppStore.getState().activeEveningId
                 const evenings = await api.listEvenings()
                 const open = evenings.filter((e: any) => !e.is_closed)
+                // An evening started offline is missing from the list until its start has been synced
+                const waitsForSync = idBefore !== null && idBefore < 0 && await isQueuedTempId(idBefore)
                 const currentActiveId = useAppStore.getState().activeEveningId
-                if (currentActiveId) {
+                if (waitsForSync || currentActiveId !== idBefore) {
+                    // Keep it; a sync during the request may just have given it its server id
+                } else if (currentActiveId) {
                     // Clear stale ID if evening no longer exists or is already closed
                     const stillOpen = open.find((e: any) => e.id === currentActiveId)
                     if (!stillOpen) setActiveEveningId(null)

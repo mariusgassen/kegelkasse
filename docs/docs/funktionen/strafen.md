@@ -108,6 +108,22 @@ auf eine Strafe speichert sofort. Wie Auswahl, Sammlung und **Mehrere** funktion
 - **Häufigkeiten**: Wie oft eine Strafenart heute insgesamt vergeben wurde (`×3`), steht im
   **🔴 Live**-Reiter
 
+### Bildschirm bleibt an {#bildschirm-bleibt-an}
+
+Solange die Schnellerfassung offen ist, geht der Bildschirm nicht von selbst aus, und das Tablet
+sperrt sich nicht. Nach einem Wechsel in eine andere App gilt das wieder, sobald du zurück bist. Mit
+**✕** gelten die normalen Geräteeinstellungen.
+
+Nach einem Neuladen öffnet sich die Schnellerfassung beim selben laufenden Abend von selbst wieder,
+außer du hast sie vorher geschlossen oder die Seite gewechselt.
+
+:::note Der Bildschirm geht trotzdem aus?
+Das Gerät entscheidet mit: Im **Energiesparmodus** oder bei sehr niedrigem Akku kann der Browser das
+Anlassen ablehnen, am besten hängt das Tablet am Ladegerät. Auf iPad und iPhone braucht die
+installierte App mindestens **iOS/iPadOS 18.4**; nach einem Neuladen kann dort ein Tipp auf den
+Bildschirm nötig sein. Die Ein-/Aus-Taste sperrt das Gerät immer.
+:::
+
 Die Animationen folgen der Systemeinstellung „Bewegung reduzieren“; Zahl und Betrag sind immer sichtbar.
 
 ## Strafe bearbeiten

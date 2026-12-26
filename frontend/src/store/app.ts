@@ -5,12 +5,17 @@ import type {GameTemplate, PenaltyType, RegularMember, User, UserRole} from '../
 interface AppState {
     user: User | null
     activeEveningId: number | null
+    /** The running evening whose quick entry is open; survives a reload. */
+    quickEntryEveningId: number | null
     penaltyTypes: PenaltyType[]
     regularMembers: RegularMember[]
     gameTemplates: GameTemplate[]
     guestPenaltyCap: number | null
     setUser: (u: User | null) => void
     setActiveEveningId: (id: number | null) => void
+    /** An evening started offline got its server id: everything that refers to it moves along. */
+    resolveActiveEveningId: (tempId: number, realId: number) => void
+    setQuickEntryEveningId: (id: number | null) => void
     setPenaltyTypes: (pt: PenaltyType[]) => void
     setRegularMembers: (rm: RegularMember[]) => void
     setGameTemplates: (gt: GameTemplate[]) => void
@@ -22,12 +27,22 @@ export const useAppStore = create<AppState>()(
         (set) => ({
             user: null,
             activeEveningId: null,
+            quickEntryEveningId: null,
             penaltyTypes: [],
             regularMembers: [],
             gameTemplates: [],
             guestPenaltyCap: null,
             setUser: (user) => set({user}),
-            setActiveEveningId: (activeEveningId) => set({activeEveningId}),
+            // Ending or switching the evening also ends its quick entry
+            setActiveEveningId: (activeEveningId) => set(s => ({
+                activeEveningId,
+                quickEntryEveningId: s.quickEntryEveningId === activeEveningId ? activeEveningId : null,
+            })),
+            resolveActiveEveningId: (tempId, realId) => set(s => s.activeEveningId !== tempId ? s : {
+                activeEveningId: realId,
+                quickEntryEveningId: s.quickEntryEveningId === tempId ? realId : null,
+            }),
+            setQuickEntryEveningId: (quickEntryEveningId) => set({quickEntryEveningId}),
             setPenaltyTypes: (penaltyTypes) => set({penaltyTypes}),
             setRegularMembers: (regularMembers) => set({regularMembers}),
             setGameTemplates: (gameTemplates) => set({gameTemplates}),
@@ -35,7 +50,9 @@ export const useAppStore = create<AppState>()(
         }),
         {
             name: 'kegelkasse-app',
-            partialize: (s) => ({user: s.user, activeEveningId: s.activeEveningId}),
+            partialize: (s) => ({
+                user: s.user, activeEveningId: s.activeEveningId, quickEntryEveningId: s.quickEntryEveningId,
+            }),
         }
     )
 )
