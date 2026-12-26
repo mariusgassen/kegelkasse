@@ -943,9 +943,11 @@ export interface WrappedPrepEvening {
     trip: string | null
     player_count: number
     king: string | null
-    /** Without the absences. */
+    /** Without the absences and `paper_total`. */
     penalty_total: number
     absence_total: number
+    /** Sums from before the app that were entered on this evening. */
+    paper_total: number
     players: { name: string; guest: boolean; penalties: number; beers: number; shots: number; wins: number }[]
     absences: { name: string; amount: number; cancelled: boolean }[]
     games: { name: string; winners: string[]; team: string | null; scores: Record<string, number>; minutes: number | null }[]

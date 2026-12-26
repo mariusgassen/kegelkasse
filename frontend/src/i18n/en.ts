@@ -1226,6 +1226,7 @@ export const en = {
     "wrapped.prep.treasury": "Treasury",
     "wrapped.prep.polls": "Polls",
     "wrapped.prep.guests": "Guests",
+    "wrapped.prep.paperTotal": "Carried over from paper:",
     "wrapped.prep.guest": "guest",
     "wrapped.prep.joined": "Member since",
     "wrapped.prep.left": "Left",

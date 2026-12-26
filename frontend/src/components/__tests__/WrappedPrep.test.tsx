@@ -41,7 +41,7 @@ const FACTS = {
     }],
     guests: [{name: 'Vera', evenings: ['2026-03-10'], penalty_total: 2}],
     evenings: [{
-        date: '2026-03-10', venue: null, trip: null, player_count: 1, king: 'Tina', penalty_total: 40, absence_total: 0,
+        date: '2026-03-10', venue: null, trip: null, player_count: 1, king: 'Tina', penalty_total: 40, absence_total: 0, paper_total: 0,
         players: [{name: 'Vera', guest: true, penalties: 2, beers: 0, shots: 0, wins: 0}], absences: [],
         games: [{name: 'Fuchsjagd', winners: ['Tina'], team: null, scores: {}, minutes: null}], tips: [], highlights: ['Alle Neune'],
     }],

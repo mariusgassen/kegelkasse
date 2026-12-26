@@ -119,6 +119,7 @@ function EveningFigures({e}: {e: WrappedPrepEvening}) {
     const t = useT()
     const lines = [
         [e.venue, e.trip && `🚌 ${e.trip}`, `${e.player_count} ${t('wrapped.prep.players')}`].filter(Boolean).join(' · '),
+        e.paper_total > 0 && `📄 ${t('wrapped.prep.paperTotal')} ${fe(e.paper_total)}`,
         e.players.map(p => `${p.name}${p.guest ? ` (${t('wrapped.prep.guest')})` : ''} ${fe(p.penalties)}`).join(', '),
         e.absences.length > 0 && `🏠 ${e.absences.map(a => `${a.name} ${fe(a.amount)}`).join(', ')}`,
         ...e.games.map(g => `🏆 ${g.name}: ${g.team ? `${g.team} (${g.winners.join(', ')})` : g.winners.join(', ') || '–'}`),

@@ -1226,6 +1226,7 @@ export const de = {
     "wrapped.prep.treasury": "Kasse",
     "wrapped.prep.polls": "Umfragen",
     "wrapped.prep.guests": "Gäste",
+    "wrapped.prep.paperTotal": "Nachtrag aus der Papierzeit:",
     "wrapped.prep.guest": "Gast",
     "wrapped.prep.joined": "Mitglied seit",
     "wrapped.prep.left": "Ausgetreten",

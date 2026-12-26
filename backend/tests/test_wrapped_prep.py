@@ -193,6 +193,26 @@ class TestFigures:
         assert facts["evenings"][0]["absences"] == [{"name": "Eileen", "amount": 1.25, "cancelled": False}]
         assert facts["evenings"][0]["penalty_total"] == 2.5
 
+    def test_sums_from_paper_count_but_set_no_records(self, client: TestClient, db: Session, treasurer, year_2026):
+        tina = db.query(EveningPlayer).filter_by(name="Tina Beispiel").one()
+        db.add(PenaltyLog(evening_id=tina.evening_id, player_id=tina.id, player_name=tina.name,
+                          penalty_type_name="Nachtrag", amount=40, client_timestamp=5))
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        row = facts["members"][0]
+        assert (row["name"], row["penalty_total"], row["biggest_penalty"]["name"], row["top_penalty_type"]["name"]) == (
+            "Tina", 42, "Handy", "Handy")
+        assert facts["club"]["penalty_total"] == 42.5
+        assert facts["club"]["top_penalty_type"]["name"] != "Nachtrag"
+        evening = facts["evenings"][0]
+        assert (evening["penalty_total"], evening["paper_total"], evening["players"][0]["penalties"]) == (2.5, 40, 2)
+
+        records = client.get("/api/v1/stats/records", headers=treasurer).json()
+        values = {r["key"]: r["value"] for r in records["records"]}
+        assert (values["biggest_single_penalty"], values["most_expensive_evening"], values["worst_evening_member"]) == (
+            2, 2.5, 2)
+        assert records["seasons"][0]["penalty_total"] == 42.5
+
     def test_treasury_trips_and_polls(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
         tina = db.query(RegularMember).filter_by(name="Tina Beispiel").one()
         trip = ClubTrip(club_id=club.id, date=datetime(2026, 6, 5), destination="Pilsen")
