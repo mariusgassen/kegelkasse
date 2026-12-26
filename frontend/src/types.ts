@@ -83,7 +83,6 @@ export interface ClubSettings {
     // club's website). Opt-in — defaults to false.
     public_schedule_enabled?: boolean
     // Day of the year (MM-DD) from which the news offer the members their year review.
-    wrapped_from?: string
     // Club-branded PWA icon (#102). URLs are null unless an admin switched it on.
     app_icon?: AppIconLinks
 }
@@ -694,7 +693,6 @@ export interface ClubConfigSettings {
     throw_tracking_enabled: boolean | null
     audio_callouts_enabled: boolean | null
     capture_hold_seconds?: number | null
-    wrapped_from?: string | null
 }
 
 export interface ClubConfigPenaltyType {

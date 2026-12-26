@@ -2,17 +2,23 @@ import {type ReactNode, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client.ts'
 import {ClubWrappedDeck, WrappedDeck} from '@/components/WrappedDeck.tsx'
-import {useClub} from '@/hooks/useClub.ts'
-import {wrappedNewsYear, wrappedReleased} from '@/lib/wrapped.ts'
+import {useEveningList} from '@/hooks/useEvening.ts'
+import {wrappedNewsYear, wrappedRelease} from '@/lib/wrapped.ts'
 import {toastError} from '@/utils/error.ts'
 import type {ClubWrappedStats, WrappedStats} from '@/types.ts'
 
 const STALE = 1000 * 60 * 5
 
-/** Whether a year's review is out yet; nothing is while the club's day is still loading. */
+/** The latest review that is out; none is while the evenings are still loading. */
+function useWrappedRelease() {
+    const {data: evenings = []} = useEveningList()
+    return wrappedRelease(evenings)
+}
+
+/** Whether a year's review is out yet. */
 export function useWrappedReleased(): (year: number) => boolean {
-    const {data: club} = useClub()
-    return year => !!club && wrappedReleased(year, club.settings?.wrapped_from)
+    const release = useWrappedRelease()
+    return year => !!release && year <= release.year
 }
 
 /** Years of which the signed-in member's review is out, newest first. `linked`: the account belongs to a member. */
@@ -29,7 +35,8 @@ export function useWrappedYears(linked: boolean): number[] {
 
 /** The year whose review the news show today, or null. */
 export function useWrappedNewsYear(linked: boolean): number | null {
-    return wrappedNewsYear(useWrappedYears(linked))
+    const release = useWrappedRelease()
+    return wrappedNewsYear(useWrappedYears(linked), release)
 }
 
 type Loaded = {kind: 'member'; stats: WrappedStats} | {kind: 'club'; stats: ClubWrappedStats}

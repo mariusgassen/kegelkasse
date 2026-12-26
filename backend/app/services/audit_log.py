@@ -171,7 +171,6 @@ def snapshot_club_settings(club: Optional[Club], s: Optional[ClubSettings]) -> d
         "audio_callouts_enabled": extra.get("audio_callouts_enabled", True),
         "capture_hold_seconds": extra.get("capture_hold_seconds"),
         "public_schedule_enabled": extra.get("public_schedule_enabled", False),
-        "wrapped_from": extra.get("wrapped_from"),
     }
 
 

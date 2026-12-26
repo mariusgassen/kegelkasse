@@ -239,23 +239,6 @@ class TestUpdateClubSettings:
         verify = client.get("/api/v1/club/", headers=admin_headers)
         assert verify.json()["settings"]["audio_callouts_enabled"] is True
 
-    def test_wrapped_from_defaults_and_validates(self, client: TestClient, admin_headers: dict,
-                                                 club_with_settings: Club):
-        def current() -> str:
-            return client.get("/api/v1/club/", headers=admin_headers).json()["settings"]["wrapped_from"]
-
-        def save(value: str) -> int:
-            return client.patch("/api/v1/club/settings", headers=admin_headers,
-                                json={"wrapped_from": value}).status_code
-
-        assert current() == "12-15"
-        assert save("12-01") == 200
-        assert current() == "12-01"
-        for bad in ("09-30", "13-01", "11-31", "12-1", "2026-12-01", "bald"):
-            assert save(bad) == 400, bad
-        assert current() == "12-01"
-        assert save("12-15") == 200
-
     def test_capture_hold_seconds_defaults_to_four_and_validates_range(
             self, client: TestClient, admin_headers: dict, auth_headers: dict, club_with_settings: Club):
         verify = client.get("/api/v1/club/", headers=auth_headers)

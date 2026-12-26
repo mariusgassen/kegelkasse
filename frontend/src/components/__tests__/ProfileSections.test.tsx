@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccountActions } from '@/components/profile/AccountActions.tsx'
@@ -78,6 +78,7 @@ vi.mock('@/api/client.ts', () => ({
         getMyAchievements: vi.fn(),
         getMyWrapped: vi.fn(),
         getMyWrappedYears: vi.fn(),
+        listEvenings: vi.fn().mockResolvedValue([]),
         getMyBalance: vi.fn(),
         getClub: vi.fn(),
         getVapidPublicKey: vi.fn(),
@@ -1597,6 +1598,7 @@ describe('SeasonSection — year reviews', () => {
         await setupApiMocks()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMyWrapped).mockImplementation(async year => ({ year } as any))
+        vi.mocked(api.listEvenings).mockResolvedValue([{ id: 1, date: '2025-01-10T20:00:00', is_closed: true }] as any)
     })
 
     async function withYears(years: number[]) {
@@ -1612,19 +1614,18 @@ describe('SeasonSection — year reviews', () => {
         expect(screen.queryByText('wrapped.earlier')).toBeNull()
     })
 
-    it('keeps the running year back until the club\'s day', async () => {
+    it('keeps a year back until an evening of the next one is closed', async () => {
         const { api } = await import('@/api/client.ts')
-        const now = new Date()
-        const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { wrapped_from: '99-99' } } as any)
-        const year = now.getFullYear()
-        await withYears([year, 2020])
-        expect(await screen.findByText('wrapped.title 2020')).toBeInTheDocument()
-        expect(screen.queryByText(`wrapped.title ${year}`)).toBeNull()
+        await withYears([2024, 2023])
+        expect(await screen.findByText('wrapped.title 2024')).toBeInTheDocument()
 
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { wrapped_from: today } } as any)
-        await withYears([year, 2020])
-        expect(await screen.findByText(`wrapped.title ${year}`)).toBeInTheDocument()
+        cleanup()
+        vi.mocked(api.listEvenings).mockResolvedValue([
+            { id: 2, date: '2025-01-10T20:00:00', is_closed: false }, { id: 1, date: '2024-12-13T20:00:00', is_closed: true },
+        ] as any)
+        await withYears([2024, 2023])
+        expect(await screen.findByText('wrapped.title 2023')).toBeInTheDocument()
+        expect(screen.queryByText('wrapped.title 2024')).toBeNull()
     })
 
     it('opens an earlier review from the sheet', async () => {

@@ -1,4 +1,4 @@
-import type {ClubWrappedStats, WrappedStats} from '../types'
+import type {ClubWrappedStats, EveningListItem, WrappedStats} from '../types'
 
 export type WrappedAccent = 'primary' | 'amber' | 'red' | 'green' | 'cream'
 
@@ -20,23 +20,26 @@ export interface WrappedCard {
     count?: { value: number; format: (v: number) => string }
 }
 
-/** The club setting's default and its lower limit, as MM-DD. */
-export const DEFAULT_WRAPPED_FROM = '12-15'
-export const WRAPPED_EARLIEST = '10-01'
-
-/** A past year's review is out; the running year's comes out on the club's day `from`. */
-export function wrappedReleased(year: number, from: string = DEFAULT_WRAPPED_FROM, now: Date = new Date()): boolean {
-    const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    return year < now.getFullYear() || (year === now.getFullYear() && today >= from)
-}
+/** How long a new review stays in the news, so that whoever missed the first evening finds it at the next one. */
+const NEWS_DAYS = 31
 
 /**
- * The year whose review belongs in the news now, or null. `released` lists the years that are
- * out, newest first. It stays through January, so that it is still there at the first evening.
+ * The latest year review that is out, and since when. A year's review comes out with the first
+ * closed evening of a later year, so that nobody knows the results before that evening.
  */
-export function wrappedNewsYear(released: number[], now: Date = new Date()): number | null {
-    const year = now.getFullYear()
-    return released[0] === year || (released[0] === year - 1 && now.getMonth() === 0) ? released[0] : null
+export function wrappedRelease(evenings: Pick<EveningListItem, 'date' | 'is_closed'>[]): {year: number; since: string} | null {
+    const closed = evenings.filter(e => e.is_closed && e.date).map(e => e.date).sort()
+    if (closed.length === 0) return null
+    const latest = closed[closed.length - 1].slice(0, 4)
+    return {year: Number(latest) - 1, since: closed.find(d => d.startsWith(latest))!}
+}
+
+/** The year whose review belongs in the news now, or null. `years` lists the member's reviews. */
+export function wrappedNewsYear(years: number[], release: ReturnType<typeof wrappedRelease>, now: Date = new Date()): number | null {
+    if (!release || !years.includes(release.year)) return null
+    const until = new Date(release.since)
+    until.setDate(until.getDate() + NEWS_DAYS)
+    return now < until ? release.year : null
 }
 
 /** `value` and `count` of a card, formatted the same way. */

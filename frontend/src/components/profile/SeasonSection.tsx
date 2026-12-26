@@ -78,7 +78,7 @@ export function SeasonSection() {
         enabled: linked,
         staleTime: 1000 * 60 * 5,
     })
-    // The running year joins on the club's day; until then the past year's review stays on top
+    // A year joins with the first evening of the next one; until then the review before it stays on top
     const wrappedYears = useWrappedYears(linked)
     const earlierWrapped = useWrappedDeck()
     const {data: myBalance, isLoading: balanceLoading} = useQuery({
