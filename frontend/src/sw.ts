@@ -67,9 +67,11 @@ registerRoute(
     })
 )
 
-// API: network first — exclude SSE event streams (they are long-lived, not cacheable)
+// API: network first — exclude SSE event streams (they are long-lived, not cacheable) and receipt
+// files (private, so no copy may stay on the device)
 registerRoute(
-    ({ url }) => url.pathname.startsWith('/api/') && !url.pathname.endsWith('/events'),
+    ({ url }) => url.pathname.startsWith('/api/') && !url.pathname.endsWith('/events')
+        && !/\/receipts\/\d+\/file$/.test(url.pathname),
     new NetworkFirst({
         cacheName: `api-cache-${__BUILD_HASH__}`,
         networkTimeoutSeconds: 5,

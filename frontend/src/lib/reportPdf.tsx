@@ -235,7 +235,18 @@ export function bookingsByMonth(bookings: ReportData['bookings']) {
             const label = MONTHS_DE[Number(mm) - 1] ? `${MONTHS_DE[Number(mm) - 1]} ${yyyy}` : b.date
             rows.push({cells: ['', '', label, reportSigned(net), ''], tones: [undefined, undefined, undefined, signTone(net), undefined], bold: true})
         }
-        rows.push({cells: [b.date, b.type, b.description, reportSigned(b.amount), b.note], tones: [undefined, undefined, undefined, b.type === 'Abschreibung' ? 'muted' : signTone(b.amount), 'muted']})
+        rows.push({cells: [b.date, b.type, b.description, reportSigned(b.amount), [b.category, b.note].filter(Boolean).join(' · ')], tones: [undefined, undefined, undefined, b.type === 'Abschreibung' ? 'muted' : signTone(b.amount), 'muted']})
+    }
+    return rows
+}
+
+/** What the club spent on what. Other income is taken off, so the rows add up to the report's expenses. */
+export function expensesByCategory(data: Pick<ReportData, 'expenses_by_category' | 'other_income'>) {
+    const rows = (data.expenses_by_category ?? []).map(c => ({
+        cells: [c.label, String(c.count), reportEuro(c.total)], tones: [c.key ? undefined : 'muted'] as (Tone | undefined)[],
+    }))
+    if ((data.other_income ?? 0) > 0) {
+        rows.push({cells: ['Sonstige Einnahmen', '', reportSigned(-data.other_income!)], tones: [undefined, undefined, 'pos']})
     }
     return rows
 }
@@ -360,6 +371,7 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
         .map(g => ({nickname: g.name, name: 'Gast', penalties: g.penalties, payments: g.payments, balance: g.balance, deactivated: false}))
     const allOpenRows = [...openRows, ...guestOpenRows].sort((a, b) => openOf(b) - openOf(a))
     const allOpenTotal = openTotal + guestOpenRows.reduce((sum, a) => sum + openOf(a), 0)
+    const catCols = w(['rest', 60, 90])
     const evCols = w([62, 'rest', 58, 46, 46, 62, 86])
     const bookCols = w([64, 62, 'rest', 74, 'rest'])
     // two `rest` columns share the remainder: description ≈ 45 %, note ≈ 55 %
@@ -479,6 +491,20 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
 
                 <Page size="A4" margin={MARGIN}>
                     {footer}
+                    {!!data.expenses_by_category?.length && (
+                        <Section title="Ausgaben nach Kategorie" accent={accent}>
+                            <DataTable
+                                tint={tint}
+                                cols={[
+                                    {w: catCols[0], head: 'Kategorie'},
+                                    {w: catCols[1], head: 'Anzahl', align: 'right'},
+                                    {w: catCols[2], head: 'Betrag', align: 'right'},
+                                ]}
+                                rows={expensesByCategory(data)}
+                                footer={{cells: ['GESAMT', '', reportEuro(s.total_expenses)]}}
+                            />
+                        </Section>
+                    )}
                     <Section title="Buchungen" accent={accent}>
                         <DataTable
                             tint={tint}
@@ -487,7 +513,7 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
                                 {w: bookW[1], head: 'Typ'},
                                 {w: bookW[2], head: 'Mitglied / Beschreibung'},
                                 {w: bookW[3], head: 'Betrag', align: 'right'},
-                                {w: bookW[4], head: 'Notiz'},
+                                {w: bookW[4], head: 'Kategorie / Notiz'},
                             ]}
                             rows={bookingsByMonth(data.bookings)}
                         />

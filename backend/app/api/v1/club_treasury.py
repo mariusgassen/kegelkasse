@@ -374,7 +374,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
             twin.description = p.note
         twin.updated_at = p.updated_at
         twin.updated_by = user.id
-        if data.trip_id is not None:
+        if "trip_id" in data.model_fields_set:
             twin.trip_id = _check_trip(db, user.club_id, data.trip_id)
         update_category(twin, "category" in data.model_fields_set, data.category)
     db.flush()

@@ -9,6 +9,7 @@ const storeState: any = { user: null, regularMembers: [] }
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel: any) => sel(storeState)),
     isAdmin: vi.fn((u: any) => u?.role === 'admin'),
+    canViewReceipts: vi.fn((u: any) => u?.role === 'admin'),
 }))
 
 vi.mock('@/hooks/useOnline.ts', () => ({ useOnline: () => true }))
@@ -35,6 +36,8 @@ vi.mock('@/api/client.ts', () => ({
         setAuditor: vi.fn(),
         getAiStatus: vi.fn().mockResolvedValue({ enabled: false }),
         aiBookingReview: vi.fn(),
+        listReceipts: vi.fn(),
+        getReceiptFile: vi.fn(),
     },
 }))
 
@@ -199,5 +202,62 @@ describe('TreasuryAudit', () => {
         }) as any)
         fireEvent.click(await screen.findByTestId('audit-row'))
         await waitFor(() => expect(screen.getByText('42').tagName).toBe('STRONG'))
+    })
+
+    describe('receipts', () => {
+        const expense = { kind: 'expense', id: 4, date: '2026-02-03', amount: -48, label: 'Bahn', note: null, created_by: 'Anna' }
+        const withExpense = (extra: Record<string, any>, more: Record<string, any> = {}) => {
+            const a = audit(more)
+            return { ...a, snapshot: { ...a.snapshot, bookings: [{ ...expense, ...extra }] } }
+        }
+        const FROZEN = { category: 'lane', receipt: { id: 11, sha256: 'abc', content_type: 'application/pdf' } }
+        const CHANGE = { expense_id: 4, label: 'Bahn', kind: 'replaced', at: '2026-07-02T10:00:00+00:00', by: 'Anna', after_signature: true }
+
+        async function open(user: any, value: any) {
+            const api = await setup(user, { audits: [value] })
+            vi.mocked(api.getTreasuryAudit).mockResolvedValue(value)
+            fireEvent.click(await screen.findByTestId('audit-row'))
+            await screen.findByTestId('audit-detail')
+            fireEvent.click(screen.getByText(/audit\.bookings/))
+            return api
+        }
+
+        it('shows the category and opens the frozen receipt, not the current one', async () => {
+            const api = await open(ADMIN, withExpense(FROZEN))
+            vi.mocked(api.listReceipts).mockResolvedValue([
+                { id: 12, content_type: 'application/pdf', file_name: 'neu.pdf', uploaded_at: '2026-07-02T10:00:00+00:00', uploaded_by_name: 'Anna', can_view: true, superseded_at: null, superseded_by_name: null },
+                { id: 11, content_type: 'application/pdf', file_name: 'alt.pdf', uploaded_at: '2026-02-03T10:00:00+00:00', uploaded_by_name: 'Anna', can_view: true, superseded_at: '2026-07-02T10:00:00+00:00', superseded_by_name: 'Anna' },
+            ] as any)
+            vi.mocked(api.getReceiptFile).mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }))
+            expect(screen.getByText(/treasury\.category\.lane/)).toBeInTheDocument()
+            fireEvent.click(screen.getByLabelText('receipt.view: Bahn'))
+            await screen.findByText('receipt.openPdf')
+            expect(api.getReceiptFile).toHaveBeenCalledWith(11)
+        })
+
+        it('tells other members only that there is a receipt', async () => {
+            await open(AUDITOR, withExpense(FROZEN)) // the mocked helper lets only admins open receipts
+            expect(screen.getByText(/receipt\.stored/)).toBeInTheDocument()
+            expect(screen.queryByLabelText('receipt.view: Bahn')).not.toBeInTheDocument()
+        })
+
+        it('points out receipts changed after a signature, in the list and in the audit', async () => {
+            const base = audit()
+            await open(ADMIN, withExpense(FROZEN, {
+                summary: { ...base.summary, receipts_changed_after_signature: 1 }, receipt_changes: [CHANGE],
+            }))
+            expect(screen.getByText(/audit\.receipt\.badge/)).toBeInTheDocument()
+            const box = screen.getByTestId('audit-receipt-changes')
+            expect(box).toHaveTextContent('audit.receiptChangesSigned')
+            expect(box).toHaveTextContent('audit.receipt.replaced')
+            expect(box).toHaveTextContent('audit.receipt.afterSignature')
+        })
+
+        it('still shows audits from before receipts existed', async () => {
+            await open(ADMIN, withExpense({}))
+            expect(screen.getByText(/Bahn/)).toBeInTheDocument()
+            expect(screen.queryByTestId('audit-receipt-changes')).not.toBeInTheDocument()
+            expect(screen.queryByText(/receipt\./)).not.toBeInTheDocument()
+        })
     })
 })

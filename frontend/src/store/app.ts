@@ -96,6 +96,10 @@ export const canCorrectPenalties = (user: User | null) =>
 export const isAuditor = (user: User | null) =>
     getUserRoles(user).includes('auditor')
 
+/** Who may open the receipts of club expenses; the backend applies the same rule. */
+export const canViewReceipts = (user: User | null) =>
+    isTreasurer(user) || isAdmin(user) || isAuditor(user)
+
 export const isCommittee = (user: User | null) =>
     hasRole(user, 'committee')
 

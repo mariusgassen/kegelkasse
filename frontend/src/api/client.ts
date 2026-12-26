@@ -37,6 +37,11 @@ import {
     Sticker,
     StickerInput,
     TripExpenses,
+    ExpenseCategory,
+    ExpenseReceipt,
+    ExpenseReceiptVersion,
+    ReceiptSuggestion,
+    AiFeature,
     DrinkRound,
     Evening,
     EveningHighlight,
@@ -521,6 +526,24 @@ function buildAuditLogParams(filters: AuditLogFilters, withPagination: boolean):
     return params.toString()
 }
 
+/** POST one file as multipart form data. */
+async function uploadFile<T>(path: string, file: File): Promise<T> {
+    const form = new FormData()
+    form.append('file', file)
+    let res: Response
+    try {
+        res = await authedFetch(API_BASE + path, {method: 'POST', body: form})
+    } catch {
+        throw new NetworkError()
+    }
+    if (res.status === 401) { authState._fireUnauthorized(); throw new UnauthorizedError() }
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new HttpError((err as {detail?: string}).detail ?? `HTTP ${res.status}`, res.status)
+    }
+    return res.json()
+}
+
 export const api = {
     // Auth
     login: (email: string, pw: string) =>
@@ -1002,22 +1025,24 @@ export const api = {
         amount: number; note: string | null; created_at: string | null; updated_at: string | null; date: string | null;
         is_writeoff?: boolean
     }[]>('GET', '/club/member-payments'),
-    createMemberPayment: (d: { regular_member_id: number; amount: number; note?: string; date?: string; as_club_expense?: boolean; trip_id?: number; is_writeoff?: boolean }) =>
+    createMemberPayment: (d: { regular_member_id: number; amount: number; note?: string; date?: string; as_club_expense?: boolean; trip_id?: number; category?: ExpenseCategory; is_writeoff?: boolean }) =>
         request<{
             id: number;
             amount: number;
             note: string | null;
             created_at: string | null;
-            date: string | null
+            date: string | null;
+            expense_id?: number | null
         }>('POST', '/club/member-payments', {...d, idempotency_key: newIdempotencyKey()}),
-    updateMemberPayment: (pid: number, d: { amount?: number; note?: string; date?: string; as_club_expense?: boolean; trip_id?: number }) =>
+    updateMemberPayment: (pid: number, d: { amount?: number; note?: string; date?: string; as_club_expense?: boolean; trip_id?: number | null; category?: ExpenseCategory | null }) =>
         request<{
             id: number;
             amount: number;
             note: string | null;
             created_at: string | null;
             updated_at: string | null;
-            date: string | null
+            date: string | null;
+            expense_id?: number | null
         }>('PATCH', `/club/member-payments/${pid}`, d),
     deleteMemberPayment: (pid: number, reason?: string) =>
         request<void>('DELETE', `/club/member-payments/${pid}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`),
@@ -1029,16 +1054,33 @@ export const api = {
     // Club expenses
     getExpenses: () => request<{
         id: number; amount: number; description: string; created_at: string | null; updated_at: string | null; date: string | null
-        trip_id?: number | null
+        trip_id?: number | null; category?: ExpenseCategory | null; receipt?: ExpenseReceipt | null
     }[]>('GET', '/club/expenses'),
-    createExpense: (d: { amount: number; description: string; date?: string; trip_id?: number }) =>
+    createExpense: (d: { amount: number; description: string; date?: string; trip_id?: number; category?: ExpenseCategory }) =>
         request<{ id: number; amount: number; description: string; created_at: string | null; updated_at: string | null; date: string | null; trip_id?: number | null }>(
             'POST', '/club/expenses', {...d, idempotency_key: newIdempotencyKey()}),
-    updateExpense: (eid: number, d: { amount?: number; description?: string; date?: string; trip_id?: number | null }) =>
+    updateExpense: (eid: number, d: { amount?: number; description?: string; date?: string; trip_id?: number | null; category?: ExpenseCategory | null }) =>
         request<{ id: number; amount: number; description: string; created_at: string | null; updated_at: string | null; date: string | null; trip_id?: number | null }>(
             'PATCH', `/club/expenses/${eid}`, d),
     deleteExpense: (eid: number, reason?: string) =>
         request<void>('DELETE', `/club/expenses/${eid}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`),
+
+    // Receipts: the photo or PDF behind an expense
+    /** What the AI reads from a receipt. Stores nothing. */
+    analyzeReceipt: (file: File) => uploadFile<ReceiptSuggestion>('/club/receipts/analyze', file),
+    /** Attach a receipt, or replace the current one. */
+    uploadReceipt: (eid: number, file: File) => uploadFile<ExpenseReceipt>(`/club/expenses/${eid}/receipt`, file),
+    removeReceipt: (eid: number) => request<void>('DELETE', `/club/expenses/${eid}/receipt`, undefined, {noQueue: true}),
+    listReceipts: (eid: number) => request<ExpenseReceiptVersion[]>('GET', `/club/expenses/${eid}/receipts`),
+    getReceiptFile: async (rid: number): Promise<Blob> => {
+        const res = await authedFetch(`${API_BASE}/club/receipts/${rid}/file`)
+        if (res.status === 401) { authState._fireUnauthorized(); throw new UnauthorizedError() }
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            throw new Error((err as {detail?: string}).detail ?? `HTTP ${res.status}`)
+        }
+        return res.blob()
+    },
 
     // My balance
     getMyBalance: () => request<{
@@ -1248,7 +1290,7 @@ export const api = {
     // Optional Claude-powered features (hidden when the server has no ANTHROPIC_API_KEY)
     getAiStatus: () => request<AiStatus>('GET', '/ai/status'),
     getAiSettings: () => request<AiSettings>('GET', '/ai/settings'),
-    updateAiSettings: (d: Partial<Pick<AiSettings, 'recaps' | 'suggestions' | 'booking_review' | 'search' | 'model' | 'search_model' | 'calls_per_hour' | 'recap_evening_prompt' | 'recap_season_prompt'>>) =>
+    updateAiSettings: (d: Partial<Pick<AiSettings, AiFeature | 'model' | 'search_model' | 'calls_per_hour' | 'recap_evening_prompt' | 'recap_season_prompt'>>) =>
         request<AiSettings>('PATCH', '/ai/settings', d),
     aiRecapEvening: (eveningId: number, hint?: string) => request<AiRecap>('POST', `/ai/recap/evening/${eveningId}`, hint ? {hint} : undefined),
     aiRecapSeason: (year: number, hint?: string) => request<AiRecap>('POST', `/ai/recap/season/${year}`, hint ? {hint} : undefined),
@@ -1258,9 +1300,9 @@ export const api = {
     aiBookingReview: (d: { start?: string; end?: string; explain?: boolean }) => request<BookingReview>('POST', '/ai/booking-review', d),
     listTrips: () => request<ClubTrip[]>('GET', '/committee/trips'),
     getTripExpenses: (tid: number) => request<TripExpenses>('GET', `/committee/trips/${tid}/expenses`),
-    addTripExpense: (tid: number, d: { paid_by_member_id: number; amount: number; description: string; date?: string }) =>
+    addTripExpense: (tid: number, d: { paid_by_member_id: number; amount: number; description: string; date?: string; category?: ExpenseCategory }) =>
         request<TripExpenses>('POST', `/committee/trips/${tid}/expenses`, d),
-    updateTripExpense: (tid: number, eid: number, d: { paid_by_member_id?: number; amount?: number; description?: string; date?: string }) =>
+    updateTripExpense: (tid: number, eid: number, d: { paid_by_member_id?: number; amount?: number; description?: string; date?: string; category?: ExpenseCategory | null }) =>
         request<TripExpenses>('PATCH', `/committee/trips/${tid}/expenses/${eid}`, d),
     deleteTripExpense: (tid: number, eid: number) =>
         request<TripExpenses>('DELETE', `/committee/trips/${tid}/expenses/${eid}`),

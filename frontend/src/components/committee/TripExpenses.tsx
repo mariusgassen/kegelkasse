@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -12,7 +12,10 @@ import {SkeletonRows} from '@/components/ui/Skeleton'
 import {toastError} from '@/utils/error.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
-import type {ClubTrip, TripExpenses as TripExpensesData} from '@/types.ts'
+import {CategoryField, ReceiptField} from '@/components/treasury/ReceiptField.tsx'
+import {ReceiptButton, ReceiptSheet, type ReceiptTarget} from '@/components/treasury/ReceiptSheet.tsx'
+import {useReceiptDraft} from '@/hooks/useReceiptDraft.ts'
+import type {ClubTrip, ExpenseCategory, TripExpenses as TripExpensesData} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {euro as fe} from '@/lib/format.ts'
 
@@ -59,8 +62,8 @@ function usePayerOptions(trip: ClubTrip, open: boolean, expense?: TripExpenseRow
 }
 
 /** Add an outlay, or edit one when `expense` is given. */
-function AddExpenseSheet({trip, open, onClose, expense}: {
-    trip: ClubTrip; open: boolean; onClose: () => void; expense?: TripExpenseRow
+function AddExpenseSheet({trip, open, onClose, expense, onViewReceipt}: {
+    trip: ClubTrip; open: boolean; onClose: () => void; expense?: TripExpenseRow; onViewReceipt?: () => void
 }) {
     const t = useT()
     const qc = useQueryClient()
@@ -70,7 +73,22 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
     const [description, setDescription] = useState(expense?.description ?? '')
     const [amount, setAmount] = useState(expense ? String(expense.amount).replace('.', ',') : '')
     const [day, setDay] = useState(expense ? (expense.date ?? '') : todayDateInput())
+    const [category, setCategory] = useState<ExpenseCategory | null>(expense ? expense.category ?? null : 'trip')
     const [saving, setSaving] = useState(false)
+    const receipt = useReceiptDraft({
+        values: {amount, date: day, description, category},
+        onFill: v => {
+            if (v.amount !== undefined) setAmount(v.amount)
+            if (v.date !== undefined) setDay(v.date)
+            if (v.description !== undefined) setDescription(v.description)
+        },
+        // The trip already says what it was for
+        suggestCategory: false,
+    })
+    // The sheet is mounted anew each time it opens
+    useEffect(() => {
+        receipt.reset(expense?.receipt ?? null, expense ? {} : {date: day})
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps
     const needsPayer = !expense || expense.paid_by_member_id != null
     const valid = (payer != null || !needsPayer) && parseAmount(amount) > 0 && description.trim().length > 0
 
@@ -81,12 +99,15 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
             if (expense) {
                 await api.updateTripExpense(trip.id, expense.id, {
                     ...(needsPayer && payer != null ? {paid_by_member_id: payer} : {}),
-                    amount: parseAmount(amount), description: description.trim(), date: day,
+                    amount: parseAmount(amount), description: description.trim(), date: day, category,
                 })
+                await receipt.save(expense.id)
             } else {
-                await api.addTripExpense(trip.id, {
+                const saved = await api.addTripExpense(trip.id, {
                     paid_by_member_id: payer as number, amount: parseAmount(amount), description: description.trim(), date: day || undefined,
+                    category: category ?? undefined,
                 })
+                await receipt.save(saved.created_id)
             }
             // The booking also credits the payer's account and adds a club expense
             for (const key of INVALIDATE) qc.invalidateQueries({queryKey: [key]})
@@ -117,6 +138,7 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
                         )}
                     </select>
                 </Field>}
+                <ReceiptField draft={receipt} onView={onViewReceipt}/>
                 <Field label={t('treasury.expense.description')} htmlFor="trip-exp-desc">
                     <input id="trip-exp-desc" className="kce-input" value={description} autoFocus
                            onChange={e => setDescription(e.target.value)}
@@ -133,6 +155,7 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
                     <input id="trip-exp-date" type="date" className="kce-input" value={day}
                            onChange={e => setDay(e.target.value)}/>
                 </Field>
+                <CategoryField value={category} onChange={setCategory}/>
                 {!expense && <p className="text-xs text-muted">{t('trip.expenses.addHint')}</p>}
                 <Button type="submit" variant="primary" block disabled={saving || !valid}>
                     {t('action.save')}
@@ -177,6 +200,8 @@ export function TripExpenses({trip, canWrite = false}: { trip: ClubTrip; canWrit
     const [adding, setAdding] = useState(false)
     const [editing, setEditing] = useState<TripExpenseRow | null>(null)
     const [deleting, setDeleting] = useState<TripExpenseRow | null>(null)
+    const [receiptTarget, setReceiptTarget] = useState<ReceiptTarget | null>(null)
+    const viewReceipt = (e: TripExpenseRow) => setReceiptTarget({expenseId: e.id, title: e.description})
     const hasExpenses = !!trip.expense_count
     const {data, isLoading} = useQuery({
         queryKey: ['trip-expenses', trip.id],
@@ -217,12 +242,18 @@ export function TripExpenses({trip, canWrite = false}: { trip: ClubTrip; canWrit
                                             <span className="text-ink">{e.description}</span>
                                             <span className="block text-xs text-muted">
                                                 {fDate(e.date)}{e.paid_by_name && ` · ${t('trip.expenses.paidBy')} ${e.paid_by_name}`}
+                                                {e.category && ` · ${t(`treasury.category.${e.category}`)}`}
+                                                {e.receipt && ` · 📎 ${t('receipt.title')}`}
                                             </span>
                                         </span>
                                         <span className="flex items-center gap-1 flex-shrink-0">
                                             <span className="font-bold">{fe(e.amount)}</span>
+                                            {!canWrite && e.receipt?.can_view && (
+                                                <ReceiptButton title={e.description} onClick={() => viewReceipt(e)}/>
+                                            )}
                                             {canWrite && (
                                                 <CardActionMenu title={e.description} actions={[
+                                                    ...(e.receipt?.can_view ? [{icon: '📎', label: t('receipt.view'), onClick: () => viewReceipt(e)}] : []),
                                                     {icon: '✏️', label: t('action.edit'), onClick: () => setEditing(e)},
                                                     {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => setDeleting(e)},
                                                 ]}/>
@@ -244,7 +275,9 @@ export function TripExpenses({trip, canWrite = false}: { trip: ClubTrip; canWrit
                     {adding && <AddExpenseSheet trip={trip} open onClose={() => setAdding(false)}/>}
                 </>
             )}
-            {canWrite && editing && <AddExpenseSheet trip={trip} open expense={editing} onClose={() => setEditing(null)}/>}
+            {canWrite && editing && <AddExpenseSheet trip={trip} open expense={editing} onClose={() => setEditing(null)}
+                                                     onViewReceipt={() => viewReceipt(editing)}/>}
+            <ReceiptSheet target={receiptTarget} onClose={() => setReceiptTarget(null)}/>
             {canWrite && deleting && <DeleteExpenseSheet trip={trip} expense={deleting} onClose={() => setDeleting(null)}/>}
         </div>
     )

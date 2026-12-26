@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {isAdmin, useAppStore} from '@/store/app.ts'
+import {canViewReceipts, isAdmin, useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
@@ -10,6 +10,7 @@ import {StatTile} from '@/components/ui/StatTile.tsx'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {BookingReviewCard} from '@/components/treasury/BookingReviewCard.tsx'
+import {ReceiptSheet, type ReceiptTarget} from '@/components/treasury/ReceiptSheet.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
@@ -19,6 +20,7 @@ import {useDeepLinkVersion} from '@/hooks/useDeepLink.ts'
 import type {
     TreasuryAudit as Audit,
     TreasuryAuditBooking,
+    TreasuryAuditReceiptChange,
     TreasuryAuditStatus,
     TreasuryAuditSummary,
 } from '@/types.ts'
@@ -70,7 +72,9 @@ function SummaryGrid({s}: {s: TreasuryAuditSummary}) {
     )
 }
 
-function BookingLine({b, extra}: {b: TreasuryAuditBooking; extra?: string | null}) {
+function BookingLine({b, extra, onReceipt}: {b: TreasuryAuditBooking; extra?: string | null; onReceipt?: (target: ReceiptTarget) => void}) {
+    const t = useT()
+    const receipt = b.receipt
     return (
         <div className="flex items-start justify-between gap-2 py-1.5 border-b border-line last:border-b-0">
             <div className="min-w-0">
@@ -78,13 +82,52 @@ function BookingLine({b, extra}: {b: TreasuryAuditBooking; extra?: string | null
                     {b.kind === 'expense' ? '🧾 ' : '👤 '}{b.label || '—'}
                 </div>
                 <div className="text-xs text-muted">
-                    {fDate(b.date)}{b.note ? ` · ${b.note}` : ''}{b.created_by ? ` · ${b.created_by}` : ''}
+                    {fDate(b.date)}{b.category ? ` · ${t(`treasury.category.${b.category}`)}` : ''}{b.note ? ` · ${b.note}` : ''}{b.created_by ? ` · ${b.created_by}` : ''}
                 </div>
                 {extra && <div className="text-xs text-muted">{extra}</div>}
+                {receipt && (onReceipt ? (
+                    <button type="button" className="kce-hit text-xs font-bold text-accent-fg"
+                            aria-label={`${t('receipt.view')}: ${b.label ?? ''}`}
+                            onClick={() => onReceipt({expenseId: b.id, title: b.label ?? '', receiptId: receipt.id})}>
+                        📎 {t('receipt.view')}
+                    </button>
+                ) : <div className="text-xs text-muted">📎 {t('receipt.stored')}</div>)}
             </div>
             <div className={`text-sm font-bold flex-shrink-0 ${b.amount >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
                 {b.amount >= 0 ? '+' : ''}{fe(b.amount)}
             </div>
+        </div>
+    )
+}
+
+/** Receipts that differ from what the audit froze; those changed after a signature stand out. */
+function ReceiptChanges({changes, onReceipt}: {changes: TreasuryAuditReceiptChange[]; onReceipt?: (target: ReceiptTarget) => void}) {
+    const t = useT()
+    const signed = changes.filter(c => c.after_signature).length
+    return (
+        <div className={`kce-card p-3 ${signed > 0 ? 'bg-danger-tint' : ''}`} data-testid="audit-receipt-changes">
+            <div className="field-label mb-1">{t('audit.receiptChanges')} ({changes.length})</div>
+            <p className={`text-xs ${signed > 0 ? 'font-bold text-danger-fg' : 'text-muted'}`}>
+                {signed > 0 ? `⚠️ ${t('audit.receiptChangesSigned').replace('{n}', String(signed))}` : t('audit.receiptChangesHint')}
+            </p>
+            {changes.map(c => (
+                <div key={c.expense_id} className="flex items-start justify-between gap-2 border-b border-line py-1.5 last:border-b-0">
+                    <div className="min-w-0">
+                        <div className="truncate text-sm text-ink">{c.label || '—'}</div>
+                        <div className="text-xs text-muted">
+                            {t(`audit.receipt.${c.kind}`)} · {fDate(c.at)}{c.by ? ` · ${c.by}` : ''}
+                            {c.after_signature && <span className="font-bold text-danger-fg"> · {t('audit.receipt.afterSignature')}</span>}
+                        </div>
+                    </div>
+                    {onReceipt && (
+                        <Button type="button" size="xs" className="flex-shrink-0"
+                                aria-label={`${t('receipt.view')}: ${c.label ?? ''}`}
+                                onClick={() => onReceipt({expenseId: c.expense_id, title: c.label ?? ''})}>
+                            {t('receipt.view')}
+                        </Button>
+                    )}
+                </div>
+            ))}
         </div>
     )
 }
@@ -99,6 +142,8 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
     const [note, setNote] = useState('')
     const [busy, setBusy] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
+    const [receiptTarget, setReceiptTarget] = useState<ReceiptTarget | null>(null)
+    const openReceipt = canViewReceipts(user) ? setReceiptTarget : undefined
 
     const {data: audit} = useQuery({
         queryKey: ['treasury-audit', auditId],
@@ -168,11 +213,12 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
 
     return (
         <Sheet open={auditId != null} onClose={onClose} title={title}
-               overlays={
+               overlays={<>
                    <ConfirmSheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t('audit.delete')}
                                  message={t('audit.deleteConfirm')} confirmLabel={t('action.delete')} withCancel
                                  busy={busy} onConfirm={remove}/>
-               }>
+                   <ReceiptSheet target={receiptTarget} onClose={() => setReceiptTarget(null)}/>
+               </>}>
             {!audit || !snap ? <SkeletonRows rows={4}/> : (
                 <div className="space-y-3" data-testid="audit-detail">
                     <div className="flex items-center justify-between gap-2">
@@ -182,6 +228,8 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                         <StatusBadge status={audit.status}/>
                     </div>
                     <p className="text-xs text-muted">{t('audit.frozenHint')}</p>
+
+                    {!!audit.receipt_changes?.length && <ReceiptChanges changes={audit.receipt_changes} onReceipt={openReceipt}/>}
 
                     <SummaryGrid s={snap}/>
 
@@ -207,7 +255,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                         <div className="px-3 pb-3 max-h-80 overflow-y-auto">
                             {snap.bookings.length === 0
                                 ? <p className="text-xs text-muted">{t('audit.noBookings')}</p>
-                                : snap.bookings.map(b => <BookingLine key={`${b.kind}-${b.id}`} b={b}/>)}
+                                : snap.bookings.map(b => <BookingLine key={`${b.kind}-${b.id}`} b={b} onReceipt={openReceipt}/>)}
                         </div>
                     </ExpandableCard>
 
@@ -216,7 +264,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                                         data-testid="audit-edited">
                             <div className="px-3 pb-3">
                                 {snap.edited.map(b => (
-                                    <BookingLine key={`e-${b.kind}-${b.id}`} b={b}
+                                    <BookingLine key={`e-${b.kind}-${b.id}`} b={b} onReceipt={openReceipt}
                                                  extra={`${t('audit.editedAt')} ${fDate(b.updated_at)}${b.updated_by ? ` · ${b.updated_by}` : ''}`}/>
                                 ))}
                             </div>
@@ -228,7 +276,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                                         data-testid="audit-cancelled">
                             <div className="px-3 pb-3">
                                 {snap.cancelled.map(b => (
-                                    <BookingLine key={`c-${b.kind}-${b.id}`} b={b}
+                                    <BookingLine key={`c-${b.kind}-${b.id}`} b={b} onReceipt={openReceipt}
                                                  extra={`${t('audit.cancelledAt')} ${fDate(b.deleted_at)}${b.deleted_by ? ` · ${b.deleted_by}` : ''}${b.reason ? ` · „${b.reason}“` : ''}`}/>
                                 ))}
                             </div>
@@ -497,6 +545,9 @@ export function TreasuryAudit() {
                                 {a.title ? `${periodLabel(a)} · ` : ''}{fe(a.summary.closing_cash)}
                                 {' · '}✍️ {a.signatures.length}
                             </div>
+                            {!!a.summary.receipts_changed_after_signature && (
+                                <div className="text-xs font-bold text-danger-fg">⚠️ {t('audit.receipt.badge')}</div>
+                            )}
                         </div>
                         <StatusBadge status={a.status}/>
                         <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>

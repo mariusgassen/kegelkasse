@@ -164,7 +164,7 @@ class TestCategory:
         r = client.patch(f"{BASE}/expenses/{eid}", json={"amount": -5}, headers=treasurer)
         assert r.json()["category"] is None
 
-    def test_member_outlay_carries_it_to_the_linked_expense(self, client, treasurer, bernd):
+    def test_member_outlay_carries_it_to_the_linked_expense(self, client, treasurer, bernd, trip):
         body = {"regular_member_id": bernd.id, "amount": 30, "note": "Pokale"}
         r = client.post(f"{BASE}/member-payments", headers=treasurer,
                         json={**body, "as_club_expense": True, "category": "material"})
@@ -180,6 +180,14 @@ class TestCategory:
         assert _listed(client, treasurer, payment["expense_id"])["category"] == "other"
         rows = client.get(f"{BASE}/member-payments", headers=treasurer).json()
         assert rows[0]["expense_id"] == payment["expense_id"]
+        # null clears, omitted leaves alone — for the trip as well
+        url = f"{BASE}/member-payments/{payment['id']}"
+        client.patch(url, json={"trip_id": trip.id}, headers=treasurer)
+        client.patch(url, json={"note": "Zwei Pokale"}, headers=treasurer)
+        assert _listed(client, treasurer, payment["expense_id"])["trip_id"] == trip.id
+        client.patch(url, json={"trip_id": None, "category": None}, headers=treasurer)
+        expense = _listed(client, treasurer, payment["expense_id"])
+        assert (expense["trip_id"], expense["category"]) == (None, None)
         # Without a linked expense there is nothing to categorise
         r = client.post(f"{BASE}/member-payments", json={**body, "category": "material"}, headers=treasurer)
         assert r.status_code == 400

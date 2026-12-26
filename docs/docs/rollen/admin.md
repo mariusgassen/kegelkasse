@@ -97,7 +97,7 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 Unter **Verein → Audit-Log** (nur für **Vereins-Admins** sichtbar) protokolliert Kegelkasse automatisch und unveränderlich (append-only), **wer wann welche Buchung, Strafe, Vereinseinstellung oder Mitgliederänderung vorgenommen hat**:
 
 - **Erfasste Bereiche:**
-  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge sowie Saisonabschlüsse und Wiedereröffnungen.
+  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge sowie Saisonabschlüsse und Wiedereröffnungen.
   - **Strafen:** Angelegte, geänderte und stornierte Strafen (inkl. Spielstrafen, Abwesenheitsstrafen, Bereinigung seit Deaktivierung und Offline-Sync) sowie Änderungen/Löschungen an Abenden.
   - **Einstellungen:** Vereinseinstellungen, Strafentypen, Spielvorlagen, Vereinsteams, Vereinsnadeln, Erinnerungs-, E-Mail- und Telegram-Einstellungen, Token-Rotationen sowie Konfigurations-Importe *(Passwörter, Bot-Tokens, SMTP-Zugangsdaten und geheime Links werden dabei niemals im Klartext protokolliert)*.
   - **Mitglieder:** Rollenänderungen (inkl. Kassenprüfer), Einladungslinks, Anlegen/Bearbeiten, Deaktivieren/Reaktivieren, Austritt und Zusammenführen von Mitgliedern.

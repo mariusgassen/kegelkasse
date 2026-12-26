@@ -193,7 +193,7 @@ function openAreas() {
 }
 
 const AI_SETTINGS = {
-    recaps: true, suggestions: true, booking_review: true, model: 'claude-opus-5-6', search_model: 'claude-haiku-5-5', calls_per_hour: 30,
+    recaps: true, suggestions: true, booking_review: true, receipts: true, model: 'claude-opus-5-6', search_model: 'claude-haiku-5-5', calls_per_hour: 30,
     key_configured: true, models: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
     max_calls_per_hour: 200,
     recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Saison-Standard',
@@ -1863,12 +1863,13 @@ describe('ClubAdminPage — AI settings', () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => expect(screen.getByTestId('ai-settings')).toBeInTheDocument())
         fireEvent.click(screen.getByRole('button', { name: 'ai.settings.recaps' }))
+        fireEvent.click(screen.getByRole('button', { name: 'ai.settings.receipts' }))
         fireEvent.change(screen.getByLabelText('ai.settings.model'), { target: { value: 'claude-haiku-5-5' } })
         fireEvent.change(screen.getByLabelText('ai.settings.searchModel'), { target: { value: 'claude-sonnet-5-6' } })
         fireEvent.change(screen.getByLabelText('ai.settings.limit'), { target: { value: '12' } })
         fireEvent.click(screen.getByTestId('ai-settings-save'))
         await waitFor(() => expect(api.updateAiSettings).toHaveBeenCalledWith({
-            recaps: false, suggestions: true, booking_review: true, model: 'claude-haiku-5-5',
+            recaps: false, suggestions: true, booking_review: true, receipts: false, model: 'claude-haiku-5-5',
             search_model: 'claude-sonnet-5-6', calls_per_hour: 12,
             recap_evening_prompt: 'Abend-Standard', recap_season_prompt: 'Saison-Standard',
         }))
