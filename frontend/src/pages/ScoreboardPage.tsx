@@ -147,7 +147,18 @@ export function ScoreboardPage({token}: {token: string}) {
     useEffect(() => {
         if (presentation?.celebrate && flourishEnabled()) burstConfetti()
     }, [presentation?.celebrate, presentation?.slide])
-    useEffect(() => preloadImage(presentation?.next_photo ?? undefined, 1600), [presentation?.next_photo])
+    // One at a time and the nearest first, so that they do not hold up the photo needed next
+    const preload = JSON.stringify(presentation?.preload ?? [])
+    useEffect(() => {
+        let alive = true
+        void (async () => {
+            for (const url of JSON.parse(preload) as string[]) {
+                if (!alive) return
+                await preloadImage(url, 1600)
+            }
+        })()
+        return () => { alive = false }
+    }, [preload])
 
     const shell: React.CSSProperties = {
         position: 'fixed', inset: 0, zIndex: 100,

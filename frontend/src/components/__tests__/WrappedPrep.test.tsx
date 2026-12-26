@@ -427,11 +427,11 @@ describe('presenting', () => {
         expect(view.getByRole('button', {name: 'presentation.finish'})).toBeInTheDocument()
     })
 
-    it('tells the TV board which photo to load ahead', async () => {
+    it('tells the TV board which photos to load ahead', async () => {
         const photo = '/uploads/media/media_1_a.jpg'
         const view = await present({kind: 'photo', media_url: photo})
         fireEvent.click(view.getByRole('switch', {name: 'presentation.tv'}))
-        await waitFor(() => expect(vi.mocked(api.showOnTv).mock.lastCall?.[1]).toMatchObject({media_url: null, next_photo: photo}))
+        await waitFor(() => expect(vi.mocked(api.showOnTv).mock.lastCall?.[1]).toMatchObject({media_url: null, preload: [photo]}))
     })
 
     it('shows the slides big on this device, notes only on request', async () => {

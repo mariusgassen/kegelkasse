@@ -106,15 +106,22 @@ describe('ScoreboardPage', () => {
         expect(screen.queryByTestId('scoreboard-active')).not.toBeInTheDocument()
     })
 
-    it('loads the next photo ahead and shows a small copy until the big one is there', async () => {
+    it('loads the photos to come one by one and shows a small copy until the big one is there', async () => {
         const requested: string[] = []
-        vi.stubGlobal('Image', class { set src(url: string) { requested.push(url) } })
+        const images: { onload?: () => void }[] = []
+        vi.stubGlobal('Image', class {
+            onload?: () => void
+            constructor() { images.push(this) }
+            set src(url: string) { requested.push(url) }
+        })
         try {
             await renderPage(payload(null, {presentation: {
                 slide: 1, kind: 'photo', title: 'Kegelfahrt', value: null, caption: null, rows: [], celebrate: false,
-                media_url: '/uploads/media/media_1_a.jpg', next_photo: '/uploads/media/media_1_b.jpg',
+                media_url: '/uploads/media/media_1_a.jpg', preload: ['/uploads/media/media_1_b.jpg', '/uploads/media/media_1_c.jpg'],
             }}))
             expect(requested).toEqual(['/uploads/media/media_1_b.jpg?w=1600'])
+            images[0].onload!()
+            await waitFor(() => expect(requested[1]).toBe('/uploads/media/media_1_c.jpg?w=1600'))
             const photo = screen.getByTestId('scoreboard-presentation').querySelector('img')!
             expect(photo).toHaveAttribute('src', '/uploads/media/media_1_a.jpg?w=1600')
             expect(photo.style.background).toContain('media_1_a.jpg?w=480')
