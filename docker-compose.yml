@@ -94,6 +94,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - pgbackrest_repo:/pgbackrest
+    networks: [default, kegelkasse]
     restart: unless-stopped
     healthcheck:
       # Over TCP: the temporary server that initialises a new volume only listens on the socket
@@ -114,6 +115,7 @@ services:
     volumes:
       - garage_meta:/var/lib/garage/meta
       - garage_data:/var/lib/garage/data
+    networks: [default, kegelkasse]
     restart: unless-stopped
     healthcheck:
       # The image has no shell or curl; `garage status` asks the node over RPC and fails if it is down.
@@ -128,3 +130,8 @@ volumes:
   pgbackrest_repo:
   garage_meta:
   garage_data:
+
+networks:
+  # Lets the app reach db and garage when it runs outside this stack (see README → Deployment)
+  kegelkasse:
+    external: true
