@@ -36,6 +36,10 @@ describe('categorizeRequest', () => {
         expect(categorizeRequest(req('POST', '/schedule/3/rsvp'))).toBe('rsvp')
     })
 
+    it('classifies POST /committee/trips/3/rsvp as "rsvp"', () => {
+        expect(categorizeRequest(req('POST', '/committee/trips/3/rsvp'))).toBe('rsvp')
+    })
+
     it('classifies DELETE /schedule/3/rsvp as "rsvp"', () => {
         expect(categorizeRequest(req('DELETE', '/schedule/3/rsvp'))).toBe('rsvp')
     })

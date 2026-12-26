@@ -1,4 +1,6 @@
 """Vergnügungsausschuss (Entertainment Committee) models."""
+from datetime import UTC, date as date_type
+
 from sqlalchemy import Column, Date, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.sql import func
 
@@ -35,6 +37,23 @@ class ClubTrip(Base):
     # Last edit (migration 078); null until first change. The news feed sorts by updated_at or created_at.
     updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
     is_deleted = Column(Boolean, default=False, nullable=False)
+
+    @property
+    def last_day(self) -> date_type:
+        """Last calendar day of the trip (the start day for a single-day trip)."""
+        return max((d.astimezone(UTC) if d.tzinfo else d).date() for d in (self.date, self.end_date) if d)
+
+
+class TripRsvp(Base):
+    """A member's answer to a trip. No row = not answered yet, which never counts as coming along."""
+    __tablename__ = "trip_rsvp"
+    id = Column(Integer, primary_key=True)
+    trip_id = Column(Integer, ForeignKey("club_trip.id", ondelete="CASCADE"), nullable=False)
+    regular_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String, nullable=False)  # models.schedule.RsvpStatus value
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
+    __table_args__ = (UniqueConstraint("trip_id", "regular_member_id", name="uq_trip_rsvp_member"),)
 
 
 class ClubPoll(Base):

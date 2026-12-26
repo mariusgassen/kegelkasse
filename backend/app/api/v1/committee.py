@@ -11,13 +11,14 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_committee_or_admin
 from api.v1.comments import activity_rollup
-from api.v1.schedule import announce_scheduled_evening
+from api.v1.schedule import RsvpSet, announce_scheduled_evening
+from core.clubtime import wall_now
 from core.database import get_db
 from core.push import push_to_club
-from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote
+from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote, TripRsvp
 from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
-from models.schedule import ScheduledEvening
+from models.schedule import RsvpStatus, ScheduledEvening
 from models.user import User, UserRole
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
 
@@ -66,9 +67,38 @@ def _utc_str(dt: Optional[datetime]) -> Optional[str]:
     return dt_utc.strftime('%Y-%m-%dT%H:%M')
 
 
+def _rsvp_open(t: ClubTrip) -> bool:
+    """Answers can be given until the last day of the trip is over (club time)."""
+    return t.last_day >= wall_now().date()
+
+
+def _is_active_regular(m: RegularMember) -> bool:
+    return bool(m.is_active) and not m.is_guest and m.deactivated_at is None
+
+
+def _trip_rsvps(db: Session, trips: list[ClubTrip], club_id: int) -> dict[int, list[tuple[RegularMember, Optional[str]]]]:
+    """Per trip: each member and their answer (None = not answered yet, which is not coming along).
+
+    Once a trip is over, whoever answered stays listed, even after leaving the club.
+    """
+    answers: dict[int, dict[int, str]] = {t.id: {} for t in trips}
+    for r in db.query(TripRsvp).filter(TripRsvp.trip_id.in_(list(answers))):
+        answers[r.trip_id][r.regular_member_id] = r.status
+    members = db.query(RegularMember).filter(RegularMember.club_id == club_id).all()
+    return {
+        t.id: [
+            (m, answers[t.id].get(m.id)) for m in members
+            if _is_active_regular(m) or (m.id in answers[t.id] and not _rsvp_open(t))
+        ]
+        for t in trips
+    }
+
+
 def _serialize_trip(
     t: ClubTrip,
     creator_name: Optional[str],
+    rsvps: list[tuple[RegularMember, Optional[str]]],
+    my_member_id: Optional[int],
     expenses: tuple[int, float] = (0, 0.0),
     activity: tuple[int, int, Optional[str]] = (0, 0, None),
 ) -> dict:
@@ -87,6 +117,11 @@ def _serialize_trip(
         "comment_count": activity[0],
         "reaction_count": activity[1],
         "last_activity_at": activity[2],
+        "attending_count": sum(status == RsvpStatus.attending for _, status in rsvps),
+        "absent_count": sum(status == RsvpStatus.absent for _, status in rsvps),
+        "open_count": sum(status is None for _, status in rsvps),
+        "my_rsvp": next((status for m, status in rsvps if m.id == my_member_id), None),
+        "rsvp_open": _rsvp_open(t),
     }
 
 
@@ -205,9 +240,10 @@ def list_trips(
     ).order_by(ClubTrip.date).all()
     rollup = _trip_expense_rollup(db, user.club_id)
     activity = activity_rollup("trip", [t.id for t in items], db)
+    rsvps = _trip_rsvps(db, items, user.club_id)
     return [
         _serialize_trip(
-            t, _creator_name(t.created_by, db), rollup.get(t.id, (0, 0.0)),
+            t, _creator_name(t.created_by, db), rsvps[t.id], user.regular_member_id, rollup.get(t.id, (0, 0.0)),
             activity.get(t.id, (0, 0, None)),
         )
         for t in items
@@ -523,7 +559,8 @@ def create_trip(
     db.refresh(trip)
     logger.info("Trip created: id=%d club=%d user=%d destination=%r", trip.id, user.club_id, user.id, trip.destination)
     _announce_trip(trip, background_tasks, db)
-    return _serialize_trip(trip, _creator_name(user.id, db))
+    return _serialize_trip(
+        trip, _creator_name(user.id, db), _trip_rsvps(db, [trip], user.club_id)[trip.id], user.regular_member_id)
 
 
 def _announce_trip(trip: ClubTrip, background_tasks: BackgroundTasks, db: Session) -> None:
@@ -583,6 +620,7 @@ def update_trip(
     db.refresh(trip)
     return _serialize_trip(
         trip, _creator_name(trip.created_by, db),
+        _trip_rsvps(db, [trip], user.club_id)[trip.id], user.regular_member_id,
         _trip_expense_rollup(db, user.club_id).get(trip.id, (0, 0.0)),
         activity_rollup("trip", [trip.id], db).get(trip.id, (0, 0, None)),
     )
@@ -602,8 +640,70 @@ def delete_trip(
     if not trip:
         raise HTTPException(404, "Trip not found")
     trip.is_deleted = True
+    db.query(TripRsvp).filter(TripRsvp.trip_id == trip.id).delete(synchronize_session=False)
     db.commit()
     logger.info("Trip deleted: id=%d club=%d user=%d", tid, user.club_id, user.id)
+
+
+# ── Trip answers (Zu-/Absagen) ────────────────────────────────────────────────
+
+def _get_trip(tid: int, club_id: Optional[int], db: Session) -> ClubTrip:
+    trip = db.query(ClubTrip).filter(
+        ClubTrip.id == tid, ClubTrip.club_id == club_id, ClubTrip.is_deleted == False,  # noqa: E712
+    ).first()
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+    return trip
+
+
+def _answer_trip(trip: ClubTrip, member_id: int, status: str, db: Session) -> dict:
+    if status not in (RsvpStatus.attending, RsvpStatus.absent):
+        raise HTTPException(400, "Invalid status — use 'attending' or 'absent'")
+    if not _rsvp_open(trip):
+        raise HTTPException(400, "Die Kegelfahrt ist vorbei, Antworten lassen sich nicht mehr ändern")
+    rsvp = db.query(TripRsvp).filter(
+        TripRsvp.trip_id == trip.id, TripRsvp.regular_member_id == member_id,
+    ).first()
+    if rsvp:
+        rsvp.status = status
+    else:
+        db.add(TripRsvp(trip_id=trip.id, regular_member_id=member_id, status=status))
+    db.commit()
+    logger.info("Trip RSVP set: trip=%d member=%d status=%s", trip.id, member_id, status)
+    return {"status": status}
+
+
+@router.get("/trips/{tid}/rsvps")
+def list_trip_rsvps(tid: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """Who comes along, who declined and who has not answered yet (status null)."""
+    trip = _get_trip(tid, user.club_id, db)
+    return [
+        {"regular_member_id": m.id, "name": m.name, "nickname": m.nickname, "status": status}
+        for m, status in _trip_rsvps(db, [trip], user.club_id)[trip.id]
+    ]
+
+
+@router.post("/trips/{tid}/rsvp")
+def set_trip_rsvp(tid: int, data: RsvpSet, db: Session = Depends(get_db),
+                  user: User = Depends(require_club_member)):
+    trip = _get_trip(tid, user.club_id, db)
+    # An operator who switched clubs keeps the roster entry of their own club
+    me = db.query(RegularMember).filter(
+        RegularMember.id == user.regular_member_id, RegularMember.club_id == user.club_id).first()
+    if not me or not _is_active_regular(me):
+        raise HTTPException(400, "No roster entry linked to your account")
+    return _answer_trip(trip, me.id, data.status, db)
+
+
+@router.post("/trips/{tid}/rsvp/member/{mid}")
+def set_trip_rsvp_for_member(tid: int, mid: int, data: RsvpSet, db: Session = Depends(get_db),
+                             user: User = Depends(require_committee_or_admin)):
+    trip = _get_trip(tid, user.club_id, db)
+    member = db.query(RegularMember).filter(
+        RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
+    if not member or not _is_active_regular(member):
+        raise HTTPException(404, "Member not found")
+    return _answer_trip(trip, member.id, data.status, db)
 
 
 # ── Polls ─────────────────────────────────────────────────────────────────────

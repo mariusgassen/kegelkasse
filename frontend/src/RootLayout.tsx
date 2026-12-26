@@ -26,6 +26,7 @@ import {useAppStore} from './store/app'
 import {useT} from './i18n'
 import {api} from './api/client'
 import {SYNC_FLUSHED_EVENT} from './offlineQueue'
+import {invalidateTripRsvps} from './lib/tripRsvps'
 import {router} from './router'
 import {usePage} from './hooks/usePage'
 import {useHeaderHeightVar} from './hooks/useHeaderHeightVar'
@@ -131,10 +132,12 @@ export function RootLayout() {
     const {containerRef: mainRef, pullDistance, dragging: ptrDragging, refreshing: ptrRefreshing} =
         usePullToRefresh(handleRefresh)
 
-    // Refresh schedule after offline queue flushes so pending negative-ID guests get replaced cleanly
+    // Refresh schedule after offline queue flushes so pending negative-ID guests get replaced cleanly,
+    // and trips so answers given offline show up
     useEffect(() => {
         const onFlushed = () => {
             queryClient.invalidateQueries({queryKey: ['schedule']})
+            invalidateTripRsvps(queryClient)
         }
         window.addEventListener(SYNC_FLUSHED_EVENT, onFlushed)
         return () => window.removeEventListener(SYNC_FLUSHED_EVENT, onFlushed)

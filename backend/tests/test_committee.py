@@ -1,5 +1,5 @@
 """Tests for committee endpoints — announcements, trips, and polls."""
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +8,7 @@ from core.security import create_access_token, get_password_hash
 from models.user import User, UserRole
 from models.evening import RegularMember
 from models.comment import Comment, ItemReaction
-from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote
+from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote, TripRsvp
 from models.schedule import ScheduledEvening
 
 
@@ -51,6 +51,7 @@ def cleanup(db, club):
     db.query(ItemReaction).filter(ItemReaction.parent_type.in_(("announcement", "trip"))).delete(synchronize_session=False)
     db.query(ClubPoll).filter(ClubPoll.club_id == club.id).delete(synchronize_session=False)
     db.query(ClubAnnouncement).filter(ClubAnnouncement.club_id == club.id).delete(synchronize_session=False)
+    db.query(TripRsvp).delete(synchronize_session=False)
     db.query(ClubTrip).filter(ClubTrip.club_id == club.id).delete(synchronize_session=False)
     db.query(ScheduledEvening).filter(ScheduledEvening.club_id == club.id).delete(synchronize_session=False)
     db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
@@ -776,3 +777,205 @@ class TestDatePolls:
         assert client.post("/api/v1/committee/polls/99999/options/1/adopt",
                            json={"target": "evening"}, headers=auth_headers).status_code == 404
         assert client.post(url, json={"target": "evening"}).status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Trip answers — /api/v1/committee/trips/{tid}/rsvp, /rsvp/member/{mid}, /rsvps
+# ---------------------------------------------------------------------------
+
+TRIPS = "/api/v1/committee/trips"
+
+
+class TestTripRsvp:
+    @pytest.fixture()
+    def members(self, db, club, user):
+        rows = [RegularMember(club_id=club.id, name=n, is_active=True) for n in ("Anna", "Bernd", "Clara")]
+        db.add_all(rows)
+        db.commit()
+        user.regular_member_id = rows[0].id
+        db.commit()
+        yield rows
+        user.regular_member_id = None
+        db.commit()
+
+    @pytest.fixture()
+    def committee_headers(self, second_user, db):
+        second_user.set_roles([UserRole.member, UserRole.committee])
+        db.commit()
+        return {"Authorization": f"Bearer {create_access_token({'sub': str(second_user.id)})}"}
+
+    @pytest.fixture()
+    def foreign_trip(self, db):
+        from models.club import Club
+        other = Club(name="Other", slug="other-trip-rsvp")
+        db.add(other)
+        db.commit()
+        trip = ClubTrip(club_id=other.id, date=datetime.now(UTC) + timedelta(days=5), destination="Geheim")
+        db.add(trip)
+        db.commit()
+        yield trip
+        db.query(RegularMember).filter(RegularMember.club_id == other.id).delete(synchronize_session=False)
+        db.query(ClubTrip).filter(ClubTrip.club_id == other.id).delete(synchronize_session=False)
+        db.delete(other)
+        db.commit()
+
+    def _trip(self, db, club, start=10, end=None) -> ClubTrip:
+        now = datetime.now(UTC)
+        trip = ClubTrip(club_id=club.id, date=now + timedelta(days=start), destination="Prag",
+                        end_date=now + timedelta(days=end) if end is not None else None)
+        db.add(trip)
+        db.commit()
+        return trip
+
+    def _listed(self, client, headers, trip):
+        return next(t for t in client.get(TRIPS, headers=headers).json() if t["id"] == trip.id)
+
+    def _answers(self, client, headers, trip):
+        resp = client.get(f"{TRIPS}/{trip.id}/rsvps", headers=headers)
+        assert resp.status_code == 200
+        return {r["name"]: r["status"] for r in resp.json()}
+
+    def test_no_answer_is_its_own_state(self, client, db, club, members, auth_headers):
+        trip = self._trip(db, club)
+        listed = self._listed(client, auth_headers, trip)
+        assert (listed["attending_count"], listed["absent_count"], listed["open_count"]) == (0, 0, 3)
+        assert listed["my_rsvp"] is None and listed["rsvp_open"] is True
+        assert self._answers(client, auth_headers, trip) == {"Anna": None, "Bernd": None, "Clara": None}
+
+    def test_answer_and_change_it(self, client, db, club, members, auth_headers):
+        trip = self._trip(db, club)
+        for status, counts in (("attending", (1, 0, 2)), ("absent", (0, 1, 2))):
+            resp = client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": status}, headers=auth_headers)
+            assert resp.status_code == 200 and resp.json() == {"status": status}
+            listed = self._listed(client, auth_headers, trip)
+            assert listed["my_rsvp"] == status
+            assert (listed["attending_count"], listed["absent_count"], listed["open_count"]) == counts
+        assert db.query(TripRsvp).filter(TripRsvp.trip_id == trip.id).count() == 1
+
+    @pytest.mark.parametrize("status", ["", "maybe", None])
+    def test_answer_cannot_be_reset_or_invalid(self, client, db, club, members, auth_headers, status):
+        trip = self._trip(db, club)
+        client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": "attending"}, headers=auth_headers)
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": status}, headers=auth_headers)
+        assert resp.status_code in (400, 422)
+        assert client.delete(f"{TRIPS}/{trip.id}/rsvp", headers=auth_headers).status_code == 405
+        assert self._answers(client, auth_headers, trip)["Anna"] == "attending"
+
+    def test_answer_needs_roster_entry(self, client, db, club, user, auth_headers):
+        trip = self._trip(db, club)
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": "attending"}, headers=auth_headers)
+        assert resp.status_code == 400
+
+    def test_roster_entry_of_another_club_does_not_count(self, client, db, club, user, foreign_trip, auth_headers):
+        stranger = RegularMember(club_id=foreign_trip.club_id, name="Fremd", is_active=True)
+        db.add(stranger)
+        db.commit()
+        user.regular_member_id = stranger.id
+        db.commit()
+        trip = self._trip(db, club)
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": "attending"}, headers=auth_headers)
+        assert resp.status_code == 400
+        user.regular_member_id = None
+        db.commit()
+
+    def test_unauthenticated(self, client, db, club):
+        trip = self._trip(db, club)
+        body = {"status": "attending"}
+        assert client.get(f"{TRIPS}/{trip.id}/rsvps").status_code == 401
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp", json=body).status_code == 401
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp/member/1", json=body).status_code == 401
+
+    def test_unknown_foreign_and_deleted_trip(
+            self, client, db, club, members, foreign_trip, admin_headers, auth_headers):
+        deleted = self._trip(db, club)
+        deleted.is_deleted = True
+        db.commit()
+        body = {"status": "attending"}
+        for tid in (999999, foreign_trip.id, deleted.id):
+            assert client.get(f"{TRIPS}/{tid}/rsvps", headers=auth_headers).status_code == 404
+            assert client.post(f"{TRIPS}/{tid}/rsvp", json=body, headers=auth_headers).status_code == 404
+            assert client.post(f"{TRIPS}/{tid}/rsvp/member/{members[1].id}", json=body,
+                               headers=admin_headers).status_code == 404
+        assert db.query(TripRsvp).count() == 0
+
+    def test_committee_and_admin_answer_for_others(
+            self, client, db, club, members, admin_headers, committee_headers, auth_headers):
+        trip = self._trip(db, club)
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp/member/{members[1].id}", json={"status": "attending"},
+                           headers=admin_headers).status_code == 200
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp/member/{members[2].id}", json={"status": "absent"},
+                           headers=committee_headers).status_code == 200
+        assert self._answers(client, auth_headers, trip) == {"Anna": None, "Bernd": "attending", "Clara": "absent"}
+
+    def test_member_may_not_answer_for_others(self, client, db, club, members, auth_headers):
+        trip = self._trip(db, club)
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp/member/{members[1].id}", json={"status": "absent"},
+                           headers=auth_headers)
+        assert resp.status_code == 403
+
+    def test_answer_for_others_rejects_bad_input(self, client, db, club, members, foreign_trip, admin_headers):
+        trip = self._trip(db, club)
+        guest = RegularMember(club_id=club.id, name="Gast", is_active=True, is_guest=True)
+        stranger = RegularMember(club_id=foreign_trip.club_id, name="Fremd", is_active=True)
+        db.add_all([guest, stranger])
+        db.commit()
+        for mid in (999999, guest.id, stranger.id):
+            resp = client.post(f"{TRIPS}/{trip.id}/rsvp/member/{mid}", json={"status": "attending"},
+                               headers=admin_headers)
+            assert resp.status_code == 404
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp/member/{members[1].id}", json={"status": "maybe"},
+                           headers=admin_headers)
+        assert resp.status_code == 400
+
+    def test_past_trip_is_locked_but_stays_visible(self, client, db, club, members, admin_headers, auth_headers):
+        trip = self._trip(db, club, start=-5, end=-3)
+        db.add_all([TripRsvp(trip_id=trip.id, regular_member_id=members[0].id, status="attending"),
+                    TripRsvp(trip_id=trip.id, regular_member_id=members[1].id, status="attending")])
+        # Left the club since: was on the trip all the same
+        members[1].deactivated_at = datetime.now(UTC)
+        db.commit()
+        body = {"status": "absent"}
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp", json=body, headers=auth_headers).status_code == 400
+        assert client.post(f"{TRIPS}/{trip.id}/rsvp/member/{members[2].id}", json=body,
+                           headers=admin_headers).status_code == 400
+        listed = self._listed(client, auth_headers, trip)
+        assert listed["rsvp_open"] is False and listed["attending_count"] == 2
+        assert self._answers(client, auth_headers, trip) == {"Anna": "attending", "Bernd": "attending", "Clara": None}
+
+    def test_former_member_does_not_count_for_an_upcoming_trip(self, client, db, club, members, auth_headers):
+        trip = self._trip(db, club)
+        db.add(TripRsvp(trip_id=trip.id, regular_member_id=members[1].id, status="attending"))
+        members[1].deactivated_at = datetime.now(UTC)
+        db.commit()
+        assert self._answers(client, auth_headers, trip) == {"Anna": None, "Clara": None}
+        assert self._listed(client, auth_headers, trip)["attending_count"] == 0
+
+    @pytest.mark.parametrize("now, status", [
+        (datetime(2030, 8, 12, 23, 59, tzinfo=UTC), 200), (datetime(2030, 8, 13, 0, 0, tzinfo=UTC), 400)])
+    def test_open_through_the_last_day(self, client, db, club, members, auth_headers, monkeypatch, now, status):
+        monkeypatch.setattr("api.v1.committee.wall_now", lambda: now)
+        trip = ClubTrip(club_id=club.id, date=datetime(2030, 8, 10, tzinfo=UTC),
+                        end_date=datetime(2030, 8, 12, tzinfo=UTC), destination="Prag")
+        db.add(trip)
+        db.commit()
+        resp = client.post(f"{TRIPS}/{trip.id}/rsvp", json={"status": "attending"}, headers=auth_headers)
+        assert resp.status_code == status
+
+    def test_deleting_the_trip_removes_the_answers(self, client, db, club, members, admin_headers):
+        trip = self._trip(db, club)
+        db.add(TripRsvp(trip_id=trip.id, regular_member_id=members[0].id, status="attending"))
+        db.commit()
+        assert client.delete(f"{TRIPS}/{trip.id}", headers=admin_headers).status_code == 204
+        assert db.query(TripRsvp).filter(TripRsvp.trip_id == trip.id).count() == 0
+
+    def test_merging_members_moves_answers_and_keeps_the_kept_one(self, client, db, club, members, admin_headers):
+        first, second = self._trip(db, club), self._trip(db, club)
+        keep, discard = members[1], members[2]
+        db.add_all([TripRsvp(trip_id=first.id, regular_member_id=keep.id, status="attending"),
+                    TripRsvp(trip_id=first.id, regular_member_id=discard.id, status="absent"),
+                    TripRsvp(trip_id=second.id, regular_member_id=discard.id, status="absent")])
+        db.commit()
+        resp = client.post(f"/api/v1/club/regular-members/{discard.id}/merge-into/{keep.id}", headers=admin_headers)
+        assert resp.status_code == 200
+        rows = {(r.trip_id, r.regular_member_id, r.status) for r in db.query(TripRsvp)}
+        assert rows == {(first.id, keep.id, "attending"), (second.id, keep.id, "absent")}

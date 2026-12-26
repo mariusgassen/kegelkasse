@@ -533,6 +533,12 @@ export interface ClubTrip {
     updated_at?: string | null
     expense_count?: number  // club expenses booked against this trip
     expense_total?: number
+    // Members who come along, declined, or have not answered — the last never count as coming
+    attending_count?: number
+    absent_count?: number
+    open_count?: number
+    my_rsvp?: RsvpStatus | null
+    rsvp_open?: boolean  // false once the last day of the trip is over
     comment_count?: number
     reaction_count?: number
     last_activity_at?: string | null

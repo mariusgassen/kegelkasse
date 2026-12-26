@@ -23,7 +23,7 @@ from core.i18n import t as tr
 from core.push import push_to_regular_member, push_to_club
 from models.bowling import BowlingScore
 from models.club import Club, ClubSettings, ClubPin
-from models.committee import ClubTrip
+from models.committee import ClubTrip, TripRsvp
 from models.evening import RegularMember, Evening, EveningPlayer, KingPrediction
 from models.penalty import PenaltyLog
 from models.payment import MemberPayment, PaymentRequest
@@ -540,6 +540,7 @@ def _guest_member_in_use(db: Session, member_id: int) -> bool:
         db.query(PaymentRequest.id).filter(PaymentRequest.regular_member_id == member_id).first(),
         db.query(PenaltyLog.id).filter(PenaltyLog.regular_member_id == member_id).first(),
         db.query(MemberRsvp.id).filter(MemberRsvp.regular_member_id == member_id).first(),
+        db.query(TripRsvp.id).filter(TripRsvp.regular_member_id == member_id).first(),
         db.query(ClubPin.id).filter(ClubPin.holder_regular_member_id == member_id).first(),
         db.query(User.id).filter(User.regular_member_id == member_id).first(),
         db.query(InviteToken.id).filter(InviteToken.regular_member_id == member_id).first(),
@@ -983,20 +984,43 @@ def _utc_day(dt: datetime):
     return (dt.astimezone(UTC) if dt.tzinfo else dt).date()
 
 
-def _trip_events(db: Session, club: Club, locale: str | None, app_url: str | None, dtstamp: str) -> list[str]:
+def _rsvp_mark(rsvp: str | None) -> tuple[str, str]:
+    """Translation key and iCal STATUS for a member's own answer."""
+    if rsvp == RsvpStatus.attending:
+        return "ical.rsvp.attending", "CONFIRMED"
+    if rsvp == RsvpStatus.absent:
+        # Declined: cancel the event in this member's calendar so it disappears from it.
+        return "ical.rsvp.absent", "CANCELLED"
+    return "ical.rsvp.none", "TENTATIVE"
+
+
+def _trip_events(db: Session, club: Club, member_id: int | None, locale: str | None, app_url: str | None,
+                 dtstamp: str) -> list[str]:
     """Kegelfahrten as all-day events (multi-day when the trip has an end date).
 
     iCal all-day ``DTEND`` is exclusive, so it is the day *after* the last day of the trip.
     Deleted trips stay in the feed as CANCELLED so entries already synced to a calendar vanish.
+    With ``member_id`` each trip carries that member's answer, like the evenings do.
     """
     out: list[str] = []
+    answers = {r.trip_id: r.status for r in db.query(TripRsvp).filter(
+        TripRsvp.regular_member_id == member_id)} if member_id else {}
+    today = wall_now().date()
     trips = db.query(ClubTrip).filter(ClubTrip.club_id == club.id).order_by(ClubTrip.date).all()
     for trip in trips:
         first = _utc_day(trip.date)
-        last = max(first, _utc_day(trip.end_date)) if trip.end_date else first
+        last = trip.last_day
         url = f"{app_url}/committee?tab=trips&item={trip.id}" if app_url else None
         summary = f"🚌 {tr(locale, 'ical.trip')} · {trip.destination}"
-        details = [trip.note] if trip.note else []
+        details: list[str] = []
+        answer = answers.get(trip.id)
+        mark = None
+        # A past trip nobody can answer any more is not "tentative"
+        if member_id and not trip.is_deleted and (answer or last >= today):
+            status_key, mark = _rsvp_mark(answer)
+            details.append(tr(locale, "ical.rsvp.label", status=tr(locale, status_key)))
+        if trip.note:
+            details.append(trip.note)
         if url and not trip.is_deleted:
             details.append(tr(locale, "ical.open", url=url))
         out.append("BEGIN:VEVENT\r\n")
@@ -1007,8 +1031,11 @@ def _trip_events(db: Session, club: Club, locale: str | None, app_url: str | Non
         out.append(_ical_fold(f"SUMMARY:{_ical_escape(summary)}"))
         if trip.is_deleted:
             out.append("STATUS:CANCELLED\r\n")
-        elif url:
-            out.append(_ical_fold(f"URL:{url}"))
+        else:
+            if mark:
+                out.append(f"STATUS:{mark}\r\n")
+            if url:
+                out.append(_ical_fold(f"URL:{url}"))
         if details:
             description = "\n\n".join(details)
             out.append(_ical_fold(f"DESCRIPTION:{_ical_escape(description)}"))
@@ -1141,13 +1168,7 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
 
         rsvp = rsvps.get(se.id) if personal else None
         if personal:
-            if rsvp == RsvpStatus.attending:
-                status_key, mark = "ical.rsvp.attending", "CONFIRMED"
-            elif rsvp == RsvpStatus.absent:
-                # Declined: cancel the event in this member's calendar so it disappears from it.
-                status_key, mark = "ical.rsvp.absent", "CANCELLED"
-            else:
-                status_key, mark = "ical.rsvp.none", "TENTATIVE"
+            status_key, mark = _rsvp_mark(rsvp)
 
         lines.append("BEGIN:VEVENT\r\n")
         lines.append(f"UID:kegelkasse-{se.id}@kegelkasse\r\n")
@@ -1196,7 +1217,7 @@ def export_ical(token: str, request: Request, db: Session = Depends(get_db)):
 
     lines.extend(_series_events(db, club, locale, dtstamp))
     if subscriber:
-        lines.extend(_trip_events(db, club, locale, app_url, dtstamp))
+        lines.extend(_trip_events(db, club, subscriber.regular_member_id, locale, app_url, dtstamp))
 
     lines.append("END:VCALENDAR\r\n")
 

@@ -6,13 +6,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from core.schemas import TrimmedModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, require_superadmin, get_db, security
 from core.security import create_access_token, decode_token
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
-from models.committee import ClubAnnouncement, ClubTrip
+from models.committee import ClubAnnouncement, ClubTrip, TripRsvp
 from models.drink import DrinkRound
 from models.evening import (
     ClubTeam, Evening, EveningHighlight, EveningPlayer, RegularMember, Team,
@@ -148,6 +149,8 @@ def delete_club(club_id: int, db: Session = Depends(get_db),
             ScheduledEveningGuest.scheduled_evening_id.in_(scheduled_ids)).delete(synchronize_session=False)
         db.query(ScheduledEvening).filter(ScheduledEvening.id.in_(scheduled_ids)).delete(synchronize_session=False)
     db.query(ClubAnnouncement).filter(ClubAnnouncement.club_id == club_id).delete(synchronize_session=False)
+    db.query(TripRsvp).filter(TripRsvp.trip_id.in_(
+        select(ClubTrip.id).where(ClubTrip.club_id == club_id))).delete(synchronize_session=False)
     db.query(ClubTrip).filter(ClubTrip.club_id == club_id).delete(synchronize_session=False)
     db.query(MemberPayment).filter(MemberPayment.club_id == club_id).delete(synchronize_session=False)
     db.query(PaymentRequest).filter(PaymentRequest.club_id == club_id).delete(synchronize_session=False)

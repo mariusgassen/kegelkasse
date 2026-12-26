@@ -125,7 +125,7 @@ Zusätzlich steht in der **Beschreibung** jedes Termins direkt im Kalender:
 - ein **Direktlink zum Termin in der App**; in Kalender-Apps, die das unterstützen, ist der Termin außerdem selbst mit der App verlinkt
 - ein Link **„Zu-/Absagen"** (nur bei kommenden Terminen): er öffnet die App direkt auf dem Zu-/Absage-Fenster. Du musst dafür im Browser bzw. in der App angemeldet sein — der Link enthält bewusst keinen Zugangsschlüssel. Erst dein Tipp ändert die Antwort
 
-**Kegelfahrten** aus dem Vergnügungsausschuss erscheinen als ganztägige Termine (mehrtägig, wenn die Fahrt ein Enddatum hat), mit Notiz und Link zur Fahrt in der App.
+**Kegelfahrten** aus dem Vergnügungsausschuss erscheinen als ganztägige Termine (mehrtägig, wenn die Fahrt ein Enddatum hat), mit deiner Antwort, Notiz und Link zur Fahrt in der App. Für deine Zu- oder Absage gilt dieselbe Tabelle wie oben.
 
 Sagst du später doch zu, erscheint der Termin wieder. Die Namensübersicht und der Link sind nur in deinem persönlichen Link enthalten, nicht in älteren Vereins-Links. Kalender-Apps holen den Feed in eigenen Abständen ab (Google oft nur alle paar Stunden) — eine geänderte Antwort erscheint deshalb nicht sofort.
 

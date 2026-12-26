@@ -21,6 +21,7 @@ from core.database import get_db
 from core.email import normalize_contact_email, set_person_email
 from models.bowling import BowlingScore
 from models.club import ClubPin
+from models.committee import TripRsvp
 from models.evening import RegularMember, EveningPlayer, Evening
 from models.payment import MemberPayment, PaymentRequest
 from models.penalty import PenaltyLog
@@ -682,6 +683,14 @@ def merge_regular_members(discard_id: int, keep_id: int, db: Session = Depends(g
         ).delete(synchronize_session=False)
     db.query(MemberRsvp).filter(MemberRsvp.regular_member_id == discard_id).update(
         {MemberRsvp.regular_member_id: keep_id})
+    # Answers to trips — same rule
+    keep_rsvp_trips = [r.trip_id for r in db.query(TripRsvp).filter(TripRsvp.regular_member_id == keep_id)]
+    if keep_rsvp_trips:
+        db.query(TripRsvp).filter(
+            TripRsvp.regular_member_id == discard_id, TripRsvp.trip_id.in_(keep_rsvp_trips),
+        ).delete(synchronize_session=False)
+    db.query(TripRsvp).filter(TripRsvp.regular_member_id == discard_id).update(
+        {TripRsvp.regular_member_id: keep_id})
     # Keep the contact address and birth_date when only the discarded entry had one; preserve opt-out
     keep.email = keep.email or discard.email
     keep.birth_date = keep.birth_date or discard.birth_date
