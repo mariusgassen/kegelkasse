@@ -339,10 +339,6 @@
     .nav-btn.active {
         background: transparent;
     }
-
-    .verein-subnav {
-        padding-block: 0;
-    }
 }
 
 /* Small controls across the pages (filter chips, inline links) keep their size, and the area that
