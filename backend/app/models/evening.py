@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -30,6 +30,8 @@ class RegularMember(Base):
     is_active = Column(Boolean, default=True)
     deactivated_at = Column(DateTime(timezone=True), nullable=True)  # left the club — excluded from future evenings
     joined_at = Column(DateTime(timezone=True), nullable=True)  # guest promoted to member — guest cap applies before this date
+    # Earlier spells of whoever left and came back: [{from: day | None, to: day}, ...], see services/membership.py
+    past_memberships = Column(JSON, nullable=False, default=list, server_default="[]")
     birth_date = Column(Date, nullable=True)  # date of birth (YYYY-MM-DD, no timezone shift)
     birthday_opt_out = Column(Boolean, nullable=False, default=False, server_default="false")  # hide birthday from club
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -27,9 +27,9 @@ from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog
 from models.user import User
 from services.receipts import CATEGORY_LABELS_DE, NO_CATEGORY_LABEL_DE
+from services.membership import was_guest
 from services.treasury import (
     capped_member_penalties,
-    is_guest_at_evening as _is_guest_at_evening,
     penalty_euro as _penalty_euro,
     to_decimal,
 )
@@ -239,7 +239,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
         m = member_by_id.get(mid) if mid is not None else None
         if ev is None or m is None:
             return mid in guest_ids
-        return _is_guest_at_evening(ev.date, bool(m.is_guest), m.deactivated_at, m.joined_at)
+        return was_guest(m, ev.date)
 
     guest_raw: dict[tuple[int, int], float] = defaultdict(float)
     for log in penalty_logs:

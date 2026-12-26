@@ -21,6 +21,7 @@ from models.season import SeasonSnapshot
 from models.sticker import Sticker
 from models.user import User
 from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
+from services.membership import was_guest
 from services.treasury import penalty_euro as _penalty_euro
 
 router = APIRouter(prefix="/stats", tags=["stats"])
@@ -61,6 +62,11 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
 def _is_guest_player(p: EveningPlayer) -> bool:
     """True for one-off evening guests (no regular_member_id) and saved guest roster entries."""
     return p.regular_member_id is None or bool(p.regular_member and p.regular_member.is_guest)
+
+
+def _was_guest_player(e: Evening, p: EveningPlayer) -> bool:
+    """Like `_is_guest_player`, but as of that evening: who left since then still counts as a member."""
+    return p.regular_member is None or was_guest(p.regular_member, e.date)
 
 
 @router.get("/year/{year}")
@@ -586,11 +592,11 @@ def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
 
 
 def _year_penalty_by_member(evenings: list) -> dict:
-    """penalty € total per member across the given evenings. Guests are not ranked."""
+    """penalty € total per member across the given evenings. What somebody paid as a guest is not ranked."""
     totals: dict = defaultdict(float)
     for e in evenings:
         for p in e.players:
-            if _is_guest_player(p):
+            if _was_guest_player(e, p):
                 continue
             for log in e.penalty_log:
                 if log.player_id == p.id and not log.is_deleted:
@@ -835,7 +841,7 @@ def _compute_club_wrapped(evenings: list, year: int) -> dict:
         "year": year,
         "evening_count": len(evenings),
         "avg_players": round(len(players) / len(evenings), 1) if evenings else 0,
-        "guest_count": sum(_is_guest_player(p) for p in players),
+        "guest_count": sum(_was_guest_player(e, p) for e in evenings for p in e.players),
         "penalty_total": round(sum(_penalty_euro(log) for log in logs), 2),
         "penalty_count": len(logs),
         "top_penalty_type": {

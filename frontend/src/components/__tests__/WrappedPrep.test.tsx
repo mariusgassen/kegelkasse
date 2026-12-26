@@ -30,19 +30,19 @@ const CLUB = {
     year: 2026, evening_count: 20, avg_players: 8.5, guest_count: 3, penalty_total: 900, penalty_count: 400,
     top_penalty_type: null, game_count: 60, king_count: 7, total_beers: 200, total_shots: 40,
     total_pins: 0, throw_count: 0, sticker_count: 0, sticker_places: [], trip_destination: 'Pilsen', president: 'Tina',
-    absence_total: 30, absence_count: 4, penalties_by_type: [{name: 'Pudel', count: 90, amount: 45}],
+    absence_total: 30, absence_count: 4, guest_cap: 5, guests_waived: 7, absence_extra: 3, penalties_by_type: [{name: 'Pudel', count: 90, amount: 45}],
     drink_varieties: {}, prediction_tips: 0,
 }
 const FACTS = {
     year: 2026, club: CLUB, previous_year: {...CLUB, game_count: 55},
     members: [{
-        id: 1, name: 'Pudelkönig', status: 'member', joined_on: '2026-04-01', left_on: null, absence_total: 5, absence_count: 1,
+        id: 1, name: 'Pudelkönig', status: 'member', memberships: [{from: '2026-04-01', to: null}], absence_total: 5, absence_count: 1,
         penalties_by_type: [], evenings_attended: 18, attendance_pct: 90, penalty_total: 120, penalty_count: 50,
         biggest_penalty: null, top_penalty_type: null, king_count: 4, prediction_tips: 0, prediction_hits: 0,
         prediction_points: 0, game_wins: 9, total_beers: 30, total_shots: 0, avg_pins: null, best_avg_pins: null,
         penalty_rank: 1, title_key: 'sinner', title_icon: '😈', sticker_count: 0, sticker_places: [],
     }],
-    guests: [{name: 'Vera', evenings: ['2026-03-10'], penalty_total: 2}],
+    guests: [{name: 'Vera', evenings: ['2026-03-10'], penalty_total: 12, pays_total: 5}],
     evenings: [{
         date: '2026-03-10', venue: null, trip: null, player_count: 1, king: 'Tina', penalty_total: 40, absence_total: 0, correction_total: 0,
         players: [{name: 'Vera', guest: true, penalties: 2, beers: 0, shots: 0, wins: 0}], absences: [],
@@ -96,6 +96,8 @@ describe('WrappedPrep', () => {
         expect(screen.getByText('60 (wrapped.prep.before 55)')).toBeInTheDocument()
         fireEvent.click(button(/wrapped\.prep\.members/))
         expect(screen.getByText('wrapped.prep.joined 01.04.2026')).toBeInTheDocument()
+        fireEvent.click(button(/wrapped\.prep\.guests /))
+        expect(screen.getByText(/5,00.*\(wrapped\.prep\.booked 12,00/)).toBeInTheDocument()
         fireEvent.click(button(/stats\.evenings/))
         expect(screen.getByText(/Vera \(wrapped\.prep\.guest\)/)).toBeInTheDocument()
         expect(screen.getByText('🏆 Fuchsjagd: Tina')).toBeInTheDocument()

@@ -12,7 +12,7 @@ from api.v1 import ai as ai_api
 from api.v1 import wrapped_prep
 from core.config import settings
 from core.security import create_access_token, get_password_hash
-from models.club import Club
+from models.club import Club, ClubSettings
 from models.committee import ClubAnnouncement, ClubPoll, ClubTrip, PollOption, TripRsvp
 from models.evening import Evening, EveningHighlight, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
@@ -167,7 +167,8 @@ class TestFigures:
         assert [(p["name"], p["guest"], p["penalties"], p["wins"]) for p in evening["players"]] == [
             ("Tina", False, 2.0, 1), ("Pudelkönig", False, 0.5, 0), ("Gustav", True, 0.0, 0)]
         assert [(g["name"], g["winners"]) for g in evening["games"]] == [("Präsident", ["Tina"])]
-        assert facts["guests"] == [{"name": "Gustav", "evenings": ["2026-03-10"], "penalty_total": 0.0}]
+        assert facts["guests"] == [
+            {"name": "Gustav", "evenings": ["2026-03-10"], "penalty_total": 0.0, "pays_total": 0.0}]
 
     def test_absences_are_told_apart(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
         eileen = RegularMember(club_id=club.id, name="Eileen Neu", joined_at=datetime(2026, 4, 1))
@@ -185,15 +186,52 @@ class TestFigures:
         db.commit()
         facts = client.get(URL, headers=treasurer).json()["facts"]
         row = next(m for m in facts["members"] if m["name"] == "Eileen")
-        assert (row["joined_on"], row["absence_total"], row["absence_count"],
-                row["penalties_by_type"]) == ("2026-04-01", 1.25, 1, [])
-        assert next(m for m in facts["members"] if m["name"] == "Tina")["joined_on"] is None
+        assert (row["memberships"], row["absence_total"], row["absence_count"],
+                row["penalties_by_type"]) == ([{"from": "2026-04-01", "to": None}], 1.25, 1, [])
+        assert next(m for m in facts["members"] if m["name"] == "Tina")["memberships"] == [
+            {"from": None, "to": None}]
         assert (facts["club"]["absence_total"], facts["club"]["penalty_total"]) == (1.25, 3.75)
         assert facts["club"]["penalties_by_type"] == [
             {"name": "Handy", "count": 1, "amount": 2.0, "correction": False},
             {"name": "Pudel", "count": 1, "amount": 0.5, "correction": False}]
         assert facts["evenings"][0]["absences"] == [{"name": "Eileen", "amount": 1.25, "cancelled": False}]
         assert facts["evenings"][0]["penalty_total"] == 2.5
+
+    def test_whoever_left_was_a_member_until_then(self, client: TestClient, db: Session, club: Club, treasurer,
+                                                  year_2026):
+        tina = db.query(RegularMember).filter_by(name="Tina Beispiel").one()
+        tina.is_guest, tina.deactivated_at = True, datetime(2026, 4, 1)
+        later = Evening(club_id=club.id, date=datetime(2026, 5, 12, 20, tzinfo=timezone.utc), is_closed=True)
+        db.add(later)
+        db.flush()
+        db.add(EveningPlayer(evening_id=later.id, regular_member_id=tina.id, name=tina.name))
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        row = next(m for m in facts["members"] if m["name"] == "Tina")
+        assert (row["status"], row["memberships"], row["penalty_rank"]) == (
+            "former", [{"from": None, "to": "2026-04-01"}], 1)
+        assert {g["name"]: g["evenings"] for g in facts["guests"]} == {
+            "Gustav": ["2026-03-10"], "Tina": ["2026-05-12"]}
+        assert facts["club"]["guest_count"] == 2
+
+    def test_guest_cap(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        """Guests pay up to the cap, but the absence fee is the average of everything booked."""
+        limits = ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5})
+        gustav = db.query(EveningPlayer).filter_by(name="Gustav Gans").one()
+        db.add_all([
+            limits,
+            PenaltyLog(evening_id=gustav.evening_id, player_id=gustav.id, player_name="Gustav",
+                       penalty_type_name="Pudel", amount=20, client_timestamp=6),
+            PenaltyLog(evening_id=gustav.evening_id, regular_member_id=1, player_name="Fehlt",
+                       penalty_type_name="Abwesenheit", amount=7.5, client_timestamp=7),
+        ])
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        assert (facts["guests"][0]["penalty_total"], facts["guests"][0]["pays_total"]) == (20, 5)
+        assert [p.get("pays") for p in facts["evenings"][0]["players"]] == [5, None, None]
+        assert [facts["club"][k] for k in ("guest_cap", "guests_waived", "absence_extra")] == [5, 15, 5]
+        db.delete(limits)
+        db.commit()
 
     def test_corrections_count_but_set_no_records(self, client: TestClient, db: Session, treasurer, year_2026):
         tina = db.query(EveningPlayer).filter_by(name="Tina Beispiel").one()

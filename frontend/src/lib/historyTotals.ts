@@ -1,7 +1,7 @@
 import {entryValue} from '@/components/capture/captureView.ts'
 import type {Evening, RegularMember} from '@/types.ts'
 
-type GuestStatus = Pick<RegularMember, 'id' | 'is_guest' | 'deactivated_at' | 'joined_at'>
+type GuestStatus = Pick<RegularMember, 'id' | 'is_guest' | 'deactivated_at' | 'joined_at' | 'memberships'>
 
 /** What decides whether the guest cap applies; without it all amounts count in full. */
 export interface GuestRules {
@@ -18,9 +18,12 @@ export interface PlayerTotal {
     booked: number
 }
 
-/** Whether guest rules applied to a member on that evening (same rule as the backend's `is_guest_at_evening`). */
+/** Whether guest rules applied to a member on that evening (same rule as the backend's `was_guest`). */
 function wasGuest(member: GuestStatus, eveningDate: string): boolean {
     const isBefore = (date: string | null | undefined) => !!date && new Date(eveningDate) < new Date(date)
+    const day = eveningDate.slice(0, 10)
+    // The last spell is what `joined_at` and `deactivated_at` say
+    if (member.memberships?.slice(0, -1).some(({from, to}) => (!from || from <= day) && !!to && day < to)) return false
     if (member.is_guest && !isBefore(member.deactivated_at)) return true
     return isBefore(member.joined_at)
 }

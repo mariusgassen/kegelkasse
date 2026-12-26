@@ -31,11 +31,11 @@ from services.audit_log import (
     snapshot_payment_request,
 )
 from services.receipts import check_category, current_receipts, serialize_receipt, update_category
+from services.membership import was_guest
 from services.treasury import (
     compute_guest_balances,
     compute_member_balances,
     compute_single_member_balance,
-    is_guest_at_evening as _is_guest_at_evening,
     penalty_euro as _penalty_euro,
 )
 
@@ -118,7 +118,7 @@ def list_member_penalties(mid: int, db: Session = Depends(get_db),
     result = []
     for log, evening in q.all():
         is_absence = log.player_id is None
-        as_guest = _is_guest_at_evening(evening.date, bool(member.is_guest), member.deactivated_at, member.joined_at)
+        as_guest = was_guest(member, evening.date)
         # Guest absence penalties don't count toward the guest balance (mirrors get_guest_balances).
         if as_guest and is_absence:
             continue
@@ -591,9 +591,7 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
         if mid is None or log.created_at is None:
             continue
         m_obj = member_by_id.get(mid)
-        as_guest = bool(
-            m_obj and _is_guest_at_evening(evening_date, bool(m_obj.is_guest), m_obj.deactivated_at, m_obj.joined_at)
-        )
+        as_guest = bool(m_obj and was_guest(m_obj, evening_date))
         if as_guest and is_absence:
             continue
         combined.append((_aware_utc(log.created_at), mid, _penalty_euro(log), eid, as_guest))

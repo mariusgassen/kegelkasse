@@ -13,9 +13,9 @@ from api.v1.ai import _alias
 from api.v1.audit import compute_audit_snapshot
 from api.v1.stats import (
     _compute_wrapped,
-    _is_guest_player,
     _member_predictions,
     _penalty_euro,
+    _was_guest_player,
     _wrapped_stickers,
     _year_penalty_by_member,
     club_wrapped,
@@ -26,6 +26,8 @@ from models.evening import Evening, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, RsvpStatus
+from services.membership import memberships
+from services.treasury import club_guest_cap
 
 
 def _winners(e: Evening, winner_ref: str | None) -> list[EveningPlayer]:
@@ -75,21 +77,43 @@ def _game_row(e: Evening, g: Game) -> dict:
     }
 
 
+def _guest_dues(e: Evening, cap: float | None) -> dict[int, tuple[float, float]]:
+    """Per guest of the evening: what was booked and what they have to pay of it, at most the cap."""
+    dues = {}
+    for p in e.players:
+        if _was_guest_player(e, p):
+            booked = _sum([log for log in _logs(e) if log.player_id == p.id])
+            dues[p.id] = booked, booked if cap is None else min(booked, cap)
+    return dues
+
+
+def _cap_effect(e: Evening, cap: float | None) -> dict:
+    """The absence fee is the average of what was booked, so it includes what guests never pay."""
+    waived = sum(booked - due for booked, due in _guest_dues(e, cap).values())
+    absences = sum(_is_absence(log) for log in _logs(e))
+    return {
+        "guests_waived": round(waived, 2),
+        "absence_extra": round(waived / len(e.players) * absences, 2) if e.players else 0.0,
+    }
+
+
 def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingPrediction],
-                 cancelled: set[int], trips: dict[int, str]) -> dict:
+                 cancelled: set[int], trips: dict[int, str], cap: float | None) -> dict:
     corrections = [log for log in _logs(e) if log.is_correction]
     logs = [log for log in _logs(e) if not log.is_correction]
     games = [g for g in e.games if not g.is_deleted and g.status == "finished"]
     kings = {p.regular_member_id for p in e.players if p.is_king and p.regular_member_id}
+    dues = _guest_dues(e, cap)
     players = []
     for p in e.players:
         beers, shots = _drinks(e, p)
         players.append({
             "name": _alias(p.regular_member, p.name),
-            "guest": _is_guest_player(p),
+            "guest": _was_guest_player(e, p),
             "penalties": _sum([log for log in logs if log.player_id == p.id]),
             "beers": beers, "shots": shots,
             "wins": sum(p in _winners(e, g.winner_ref) for g in games),
+            **({"pays": dues[p.id][1]} if p.id in dues else {}),
         })
     players.sort(key=lambda p: (-p["penalties"], p["name"]))
     return {
@@ -101,6 +125,7 @@ def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingP
         "penalty_total": _sum([log for log in logs if not _is_absence(log)]),
         "absence_total": _sum([log for log in logs if _is_absence(log)]),
         "correction_total": _sum(corrections),  # only entered on this evening
+        **_cap_effect(e, cap),
         "players": players,
         "absences": [{
             "name": _alias(members.get(log.regular_member_id), log.player_name),
@@ -117,10 +142,6 @@ def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingP
     }
 
 
-def _day(value: datetime | None) -> str | None:
-    return value.date().isoformat() if value else None
-
-
 def _member_row(db: Session, m: RegularMember, evenings: list[Evening], year: int,
                 ranking: dict) -> dict | None:
     w = _compute_wrapped(evenings, m.id, year, ranking, _member_predictions(db, m.club_id, m.id))
@@ -129,12 +150,11 @@ def _member_row(db: Session, m: RegularMember, evenings: list[Evening], year: in
     own = {p.id for e in evenings for p in e.players if p.regular_member_id == m.id}
     logs = [log for e in evenings for log in _logs(e)]
     absences = [log for log in logs if _is_absence(log) and log.regular_member_id == m.id]
-    left = m.deactivated_at is not None or not m.is_active
+    left = m.is_guest or m.deactivated_at is not None or not m.is_active
     return {
         "id": m.id, "name": _alias(m, None),
         "status": "former" if left else "member",
-        "joined_on": _day(m.joined_at),  # empty: was already there the year before
-        "left_on": _day(m.deactivated_at),
+        "memberships": memberships(m),  # an empty start: was already there the year before
         **{k: v for k, v in w.items()
            if k not in ("year", "regular_member_id", "has_data", "total_evenings", "ranked_members")},
         "absence_total": _sum(absences),
@@ -144,17 +164,19 @@ def _member_row(db: Session, m: RegularMember, evenings: list[Evening], year: in
     }
 
 
-def _guest_rows(evenings: list[Evening]) -> list[dict]:
+def _guest_rows(evenings: list[Evening], cap: float | None) -> list[dict]:
     guests: dict = {}
     for e in evenings:
+        dues = _guest_dues(e, cap)
         for p in e.players:
-            if not _is_guest_player(p):
+            if p.id not in dues:
                 continue
             name = _alias(p.regular_member, p.name)
-            row = guests.setdefault(p.regular_member_id or name, {"name": name, "evenings": [], "penalty_total": 0.0})
+            row = guests.setdefault(p.regular_member_id or name, {
+                "name": name, "evenings": [], "penalty_total": 0.0, "pays_total": 0.0})
             row["evenings"].append(e.date.date().isoformat())
-            row["penalty_total"] = round(row["penalty_total"] + _sum(
-                [log for log in _logs(e) if log.player_id == p.id]), 2)
+            row["penalty_total"] = round(row["penalty_total"] + dues[p.id][0], 2)
+            row["pays_total"] = round(row["pays_total"] + dues[p.id][1], 2)
     return sorted(guests.values(), key=lambda g: (-len(g["evenings"]), g["name"]))
 
 
@@ -213,7 +235,9 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
     logs = [log for e in evenings for log in _logs(e)]
 
     ranking = _year_penalty_by_member(evenings)
-    members = [row for m in roster.values() if not m.is_guest and (
+    # Whoever has left since then was a member for a part of the year
+    former = {p.regular_member_id for e in evenings for p in e.players if not _was_guest_player(e, p)}
+    members = [row for m in roster.values() if (not m.is_guest or m.id in former) and (
         row := _member_row(db, m, evenings, year, ranking))]
 
     tips: dict[int, list[KingPrediction]] = defaultdict(list)
@@ -236,6 +260,9 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
         for e in reversed(evenings) for g in e.games
         if g.is_president_game and not g.is_deleted and len(won := _winners(e, g.winner_ref)) == 1), None)
     previous = club_wrapped(db, club_id, year - 1)
+    raw_cap = club_guest_cap(db, club_id)
+    cap = float(raw_cap) if raw_cap is not None else None
+    effects = [_cap_effect(e, cap) for e in evenings]
     return {
         "year": year,
         "club": {
@@ -243,13 +270,15 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
             "absence_total": _sum([log for log in logs if _is_absence(log)]),
             "absence_count": sum(_is_absence(log) for log in logs),
             "penalties_by_type": _by_type([log for log in logs if not _is_absence(log)]),
+            "guest_cap": cap,  # today's setting: earlier ones are not kept
+            **{k: round(sum(x[k] for x in effects), 2) for k in ("guests_waived", "absence_extra")},
             "drink_varieties": dict(varieties.most_common()),
             "prediction_tips": sum(len(t) for t in tips.values()),
         },
         "previous_year": previous if previous["evening_count"] else None,
         "members": sorted(members, key=lambda m: -m["penalty_total"]),
-        "guests": _guest_rows(evenings),
-        "evenings": [_evening_row(e, roster, tips[e.id], cancelled[e.scheduled_evening_id], destinations)
+        "guests": _guest_rows(evenings, cap),
+        "evenings": [_evening_row(e, roster, tips[e.id], cancelled[e.scheduled_evening_id], destinations, cap)
                      for e in evenings],
         "treasury": _treasury(db, club_id, year),
         "trips": _trips(db, club_id, year, evenings, roster),

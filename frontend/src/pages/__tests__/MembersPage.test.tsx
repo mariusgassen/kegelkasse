@@ -448,7 +448,7 @@ describe('MembersPage — unlinked roster member', () => {
         await waitFor(() => screen.getByText('member.removeConfirm'))
         fireEvent.click(screen.getByText('member.removeFromClub'))
         await waitFor(() => {
-            expect(api.deleteRegularMember).toHaveBeenCalledWith(4)
+            expect(api.deleteRegularMember).toHaveBeenCalledWith(4, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
         })
     })
 
@@ -820,7 +820,7 @@ describe('MembersPage — guest members actions', () => {
         expect(api.createMemberPayment).not.toHaveBeenCalled()
     })
 
-    it('lets an admin set a custom join date when promoting or editing a member', async () => {
+    it('lets an admin set a custom join date when promoting a guest', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
@@ -837,55 +837,70 @@ describe('MembersPage — guest members actions', () => {
         await waitFor(() => {
             expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, '2025-06-01')
         })
+    })
 
-        // Editing an existing regular member exposes joined_at as well.
+    it('lets an admin add an earlier membership, the first start may stay open', async () => {
+        await setupAdmin([
+            ...REGULAR_MEMBERS.filter(m => m.id !== 2),
+            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true, memberships: [{ from: null, to: null }] },
+        ] as any)
+        const { api } = await import('@/api/client.ts')
+        await renderMembersPage()
         vi.mocked(api.updateRegularMember).mockResolvedValueOnce({} as any)
         const memberSheet = await openRowActions('Franz Schmidt')
         fireEvent.click(within(memberSheet).getByText('action.edit'))
-        await waitFor(() => screen.getByLabelText('member.joinDateLabel'))
-        fireEvent.change(screen.getByLabelText('member.joinDateLabel'), { target: { value: '2024-03-15' } })
+        fireEvent.click(await screen.findByText('member.membershipAdd'))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        expect(screen.getByRole('alert')).toHaveTextContent('member.membershipsInvalid')
+        expect(api.updateRegularMember).not.toHaveBeenCalled()
+        fireEvent.change(screen.getByLabelText('member.membershipTo'), { target: { value: '2023-05-01' } })
+        fireEvent.change(screen.getByLabelText('member.membershipFrom'), { target: { value: '2024-03-15' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.updateRegularMember).toHaveBeenCalledWith(2, expect.objectContaining({
                 name: 'Franz Schmidt',
                 is_guest: false,
-                joined_at: '2024-03-15',
+                memberships: [{ from: null, to: '2023-05-01' }, { from: '2024-03-15', to: null }],
             }))
         })
     })
 
-    it('keeps the stored join date when an unrelated field is edited', async () => {
+    it('keeps the stored membership when an unrelated field is edited', async () => {
         await setupAdmin([
             ...REGULAR_MEMBERS.filter(m => m.id !== 2),
-            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true, joined_at: '2024-05-01T00:00:00+00:00' },
+            { id: 2, name: 'Franz Schmidt', nickname: null, is_guest: false, is_active: true, memberships: [{ from: '2024-05-01', to: null }] },
         ] as any)
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateRegularMember).mockResolvedValueOnce({} as any)
         await renderMembersPage()
         const memberSheet = await openRowActions('Franz Schmidt')
         fireEvent.click(within(memberSheet).getByText('action.edit'))
-        const dateInput = await waitFor(() => screen.getByLabelText('member.joinDateLabel') as HTMLInputElement)
+        const dateInput = await waitFor(() => screen.getByLabelText('member.membershipFromOptional') as HTMLInputElement)
         expect(dateInput.value).toBe('2024-05-01')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.updateRegularMember).toHaveBeenCalled())
-        expect(vi.mocked(api.updateRegularMember).mock.calls[0][1]).not.toHaveProperty('joined_at')
+        expect(vi.mocked(api.updateRegularMember).mock.calls[0][1]).not.toHaveProperty('memberships')
     })
 
-    it('does not set a join date when a former member comes back', async () => {
+    it('asks for the day when a former member comes back', async () => {
         await setupAdmin([
             ...REGULAR_MEMBERS.filter(m => m.id !== 3),
-            { id: 3, name: 'Gast Franz', nickname: null, is_guest: true, is_active: true, deactivated_at: '2025-01-01T00:00:00+00:00' },
+            { id: 3, name: 'Gast Franz', nickname: null, is_guest: true, is_active: true, deactivated_at: '2025-01-01T00:00:00+00:00',
+                memberships: [{ from: null, to: '2025-01-01' }] },
         ] as any)
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([] as any)
         vi.mocked(api.reactivateRegularMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
+        expect(await screen.findByText(/member\.formerMember member\.membershipUntil 01\.01\.2025/)).toBeInTheDocument()
         const actionSheet = await openRowActions('Gast Franz')
         fireEvent.click(within(actionSheet).getByText('member.reactivateRoster'))
-        await waitFor(() => screen.getByText('member.promoteConfirm'))
-        expect(screen.queryByLabelText('member.joinDateLabel')).not.toBeInTheDocument()
+        const back = await screen.findByLabelText('member.rejoinDateLabel')
+        fireEvent.change(back, { target: { value: '' } })
+        expect(screen.getByText(/member\.reactivateRoster/)).toBeDisabled()
+        fireEvent.change(back, { target: { value: '2025-06-01' } })
         fireEvent.click(screen.getByText(/member\.reactivateRoster/))
-        await waitFor(() => expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, undefined))
+        await waitFor(() => expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, '2025-06-01'))
     })
 })
 

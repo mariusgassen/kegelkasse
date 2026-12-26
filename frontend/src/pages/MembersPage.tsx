@@ -23,7 +23,9 @@ import {shareOrCopy} from '@/utils/share.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
-import type {RegularMember, UserRole} from '@/types.ts'
+import {formatMemberships, membershipsValid} from '@/lib/membership.ts'
+import {MembershipFields} from '@/components/members/MembershipFields.tsx'
+import type {Membership, RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Switch} from '@/components/ui/Switch.tsx'
@@ -51,6 +53,7 @@ export function MembersPage() {
 
     const [showInactive, setShowInactive] = useState(false)
     const [removeConfirm, setRemoveConfirm] = useState<RegularMember | null>(null)
+    const [removeDate, setRemoveDate] = useState('')
     const [removePayoutAmount, setRemovePayoutAmount] = useState('')
     const [removePaymentsTotal, setRemovePaymentsTotal] = useState<number | null>(null)
     const [removeOpenDebt, setRemoveOpenDebt] = useState<number | null>(null)
@@ -80,7 +83,7 @@ export function MembersPage() {
     const [name, setName] = useState('')
     const [nickname, setNickname] = useState('')
     const [email, setEmail] = useState('')
-    const [joinDate, setJoinDate] = useState('')
+    const [spells, setSpells] = useState<Membership[]>([])
     const [birthDate, setBirthDate] = useState('')
     const [birthdayOptOut, setBirthdayOptOut] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -207,7 +210,7 @@ export function MembersPage() {
         setName('');
         setNickname('');
         setEmail('');
-        setJoinDate('');
+        setSpells([]);
         setBirthDate('');
         setBirthdayOptOut(false);
         setSheet(true)
@@ -218,14 +221,18 @@ export function MembersPage() {
         setName(m.name);
         setNickname(m.nickname ?? '');
         setEmail(m.email ?? '');
-        setJoinDate(m.joined_at ? m.joined_at.slice(0, 10) : '');
+        setSpells(m.memberships ?? []);
         setBirthDate(m.birth_date ? m.birth_date.slice(0, 10) : '');
         setBirthdayOptOut(Boolean(m.birthday_opt_out));
         setSheet(true)
     }
 
+    const isCurrent = (m: RegularMember) => !m.is_guest && !m.deactivated_at
+    const spellsChanged = !!editing && JSON.stringify(spells) !== JSON.stringify(editing.memberships ?? [])
+    const spellsValid = !spellsChanged || membershipsValid(spells, isCurrent(editing), todayDateInput())
+
     async function save() {
-        if (!name.trim()) return
+        if (!name.trim() || !spellsValid) return
         setSaving(true)
         try {
             if (editing) await api.updateRegularMember(editing.id, {
@@ -235,7 +242,7 @@ export function MembersPage() {
                 // Only admins see these fields; an empty value clears them
                 ...(admin ? {
                     email: email.trim(),
-                    ...(!editing.is_guest && joinDate !== (editing.joined_at?.slice(0, 10) ?? '') ? {joined_at: joinDate} : {}),
+                    ...(spellsChanged ? {memberships: spells} : {}),
                     ...(!editing.is_guest && birthDate !== (editing.birth_date?.slice(0, 10) ?? '') ? {birth_date: birthDate} : {}),
                     ...(!editing.is_guest && birthdayOptOut !== Boolean(editing.birthday_opt_out) ? {birthday_opt_out: birthdayOptOut} : {}),
                 } : {}),
@@ -248,7 +255,7 @@ export function MembersPage() {
                 ...(admin && birthdayOptOut ? {birthday_opt_out: birthdayOptOut} : {}),
             })
             await refetchRoster()
-            // The operator's people overview shows guests and their addresses too; joinDate also shifts capped balances.
+            // The operator's people overview shows guests and their addresses too; the membership also shifts capped balances.
             void qc.invalidateQueries({queryKey: ['superadmin-guests']})
             void qc.invalidateQueries({queryKey: ['club-celebrations']})
             void qc.invalidateQueries({queryKey: ['schedule']})
@@ -264,6 +271,7 @@ export function MembersPage() {
 
     async function openRemoveConfirm(m: RegularMember) {
         setRemoveConfirm(m)
+        setRemoveDate(todayDateInput())
         setRemovePayoutAmount('')
         setRemovePaymentsTotal(null)
         setRemoveOpenDebt(null)
@@ -285,7 +293,7 @@ export function MembersPage() {
 
     async function remove(m: RegularMember) {
         try {
-            await api.deleteRegularMember(m.id)
+            await api.deleteRegularMember(m.id, m.deactivated_at ? undefined : removeDate)
             // Write off the open debt so the balance reaches zero — not a deposit, no cash moves
             if ((removeOpenDebt ?? 0) > 0.01) {
                 await api.createMemberPayment({
@@ -310,7 +318,7 @@ export function MembersPage() {
         }
     }
 
-    // A guest joining for the first time — a former member coming back keeps their history uncapped.
+    // A guest joining for the first time
     const isNewMember = (m: RegularMember) => m.is_guest && !m.deactivated_at && !m.joined_at
 
     // Member status and join date change capped balances everywhere in the treasury.
@@ -351,7 +359,7 @@ export function MembersPage() {
 
     async function promote(m: RegularMember) {
         try {
-            await api.reactivateRegularMember(m.id, isNewMember(m) ? promoteJoinDate || undefined : undefined)
+            await api.reactivateRegularMember(m.id, isNewMember(m) || m.deactivated_at ? promoteJoinDate || undefined : undefined)
             const feeAmt = parseAmount(promoteEntryFee)
             if (feeAmt > 0) {
                 // Negative payment = debt the new member owes the club
@@ -658,6 +666,7 @@ export function MembersPage() {
                         })
                         if (deactivated) {
                             actions.push({icon: '↩️', label: t('member.action.undoDeactivate'), onClick: () => undoDeactivate(m)})
+                            actions.push({icon: '⬆️', label: t('member.rejoin'), onClick: () => openPromoteConfirm(m)})
                             actions.push({icon: '🧹', label: t('member.action.purgePenalties'), onClick: () => setPurgeConfirm(m)})
                         } else {
                             actions.push({icon: '⏸️', label: t('member.action.deactivateRoster'), onClick: () => openDeactivateConfirm(m)})
@@ -717,7 +726,10 @@ export function MembersPage() {
                             avatar={m.avatar}
                             avatarVariant="muted"
                             // The heading already says that these are guests
-                            meta={<>{m.nickname ? m.name + ' · ' : ''}<span>{formatEveningCount(m.evening_count)}</span></>}
+                            meta={<>{m.nickname ? m.name + ' · ' : ''}<span>{formatEveningCount(m.evening_count)}</span>
+                                {!!m.memberships?.length && (
+                                    <div>{t('member.formerMember')} {formatMemberships(m.memberships, t('member.membershipFrom'), t('member.membershipUntil'))}</div>
+                                )}</>}
                             trailing={inEvening
                                 ? <span className="text-accent-fg text-sm flex-shrink-0" aria-hidden="true">✓</span>
                                 : undefined}
@@ -746,6 +758,12 @@ export function MembersPage() {
                             <div className="font-bold text-sm">{removeConfirm.nickname || removeConfirm.name}</div>
                         </div>
                     )}
+                    {removeConfirm && !removeConfirm.deactivated_at && (
+                        <Field label={t('member.membershipTo')} htmlFor="remove-date" hint={t('member.deactivateDateHint')}>
+                            <input id="remove-date" className="kce-input w-full" type="date" required max={todayDateInput()}
+                                   value={removeDate} onChange={e => setRemoveDate(e.target.value)}/>
+                        </Field>
+                    )}
                     {/* Payout on departure */}
                     <Field label={t('member.payoutLabel')}>
                         <p className="text-xs text-muted mb-1.5">{t('member.payoutHint')}</p>
@@ -769,7 +787,7 @@ export function MembersPage() {
                         <Button variant="secondary" size="sm" className="flex-1" onClick={() => setRemoveConfirm(null)}>
                             {t('action.cancel')}
                         </Button>
-                        <Button variant="primary" size="sm" className="flex-1"
+                        <Button variant="primary" size="sm" className="flex-1" disabled={!removeConfirm?.deactivated_at && !removeDate}
                                 onClick={() => removeConfirm && remove(removeConfirm)}>
                             {t('member.removeFromClub')}
                         </Button>
@@ -802,12 +820,14 @@ export function MembersPage() {
                             />
                         </div>
                     </Field>
-                    {promoteConfirm && isNewMember(promoteConfirm) && (
-                        <Field label={t('member.joinDateLabel')} hint={t('member.joinDateHint')}>
+                    {promoteConfirm && (isNewMember(promoteConfirm) || promoteConfirm.deactivated_at) && (
+                        <Field label={t(promoteConfirm.deactivated_at ? 'member.rejoinDateLabel' : 'member.joinDateLabel')}
+                               hint={t(promoteConfirm.deactivated_at ? 'member.rejoinDateHint' : 'member.joinDateHint')}>
                             <input
                                 className="kce-input"
                                 type="date"
-                                aria-label={t('member.joinDateLabel')}
+                                min={promoteConfirm.deactivated_at?.slice(0, 10)}
+                                aria-label={t(promoteConfirm.deactivated_at ? 'member.rejoinDateLabel' : 'member.joinDateLabel')}
                                 value={promoteJoinDate}
                                 onChange={e => setPromoteJoinDate(e.target.value)}
                             />
@@ -818,6 +838,7 @@ export function MembersPage() {
                             {t('action.cancel')}
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1"
+                                disabled={!!promoteConfirm?.deactivated_at && promoteJoinDate < promoteConfirm.deactivated_at.slice(0, 10)}
                                 onClick={() => promoteConfirm && promote(promoteConfirm)}>
                             {t('member.reactivateRoster')}
                         </Button>
@@ -850,7 +871,7 @@ export function MembersPage() {
                         <Button variant="secondary" size="sm" className="flex-1" onClick={() => setDeactivateConfirm(null)}>
                             {t('action.cancel')}
                         </Button>
-                        <Button variant="primary" size="sm" className="flex-1"
+                        <Button variant="primary" size="sm" className="flex-1" disabled={!deactivateDate}
                                 onClick={() => deactivateConfirm && deactivate(deactivateConfirm)}>
                             {t('member.action.deactivateRoster')}
                         </Button>
@@ -1012,11 +1033,8 @@ export function MembersPage() {
                                    placeholder="name@example.com"/>
                         </Field>
                     )}
-                    {admin && editing && !editing.is_guest && (
-                        <Field label={t('member.joinDateLabel')} hint={t('member.joinDateHint')}>
-                            <input className="kce-input" type="date" aria-label={t('member.joinDateLabel')} value={joinDate}
-                                   onChange={e => setJoinDate(e.target.value)}/>
-                        </Field>
+                    {admin && editing?.memberships && (
+                        <MembershipFields value={spells} current={isCurrent(editing)} required={!editing.is_guest} onChange={setSpells}/>
                     )}
                     {admin && (!editing || !editing.is_guest) && (
                         <>
@@ -1028,7 +1046,7 @@ export function MembersPage() {
                                     label={t('member.birthdayOptOutLabel')} hint={t('member.birthdayOptOutHint')}/>
                         </>
                     )}
-                    <Button type="submit" variant="primary" block disabled={saving || !name.trim()}>
+                    <Button type="submit" variant="primary" block disabled={saving || !name.trim() || !spellsValid}>
                         {t('action.save')}
                     </Button>
                 </div>

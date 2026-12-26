@@ -88,7 +88,8 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 
 - **Deaktivieren**: Mitglied scheidet aus dem aktiven Spielbetrieb aus; historische Statistiken bleiben erhalten
 - **Reaktivieren**: Zugang wird wiederhergestellt
-- **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibt es kein neues Eintrittsdatum: seine früheren Mitgliedsabende bleiben ungedeckelt.
+- **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibst du den Tag des Wiedereintritts an: Die früheren Mitgliedsabende bleiben ungedeckelt, die Abende dazwischen zählen als Gastabende.
+- **Mitgliedszeiten**: Beim Bearbeiten trägst du ein, von wann bis wann jemand Mitglied war, bei Wiedereintritt auch mehrfach, auch nachträglich bei ehemaligen Mitgliedern. Das erste „Von“ darf leer bleiben, wenn die Person schon vor der App Mitglied war; Austritt und Wiedereintritt brauchen immer ein Datum. Ehemalige Mitglieder stehen unter **Bekannte Gäste** mit ihren Zeiten. Änderungen wirken auf Gästedeckel und Abwesenheitsstrafen, also auch auf den Kontostand
 
 ---
 
