@@ -38,6 +38,12 @@ describe('Sheet — rendering', () => {
         expect(screen.queryByText('Test Sheet')).not.toBeInTheDocument()
     })
 
+    it('renders at the body, so a faded card cannot trap it below the navigation', () => {
+        render(<div data-testid="faded" className="opacity-60"><Sheet open onClose={vi.fn()} title="T">inner</Sheet></div>)
+        expect(screen.getByTestId('faded')).not.toContainElement(screen.getByRole('dialog'))
+        expect(document.querySelector('.bottom-sheet')?.parentElement).toBe(document.body)
+    })
+
     it('renders a close button', () => {
         renderSheet({ open: true })
         const closeButtons = screen.getAllByRole('button', {name: /action\.close|schlie|close/i})
