@@ -1166,7 +1166,7 @@ function TelegramSettingsCard() {
 }
 
 
-/** "claude-opus-5-5" → "Claude Opus 5.5"; unknown ids are shown as they are. */
+/** "claude-opus-5-6" → "Claude Opus 5.6"; unknown ids are shown as they are. */
 function modelLabel(id: string): string {
     const m = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?$/.exec(id)
     if (!m) return id

@@ -47,7 +47,9 @@ MAX_CALLS_PER_HOUR = 200
 _limiter = SlidingWindowLimiter(window_seconds=3600)
 
 # Models an admin can pick. The API key itself only ever lives in ANTHROPIC_API_KEY.
-AI_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
+AI_MODELS = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5")
+# A choice saved before a model update moves on to the successor in the same tier.
+MODEL_SUCCESSORS = {"claude-opus-5-5": "claude-opus-5-6", "claude-sonnet-5-5": "claude-sonnet-5-6"}
 FEATURES = ("recaps", "suggestions", "booking_review", "search")
 
 
@@ -77,10 +79,13 @@ def get_ai_config(db: Session, club_id: int) -> dict:
     for f in FEATURES:
         if isinstance(saved.get(f), bool):
             cfg[f] = saved[f]
-    if saved.get("model") in _model_choices():
-        cfg["model"] = saved["model"]
-    if saved.get("search_model") in _model_choices():
-        cfg["search_model"] = saved["search_model"]
+    choices = _model_choices()
+    for key in ("model", "search_model"):
+        value = saved.get(key)
+        if value not in choices:
+            value = MODEL_SUCCESSORS.get(value)
+        if value in choices:
+            cfg[key] = value
     if isinstance(saved.get("calls_per_hour"), int):
         cfg["calls_per_hour"] = max(1, min(MAX_CALLS_PER_HOUR, saved["calls_per_hour"]))
     return cfg

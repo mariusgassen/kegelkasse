@@ -155,6 +155,26 @@ def test_refusal_returns_503(client, auth_headers, evening, claude):
     assert r.json()["detail"] == "ai_unavailable:refused"
 
 
+def test_schema_failure_returns_503(client, auth_headers, evening, claude):
+    claude.stop_reason = "schema_enforcement_failed"
+    r = client.post(f"/api/v1/ai/recap/evening/{evening.id}", headers=auth_headers)
+    assert r.status_code == 503
+    assert r.json()["detail"] == "ai_unavailable:invalid_json"
+
+
+@pytest.mark.parametrize("saved,expected", [
+    ("claude-opus-5-5", "claude-opus-5-6"),
+    ("claude-sonnet-5-5", "claude-sonnet-5-6"),
+    ("claude-unknown", None),  # falls back to the server defaults
+])
+def test_saved_older_model_moves_to_successor(client, admin_headers, db, club, saved, expected):
+    db.add(ClubSettings(club_id=club.id, extra={"ai": {"model": saved, "search_model": saved}}))
+    db.commit()
+    body = client.get("/api/v1/ai/settings", headers=admin_headers).json()
+    assert body["model"] == (expected or settings.ANTHROPIC_MODEL)
+    assert body["search_model"] == (expected or ai_api.SEARCH_MODEL)
+
+
 def test_api_error_returns_503(client, auth_headers, evening, claude):
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
     claude.error = anthropic.InternalServerError("boom", response=httpx.Response(500, request=req), body=None)

@@ -100,6 +100,9 @@ def generate_json(system: str, data: dict, schema: dict, *, task: str,
         raise AIUnavailable("refused")
     if response.stop_reason == "max_tokens":
         raise AIUnavailable("truncated")
+    # The answer never matched the schema and may be cut off, so don't parse it.
+    if response.stop_reason == "schema_enforcement_failed":
+        raise AIUnavailable("invalid_json")
     text = next((b.text for b in response.content if getattr(b, "type", None) == "text"), None)
     if not text:
         raise AIUnavailable("empty")

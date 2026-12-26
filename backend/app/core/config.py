@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     # Claude API (Anthropic) — optional; the AI features (recaps, suggestions, booking review)
     # are hidden when left empty. ANTHROPIC_MODEL overrides the default model.
     ANTHROPIC_API_KEY: str = ""
-    ANTHROPIC_MODEL: str = "claude-opus-5-5"
+    ANTHROPIC_MODEL: str = "claude-opus-5-6"
     # Media storage (photos, logos, avatars). "local" = the uploads volume, "s3" = an
     # S3-compatible bucket such as Garage. Files are always served by the app at /uploads/<key>,
     # so stored URLs stay valid when switching. Credentials come from env only.
