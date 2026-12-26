@@ -16,6 +16,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_CLAIM_EMAIL: ${VAPID_CLAIM_EMAIL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      CLAUDE_CODE_USERNAME: ${CLAUDE_CODE_USERNAME:-}
       CARTO_API_KEY: ${CARTO_API_KEY:-}
       MCP_API_TOKEN: ${MCP_API_TOKEN:-}
       # Browser error logging via Grafana Faro → Alloy faro.receiver (optional; empty = off)

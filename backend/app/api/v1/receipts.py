@@ -117,7 +117,7 @@ def analyze_receipt(file: UploadFile = File(...), db: Session = Depends(get_db),
     cfg = _require_ai(db, user, "receipts")
     attachment = {"pdfs": [data]} if content_type == "application/pdf" else {"images": [(content_type, data)]}
     result = _run(_ANALYZE_SYSTEM, {"heute": date.today().isoformat(), "kategorien": _CATEGORY_HINTS},
-                  _ANALYZE_SCHEMA, task=_ANALYZE_TASK, effort="low", max_tokens=4000, model=cfg["model"],
+                  _ANALYZE_SCHEMA, task=_ANALYZE_TASK, effort="low", max_tokens=4000, model=cfg["model"], user=user,
                   **attachment)
     category = result.get("category")
     return {

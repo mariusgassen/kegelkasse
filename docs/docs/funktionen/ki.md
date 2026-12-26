@@ -7,7 +7,7 @@ sidebar_label: KI-Funktionen ✨
 # KI-Funktionen mit Claude
 
 Die Kegelkasse kann optional die Claude-API von Anthropic nutzen. Alle KI-Knöpfe (✨) erscheinen
-**nur**, wenn der Server einen API-Schlüssel hat. Ohne Schlüssel bleibt alles wie gewohnt.
+**nur**, wenn der Server einen API-Schlüssel hat (Ausnahme: [eigenes Abo des Betreibers](#eigenes-claude-abo-für-den-betreiber-optional)). Ohne Schlüssel bleibt alles wie gewohnt.
 
 ## Einrichtung (Admin/Betreiber)
 
@@ -22,6 +22,26 @@ ANTHROPIC_API_KEY=sk-ant-...
 Claude Opus 5.6 setzt voraus, dass Anthropic Anfragen 30 Tage speichern darf. Wer für sein
 Anthropic-Konto „Zero Data Retention“ vereinbart hat, setzt `ANTHROPIC_MODEL` auf
 `claude-sonnet-5-6` und wählt im Verein Sonnet oder Haiku.
+
+### Eigenes Claude-Abo für den Betreiber (optional)
+
+Der Betreiber kann seine **eigenen** KI-Anfragen über sein persönliches Claude-Abo laufen lassen. Dafür
+auf dem eigenen Rechner `claude setup-token` ausführen, beide Variablen setzen und neu starten:
+
+```
+CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat...
+CLAUDE_CODE_USERNAME=dein-benutzername
+```
+
+- Das Abo gilt nur für das Konto mit diesem **Benutzernamen** (der Login-Name in der App). Alle anderen
+  Mitglieder nutzen den API-Schlüssel: Anthropic
+  [erlaubt nicht](https://code.claude.com/docs/en/legal-and-compliance), Anfragen anderer Personen über
+  ein persönliches Abo zu leiten.
+- Klappt es über das Abo nicht (Limit erreicht, Token abgelaufen, keine Antwort nach 90 Sekunden),
+  übernimmt der API-Schlüssel. Der Grund steht im Server-Log.
+- Ohne API-Schlüssel sieht nur der Betreiber die KI-Knöpfe.
+- Der Token gilt ein Jahr. Es gelten die Datenschutz-Einstellungen deines Claude-Kontos, nicht die der
+  API. Prüfe dort, ob deine Daten zum Training verwendet werden dürfen.
 
 ## Einstellungen im Verein
 

@@ -20,6 +20,11 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential postgresql-client fonts-liberation && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir poetry==2.5.2 && \
     poetry config virtualenvs.create false
+# Claude Code, for the operator's own AI requests (app/core/claude_code.py). Update it by hand.
+RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.358 && \
+    cp -L /root/.local/bin/claude /usr/local/bin/claude && \
+    rm -rf /root/.local/bin/claude /root/.local/share/claude /root/.claude /root/.claude.json && \
+    claude --version
 COPY backend/pyproject.toml backend/poetry.lock ./
 RUN poetry install --no-root --only main
 COPY backend/ .

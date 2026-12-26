@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # are hidden when left empty. ANTHROPIC_MODEL overrides the default model.
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-opus-5-6"
+    # The operator's own Claude subscription (token from `claude setup-token`), used only for AI
+    # requests of the account with this username. Everyone else, and any failure, uses the API key.
+    CLAUDE_CODE_OAUTH_TOKEN: str = ""
+    CLAUDE_CODE_USERNAME: str = ""
     # Media storage (photos, logos, avatars). "local" = the uploads volume, "s3" = an
     # S3-compatible bucket such as Garage. Files are always served by the app at /uploads/<key>,
     # so stored URLs stay valid when switching. Credentials come from env only.
