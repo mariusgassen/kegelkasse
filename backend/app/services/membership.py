@@ -83,7 +83,8 @@ def _at(day: Optional[date], before: Optional[datetime]) -> Optional[datetime]:
 def set_memberships(m: RegularMember, spells: list[tuple[Optional[date], Optional[date]]]) -> None:
     """Replace all spells. Raises ValueError if they do not fit together or to the person's status.
 
-    Whether somebody belongs to the club now is not decided here: that takes leaving or rejoining.
+    Only corrects or removes known spells. A new one, and whether somebody belongs to the club now, takes
+    joining, leaving or rejoining, with everything that comes with it.
     """
     today = wall_now().date()
     for i, (start, end) in enumerate(spells):
@@ -98,6 +99,8 @@ def set_memberships(m: RegularMember, spells: list[tuple[Optional[date], Optiona
         raise ValueError("Wer kein Mitglied mehr ist, braucht ein Austrittsdatum")
     if not m.is_guest and not spells:
         raise ValueError("Ohne Mitgliedszeit geht es nur bei Gästen")
+    if len(spells) > len(memberships(m)):
+        raise ValueError("Neue Mitgliedszeiten entstehen nur durch Eintritt, Austritt oder Wiedereintritt")
     start, end = spells[-1] if spells else (None, None)
     m.joined_at, m.deactivated_at = _at(start, m.joined_at), _at(end, m.deactivated_at)
     m.past_memberships = [{"from": s.isoformat() if s else None, "to": e.isoformat()} for s, e in spells[:-1]]
