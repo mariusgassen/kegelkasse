@@ -1445,7 +1445,7 @@ export const en = {
     "schedule.series.month_nth": "Every {n} {weekday} of the month",
     "schedule.series.month_last": "Every last {weekday} of the month",
     "schedule.series.until": "Until (optional)",
-    "schedule.series.untilHint": "Without an end date the series runs until you end it. The next 6 months are always planned.",
+    "schedule.series.untilHint": "Without an end date the series runs until you end it. The next year is always planned.",
     "schedule.series.create": "Create series",
     "schedule.series.created": "Series created",
     "schedule.series.askEdit": "What do you want to edit?",

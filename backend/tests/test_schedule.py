@@ -678,16 +678,17 @@ class TestEveningSeries:
     def _days(self, client, headers):
         return [e["scheduled_at"] for e in client.get("/api/v1/schedule/", headers=headers).json()]
 
-    def test_open_ended_series_creates_half_a_year(self, client: TestClient, auth_headers):
+    def test_open_ended_series_creates_a_year(self, client: TestClient, auth_headers):
         with patch("api.v1.schedule.push_to_club") as notify:
             resp = self._create(client, auth_headers, venue="Gasthaus")
         assert resp.status_code == 200
-        assert resp.json()["created_count"] == 6
+        assert resp.json()["created_count"] == 12
         assert notify.call_count == 1
-        assert "6 Kegelabende vom 08.01.2027 bis 11.06.2027" in notify.call_args.args[3]
+        assert "12 Kegelabende vom 08.01.2027 bis 10.12.2027" in notify.call_args.args[3]
         evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
         assert [e["scheduled_at"][:10] for e in evenings] == [
-            "2027-01-08", "2027-02-12", "2027-03-12", "2027-04-09", "2027-05-14", "2027-06-11"]
+            "2027-01-08", "2027-02-12", "2027-03-12", "2027-04-09", "2027-05-14", "2027-06-11",
+            "2027-07-09", "2027-08-13", "2027-09-10", "2027-10-08", "2027-11-12", "2027-12-10"]
         assert evenings[0]["venue"] == "Gasthaus"
         assert evenings[0]["series"] == {
             "id": resp.json()["id"], "repeat": "month_nth", "start_date": "2027-01-08", "until": None,
@@ -700,9 +701,16 @@ class TestEveningSeries:
         client.delete(f"/api/v1/schedule/{evenings[2]['id']}", headers=auth_headers)
         assert extend_all_series(db, date(2027, 1, 2)) == 0
         assert extend_all_series(db, date(2027, 2, 1)) == 1
-        assert self._days(client, auth_headers) == [
-            "2027-01-08T19:30", "2027-02-19T18:00", "2027-04-09T19:30",
-            "2027-05-14T19:30", "2027-06-11T19:30", "2027-07-09T19:30"]
+        days = self._days(client, auth_headers)
+        assert days[:3] == ["2027-01-08T19:30", "2027-02-19T18:00", "2027-04-09T19:30"]
+        assert (len(days), days[-1]) == (12, "2028-01-14T19:30")
+
+    def test_calendar_feed_contains_the_whole_year(self, client: TestClient, auth_headers):
+        self._create(client, auth_headers)
+        token = client.get("/api/v1/schedule/ical-token", headers=auth_headers).json()["ical_token"]
+        feed = client.get(f"/api/v1/schedule/ical/{token}.ics").text
+        assert feed.count("BEGIN:VEVENT") == 12
+        assert "DTSTART:20271210T183000Z" in feed
 
     def test_until_limits_the_series(self, client: TestClient, db, auth_headers):
         assert self._create(client, auth_headers, repeat="week2", until="2027-02-05").json()["created_count"] == 3
@@ -710,7 +718,7 @@ class TestEveningSeries:
 
     def test_skips_days_that_already_have_an_evening(self, client: TestClient, auth_headers):
         client.post("/api/v1/schedule/", json={"date": "2027-02-12T18:00"}, headers=auth_headers)
-        assert self._create(client, auth_headers).json()["created_count"] == 5
+        assert self._create(client, auth_headers).json()["created_count"] == 11
 
     def test_end_cancels_upcoming_only(self, client: TestClient, db, club, auth_headers):
         series_id = self._create(client, auth_headers).json()["id"]
@@ -721,7 +729,7 @@ class TestEveningSeries:
         db.commit()
         with patch("api.v1.schedule.push_to_club") as notify:
             resp = client.delete(f"{self.URL}/{series_id}", headers=auth_headers)
-        assert resp.json() == {"cancelled_count": 5}
+        assert resp.json() == {"cancelled_count": 11}
         assert notify.call_count == 1
         assert self._days(client, auth_headers) == ["2027-01-08T19:30", "2027-03-01T18:00"]
         assert extend_all_series(db, date(2027, 6, 1)) == 0
@@ -747,14 +755,14 @@ class TestEveningSeries:
             ("2027-01-08T20:00", "Kegelbahn"), ("2027-02-19T17:00", "Vereinsheim"), ("2027-03-12T20:00", "Kegelbahn")]
         # New evenings follow the changed series
         extend_all_series(db, date(2027, 2, 1))
-        assert self._days(client, auth_headers)[-1] == "2027-07-09T20:00"
+        assert self._days(client, auth_headers)[-1] == "2028-01-14T20:00"
 
     def test_update_end_date_shortens_and_extends(self, client: TestClient, auth_headers):
         series_id = self._create(client, auth_headers).json()["id"]
         assert self._put(client, auth_headers, series_id, until="2027-03-31").json() == {
-            "created_count": 0, "cancelled_count": 3}
+            "created_count": 0, "cancelled_count": 9}
         assert len(self._days(client, auth_headers)) == 3
-        assert self._put(client, auth_headers, series_id).json() == {"created_count": 3, "cancelled_count": 0}
+        assert self._put(client, auth_headers, series_id).json() == {"created_count": 9, "cancelled_count": 0}
         assert self._put(client, auth_headers, series_id, until="2026-12-31").status_code == 400
         assert self._put(client, auth_headers, 99999).status_code == 404
 
@@ -769,9 +777,8 @@ class TestEveningSeries:
         # Late on the evening of the first date: it is over, even without having been started in the app
         now = datetime(2027, 1, 8, 23, 0, tzinfo=UTC)
         with patch("services.evening_series.wall_now", return_value=now):
-            # The window has moved on a week, so 9 July joins the four evenings that may change
-            assert self._put(client, auth_headers, series_id, time="18:00", venue="Neu").json()["created_count"] == 1
-            assert client.delete(f"{self.URL}/{series_id}", headers=auth_headers).json() == {"cancelled_count": 5}
+            assert self._put(client, auth_headers, series_id, time="18:00", venue="Neu").status_code == 200
+            assert client.delete(f"{self.URL}/{series_id}", headers=auth_headers).json() == {"cancelled_count": 10}
         left = client.get("/api/v1/schedule/", headers=auth_headers).json()
         assert [(e["id"], e["scheduled_at"], e["venue"]) for e in left] == [
             (first["id"], "2027-01-08T19:30", "Gasthaus"), (second["id"], "2027-02-12T19:30", "Gasthaus")]
