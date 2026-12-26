@@ -1,6 +1,295 @@
 {
   "releases": [
     {
+      "version": "1.88.0",
+      "date": "2026-12-26",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "3bf7704",
+              "pr": 755,
+              "sha": "3bf7704",
+              "text": {
+                "en": "Admin-Audit-Log mit Änderungsprotokoll und CSV-Export",
+                "de": "Admin-Audit-Log mit Änderungsprotokoll und CSV-Export"
+              }
+            },
+            {
+              "key": "05a8e9b",
+              "pr": 791,
+              "sha": "05a8e9b",
+              "text": {
+                "en": "Anzahl ungelesener Mitteilungen am App-Icon",
+                "de": "Anzahl ungelesener Mitteilungen am App-Icon"
+              }
+            },
+            {
+              "key": "6dc7baf",
+              "pr": 768,
+              "sha": "6dc7baf",
+              "text": {
+                "en": "App-Fehler werden auf Wunsch automatisch an Grafana gemeldet",
+                "de": "App-Fehler werden auf Wunsch automatisch an Grafana gemeldet"
+              }
+            },
+            {
+              "key": "911f400",
+              "pr": 775,
+              "sha": "911f400",
+              "text": {
+                "en": "Betreiber können die Datenbank als Datei herunterladen",
+                "de": "Betreiber können die Datenbank als Datei herunterladen"
+              }
+            },
+            {
+              "key": "8c23cd0",
+              "pr": 767,
+              "sha": "8c23cd0",
+              "text": {
+                "en": "Datenbank-Backups können verschlüsselt außer Haus in einem S3-Bucket liegen",
+                "de": "Datenbank-Backups können verschlüsselt außer Haus in einem S3-Bucket liegen"
+              }
+            },
+            {
+              "key": "408dc06",
+              "pr": 782,
+              "sha": "408dc06",
+              "text": {
+                "en": "Die klassische Ansicht entfällt, es gibt nur noch ein Design",
+                "de": "Die klassische Ansicht entfällt, es gibt nur noch ein Design"
+              }
+            },
+            {
+              "key": "2bfbbef",
+              "pr": 781,
+              "sha": "2bfbbef",
+              "text": {
+                "en": "Erste Schritte für neue Mitglieder, App-Schnellzugriffe und Strafen einsprechen",
+                "de": "Erste Schritte für neue Mitglieder, App-Schnellzugriffe und Strafen einsprechen"
+              }
+            },
+            {
+              "key": "4cb1838",
+              "pr": 779,
+              "sha": "4cb1838",
+              "text": {
+                "en": "KI-Funktionen nutzen jetzt Claude Opus 5.6 und Sonnet 5.6",
+                "de": "KI-Funktionen nutzen jetzt Claude Opus 5.6 und Sonnet 5.6"
+              }
+            },
+            {
+              "key": "22be130",
+              "pr": 790,
+              "sha": "22be130",
+              "text": {
+                "en": "Mein Abend, verständliche Fehlerseite und Statistik-Start mit der Saison",
+                "de": "Mein Abend, verständliche Fehlerseite und Statistik-Start mit der Saison"
+              }
+            },
+            {
+              "key": "cb7b2a6",
+              "pr": 777,
+              "sha": "cb7b2a6",
+              "text": {
+                "en": "Offene Beträge per GiroCode auf das Vereinskonto überweisen",
+                "de": "Offene Beträge per GiroCode auf das Vereinskonto überweisen"
+              }
+            },
+            {
+              "key": "75a33a0",
+              "pr": 784,
+              "sha": "75a33a0",
+              "text": {
+                "en": "Roadmap besser sortiert und eigener Tab für verworfene Ideen",
+                "de": "Roadmap besser sortiert und eigener Tab für verworfene Ideen"
+              }
+            },
+            {
+              "key": "edef2f3",
+              "scope": "roadmap",
+              "pr": 780,
+              "sha": "edef2f3",
+              "text": {
+                "en": "add ascending reference numbers to roadmap items",
+                "de": "Fortlaufende Nummern für die Einträge in der Roadmap"
+              }
+            },
+            {
+              "key": "5ea5cb3",
+              "scope": "search",
+              "pr": 783,
+              "sha": "5ea5cb3",
+              "text": {
+                "en": "Navigation, Einstellungen, Roadmap & fehlende Kategorien in globaler Suche",
+                "de": "Navigation, Einstellungen, Roadmap & fehlende Kategorien in globaler Suche"
+              }
+            },
+            {
+              "key": "d168df2",
+              "pr": 795,
+              "sha": "d168df2",
+              "text": {
+                "en": "Strafen vergangener Abende korrigieren, ohne den Abend wieder zu öffnen",
+                "de": "Strafen vergangener Abende korrigieren, ohne den Abend wieder zu öffnen"
+              }
+            },
+            {
+              "key": "10e1dd4",
+              "pr": 789,
+              "sha": "10e1dd4",
+              "text": {
+                "en": "Tablet bleibt am Kegelabend an und in der Schnellerfassung",
+                "de": "Tablet bleibt am Kegelabend an und in der Schnellerfassung"
+              }
+            },
+            {
+              "key": "404f9ad",
+              "pr": 785,
+              "sha": "404f9ad",
+              "text": {
+                "en": "Terminserien für regelmäßige Kegelabende und Umfragen zur Terminfindung",
+                "de": "Terminserien für regelmäßige Kegelabende und Umfragen zur Terminfindung"
+              }
+            },
+            {
+              "key": "7520385",
+              "pr": 788,
+              "sha": "7520385",
+              "text": {
+                "en": "Terminserien laufen ohne Ende weiter und übernehmen vorhandene Termine",
+                "de": "Terminserien laufen ohne Ende weiter und übernehmen vorhandene Termine"
+              }
+            },
+            {
+              "key": "07b5163",
+              "pr": 796,
+              "sha": "07b5163",
+              "text": {
+                "en": "Übersicht im Vereinsbereich statt doppelter Reiterleisten",
+                "de": "Übersicht im Vereinsbereich statt doppelter Reiterleisten"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "34092be",
+              "pr": 786,
+              "sha": "34092be",
+              "text": {
+                "en": "App startet nach dem letzten Update wieder korrekt",
+                "de": "App startet nach dem letzten Update wieder korrekt"
+              }
+            },
+            {
+              "key": "dfc0f9b",
+              "pr": 774,
+              "sha": "dfc0f9b",
+              "text": {
+                "en": "Backup-Seite stürzt bei einem neuen, noch leeren Backup-Speicher nicht mehr ab",
+                "de": "Backup-Seite stürzt bei einem neuen, noch leeren Backup-Speicher nicht mehr ab"
+              }
+            },
+            {
+              "key": "301e434",
+              "pr": 776,
+              "sha": "301e434",
+              "text": {
+                "en": "Datenbank-Backups werden so lange aufbewahrt wie eingestellt – nach Tagen oder Anzahl",
+                "de": "Datenbank-Backups werden so lange aufbewahrt wie eingestellt – nach Tagen oder Anzahl"
+              }
+            },
+            {
+              "key": "199a7da",
+              "pr": 764,
+              "sha": "199a7da",
+              "text": {
+                "en": "Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert",
+                "de": "Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert"
+              }
+            },
+            {
+              "key": "7dd6bd5",
+              "pr": 793,
+              "sha": "7dd6bd5",
+              "text": {
+                "en": "Push-Nachrichten landen auf geteilten Geräten nicht mehr beim falschen Konto",
+                "de": "Push-Nachrichten landen auf geteilten Geräten nicht mehr beim falschen Konto"
+              }
+            },
+            {
+              "key": "ea3f0c1",
+              "pr": 760,
+              "sha": "ea3f0c1",
+              "text": {
+                "en": "Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen",
+                "de": "Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen"
+              }
+            },
+            {
+              "key": "bacf08e",
+              "pr": 787,
+              "sha": "bacf08e",
+              "text": {
+                "en": "Terminserien stehen jetzt ein ganzes Jahr im Voraus in App und Kalender-Abo",
+                "de": "Terminserien stehen jetzt ein ganzes Jahr im Voraus in App und Kalender-Abo"
+              }
+            },
+            {
+              "key": "6360020",
+              "pr": 792,
+              "sha": "6360020",
+              "text": {
+                "en": "Vorhandene Einzeltermine lassen sich jetzt auswählen und in eine Serie übernehmen",
+                "de": "Vorhandene Einzeltermine lassen sich jetzt auswählen und in eine Serie übernehmen"
+              }
+            }
+          ]
+        },
+        {
+          "type": "deps",
+          "items": [
+            {
+              "key": "b358b69",
+              "pr": 762,
+              "sha": "b358b69",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 6 updates"
+              }
+            },
+            {
+              "key": "8798176",
+              "pr": 773,
+              "sha": "8798176",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 7 updates"
+              }
+            },
+            {
+              "key": "fe4353f",
+              "pr": 772,
+              "sha": "fe4353f",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 3 updates"
+              }
+            },
+            {
+              "key": "c1b9677",
+              "pr": 763,
+              "sha": "c1b9677",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 5 updates"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.87.0",
       "date": "2026-12-14",
       "sections": [

@@ -1,5 +1,49 @@
 # Changelog
 
+## [1.88.0](https://github.com/mariusgassen/kegelkasse/compare/v1.87.0...v1.88.0) (2026-12-26)
+
+
+### Features
+
+* Admin-Audit-Log mit Änderungsprotokoll und CSV-Export ([#755](https://github.com/mariusgassen/kegelkasse/issues/755)) ([3bf7704](https://github.com/mariusgassen/kegelkasse/commit/3bf7704b7207e95102b7b2469130f4a2e81d9f60))
+* Anzahl ungelesener Mitteilungen am App-Icon ([#791](https://github.com/mariusgassen/kegelkasse/issues/791)) ([05a8e9b](https://github.com/mariusgassen/kegelkasse/commit/05a8e9b026e17977de175f47444406ee1a7b6208))
+* App-Fehler werden auf Wunsch automatisch an Grafana gemeldet ([#768](https://github.com/mariusgassen/kegelkasse/issues/768)) ([6dc7baf](https://github.com/mariusgassen/kegelkasse/commit/6dc7bafc7f5468ba5f480ebc16753d4e22ed026a))
+* Betreiber können die Datenbank als Datei herunterladen ([#775](https://github.com/mariusgassen/kegelkasse/issues/775)) ([911f400](https://github.com/mariusgassen/kegelkasse/commit/911f400e6d94d9422c44d7e37e904fa4425cc50d))
+* Datenbank-Backups können verschlüsselt außer Haus in einem S3-Bucket liegen ([#767](https://github.com/mariusgassen/kegelkasse/issues/767)) ([8c23cd0](https://github.com/mariusgassen/kegelkasse/commit/8c23cd03bd0f492c4930a1265b4df7463c3b5aca))
+* Die klassische Ansicht entfällt, es gibt nur noch ein Design ([#782](https://github.com/mariusgassen/kegelkasse/issues/782)) ([408dc06](https://github.com/mariusgassen/kegelkasse/commit/408dc06afffd0420dabbac21ae09ae5ce7c7150d))
+* Erste Schritte für neue Mitglieder, App-Schnellzugriffe und Strafen einsprechen ([#781](https://github.com/mariusgassen/kegelkasse/issues/781)) ([2bfbbef](https://github.com/mariusgassen/kegelkasse/commit/2bfbbef63629ff489cbbc3d3a9f3365c156baaf6))
+* KI-Funktionen nutzen jetzt Claude Opus 5.6 und Sonnet 5.6 ([#779](https://github.com/mariusgassen/kegelkasse/issues/779)) ([4cb1838](https://github.com/mariusgassen/kegelkasse/commit/4cb1838abcf1701c819d0d6292ba2eb968c8d75f))
+* Mein Abend, verständliche Fehlerseite und Statistik-Start mit der Saison ([#790](https://github.com/mariusgassen/kegelkasse/issues/790)) ([22be130](https://github.com/mariusgassen/kegelkasse/commit/22be1306fd7b3084beec6d9cd10e56c78a2203e2))
+* Offene Beträge per GiroCode auf das Vereinskonto überweisen ([#777](https://github.com/mariusgassen/kegelkasse/issues/777)) ([cb7b2a6](https://github.com/mariusgassen/kegelkasse/commit/cb7b2a69259c852717468075d7f1cff6208cd1bd))
+* Roadmap besser sortiert und eigener Tab für verworfene Ideen ([#784](https://github.com/mariusgassen/kegelkasse/issues/784)) ([75a33a0](https://github.com/mariusgassen/kegelkasse/commit/75a33a07562d58f204694bc39de64bcc4652ac06))
+* **roadmap:** add ascending reference numbers to roadmap items ([#780](https://github.com/mariusgassen/kegelkasse/issues/780)) ([edef2f3](https://github.com/mariusgassen/kegelkasse/commit/edef2f3fa518c9d28b51f46863d0cd2031ba46de))
+* **search:** Navigation, Einstellungen, Roadmap & fehlende Kategorien in globaler Suche ([#783](https://github.com/mariusgassen/kegelkasse/issues/783)) ([5ea5cb3](https://github.com/mariusgassen/kegelkasse/commit/5ea5cb3ac2d076c1dd778a53d2913d1f62ab451e))
+* Strafen vergangener Abende korrigieren, ohne den Abend wieder zu öffnen ([#795](https://github.com/mariusgassen/kegelkasse/issues/795)) ([d168df2](https://github.com/mariusgassen/kegelkasse/commit/d168df24cadee5f4e24e4407b11ef036c1cf8bab))
+* Tablet bleibt am Kegelabend an und in der Schnellerfassung ([#789](https://github.com/mariusgassen/kegelkasse/issues/789)) ([10e1dd4](https://github.com/mariusgassen/kegelkasse/commit/10e1dd48370d1183ea5252d3f2cc5720c4b8a5c8))
+* Terminserien für regelmäßige Kegelabende und Umfragen zur Terminfindung ([#785](https://github.com/mariusgassen/kegelkasse/issues/785)) ([404f9ad](https://github.com/mariusgassen/kegelkasse/commit/404f9ada66bdd208695b8bbb449c4c1b1b060ba5))
+* Terminserien laufen ohne Ende weiter und übernehmen vorhandene Termine ([#788](https://github.com/mariusgassen/kegelkasse/issues/788)) ([7520385](https://github.com/mariusgassen/kegelkasse/commit/75203857b6825ceef7ac86fb7c6dc257362a8479))
+* Übersicht im Vereinsbereich statt doppelter Reiterleisten ([#796](https://github.com/mariusgassen/kegelkasse/issues/796)) ([07b5163](https://github.com/mariusgassen/kegelkasse/commit/07b51632274fb665f77bac72890133aa39e64612))
+
+
+### Bug Fixes
+
+* App startet nach dem letzten Update wieder korrekt ([#786](https://github.com/mariusgassen/kegelkasse/issues/786)) ([34092be](https://github.com/mariusgassen/kegelkasse/commit/34092be94bc17ed5f7fce1432014909735577f97))
+* Backup-Seite stürzt bei einem neuen, noch leeren Backup-Speicher nicht mehr ab ([#774](https://github.com/mariusgassen/kegelkasse/issues/774)) ([dfc0f9b](https://github.com/mariusgassen/kegelkasse/commit/dfc0f9b278977d75f8a32b7cc99ceb4bb2513a39))
+* Datenbank-Backups werden so lange aufbewahrt wie eingestellt – nach Tagen oder Anzahl ([#776](https://github.com/mariusgassen/kegelkasse/issues/776)) ([301e434](https://github.com/mariusgassen/kegelkasse/commit/301e4342569833e7c3d1ebcacc3bbf88e4d6b534))
+* Lange Passwörter führen nicht mehr zu einem Fehler, Passwörter werden sicherer gespeichert ([#764](https://github.com/mariusgassen/kegelkasse/issues/764)) ([199a7da](https://github.com/mariusgassen/kegelkasse/commit/199a7daad771bc5ff43ee90a602920c2323447c2))
+* Push-Nachrichten landen auf geteilten Geräten nicht mehr beim falschen Konto ([#793](https://github.com/mariusgassen/kegelkasse/issues/793)) ([7dd6bd5](https://github.com/mariusgassen/kegelkasse/commit/7dd6bd5405aab438f8a5f7946a4b9d6411669b04))
+* Spielstart mit König/PräsidentIn, ein Zahlenfeld für Punkte und Strafen ([#760](https://github.com/mariusgassen/kegelkasse/issues/760)) ([ea3f0c1](https://github.com/mariusgassen/kegelkasse/commit/ea3f0c1c2790e02cdf8a9b28aee99a293f143917))
+* Terminserien stehen jetzt ein ganzes Jahr im Voraus in App und Kalender-Abo ([#787](https://github.com/mariusgassen/kegelkasse/issues/787)) ([bacf08e](https://github.com/mariusgassen/kegelkasse/commit/bacf08e2e151142643588b3769f015f6ac58cfe3))
+* Vorhandene Einzeltermine lassen sich jetzt auswählen und in eine Serie übernehmen ([#792](https://github.com/mariusgassen/kegelkasse/issues/792)) ([6360020](https://github.com/mariusgassen/kegelkasse/commit/636002081dbe1ef19737c735752a7e292c9a695a))
+
+
+### Dependencies
+
+* bump the production-dependencies group in /backend with 6 updates ([#762](https://github.com/mariusgassen/kegelkasse/issues/762)) ([b358b69](https://github.com/mariusgassen/kegelkasse/commit/b358b6955421dfb6411f4a95c5a6d8c98d04cde1))
+* bump the production-dependencies group in /backend with 7 updates ([#773](https://github.com/mariusgassen/kegelkasse/issues/773)) ([8798176](https://github.com/mariusgassen/kegelkasse/commit/8798176e148a5f16df1ec20679d0437fbcb6dba2))
+* bump the production-dependencies group in /frontend with 3 updates ([#772](https://github.com/mariusgassen/kegelkasse/issues/772)) ([fe4353f](https://github.com/mariusgassen/kegelkasse/commit/fe4353f6828206b9d6915122c0ced835bc5a318d))
+* bump the production-dependencies group in /frontend with 5 updates ([#763](https://github.com/mariusgassen/kegelkasse/issues/763)) ([c1b9677](https://github.com/mariusgassen/kegelkasse/commit/c1b96774aa70d8967d1b306b5f9f640a5856752b))
+
 ## [1.87.0](https://github.com/mariusgassen/kegelkasse/compare/v1.86.0...v1.87.0) (2026-12-14)
 
 
