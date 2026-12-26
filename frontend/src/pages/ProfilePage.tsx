@@ -8,7 +8,6 @@ import {router} from '@/router'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
 import {GettingStartedSheet} from '@/components/home/GettingStartedSheet.tsx'
-import {WrappedDeck} from '@/components/WrappedDeck'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
@@ -23,7 +22,6 @@ import {PasskeySettings} from '@/components/profile/PasskeySettings.tsx'
 import {SeasonSection} from '@/components/profile/SeasonSection.tsx'
 import {useAccountForm} from '@/components/profile/useAccountForm.ts'
 import {useNotificationSettings} from '@/components/profile/useNotificationSettings.ts'
-import type {WrappedStats} from '@/types'
 
 const AREAS = ['season', 'account', 'notifications', 'app'] as const
 export type ProfileArea = (typeof AREAS)[number]
@@ -37,7 +35,6 @@ export function ProfilePage() {
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
     const [gettingStartedOpen, setGettingStartedOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
-    const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
     const hashVersion = useDeepLinkVersion()
     const stopFlash = useRef<(() => void) | null>(null)
     useEffect(() => () => stopFlash.current?.(), [])
@@ -76,7 +73,7 @@ export function ProfilePage() {
                         items={[...AREAS, ...(operator ? ['operator' as const] : [])]
                             .map(id => ({id, label: t(`profile.area.${id}`)}))}/>
 
-            {area === 'season' && <SeasonSection onWrapped={setWrapped}/>}
+            {area === 'season' && <SeasonSection/>}
 
             {area === 'account' && (
                 <>
@@ -108,7 +105,6 @@ export function ProfilePage() {
             <WhatsNewSheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)}/>
             {gettingStartedOpen && <GettingStartedSheet onClose={() => setGettingStartedOpen(false)}/>}
             <InstallHowToSheet open={installHowToOpen} onClose={() => setInstallHowToOpen(false)}/>
-            {wrapped && <WrappedDeck open onClose={() => setWrapped(null)} stats={wrapped}/>}
         </div>
     )
 }

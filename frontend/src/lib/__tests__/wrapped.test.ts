@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {buildWrappedCards} from '../wrapped'
-import type {WrappedStats} from '../../types'
+import {buildClubWrappedCards, buildWrappedCards, wrappedNewsYear, wrappedReleased} from '../wrapped'
+import type {ClubWrappedStats, WrappedStats} from '../../types'
 
 const fe = (v: number) => `€${v.toFixed(2)}`
 
@@ -155,5 +155,61 @@ describe('buildWrappedCards', () => {
         const counting = cards.filter(c => c.count)
         expect(counting.map(c => c.id)).toEqual(['attendance', 'penalties', 'king'])
         for (const c of counting) expect(c.count!.format(c.count!.value)).toBe(c.value)
+    })
+})
+
+describe('wrappedReleased', () => {
+    it('brings out the running year on the club\'s day, past years are out', () => {
+        expect(wrappedReleased(2026, '12-10', new Date(2026, 11, 9))).toBe(false)
+        expect(wrappedReleased(2026, '12-10', new Date(2026, 11, 10))).toBe(true)
+        expect(wrappedReleased(2026, '12-10', new Date(2027, 5, 1))).toBe(true)
+        expect(wrappedReleased(2027, '12-10', new Date(2026, 11, 31))).toBe(false)
+    })
+
+    it('defaults to mid-December', () => {
+        expect(wrappedReleased(2026, undefined, new Date(2026, 11, 14))).toBe(false)
+        expect(wrappedReleased(2026, undefined, new Date(2026, 11, 15))).toBe(true)
+    })
+})
+
+describe('wrappedNewsYear', () => {
+    it('shows a released review until the end of January', () => {
+        expect(wrappedNewsYear([2026, 2025], new Date(2026, 11, 20))).toBe(2026)
+        expect(wrappedNewsYear([2026, 2025], new Date(2027, 0, 31))).toBe(2026)
+        expect(wrappedNewsYear([2026, 2025], new Date(2027, 1, 1))).toBeNull()
+    })
+
+    it('shows nothing before the release or without a review of that year', () => {
+        expect(wrappedNewsYear([2025], new Date(2026, 11, 1))).toBeNull()
+        expect(wrappedNewsYear([2024], new Date(2026, 0, 5))).toBeNull()
+        expect(wrappedNewsYear([], new Date(2026, 0, 5))).toBeNull()
+    })
+})
+
+describe('buildClubWrappedCards', () => {
+    const EMPTY: ClubWrappedStats = {
+        year: 2026, evening_count: 0, avg_players: 0, guest_count: 0, penalty_total: 0, penalty_count: 0,
+        top_penalty_type: null, game_count: 0, king_count: 0, total_beers: 0, total_shots: 0, total_pins: 0,
+        throw_count: 0, sticker_count: 0, sticker_places: [], trip_destination: null,
+    }
+
+    it('skips everything without data', () => {
+        expect(buildClubWrappedCards(EMPTY, fe).map(c => c.id)).toEqual(['intro', 'finale'])
+    })
+
+    it('shows the club figures', () => {
+        const cards = buildClubWrappedCards({
+            ...EMPTY, evening_count: 22, avg_players: 8.5, penalty_total: 1200, penalty_count: 1410, total_pins: 12345,
+            throw_count: 2000, trip_destination: 'Mallorca', total_beers: 3,
+        }, fe)
+        expect(cards.map(c => c.id)).toEqual(['intro', 'evenings', 'penalties', 'drinks', 'pins', 'trip', 'finale'])
+        expect(cards.find(c => c.id === 'evenings')).toMatchObject({value: '22', subtextValue: '8,5'})
+        expect(cards.find(c => c.id === 'pins')!.value).toBe('12.345')
+        expect(cards.find(c => c.id === 'trip')!.value).toBe('Mallorca')
+    })
+
+    it('leaves the pins out without throw tracking', () => {
+        const cards = buildClubWrappedCards({...EMPTY, total_pins: 9, throw_count: 1}, fe, false)
+        expect(cards.map(c => c.id)).not.toContain('pins')
     })
 })

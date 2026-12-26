@@ -1802,6 +1802,10 @@ class TestImportClubConfig:
         resp = client.post("/api/v1/club/config/import", headers=admin_headers, json=self._bundle())
         assert resp.status_code == 403
 
+    def test_import_rejects_invalid_wrapped_from(self, client: TestClient, it_admin_headers: dict):
+        bundle = self._bundle(settings={"home_venue": "Neue Halle", "wrapped_from": "01-01"})
+        assert client.post("/api/v1/club/config/import", headers=it_admin_headers, json=bundle).status_code == 400
+
     def test_import_rejects_out_of_range_capture_hold_seconds(
             self, client: TestClient, it_admin_headers: dict):
         for bad in (0, 1, 16, True):

@@ -12,12 +12,14 @@ import {MeBadge} from '@/components/ui/MemberBadges'
 import {StatTile} from '@/components/ui/StatTile'
 import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
+import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
+import {useWrappedDeck, useWrappedYears} from '@/hooks/useWrapped.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {SkeletonCard} from '@/components/ui/Skeleton.tsx'
 import {GiroCodeButton} from '@/components/treasury/GiroCodeButton.tsx'
 import {clubBankAccount} from '@/lib/girocode.ts'
-import type {EveningThrowSummary, WrappedStats} from '@/types'
+import type {EveningThrowSummary} from '@/types'
 import {euro as fe} from '@/lib/format.ts'
 import {ChevronRight} from 'lucide-react'
 
@@ -49,13 +51,8 @@ function ThrowTrendMini({evenings}: { evenings: EveningThrowSummary[] }) {
     )
 }
 
-interface SeasonSectionProps {
-    /** Opens the year review; the shell shows it above itself. */
-    onWrapped: (stats: WrappedStats) => void
-}
-
 /** The member's own season: account, statistics, throws, badges. */
-export function SeasonSection({onWrapped}: SeasonSectionProps) {
+export function SeasonSection() {
     const t = useT()
     const {user, regularMembers} = useAppStore()
     const bowlingDiscovered = useBowlingStore(s => s.discovered)
@@ -81,13 +78,9 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
         enabled: linked,
         staleTime: 1000 * 60 * 5,
     })
-    // Newest first: until the member's first evening of a new year that is still the past year
-    const {data: wrappedYears = []} = useQuery({
-        queryKey: ['my-wrapped-years'],
-        queryFn: api.getMyWrappedYears,
-        enabled: linked,
-        staleTime: 1000 * 60 * 5,
-    })
+    // The running year joins on the club's day; until then the past year's review stays on top
+    const wrappedYears = useWrappedYears(linked)
+    const earlierWrapped = useWrappedDeck()
     const {data: myBalance, isLoading: balanceLoading} = useQuery({
         queryKey: ['my-balance'],
         queryFn: api.getMyBalance,
@@ -114,7 +107,6 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
     })
 
     const [wrappedYearsOpen, setWrappedYearsOpen] = useState(false)
-    const [wrappedLoading, setWrappedLoading] = useState(false)
     const [reportingPayment, setReportingPayment] = useState(false)
     const [paymentAmount, setPaymentAmount] = useState('')
 
@@ -124,23 +116,6 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
     const debtAmount = myBalance?.balance != null && myBalance.balance < 0 ? Math.abs(myBalance.balance) : 0
     const hasDebt = debtAmount > 0
     const hasPendingRequest = myRequests.some(r => r.status === 'pending')
-
-    async function openWrapped(wrappedYear: number) {
-        setWrappedLoading(true)
-        try {
-            const stats = await qc.fetchQuery({
-                queryKey: ['my-wrapped', wrappedYear],
-                queryFn: () => api.getMyWrapped(wrappedYear),
-                staleTime: 1000 * 60 * 5,
-            })
-            setWrappedYearsOpen(false)
-            onWrapped(stats)
-        } catch (e) {
-            toastError(e)
-        } finally {
-            setWrappedLoading(false)
-        }
-    }
 
     async function reportPayment() {
         const amt = paymentAmount.trim()
@@ -286,24 +261,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
                 </div>
             )}
 
-            {/* Kegel-Wrapped launcher */}
-            {wrappedYears.length > 0 && (
-                <button
-                    type="button"
-                    disabled={wrappedLoading}
-                    onClick={() => void openWrapped(wrappedYears[0])}
-                    className="kce-card p-4 w-full flex items-center gap-3 text-left active:opacity-70 transition-opacity"
-                    style={{background: 'linear-gradient(135deg, var(--surface-2), var(--surface))'}}
-                >
-                    <span className="text-3xl" aria-hidden="true">🎁</span>
-                    <span className="flex-1">
-                        <span className="block text-sm font-bold text-ink">{t('wrapped.title')} {wrappedYears[0]}</span>
-                        <span className="block text-sm text-muted">{t('wrapped.launchHint')}</span>
-                    </span>
-                    <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-accent-fg flex-shrink-0"/>
-                </button>
-            )}
-
+            {wrappedYears.length > 0 && <WrappedLauncher year={wrappedYears[0]}/>}
             {wrappedYears.length > 1 && (
                 <button type="button" onClick={() => setWrappedYearsOpen(true)}
                         className="kce-hit self-start flex items-center gap-0.5 text-sm font-bold text-accent-fg">
@@ -312,9 +270,12 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
             )}
             <Sheet open={wrappedYearsOpen} onClose={() => setWrappedYearsOpen(false)} title={t('wrapped.earlier')}>
                 {wrappedYears.slice(1).map(y => (
-                    <LedgerRow key={y} title={y} onClick={() => { if (!wrappedLoading) void openWrapped(y) }}/>
+                    <LedgerRow key={y} title={y} onClick={() => {
+                        if (!earlierWrapped.loading) void earlierWrapped.open(y).then(() => setWrappedYearsOpen(false))
+                    }}/>
                 ))}
             </Sheet>
+            {earlierWrapped.deck}
 
             {/* Achievements shelf */}
             {myAchievements && myAchievements.achievements.length > 0 && (

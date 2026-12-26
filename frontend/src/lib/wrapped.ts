@@ -1,4 +1,4 @@
-import type {WrappedStats} from '../types'
+import type {ClubWrappedStats, WrappedStats} from '../types'
 
 export type WrappedAccent = 'primary' | 'amber' | 'red' | 'green' | 'cream'
 
@@ -18,6 +18,25 @@ export interface WrappedCard {
     accent: WrappedAccent
     /** For a value that is one number: lets the deck count up to it. */
     count?: { value: number; format: (v: number) => string }
+}
+
+/** The club setting's default and its lower limit, as MM-DD. */
+export const DEFAULT_WRAPPED_FROM = '12-15'
+export const WRAPPED_EARLIEST = '10-01'
+
+/** A past year's review is out; the running year's comes out on the club's day `from`. */
+export function wrappedReleased(year: number, from: string = DEFAULT_WRAPPED_FROM, now: Date = new Date()): boolean {
+    const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    return year < now.getFullYear() || (year === now.getFullYear() && today >= from)
+}
+
+/**
+ * The year whose review belongs in the news now, or null. `released` lists the years that are
+ * out, newest first. It stays through January, so that it is still there at the first evening.
+ */
+export function wrappedNewsYear(released: number[], now: Date = new Date()): number | null {
+    const year = now.getFullYear()
+    return released[0] === year || (released[0] === year - 1 && now.getMonth() === 0) ? released[0] : null
 }
 
 /** `value` and `count` of a card, formatted the same way. */
@@ -211,4 +230,56 @@ export function buildWrappedCards(
     })
 
     return cards
+}
+
+/** The deck of the club's own year review, see {@link buildWrappedCards}. */
+export function buildClubWrappedCards(s: ClubWrappedStats, fe: (v: number) => string, throwTracking = true): WrappedCard[] {
+    const thousands = (v: number) => Math.round(v).toLocaleString('de-DE')
+    const cards: (WrappedCard | false | null)[] = [
+        {
+            id: 'intro', emoji: '🎳', headlineKey: 'wrapped.club.card.intro', value: String(s.year),
+            subtextKey: 'wrapped.card.intro.sub', accent: 'primary',
+        },
+        s.evening_count > 0 && {
+            id: 'evenings', emoji: '📅', headlineKey: 'wrapped.club.card.evenings', ...counted(s.evening_count, whole),
+            subtextKey: 'wrapped.club.card.evenings.sub', subtextValue: s.avg_players.toLocaleString('de-DE'), accent: 'cream',
+        },
+        s.penalty_count > 0 && {
+            id: 'penalties', emoji: '💸', headlineKey: 'wrapped.card.penalties', ...counted(s.penalty_total, fe),
+            subtextKey: 'wrapped.card.penalties.sub', subtextValue: thousands(s.penalty_count), accent: 'red',
+        },
+        s.top_penalty_type && {
+            id: 'favorite', emoji: s.top_penalty_type.icon, headlineKey: 'wrapped.share.favorite',
+            ...counted(s.top_penalty_type.count, times), subtextValue: s.top_penalty_type.name, accent: 'amber',
+        },
+        s.game_count > 0 && {
+            id: 'games', emoji: '🏆', headlineKey: 'wrapped.club.card.games', ...counted(s.game_count, thousands), accent: 'amber',
+        },
+        s.king_count > 0 && {
+            id: 'kings', emoji: '👑', headlineKey: 'wrapped.club.card.kings', ...counted(s.king_count, whole),
+            subtextKey: 'wrapped.club.card.kings.sub', accent: 'amber',
+        },
+        s.total_beers + s.total_shots > 0 && {
+            id: 'drinks', emoji: '🍻', headlineKey: 'wrapped.club.card.drinks',
+            value: `🍺 ${s.total_beers}  🥃 ${s.total_shots}`, subtextKey: 'wrapped.card.drinks.sub', accent: 'green',
+        },
+        throwTracking && s.throw_count > 0 && {
+            id: 'pins', emoji: '🎳', headlineKey: 'wrapped.club.card.pins', ...counted(s.total_pins, thousands), accent: 'cream',
+        },
+        s.guest_count > 0 && {
+            id: 'guests', emoji: '👋', headlineKey: 'wrapped.club.card.guests', ...counted(s.guest_count, whole), accent: 'primary',
+        },
+        s.sticker_count > 0 && {
+            id: 'stickers', emoji: '📍', headlineKey: 'wrapped.card.stickers', ...counted(s.sticker_count, whole),
+            subtextValue: shortList(s.sticker_places), accent: 'green',
+        },
+        s.trip_destination != null && {
+            id: 'trip', emoji: '🚌', headlineKey: 'wrapped.club.card.trip', value: s.trip_destination, accent: 'primary',
+        },
+        {
+            id: 'finale', emoji: '🎳', headlineKey: 'wrapped.club.card.finale', value: '',
+            subtextKey: 'wrapped.club.greeting', accent: 'primary',
+        },
+    ]
+    return cards.filter(c => !!c)
 }

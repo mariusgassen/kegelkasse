@@ -4,6 +4,7 @@
  * Loaded lazily by `api.downloadClubConfigPdf`, so the WASM engine never hits the main bundle.
  * Penalty types lead the document; the rest of the club setup follows. No secrets/member data.
  */
+import {DEFAULT_WRAPPED_FROM} from '@/lib/wrapped'
 import type {ReactNode} from 'react'
 import {Document, Page} from '@formepdf/react'
 import {Fixed, Image, Text, View} from '@/lib/pdf-primitives'
@@ -159,6 +160,7 @@ export function ClubConfigDocument({data: raw, branding}: { data: ClubConfigBund
         ['Keine-Absage-Gebühr', configEuro(s.no_cancel_fee)],
         ['Nadel-Strafe', configEuro(s.pin_penalty)],
         ['Standard-Startzeit', s.default_evening_time || '–'],
+        ['Jahresrückblick ab', (s.wrapped_from ?? DEFAULT_WRAPPED_FROM).split('-').reverse().join('.') + '.'],
         ['Wurf-Erfassung', yesNo(s.throw_tracking_enabled, true)],
         ['Audio-Ansagen', yesNo(s.audio_callouts_enabled, true)],
         ['Auswahl-Timer (Erfassung)', `${Math.round(captureHoldMs({capture_hold_seconds: s.capture_hold_seconds ?? undefined}) / 1000)} s`],

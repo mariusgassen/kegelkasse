@@ -181,14 +181,28 @@ Highlights des Jahres:
 Die Story wird per Tippen (rechte Seite = weiter, linke Seite = zurück) oder
 Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
 
-Der Knopf zeigt immer deinen neuesten Rückblick: Bis zu deinem ersten Kegelabend im
-neuen Jahr ist das der des Vorjahres. Ältere Jahre findest du darunter unter
-**Frühere Rückblicke**.
+Der Rückblick des laufenden Jahres erscheint an einem Tag, den Admins unter **Verein →
+Verwaltung → Vereinseinstellungen → Allgemein** festlegen (**Jahresrückblick in den Neuigkeiten
+ab**, Standard 15. Dezember, frühestens 1. Oktober, gilt jedes Jahr). Ab dann steht er bis Ende
+Januar oben in den **Neuigkeiten** und das ganze folgende Jahr im Profil, bis der nächste
+erscheint. Ältere Jahre findest du im Profil unter **Frühere Rückblicke**.
 
-Mit **Rückblick teilen** am unteren Rand wird aus allen Karten ein einzelnes Bild mit
-deinem Namen, deinem Kegler-Typ und deinen Zahlen. Auf dem Handy öffnet sich der
+### Teilen
+
+**Rückblick teilen** am unteren Rand zeigt die fertigen Bilder: die **Übersicht** mit deinem
+Namen, deinem Kegler-Typ und allen Zahlen sowie jedes Highlight als eigenes Bild. Wische
+oder tippe auf die Symbole, um eines auszuwählen, und wähle das Format: **Story** (9:16, für
+Instagram- und WhatsApp-Status) oder **Quadrat** (für Beiträge und Chats). Auf dem Handy öffnet sich der
 System-Teilen-Dialog (z. B. direkt in die WhatsApp-Gruppe); wo das nicht möglich ist,
-wird das Bild heruntergeladen. Das Bild enthält auch deine Strafen und Getränkerunden.
+wird das Bild heruntergeladen. Die Übersicht enthält auch deine Strafen und Getränkerunden.
+
+### Vereinsrückblick
+
+Unter **Statistiken → Jahr** öffnet **Vereinsrückblick** dieselbe Karten-Story für den ganzen
+Verein: Kegelabende, Strafen, Spiele, Könige, Getränke, Gäste, Sticker und Kegelfahrt. Er
+enthält **keine Namen**, damit er sich öffentlich posten lässt, z. B. auf dem Instagram-Account
+des Vereins. Der Betrag in der Kasse steht in der Übersicht. Auch er erscheint für das laufende
+Jahr erst am festgelegten Tag.
 
 ## Datengrundlage
 

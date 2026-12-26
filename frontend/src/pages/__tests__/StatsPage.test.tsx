@@ -58,7 +58,11 @@ vi.mock('@/utils/error.ts', () => ({
 }))
 
 const throwTrackingMock = vi.fn(() => true)
-vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => throwTrackingMock()}))
+let wrappedFrom = '99-99'
+vi.mock('@/hooks/useClub.ts', () => ({
+    useThrowTracking: () => throwTrackingMock(),
+    useClub: () => ({data: {settings: {wrapped_from: wrappedFrom}}}),
+}))
 
 vi.mock('@/components/ui/CommentThread.tsx', () => ({
     CommentThread: () => null,
@@ -1050,5 +1054,23 @@ describe('StatsPage — Königs-Tippspiel leaderboard', () => {
         expect(history.textContent!.indexOf('Franzi')).toBeLessThan(history.textContent!.indexOf('Hans'))
         expect(history).toHaveTextContent('president.current')
         expect(history).toHaveTextContent('08.01.27')
+    })
+})
+
+describe('StatsPage — club review', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupWithEvenings()
+    })
+
+    it('offers it for the running year only from the club\'s day on', async () => {
+        wrappedFrom = '99-99'
+        const {unmount} = await renderStatsPage('year')
+        await screen.findByText('stats.yearPenalties')
+        expect(screen.queryByText(/wrapped\.club\.title/)).toBeNull()
+        unmount()
+        wrappedFrom = '01-01'
+        await renderStatsPage('year')
+        expect(await screen.findByText(`wrapped.club.title ${new Date().getFullYear()}`)).toBeInTheDocument()
     })
 })

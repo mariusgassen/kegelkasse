@@ -13,6 +13,7 @@ import {
 } from '@/lib/dashboard.ts'
 import type {CelebrationItem, ScheduledEvening} from '@/types.ts'
 import {CelebrationBanner, ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
+import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
 import {LiveEveningHero} from './LiveEveningHero.tsx'
 import {GettingStartedCard} from './GettingStartedCard.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from './community.ts'
@@ -35,6 +36,8 @@ interface HomeNewProps {
     onRsvpChanged: () => void
     celebrationsToday?: CelebrationItem[]
     hasNews: boolean
+    /** The year review on offer in the news. */
+    wrappedYear: number | null
     news: CommunityItem[]
     newsFilter: CommunityKind | undefined
     onNewsFilter: (filter: CommunityKind | undefined) => void
@@ -57,7 +60,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
 /** The start page: the running evening, then flat lists of what concerns you. */
 export function HomeNew({
     locale, activeEveningId, memberId, balance, lastPenalties, seasonAverage,
-    appointment, appointmentLoading, onRsvpChanged, celebrationsToday, hasNews, news, newsFilter, onNewsFilter, formatDate,
+    appointment, appointmentLoading, onRsvpChanged, celebrationsToday, hasNews, wrappedYear, news, newsFilter, onNewsFilter, formatDate,
 }: HomeNewProps) {
     const t = useT()
     const evening = useEveningSnapshot(activeEveningId)
@@ -122,7 +125,7 @@ export function HomeNew({
                                  onChanged={onRsvpChanged}/>
                 ) : <p className="py-1 text-sm text-muted">{t('home.noAppointment')}</p>}
 
-            {hasNews && (
+            {(hasNews || wrappedYear != null) && (
                 <>
                     <LedgerHeading title={t('home.community')} action={t('home.all')}
                                    onAction={() => openAllNews(newsFilter)}/>
@@ -135,6 +138,7 @@ export function HomeNew({
                             </button>
                         ))}
                     </div>
+                    {wrappedYear != null && !newsFilter && <WrappedLauncher year={wrappedYear} news/>}
                     {news.map(item => (
                         <LedgerRow key={`${item.kind}-${item.id}`} lead={COMMUNITY_ICON[item.kind]}
                                    title={<span className="truncate">{item.title}</span>}
@@ -150,7 +154,7 @@ export function HomeNew({
                                    </span>}
                                    onClick={() => openCommunityItem(item)}/>
                     ))}
-                    {news.length === 0 && <p className="py-1.5 text-sm text-muted">{t('home.newsEmpty')}</p>}
+                    {news.length === 0 && (wrappedYear == null || newsFilter) && <p className="py-1.5 text-sm text-muted">{t('home.newsEmpty')}</p>}
                 </>
             )}
         </div>

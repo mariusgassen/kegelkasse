@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -35,6 +35,7 @@ vi.mock('@/api/client.ts', () => ({
         castVote: vi.fn(),
         retractVote: vi.fn(),
         adoptPollOption: vi.fn(),
+        getMyWrappedYears: vi.fn().mockResolvedValue([]),
         getClub: vi.fn().mockResolvedValue({settings: {home_venue: 'Gasthaus', default_evening_time: '19:30'}}),
     },
 }))
@@ -1599,5 +1600,28 @@ describe('CommitteePage — date polls', () => {
         await renderCommitteePage()
         expect(await screen.findByText('committee.poll.adoptedEvening')).toBeInTheDocument()
         expect(screen.queryByText('committee.poll.adopt')).not.toBeInTheDocument()
+    })
+})
+
+describe('CommitteePage — year review', () => {
+    afterEach(async () => {
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.getMyWrappedYears).mockResolvedValue([])
+    })
+
+    it('puts the released review on top of the whole feed', async () => {
+        await setupDefaultMocks()
+        const {api} = await import('@/api/client.ts')
+        const {useAppStore} = await import('@/store/app.ts')
+        const {useHashTab} = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['all', vi.fn()] as any)
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
+            user: {id: 1, role: 'member', regular_member_id: 5}, regularMembers: [],
+        }))
+        vi.mocked(api.listPolls).mockResolvedValue([] as any)
+        vi.mocked(api.getMyWrappedYears).mockResolvedValue([new Date().getFullYear()])
+        vi.mocked(api.getClub).mockResolvedValue({settings: {wrapped_from: '01-01'}} as any)
+        await renderCommitteePage()
+        expect(await screen.findByText('wrapped.news')).toBeInTheDocument()
     })
 })

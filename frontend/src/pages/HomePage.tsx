@@ -11,6 +11,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client.ts'
 import {useAppStore} from '@/store/app.ts'
 import {useThrowTracking} from '@/hooks/useClub.ts'
+import {useWrappedNewsYear} from '@/hooks/useWrapped.tsx'
 import {HomeNew} from '@/components/home/HomeNew.tsx'
 import {
     nextAppointment,
@@ -42,6 +43,7 @@ export function HomePage() {
     const rmid = user?.regular_member_id ?? null
 
     const throwTracking = useThrowTracking()
+    const wrappedYear = useWrappedNewsYear(!!rmid)
 
     const {data: schedules, isLoading: schedLoading} = useQuery({
         queryKey: ['schedule'],
@@ -111,7 +113,7 @@ export function HomePage() {
                  seasonAverage={throwTracking && throwStats && throwStats.throw_count > 0 ? throwStats.avg_pins : null}
                  appointment={upcoming} appointmentLoading={schedLoading} onRsvpChanged={refreshSchedule}
                  celebrationsToday={celebrations?.today ?? []}
-                 hasNews={hasNews} news={news} newsFilter={newsFilter} onNewsFilter={setNewsFilter}
+                 hasNews={hasNews} wrappedYear={wrappedYear} news={news} newsFilter={newsFilter} onNewsFilter={setNewsFilter}
                  formatDate={fDateTime}/>
     )
 }

@@ -1411,6 +1411,65 @@ class TestWrapped:
                 db.delete(row)
             db.commit()
 
+    def test_club_wrapped(self, client: TestClient, member_headers: dict, db: Session,
+                          evening_2025: Evening, player: EveningPlayer):
+        from models.drink import DrinkRound, DrinkType
+        from models.game import Game, GameStatus
+        from models.penalty import PenaltyMode
+
+        player.is_king = True
+        guest = EveningPlayer(evening_id=evening_2025.id, name="Gast")
+        db.add(guest)
+        db.flush()
+
+        def log(name: str, amount: float, **kw) -> PenaltyLog:
+            return PenaltyLog(**{"evening_id": evening_2025.id, "player_id": player.id, "player_name": "Statsy",
+                                 "penalty_type_name": name, "icon": "🐩", "amount": amount,
+                                 "mode": PenaltyMode.euro, "client_timestamp": time.time() * 1000, **kw})
+
+        rounds = [
+            DrinkRound(evening_id=evening_2025.id, drink_type=DrinkType.beer,
+                       participant_ids=[player.id, guest.id], client_timestamp=1),
+            DrinkRound(evening_id=evening_2025.id, drink_type=DrinkType.shots,
+                       participant_ids=[guest.id], client_timestamp=2),
+            DrinkRound(evening_id=evening_2025.id, drink_type=DrinkType.beer,
+                       participant_ids=[guest.id], client_timestamp=3, is_deleted=True),
+        ]
+        games = [
+            Game(evening_id=evening_2025.id, name="A", status=GameStatus.finished, client_timestamp=1),
+            Game(evening_id=evening_2025.id, name="B", status=GameStatus.open, client_timestamp=2),
+        ]
+        db.add_all([log("Pudel", 1), log("Pudel", 1), log("Klingel", 3), log("Storno", 99, is_deleted=True),
+                    *rounds, *games])
+        db.commit()
+        try:
+            r = client.get("/api/v1/stats/club/wrapped/2025", headers=member_headers)
+            assert r.status_code == 200
+            data = r.json()
+            assert data["evening_count"] == 1
+            assert data["avg_players"] == 2
+            assert data["guest_count"] == 1
+            assert (data["penalty_total"], data["penalty_count"]) == (5, 3)
+            assert data["top_penalty_type"] == {"name": "Pudel", "count": 2, "icon": "🐩"}
+            assert (data["game_count"], data["king_count"]) == (1, 1)
+            assert (data["total_beers"], data["total_shots"]) == (2, 1)
+            assert data["trip_destination"] is None
+            # It gets posted in public
+            assert "Statsy" not in r.text
+            assert "Gast" not in r.text
+        finally:
+            for row in (*rounds, *games):
+                db.delete(row)
+            db.commit()
+
+    def test_club_wrapped_empty_year(self, client: TestClient, member_headers: dict):
+        data = client.get("/api/v1/stats/club/wrapped/1990", headers=member_headers).json()
+        assert data["evening_count"] == 0
+        assert data["top_penalty_type"] is None
+
+    def test_club_wrapped_requires_auth(self, client: TestClient):
+        assert client.get("/api/v1/stats/club/wrapped/2025").status_code == 401
+
     def test_years_empty_without_evenings(self, client: TestClient, member_headers: dict):
         assert client.get("/api/v1/stats/me/wrapped", headers=member_headers).json() == []
 

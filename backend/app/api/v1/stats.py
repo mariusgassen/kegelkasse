@@ -1,6 +1,6 @@
 """Statistics and analysis endpoints."""
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
@@ -13,7 +13,7 @@ from core.database import get_db
 from core.clubtime import wall_now
 from models.committee import ClubTrip, TripRsvp
 from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
-from models.game import Game
+from models.game import Game, GameStatus
 from models.payment import ClubExpense
 from models.penalty import PenaltyLog
 from models.schedule import RsvpStatus
@@ -524,22 +524,31 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     }
 
 
-def _wrapped_stickers(db: Session, club_id: int, member_id: int, year: int) -> dict:
-    """Stickers the member put up in the year, and where."""
+def _stickers_of_year(db: Session, club_id: int, year: int):
+    """Stickers put up in the year, by the day they went up or else the day they were posted."""
     start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
-    stickers = db.query(Sticker).join(User, User.id == Sticker.created_by).filter(
+    return db.query(Sticker).filter(
         Sticker.club_id == club_id,
         Sticker.is_deleted.is_(False),
-        User.regular_member_id == member_id,
         or_(
             and_(Sticker.stuck_on >= start.date(), Sticker.stuck_on < end.date()),
             and_(Sticker.stuck_on.is_(None), Sticker.created_at >= start, Sticker.created_at < end),
         ),
-    ).order_by(Sticker.id).all()
+    ).order_by(Sticker.id)
+
+
+def _sticker_figures(stickers: list[Sticker]) -> dict:
     return {
         "sticker_count": len(stickers),
         "sticker_places": list(dict.fromkeys(s.place_name for s in stickers)),
     }
+
+
+def _wrapped_stickers(db: Session, club_id: int, member_id: int, year: int) -> dict:
+    """Stickers the member put up in the year, and where."""
+    mine = _stickers_of_year(db, club_id, year).join(User, User.id == Sticker.created_by).filter(
+        User.regular_member_id == member_id)
+    return _sticker_figures(mine.all())
 
 
 def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
@@ -800,6 +809,58 @@ def get_member_achievements(
     evenings = db.query(Evening).filter(Evening.club_id == user.club_id).all()
     preds = _member_predictions(db, user.club_id, member_id)
     return {"regular_member_id": member_id, "achievements": _compute_achievements(evenings, member_id, preds)}
+
+
+def _compute_club_wrapped(evenings: list, year: int) -> dict:
+    """The club's year in figures. Meant for posting in public, so it names nobody."""
+    players = [p for e in evenings for p in e.players]
+    logs = [log for e in evenings for log in e.penalty_log if not log.is_deleted]
+    games = [g for e in evenings for g in e.games if not g.is_deleted and g.status == GameStatus.finished]
+    kings = {p.regular_member_id for p in players if p.is_king and p.regular_member_id}
+    drinks: Counter = Counter()
+    for e in evenings:
+        for r in e.drink_rounds:
+            if not r.is_deleted:
+                drinks["beer" if r.drink_type == "beer" else "shots"] += len(r.participant_ids or [])
+    types = Counter(log.penalty_type_name for log in logs if log.player_id is not None)
+    top = types.most_common(1)
+    pins = [th.pins for e in evenings for g in e.games if not g.is_deleted for th in g.throws]
+    return {
+        "year": year,
+        "evening_count": len(evenings),
+        "avg_players": round(len(players) / len(evenings), 1) if evenings else 0,
+        "guest_count": sum(_is_guest_player(p) for p in players),
+        "penalty_total": round(sum(_penalty_euro(log) for log in logs), 2),
+        "penalty_count": len(logs),
+        "top_penalty_type": {
+            "name": top[0][0], "count": top[0][1],
+            "icon": next((log.icon for log in logs if log.penalty_type_name == top[0][0] and log.icon), "⚠️"),
+        } if top else None,
+        "game_count": len(games),
+        "king_count": len(kings),
+        "total_beers": drinks["beer"],
+        "total_shots": drinks["shots"],
+        "total_pins": sum(pins),
+        "throw_count": len(pins),
+    }
+
+
+@router.get("/club/wrapped/{year}")
+def get_club_wrapped(year: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
+    """The whole club's year review, without any names."""
+    start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
+    evenings = db.query(Evening).filter(
+        Evening.club_id == user.club_id, Evening.date >= start, Evening.date < end).all()
+    stickers = _stickers_of_year(db, user.club_id, year).all()
+    trips = db.query(ClubTrip).filter(
+        ClubTrip.club_id == user.club_id, ClubTrip.is_deleted.is_(False),
+        ClubTrip.date >= start, ClubTrip.date < end,
+    ).order_by(ClubTrip.date.desc())
+    return {
+        **_compute_club_wrapped(evenings, year),
+        **_sticker_figures(stickers),
+        "trip_destination": next((t.destination for t in trips if t.last_day < wall_now().date()), None),
+    }
 
 
 @router.get("/me/wrapped")

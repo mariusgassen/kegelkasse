@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {render, screen, fireEvent, waitFor} from '@testing-library/react'
+import {render, screen, fireEvent} from '@testing-library/react'
 import type {WrappedStats} from '@/types.ts'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
@@ -7,20 +7,19 @@ vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 const throwTrackingMock = vi.fn(() => true)
 vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
-    useClub: () => ({data: {name: 'KC Test', settings: {}}}),
 }))
 vi.mock('@/store/app', () => ({
     useAppStore: () => ({user: {name: 'Account'}, regularMembers: [{id: 1, name: 'Hans', nickname: 'Hansi'}]}),
 }))
-const {renderImage, shareImage} = vi.hoisted(() => ({renderImage: vi.fn(), shareImage: vi.fn()}))
-vi.mock('@/lib/wrappedCard', () => ({renderWrappedCardImage: renderImage}))
-vi.mock('@/lib/recapCard', () => ({recapTheme: () => ({}), shareOrDownloadRecapImage: shareImage}))
-
+vi.mock('@/components/WrappedShare', () => ({
+    WrappedShare: ({initialId, name, fileName}: {initialId: string; name: string; fileName: string}) =>
+        <div>share {initialId} {name} {fileName}</div>,
+}))
 const {burstConfetti, flourish} = vi.hoisted(() => ({burstConfetti: vi.fn(), flourish: vi.fn(() => true)}))
 vi.mock('@/lib/celebrate', () => ({burstConfetti}))
 vi.mock('@/lib/motion', async original => ({...await original<typeof import('@/lib/motion')>(), flourishEnabled: flourish}))
 
-import {WrappedDeck} from '../WrappedDeck'
+import {ClubWrappedDeck, WrappedDeck} from '../WrappedDeck'
 
 function stats(over: Partial<WrappedStats> = {}): WrappedStats {
     return {
@@ -55,8 +54,6 @@ beforeEach(() => {
     throwTrackingMock.mockReturnValue(true)
     vi.clearAllMocks()
     flourish.mockReturnValue(true)
-    renderImage.mockResolvedValue(new Blob(['png']))
-    shareImage.mockResolvedValue('shared')
 })
 
 /** Body renders only the *current* card's headline as visible text. */
@@ -71,8 +68,8 @@ function currentHeadline(): string | null {
 
 describe('WrappedDeck', () => {
     it('renders nothing when closed', () => {
-        const {container} = render(<WrappedDeck open={false} onClose={onClose} stats={stats()}/>)
-        expect(container.firstChild).toBeNull()
+        render(<WrappedDeck open={false} onClose={onClose} stats={stats()}/>)
+        expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     it('tapping a progress segment navigates back and forth', () => {
@@ -146,41 +143,27 @@ describe('WrappedDeck', () => {
         })
     })
 
-    describe('sharing', () => {
-        const share = () => {
-            render(<WrappedDeck open onClose={onClose} stats={stats({king_count: 1})}/>)
-            fireEvent.click(screen.getByRole('button', {name: 'wrapped.share'}))
-        }
+    it('opens the share view on the current card and comes back to it', () => {
+        render(<WrappedDeck open onClose={onClose} stats={stats({king_count: 1})}/>)
+        fireEvent.click(screen.getByRole('button', {name: 'wrapped.card.king'}))
+        fireEvent.click(screen.getByRole('button', {name: 'wrapped.share'}))
+        expect(screen.getByText('share king Hansi jahresrueckblick-2025')).toBeInTheDocument()
 
-        it('shares one image of all cards under the display name and keeps the deck open', async () => {
-            share()
-            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('recap.shared'))
-            const [cards, , branding, labels] = renderImage.mock.calls[0]
-            expect(cards.map((c: {id: string}) => c.id)).toEqual(['intro', 'king', 'finale'])
-            expect(branding).toEqual({clubName: 'KC Test', logoUrl: null})
-            expect(labels).toEqual({title: 'wrapped.title 2025', name: 'Hansi'})
-            expect(shareImage.mock.calls[0][1]).toBe('jahresrueckblick-2025.png')
-            expect(onClose).not.toHaveBeenCalled()
-        })
+        // Escape leaves the share view first, then the deck
+        fireEvent.keyDown(document, {key: 'Escape'})
+        expect(currentHeadline()).toBe('wrapped.card.king')
+        expect(onClose).not.toHaveBeenCalled()
+        fireEvent.keyDown(document, {key: 'Escape'})
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
 
-        it('says so when the image was downloaded instead', async () => {
-            shareImage.mockResolvedValue('downloaded')
-            share()
-            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('recap.downloaded'))
-        })
-
-        it('stays silent when the share dialog is dismissed', async () => {
-            shareImage.mockRejectedValue(new DOMException('dismissed', 'AbortError'))
-            share()
-            await waitFor(() => expect(shareImage).toHaveBeenCalled())
-            await waitFor(() => expect(screen.getByRole('button', {name: 'wrapped.share'})).not.toBeDisabled())
-            expect(screen.getByRole('status')).toBeEmptyDOMElement()
-        })
-
-        it('reports a failed render', async () => {
-            renderImage.mockRejectedValue(new Error('no canvas'))
-            share()
-            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('error.generic'))
-        })
+    it('shows the club review with club cards', () => {
+        render(<ClubWrappedDeck open onClose={onClose} stats={{
+            year: 2025, evening_count: 3, avg_players: 8, guest_count: 0, penalty_total: 0, penalty_count: 0,
+            top_penalty_type: null, game_count: 0, king_count: 0, total_beers: 0, total_shots: 0, total_pins: 0,
+            throw_count: 0, sticker_count: 0, sticker_places: [], trip_destination: null,
+        }}/>)
+        expect(screen.getByRole('dialog', {name: 'wrapped.club.title 2025'})).toBeInTheDocument()
+        expect(screen.getByRole('button', {name: 'wrapped.club.card.evenings'})).toBeInTheDocument()
     })
 })
