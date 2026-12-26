@@ -1,4 +1,5 @@
 import {type ReactNode, useEffect, useRef, useState} from 'react'
+import {createPortal} from 'react-dom'
 import {useT} from '@/i18n'
 import {MORPH_NAME} from '@/lib/viewTransition'
 import {DURATION, EASING} from '@/lib/motion'
@@ -136,7 +137,8 @@ export function Sheet({open, onClose, title, header, children, onSubmit, overlay
         </form>
     ) : children
 
-    return (
+    // Rendered at the body: a faded or transformed ancestor would trap the sheet below navigation and header
+    return createPortal(
         <div className="bottom-sheet"
              data-no-ptr
              style={viewport ? {top: viewport.top, bottom: 'auto', height: viewport.height} : undefined}
@@ -180,6 +182,7 @@ export function Sheet({open, onClose, title, header, children, onSubmit, overlay
                 {inner}
             </div>
             {overlays}
-        </div>
+        </div>,
+        document.body,
     )
 }

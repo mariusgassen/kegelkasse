@@ -811,9 +811,7 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
         // Select winner (Admin, player id 10, ref = p:10) — chip in the finish panel.
-        // The finish panel is rendered BEFORE the three-column player list in the DOM,
-        // so the first match of 'Admin' is the finish panel chip button.
-        const winnerButtons = screen.getAllByText('Admin')
+        const winnerButtons = within(screen.getByTestId('finish-panel')).getAllByText('Admin')
         fireEvent.click(winnerButtons[0])
         // Wait for the submit button to become enabled (winnerRef state update)
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
@@ -831,7 +829,7 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
-        const winnerButtons = screen.getAllByText('Admin')
+        const winnerButtons = within(screen.getByTestId('finish-panel')).getAllByText('Admin')
         fireEvent.click(winnerButtons[0])
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
         fireEvent.click(screen.getByText(/game\.finish/))
@@ -845,7 +843,7 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
         expect(screen.queryByText(/game\.perPointPreview/)).not.toBeInTheDocument()
-        const winnerButtons = screen.getAllByText('Admin')
+        const winnerButtons = within(screen.getByTestId('finish-panel')).getAllByText('Admin')
         fireEvent.click(winnerButtons[0])
         await waitFor(() => {
             expect(screen.getByText(/game\.perPointPreview/)).toBeInTheDocument()
@@ -906,7 +904,7 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         )
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
-        const winnerButtons = screen.getAllByText('Admin')
+        const winnerButtons = within(screen.getByTestId('finish-panel')).getAllByText('Admin')
         fireEvent.click(winnerButtons[0])
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
         fireEvent.click(screen.getByText(/game\.finish/))
