@@ -9,7 +9,7 @@ import {router} from '@/router'
  */
 
 function currentSearch(): Record<string, unknown> {
-    return (router.state.location.search as Record<string, unknown>) ?? {}
+    return (router?.state?.location?.search as Record<string, unknown>) ?? {}
 }
 
 /** Current deep-link params as a URLSearchParams (so callers can `.get('member')` etc.). */
@@ -23,6 +23,7 @@ export function getHashParams(): URLSearchParams {
 
 /** Drop consumed deep-link params from the URL (keeping the active `tab`), without a reload. */
 export function clearHashParams() {
+    if (!router?.state?.location?.pathname) return
     router
         .navigate({
             // Generic adapter — cast past the per-route typed search (dynamic pathname).

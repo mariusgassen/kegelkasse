@@ -2109,4 +2109,19 @@ describe('ClubAdminPage — the operator areas have moved', () => {
         expect(navigate).not.toHaveBeenCalled()
         expect(await screen.findByDisplayValue('TestClub')).toBeInTheDocument()
     })
+
+    it('switches to the requested settings section and exposes card anchors', async () => {
+        await setupAsAdmin()
+        const routerMod = await import('@/router')
+        ;(routerMod.router as {state?: unknown}).state = {
+            location: {pathname: '/club', search: {tab: 'settings', section: 'integrations', anchor: 'club-settings-telegram'}},
+        }
+        try {
+            await openOn('settings')
+            expect(await screen.findByText('telegram.title')).toBeInTheDocument()
+            expect(document.getElementById('club-settings-telegram')).toBeInTheDocument()
+        } finally {
+            delete (routerMod.router as {state?: unknown}).state
+        }
+    })
 })

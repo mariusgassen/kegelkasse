@@ -177,4 +177,12 @@ describe('ZeugwartPage', () => {
         const historyItem = (await screen.findByText('Nachbestellt')).closest('li')!
         expect(historyItem.className).not.toContain('kce-card')
     })
+
+    it('opens the detail sheet automatically when deep-linked with ?item=', async () => {
+        const {router} = await import('@/router')
+        await router.navigate({to: '/zeugwart', search: {item: 2}} as never)
+        renderPage()
+        expect(await screen.findByTestId('zeugwart-detail')).toBeInTheDocument()
+        expect(screen.getByText('👕 Shirt')).toBeInTheDocument()
+    })
 })

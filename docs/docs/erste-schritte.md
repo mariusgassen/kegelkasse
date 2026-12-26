@@ -159,11 +159,19 @@ Kegelabend, erscheint dort zusätzlich die **AKTIV**-Schaltfläche als Schnellzu
 
 ## Suche
 
-Über das 🔍-Symbol oben im Header (oder per Tastenkürzel **Cmd/Ctrl + K** am Desktop) lässt sich direkt zu
-einem Mitglied, dessen Konto, einem vergangenen Kegelabend, einer Buchung im Kassenbuch, einer Ankündigung
-oder einer Kegelfahrt springen, ohne vorher den passenden Tab suchen zu müssen. Tippe einfach ein paar
-Buchstaben ein — die Treffer werden mit Icon nach Kategorie gruppiert live angezeigt; ein Tippen auf einen
-Treffer führt direkt zur entsprechenden Stelle.
+Über das 🔍-Symbol oben im Header (oder per Tastenkürzel **Cmd/Ctrl + K** am Desktop) lassen sich sowohl
+einzelne Einträge als auch Bereiche und Einstellungen direkt anspringen:
+
+- **Vereinsdaten & Einträge**: Mitglieder, Mitgliederkonten, kommende Termine, vergangene Kegelabende,
+  Buchungen im Kassenbuch, Ankündigungen, Abstimmungen, Kegelfahrten, Sticker, Vereinsdokumente,
+  Zeugwart-Artikel und Roadmap-Einträge (inkl. `#Nummer`).
+- **Navigation & Einstellungen**: alle Seiten und Unterbereiche (z. B. *Roadmap*, *Statistiken → Labor*,
+  *Kasse → Kassenprüfung*, *Erste Schritte*) sowie persönliche und – je nach Rolle – administrative
+  Einstellungen (z. B. *Passkeys*, *Sprache*, *Telegram*, *Strafenarten*). Läuft gerade ein Kegelabend,
+  erscheinen auch **Strafen eintragen** und **Strafen einsprechen** direkt als Treffer.
+
+Tippe einfach ein paar Buchstaben ein — die Treffer werden mit Icon nach Kategorie gruppiert live
+angezeigt; ein Tippen auf einen Treffer führt direkt zur entsprechenden Stelle.
 
 :::tip
 Die Suche findet Datumsangaben auch über den ausgeschriebenen Monatsnamen in der aktuell eingestellten
