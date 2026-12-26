@@ -154,6 +154,8 @@ class TestGetMe:
         data = resp.json()
         assert data["email"] == user.email
         assert data["id"] == user.id
+        # Tells the app whether to offer the getting-started list
+        assert data["created_at"] == user.created_at.isoformat()
 
     def test_get_me_requires_auth(self, client: TestClient):
         resp = client.get("/api/v1/auth/me")

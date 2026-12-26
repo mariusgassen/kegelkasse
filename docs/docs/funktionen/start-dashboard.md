@@ -20,6 +20,7 @@ Dashboard jederzeit wieder.
 | Bereich | Inhalt |
 |---------|--------|
 | **Überschrift** | Das heutige Datum. |
+| **Erste Schritte** | Nur in den ersten 30 Tagen: was noch einzurichten ist, siehe [Erste Schritte](../erste-schritte#die-liste-erste-schritte). |
 | **🎂 Glückwunsch-Banner** | Erscheint automatisch am Tag eines Geburtstags oder Vereinsjubiläums eines aktiven Mitglieds (ohne Altersanzeige; Geburtstage mit aktiviertem Opt-out werden ausgeblendet). |
 | **Kegelabend läuft** | Erscheint nur, wenn gerade ein Abend aktiv ist — dort stehen Straf-Summe, Anzahl, laufendes Spiel und der Knopf **Zum Abend**, der direkt in den **Live**-Reiter des Abends führt. |
 | **📅 Nächster Termin** | Der nächste geplante Spielabend mit Datum, Uhrzeit und Lokal. Darunter steht, wie viele **insgesamt** kommen, wie viele Mitglieder **dabei** sind, wie viele **Gäste** mitkommen und wie viele **abgesagt** haben (wer nicht abgesagt hat, zählt mit). Mit dem Umschalter **Dabei** / **Absagen** gibst du deine Antwort; ein zweiter Tipp auf deine Antwort ändert nichts. Über **Alle Termine** gelangst du zur vollständigen Terminliste. |

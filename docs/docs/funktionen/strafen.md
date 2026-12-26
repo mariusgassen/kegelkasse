@@ -24,6 +24,30 @@ Das Strafensystem erfasst alle Vergehen während eines Kegelabends. Strafen kön
 2. Wähle das Team
 3. Die Strafe wird automatisch für **jeden Spieler des Teams** eingetragen
 
+## Strafen einsprechen 🎤
+
+Tippe beim Eintragen auf **Einsprechen** (in der Schnellerfassung auf das **Mikrofon** neben **Mehrere**) und sag,
+wer was bekommt. Die App zeigt, was sie verstanden hat, und bucht erst, wenn du auf **Buchen** tippst.
+
+| Du sagst | Gebucht wird |
+|---|---|
+| „Hansi zwei Pudel“ | 2 × Pudel für Hansi |
+| „Bande für Hansi und Uschi“ | je 1 × Bande |
+| „Hansi Pudel, Uschi Bande“ | Pudel für Hansi, Bande für Uschi |
+| „alle außer Klaus eine Bande“ | Bande für alle anderen am Abend |
+
+- Erkannt werden die Leute des Abends (Kegelname, Vor- und Nachname) und die Strafenarten des Vereins, auch wenn
+  ein Wort leicht falsch verstanden wurde. „Ich“ meint dich selbst
+- Passt ein Name auf zwei Leute, rät die App nicht: Er steht dann unter **Nicht zugeordnet**
+- Einzelne Zeilen entfernst du mit **✕**; den verstandenen Text kannst du ändern oder ganz eintippen
+- Nach dem Buchen lässt sich alles wie gewohnt zurücknehmen
+
+:::info Browser und Datenschutz
+Die Spracherkennung macht dein Browser, nicht Kegelkasse. Chrome schickt die Aufnahme dafür an Google, Safari nutzt
+die Erkennung von Apple; meist ist Internet nötig. Kegelkasse erhält nur den Text und speichert keine Aufnahme.
+Browser ohne Spracherkennung (z. B. Firefox) zeigen nur das Textfeld, dort hilft das Mikrofon deiner Tastatur.
+:::
+
 ## Drehtrommel 🎡
 
 Die Drehtrommel wählt zufällig einen Strafentyp aus:

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Strafe eintragen",
+    "short_name": "Strafe",
+    "description": "Strafen am laufenden Kegelabend eintragen",
+    "url": "/evening?tab=penalties&capture=penalty",
+    "icons": [{"src": "/icons/shortcut-penalty.png", "sizes": "192x192", "type": "image/png"}]
+  },
+  {
+    "name": "Strafe einsprechen",
+    "short_name": "Einsprechen",
+    "description": "Strafen am laufenden Kegelabend per Sprache eintragen",
+    "url": "/evening?tab=penalties&capture=voice",
+    "icons": [{"src": "/icons/shortcut-voice.png", "sizes": "192x192", "type": "image/png"}]
+  },
+  {
+    "name": "Termine",
+    "short_name": "Termine",
+    "description": "Nächste Kegelabende ansehen und zu- oder absagen",
+    "url": "/schedule",
+    "icons": [{"src": "/icons/shortcut-schedule.png", "sizes": "192x192", "type": "image/png"}]
+  },
+  {
+    "name": "Kasse",
+    "short_name": "Kasse",
+    "description": "Kontostand und Vereinskasse öffnen",
+    "url": "/treasury",
+    "icons": [{"src": "/icons/shortcut-treasury.png", "sizes": "192x192", "type": "image/png"}]
+  }
+]

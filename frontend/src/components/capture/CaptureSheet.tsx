@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {Mic} from 'lucide-react'
 import {useT} from '@/i18n'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
@@ -12,6 +13,7 @@ import type {Evening, EveningPlayer} from '@/types.ts'
 import {PenaltyPad} from './PenaltyPad.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
+import {VoicePenaltySheet} from './VoicePenaltySheet.tsx'
 import {QuickSelectStrip, buildTeamChips} from './QuickSelectStrip.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 import {euro as money} from '@/lib/format.ts'
@@ -23,14 +25,17 @@ interface CaptureSheetProps {
     onClose: () => void
     /** Opens the form for a penalty that is not on the list, or an amount in euros. */
     onCustom: () => void
+    /** Opens straight into voice capture (app shortcut). */
+    startWithVoice?: boolean
 }
 
 /** The "record penalties" sheet on phones; same model as the quick entry. */
-export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, onCustom}: CaptureSheetProps) {
+export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, onCustom, startWithVoice = false}: CaptureSheetProps) {
     const t = useT()
     const penaltyTypes = useAppStore(s => s.penaltyTypes)
     const regularMembers = useAppStore(s => s.regularMembers)
     const myMemberId = useAppStore(s => s.user?.regular_member_id)
+    const [voiceOpen, setVoiceOpen] = useState(startWithVoice)
     const [leaving, setLeaving] = useState<(() => void) | null>(null)
 
     const displayName = (p: EveningPlayer) =>
@@ -77,8 +82,11 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
 
     return (
         <>
-            <Sheet open onClose={() => leave(onClose)} title={t('capture.title')}>
-                <div className="flex items-center justify-end pb-1 [&>label]:min-h-11">
+            <Sheet open onClose={() => { if (!voiceOpen) leave(onClose) }} title={t('capture.title')}>
+                <div className="flex items-center justify-between pb-2 [&>label]:min-h-11">
+                    <Button type="button" className="!min-h-11" onClick={() => setVoiceOpen(true)}>
+                        <Mic size={18} strokeWidth={2} aria-hidden="true"/> {t('voice.open')}
+                    </Button>
                     <Switch checked={multi} onChange={capture.toggleMulti} label={t('capture.several')}/>
                 </div>
                 <QuickSelectStrip
@@ -140,6 +148,10 @@ export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, o
                     <CaptureChips lines={rows} multiPerson={selected.length > 1} nameOf={nameOf} className="px-4 pb-2"/>
                 </div>
             </Sheet>
+            {voiceOpen && (
+                <VoicePenaltySheet players={players} penaltyTypes={penaltyTypes} displayName={displayName} isMe={isMe}
+                                   money={money} onClose={() => setVoiceOpen(false)} onBook={capture.bookAll}/>
+            )}
             {leaving && (
                 <ConfirmSheet open withCancel title={t('capture.discardTitle')} message={t('capture.discardMessage')}
                               confirmLabel={t('capture.discard')}

@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {X} from 'lucide-react'
+import {Mic, X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
 import {Button} from '@/components/ui/Button.tsx'
@@ -13,6 +13,7 @@ import {DrinkPanel} from './DrinkPanel.tsx'
 import {HoldBar} from './HoldBar.tsx'
 import {CaptureChips} from './CaptureChips.tsx'
 import {CustomPenaltySheet} from './CustomPenaltySheet.tsx'
+import {VoicePenaltySheet} from './VoicePenaltySheet.tsx'
 import {QuickSelectStrip, buildTeamChips} from './QuickSelectStrip.tsx'
 import {padCounts, sessionLines, trayLines as buildTrayLines} from './captureView.ts'
 
@@ -48,6 +49,7 @@ export function CaptureBoard({
     // `null`: capturing penalties. Otherwise a drink round is being put together.
     const [round, setRound] = useState<{ kind: DrinkKind; without: number[] } | null>(null)
     const [customOpen, setCustomOpen] = useState(false)
+    const [voiceOpen, setVoiceOpen] = useState(false)
     const {selected, tray, applied, multi} = capture.state
     const collecting = !round && tray.length > 0
     const joining = round ? players.filter(p => !round.without.includes(p.id)) : []
@@ -91,7 +93,11 @@ export function CaptureBoard({
                         <Button type="button" onClick={() => setRound({...round, without: players.map(p => p.id)})}>{t('action.none')}</Button>
                     </div>
                 ) : (
-                    <div className="[&>label]:min-h-11">
+                    <div className="flex items-center gap-2 [&>label]:min-h-11">
+                        <Button type="button" className="!h-11 !w-11 !p-0 justify-center" aria-label={t('voice.title')}
+                                onClick={() => setVoiceOpen(true)}>
+                            <Mic size={18} strokeWidth={2} aria-hidden="true"/>
+                        </Button>
                         <Switch checked={multi} onChange={capture.toggleMulti} label={t('capture.several')}/>
                     </div>
                 )}
@@ -263,6 +269,10 @@ export function CaptureBoard({
                         <div className="pt-4">{recent}</div>
                     </section>
                 </>
+            )}
+            {voiceOpen && (
+                <VoicePenaltySheet players={players} penaltyTypes={penaltyTypes} displayName={displayName} isMe={isMe}
+                                   money={money} onClose={() => setVoiceOpen(false)} onBook={capture.bookAll}/>
             )}
             <CustomPenaltySheet
                 open={customOpen}

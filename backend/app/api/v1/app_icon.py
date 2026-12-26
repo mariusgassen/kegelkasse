@@ -31,6 +31,22 @@ from models.user import User
 
 router = APIRouter(tags=["app-icon"])
 
+
+def _shortcut(name: str, short_name: str, description: str, url: str, icon: str) -> dict:
+    return {"name": name, "short_name": short_name, "description": description, "url": url,
+            "icons": [{"src": f"/icons/shortcut-{icon}.png", "sizes": "192x192", "type": "image/png"}]}
+
+
+# Long-press menu of the installed app; the same list as frontend/pwaShortcuts.json (kept equal by a test)
+_SHORTCUTS = [
+    _shortcut("Strafe eintragen", "Strafe", "Strafen am laufenden Kegelabend eintragen",
+              "/evening?tab=penalties&capture=penalty", "penalty"),
+    _shortcut("Strafe einsprechen", "Einsprechen", "Strafen am laufenden Kegelabend per Sprache eintragen",
+              "/evening?tab=penalties&capture=voice", "voice"),
+    _shortcut("Termine", "Termine", "Nächste Kegelabende ansehen und zu- oder absagen", "/schedule", "schedule"),
+    _shortcut("Kasse", "Kasse", "Kontostand und Vereinskasse öffnen", "/treasury", "treasury"),
+]
+
 _MANIFEST_BASE = {
     "id": "/",
     "name": "Kegelkasse",
@@ -42,6 +58,7 @@ _MANIFEST_BASE = {
     "start_url": "/",
     "scope": "/",
     "capture_links": "existing-client-navigate",
+    "shortcuts": _SHORTCUTS,
 }
 
 _DEFAULT_ICONS = [

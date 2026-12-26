@@ -47,8 +47,8 @@ vi.mock('@/components/ui/MediaUploadButton.tsx', () => ({
 }))
 
 vi.mock('../ProtocolPage', () => ({
-    ProtocolPage: ({ onQuickEntry }: { onQuickEntry?: () => void }) => (
-        <div data-testid="protocol-page">
+    ProtocolPage: ({ onQuickEntry, captureRequest }: { onQuickEntry?: () => void; captureRequest?: string | null }) => (
+        <div data-testid="protocol-page" data-capture={captureRequest ?? ''}>
             {onQuickEntry && <button type="button" onClick={onQuickEntry}>open-quick-entry</button>}
         </div>
     ),
@@ -697,5 +697,35 @@ describe('EveningHubPage — tab bar', () => {
     it('leaves ending the evening to the manage tab', async () => {
         await renderHubPage()
         expect(screen.queryByText('evening.end')).not.toBeInTheDocument()
+    })
+})
+
+describe('EveningHubPage — app shortcuts', () => {
+    async function openWith(search: string, evening: ReturnType<typeof makeEvening>) {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening, isLoading: false, invalidate: vi.fn(), activeEveningId: 1, isPending: false,
+        } as any)
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(search))
+        await renderHubPage()
+    }
+
+    afterEach(async () => {
+        const { getHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(getHashParams).mockReturnValue(new URLSearchParams(''))
+    })
+
+    it.each(['penalty', 'voice'])('passes ?capture=%s on and clears it from the address', async kind => {
+        const { clearHashParams } = await import('@/utils/hashParams.ts')
+        vi.mocked(clearHashParams).mockClear()
+        await openWith(`capture=${kind}`, makeEvening())
+        expect(screen.getByTestId('protocol-page')).toHaveAttribute('data-capture', kind)
+        expect(clearHashParams).toHaveBeenCalled()
+    })
+
+    it('opens nothing on a closed evening or one without players', async () => {
+        await openWith('capture=penalty', makeEvening({ is_closed: true }))
+        expect(screen.getByTestId('protocol-page')).toHaveAttribute('data-capture', '')
     })
 })

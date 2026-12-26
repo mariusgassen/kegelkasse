@@ -56,7 +56,7 @@ const indexRoute = createRoute({
 // permissive (not an empty/closed shape) — a closed schema would poison the search type of the
 // generic `router.navigate({to: string})` used by the legacy-hash compatibility path.
 export type HomeSearch = Record<string, string | number | undefined>
-export interface EveningSearch { tab?: 'live' | 'penalties' | 'games' | 'highlights' | 'manage'; item?: number; comment?: number }
+export interface EveningSearch { tab?: 'live' | 'penalties' | 'games' | 'highlights' | 'manage'; item?: number; comment?: number; capture?: 'penalty' | 'voice' }
 export interface TreasurySearch { tab?: 'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'; member?: number; audit?: number; memberName?: string; rid?: number; q?: string }
 export interface ScheduleSearch { evening?: number; event?: number; rsvp?: number; requests?: number }
 export interface CommitteeSearch { tab?: 'announcements' | 'trips' | 'polls' | 'documents'; item?: number; comment?: number }

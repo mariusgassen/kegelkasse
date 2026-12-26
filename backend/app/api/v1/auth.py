@@ -74,6 +74,7 @@ def _user_dict(u: User, db: Optional[Session] = None) -> dict:
         "regular_member_id": u.regular_member_id,
         "birth_date": birth_date,
         "birthday_opt_out": birthday_opt_out,
+        "created_at": u.created_at.isoformat() if u.created_at else None,
     }
 
 

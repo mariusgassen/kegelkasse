@@ -1,6 +1,6 @@
 declare const __APP_VERSION__: string
 
-import {Book, BookOpen, Code, Download, ExternalLink, Map, Sparkles, type LucideIcon} from 'lucide-react'
+import {Book, BookOpen, Code, Download, ExternalLink, ListChecks, Map, Sparkles, type LucideIcon} from 'lucide-react'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {usePwaInstall} from '@/hooks/usePwaInstall'
@@ -50,10 +50,12 @@ function ExternalRow({path, label, Icon}: { path: string; label: string; Icon: L
 
 interface HelpLinksProps {
     onWhatsNew: () => void
+    /** Opens the getting-started list. */
+    onGettingStarted: () => void
 }
 
 /** What's new, roadmap and documentation. */
-export function HelpLinks({onWhatsNew}: HelpLinksProps) {
+export function HelpLinks({onWhatsNew, onGettingStarted}: HelpLinksProps) {
     const t = useT()
     const lastSeenVersion = useWhatsNewStore(s => s.lastSeen)
     const unseen = hasUnseen(ALL_RELEASES, lastSeenVersion)
@@ -66,6 +68,7 @@ export function HelpLinks({onWhatsNew}: HelpLinksProps) {
 
     return (
         <>
+            <LedgerRow lead={icon(ListChecks)} title={t('gettingStarted.title')} onClick={onGettingStarted}/>
             <LedgerRow lead={icon(Sparkles)} title={t('profile.whatsNew')} value={badge || undefined}
                        onClick={onWhatsNew}/>
             {pageRow('/roadmap', t('profile.roadmap'), Map)}

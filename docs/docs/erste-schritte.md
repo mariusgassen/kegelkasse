@@ -21,6 +21,21 @@ Kegelkasse nutzt ein **Einladungssystem** — neue Mitglieder können sich nicht
 Der Einladungslink ist ein Einmaltoken und verfällt nach der ersten Nutzung.
 :::
 
+### Die Liste „Erste Schritte“
+
+In den ersten 30 Tagen nach der Registrierung steht auf der Startseite der Eintrag **Erste Schritte**. Er öffnet
+eine kurze Liste, die sich von selbst abhakt:
+
+- für den nächsten Abend zu- oder absagen
+- App installieren
+- Benachrichtigungen einschalten
+- Passkey einrichten
+- Profilbild hinzufügen
+
+Es erscheint nur, was auf deinem Gerät möglich ist. Darunter steht, wo du in der App was findest. Ist alles erledigt,
+verschwindet der Eintrag; mit **✕** blendest du ihn vorher aus. Die Liste bleibt immer unter **Profil → App und
+Hilfe → Erste Schritte** erreichbar.
+
 ## Anmeldung
 
 1. Öffne die App im Browser oder starte sie vom Homescreen
@@ -63,6 +78,25 @@ Anleitung:
 
 :::tip
 Das Banner lässt sich mit **✕ / Nicht jetzt** ausblenden. Die Installation bleibt danach im Profil verfügbar.
+:::
+
+### Schnellzugriffe auf dem Homescreen
+
+Halte das Icon der installierten App gedrückt (am Desktop: Rechtsklick), um direkt an eine Stelle zu springen:
+
+| Schnellzugriff | Öffnet |
+|---|---|
+| **Strafe eintragen** | die Strafenerfassung des laufenden Abends |
+| **Strafe einsprechen** | dieselbe Erfassung, gleich mit [Spracheingabe](./funktionen/strafen#strafen-einsprechen-) |
+| **Termine** | die nächsten Kegelabende |
+| **Kasse** | Kontostand und Vereinskasse |
+
+Läuft kein Abend, zeigen die beiden Strafen-Einträge einen Hinweis und den Weg zu den Terminen. Manche
+Startbildschirme zeigen nur die ersten drei Einträge.
+
+:::info
+Das gibt es unter **Android** und am **Desktop** (Chrome, Edge). iPhone und iPad unterstützen solche
+Schnellzugriffe bei Web-Apps nicht. Bereits installierte Apps übernehmen sie von selbst, das kann etwas dauern.
 :::
 
 ## Sprache wechseln

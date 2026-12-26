@@ -11,6 +11,8 @@ import {execSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {version: string}
+// Long-press menu of the installed app. The club-branded manifest (backend api/v1/app_icon.py) repeats this list.
+const shortcuts = JSON.parse(readFileSync(new URL('./pwaShortcuts.json', import.meta.url), 'utf-8'))
 
 // Use git commit hash for cache busting; fall back to build timestamp in CI/Docker
 const buildHash: string = (() => {
@@ -60,6 +62,7 @@ export default defineConfig({
                 orientation: 'any',
                 start_url: '/',
                 scope: '/',
+                shortcuts,
                 // Declarative Link Capturing: same-origin links (e.g. deep links tapped in an
                 // email/Mail app) open in the already-installed app window instead of a new
                 // browser tab, when the OS/browser supports it (Chrome/Edge desktop & Android).

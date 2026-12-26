@@ -38,6 +38,8 @@ export interface User {
     regular_member_id: number | null
     birth_date?: string | null
     birthday_opt_out?: boolean
+    /** When the account was created. */
+    created_at?: string | null
 }
 
 export type MapStyle =
