@@ -1228,6 +1228,10 @@ export const api = {
     getMyWrappedYears: () => request<number[]>('GET', '/stats/me/wrapped'),
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
+    getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
+    saveWrappedPrep: (year: number, text: string) => request<{ text: string }>('PUT', `/wrapped-prep/${year}`, {text}),
+    askWrappedPrep: (year: number, d: { message: string; text: string; history: import('../types').WrappedPrepTurn[] }) =>
+        request<{ reply: string; text: string | null; suggestions: string[] }>('POST', `/wrapped-prep/${year}/ask`, d),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),
     getKingPredictionLeaderboard: (year: number) =>

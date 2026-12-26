@@ -1908,13 +1908,16 @@ describe('api superadmin role management methods', () => {
 })
 
 
-describe('api: evening series and date polls', () => {
+describe('api: evening series, date polls and year review preparation', () => {
     it.each([
         ['createEveningSeries', [{ start: '2027-01-08T20:00', repeat: 'month_nth' }], 'POST', '/api/v1/schedule/series'],
         ['updateEveningSeries', [7, { time: '20:00' }], 'PUT', '/api/v1/schedule/series/7'],
         ['listEveningSeries', [], 'GET', '/api/v1/schedule/series'],
         ['adoptIntoSeries', [7, [1, 2]], 'POST', '/api/v1/schedule/series/7/adopt'],
         ['endEveningSeries', [7], 'DELETE', '/api/v1/schedule/series/7'],
+        ['getWrappedPrep', [2026], 'GET', '/api/v1/wrapped-prep/2026'],
+        ['saveWrappedPrep', [2026, 'Text'], 'PUT', '/api/v1/wrapped-prep/2026'],
+        ['askWrappedPrep', [2026, { message: 'Hallo', text: '', history: [] }], 'POST', '/api/v1/wrapped-prep/2026/ask'],
         ['adoptPollOption', [1, 2, { target: 'evening' }], 'POST', '/api/v1/committee/polls/1/options/2/adopt'],
     ] as const)('%s calls its endpoint', async (name, args, method, path) => {
         mockFetch.mockResolvedValueOnce(jsonOk({}))

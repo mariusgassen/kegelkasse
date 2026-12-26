@@ -33,6 +33,7 @@ const storeState = {
 
 vi.mock('@/store/app.ts', () => ({
     isAdmin: vi.fn(() => false),
+    isTreasurer: (u: any) => u?.role === 'treasurer',
     useAppStore: Object.assign(
         vi.fn((sel: any) => sel(storeState)),
         { getState: () => storeState },
@@ -1059,6 +1060,22 @@ describe('StatsPage — club review', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupWithEvenings()
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+        storeState.user = {...TEST_USER}
+    })
+
+    it('opens for the Kassenwart in December, with the preparation, but not for members', async () => {
+        vi.useFakeTimers({toFake: ['Date'], now: new Date(new Date().getFullYear(), 11, 1, 12)})
+        const {unmount} = await renderStatsPage('year')
+        await screen.findByText('stats.yearPenalties')
+        expect(screen.queryByText(/wrapped\.(prep|club)\.title/)).toBeNull()
+        unmount()
+        storeState.user = {role: 'treasurer'}
+        await renderStatsPage('year')
+        expect(await screen.findByText(/wrapped\.prep\.title/)).toBeInTheDocument()
+        expect(screen.getByText(/wrapped\.club\.title/)).toBeInTheDocument()
     })
 
     it('offers it for the running year only once an evening of the next one is closed', async () => {

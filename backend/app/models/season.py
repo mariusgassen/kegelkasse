@@ -21,3 +21,16 @@ class SeasonSnapshot(Base):
     notes = Column(Text, nullable=True)
 
     __table_args__ = (UniqueConstraint("club_id", "year", name="uq_season_snapshot_club_year"),)
+
+
+class WrappedDraft(Base):
+    """The Kassenwart's manuscript for presenting a year's review, one per club and year."""
+    __tablename__ = "wrapped_draft"
+
+    id = Column(Integer, primary_key=True)
+    club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False)
+    year = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (UniqueConstraint("club_id", "year", name="uq_wrapped_draft_club_year"),)

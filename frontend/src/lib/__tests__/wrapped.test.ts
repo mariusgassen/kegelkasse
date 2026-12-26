@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {buildClubWrappedCards, buildWrappedCards, wrappedNewsYear, wrappedRelease} from '../wrapped'
+import {buildClubWrappedCards, buildWrappedCards, wrappedNewsYear, wrappedPrepOpen, wrappedRelease} from '../wrapped'
 import type {ClubWrappedStats, WrappedStats} from '../../types'
 
 const fe = (v: number) => `€${v.toFixed(2)}`
@@ -191,6 +191,15 @@ describe('wrappedNewsYear', () => {
     it('shows nothing before the release or without a review of that year', () => {
         expect(wrappedNewsYear([2026], null, new Date(2027, 1, 6))).toBeNull()
         expect(wrappedNewsYear([2025], release, new Date(2027, 1, 6))).toBeNull()
+    })
+})
+
+describe('wrappedPrepOpen', () => {
+    it('opens in December and covers the turn of the year', () => {
+        expect(wrappedPrepOpen(2026, new Date(2026, 10, 30, 23))).toBe(false)
+        expect(wrappedPrepOpen(2026, new Date(2026, 11, 1))).toBe(true)
+        expect(wrappedPrepOpen(2026, new Date(2027, 0, 8))).toBe(true)
+        expect(wrappedPrepOpen(2025, new Date(2027, 0, 8))).toBe(false)
     })
 })
 

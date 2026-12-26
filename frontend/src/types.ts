@@ -916,6 +916,37 @@ export interface ClubWrappedStats {
     trip_destination: string | null
 }
 
+/** What the presenter of a year review works from; see backend api/v1/wrapped_prep.py. */
+export interface WrappedPrepMember extends Omit<WrappedStats,
+    'year' | 'regular_member_id' | 'has_data' | 'total_evenings' | 'ranked_members' | 'trip'> {
+    id: number
+    name: string
+}
+
+export interface WrappedPrep {
+    facts: {
+        year: number
+        club: ClubWrappedStats & { president: string | null }
+        previous_year: ClubWrappedStats | null
+        members: WrappedPrepMember[]
+        evenings: {
+            date: string
+            venue: string | null
+            player_count: number
+            king: string | null
+            penalty_total: number
+            top_payer: { name: string; amount: number } | null
+            highlights: string[]
+        }[]
+    }
+    text: string
+}
+
+export interface WrappedPrepTurn {
+    role: 'user' | 'assistant'
+    text: string
+}
+
 export interface Game {
     id: number
     name: string
