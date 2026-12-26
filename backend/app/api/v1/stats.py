@@ -10,9 +10,13 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.database import get_db
+from core.clubtime import wall_now
+from models.committee import ClubTrip, TripRsvp
 from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
 from models.game import Game
+from models.payment import ClubExpense
 from models.penalty import PenaltyLog
+from models.schedule import RsvpStatus
 from models.season import SeasonSnapshot
 from models.sticker import Sticker
 from models.user import User
@@ -538,6 +542,38 @@ def _wrapped_stickers(db: Session, club_id: int, member_id: int, year: int) -> d
     }
 
 
+def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
+    """What the year's Kegelfahrt cost the club per head, if the member came along.
+
+    Heads are the members who said yes plus everyone in the trip's evening, which is where
+    guests are listed. There is one trip a year; should there be more, the latest one counts.
+    """
+    trips = db.query(ClubTrip).filter(
+        ClubTrip.club_id == club_id,
+        ClubTrip.is_deleted.is_(False),
+        ClubTrip.date >= datetime(year, 1, 1),
+        ClubTrip.date < datetime(year + 1, 1, 1),
+    ).order_by(ClubTrip.date.desc())
+    for trip in trips:
+        # Costs are still coming in while the trip is on
+        if trip.last_day >= wall_now().date():
+            continue
+        members = {r.regular_member_id for r in db.query(TripRsvp).filter(
+            TripRsvp.trip_id == trip.id, TripRsvp.status == RsvpStatus.attending)}
+        guests = 0
+        for p in db.query(EveningPlayer).join(Evening).filter(Evening.trip_id == trip.id):
+            if p.regular_member_id is None:
+                guests += 1
+            else:
+                members.add(p.regular_member_id)
+        total = sum(e.amount for e in db.query(ClubExpense).filter(
+            ClubExpense.club_id == club_id, ClubExpense.trip_id == trip.id, ClubExpense.is_deleted.is_(False)))
+        if member_id in members and total > 0:
+            return {"trip": {"destination": trip.destination,
+                             "cost_per_head": round(total / (len(members) + guests), 2)}}
+    return {"trip": None}
+
+
 def _year_penalty_by_member(evenings: list) -> dict:
     """penalty € total per regular_member_id across the given evenings."""
     totals: dict = defaultdict(float)
@@ -800,7 +836,8 @@ def get_my_wrapped(year: int, db: Session = Depends(get_db), user: User = Depend
         return _compute_wrapped([], 0, year, {})
     preds = _member_predictions(db, user.club_id, mid)
     return {**_compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings), preds),
-            **_wrapped_stickers(db, user.club_id, mid, year)}
+            **_wrapped_stickers(db, user.club_id, mid, year),
+            **_wrapped_trip(db, user.club_id, mid, year)}
 
 
 @router.get("/members/{member_id}/wrapped/{year}")
@@ -824,7 +861,8 @@ def get_member_wrapped(
     ).all()
     preds = _member_predictions(db, user.club_id, member_id)
     return {**_compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings), preds),
-            **_wrapped_stickers(db, user.club_id, member_id, year)}
+            **_wrapped_stickers(db, user.club_id, member_id, year),
+            **_wrapped_trip(db, user.club_id, member_id, year)}
 
 
 @router.get("/me/{year}")

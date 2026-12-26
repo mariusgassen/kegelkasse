@@ -171,6 +171,8 @@ Highlights des Jahres:
 - Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
 - Getränkerunden (Bier & Schnaps)
 - Geklebte Sticker und ihre Orte
+- Was die Kegelfahrt pro Kopf gekostet hat: die mit der Fahrt verknüpften Vereinsausgaben geteilt durch
+  alle Mitfahrer samt Gästen (nur wenn du dabei warst und die Fahrt vorbei ist)
 - Wurfschnitt und bester Abend
 - Strafen-Rang im Verein
 - Eine augenzwinkernde **Kegler-Typ**-Auszeichnung zum Abschluss (z. B.

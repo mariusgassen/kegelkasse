@@ -142,6 +142,12 @@ describe('buildWrappedCards', () => {
         expect(cards.find(c => c.id === 'stickers')).toMatchObject({value: '5', subtextValue: 'Rom, Oslo, Wien +2'})
     })
 
+    it('includes what the trip cost per head', () => {
+        const cards = buildWrappedCards(stats({trip: {destination: 'Mallorca', cost_per_head: 212.5}}), fe)
+        expect(cards.find(c => c.id === 'trip')).toMatchObject({value: '€212.50', subtextValue: 'Mallorca'})
+        expect(ids(stats({trip: null}))).not.toContain('trip')
+    })
+
     it('counts up to exactly the shown value', () => {
         const cards = buildWrappedCards(stats({
             evenings_attended: 8, total_evenings: 10, penalty_count: 4, penalty_total: 12.5, king_count: 3,

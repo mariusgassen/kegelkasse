@@ -1360,6 +1360,57 @@ class TestWrapped:
                 db.delete(row)
             db.commit()
 
+    def test_trip_cost_per_head(self, client: TestClient, member_headers: dict, db: Session,
+                                evening_2025: Evening, member: RegularMember):
+        from datetime import datetime
+
+        from models.committee import ClubTrip, TripRsvp
+        from models.payment import ClubExpense
+
+        club_id = evening_2025.club_id
+        others = [RegularMember(club_id=club_id, name=n, is_active=True) for n in ("Kommt", "Fehlt")]
+        trip = ClubTrip(club_id=club_id, date=datetime(2025, 9, 1), destination="Mallorca")
+        db.add_all([*others, trip])
+        db.flush()
+        evening_2025.trip_id = trip.id
+        mine = TripRsvp(trip_id=trip.id, regular_member_id=member.id, status="attending")
+        rows = [
+            mine,
+            TripRsvp(trip_id=trip.id, regular_member_id=others[0].id, status="attending"),
+            TripRsvp(trip_id=trip.id, regular_member_id=others[1].id, status="absent"),
+            ClubExpense(club_id=club_id, amount=200, description="Hotel", trip_id=trip.id),
+            ClubExpense(club_id=club_id, amount=100, description="Bus", trip_id=trip.id),
+            ClubExpense(club_id=club_id, amount=999, description="Storno", trip_id=trip.id, is_deleted=True),
+            ClubExpense(club_id=club_id, amount=999, description="Bahn"),
+        ]
+        # A guest shares the cost; a member who said yes and is in the evening counts once
+        db.add_all([*rows, EveningPlayer(evening_id=evening_2025.id, name="Gast"),
+                    EveningPlayer(evening_id=evening_2025.id, regular_member_id=others[0].id, name="Kommt")])
+        db.commit()
+
+        def trip_of(year: int = 2025):
+            return client.get(f"/api/v1/stats/me/wrapped/{year}", headers=member_headers).json()["trip"]
+
+        try:
+            assert trip_of() == {"destination": "Mallorca", "cost_per_head": 100.0}
+            assert trip_of(2024) is None
+            mine.status = "absent"
+            db.commit()
+            assert trip_of() is None
+            mine.status = "attending"
+            trip.end_date = datetime(2999, 1, 1)  # still on
+            db.commit()
+            assert trip_of() is None
+        finally:
+            evening_2025.trip_id = None
+            db.query(EveningPlayer).filter(EveningPlayer.evening_id == evening_2025.id).delete()
+            for row in rows:
+                db.delete(row)
+            db.flush()
+            for row in (trip, *others):
+                db.delete(row)
+            db.commit()
+
     def test_years_empty_without_evenings(self, client: TestClient, member_headers: dict):
         assert client.get("/api/v1/stats/me/wrapped", headers=member_headers).json() == []
 

@@ -165,6 +165,17 @@ export function buildWrappedCards(
         })
     }
 
+    if (s.trip) {
+        cards.push({
+            id: 'trip',
+            emoji: '🚌',
+            headlineKey: 'wrapped.card.trip',
+            ...counted(s.trip.cost_per_head, fe),
+            subtextValue: s.trip.destination,
+            accent: 'primary',
+        })
+    }
+
     if (throwTracking && s.avg_pins !== null) {
         cards.push({
             id: 'throws',
