@@ -6,6 +6,8 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { CacheFirst, NetworkFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { activateNewWorker } from './lib/swActivate'
+import { updateBadgeAfterPush } from './lib/appBadge'
+import { storeMissedPush } from './lib/pushInbox'
 
 declare const self: ServiceWorkerGlobalScope
 declare const __BUILD_HASH__: string
@@ -101,24 +103,6 @@ function getStoredToken(): Promise<string | null> {
     })
 }
 
-/** Store a missed push notification in IndexedDB so the app can pick it up on next boot. */
-function storeMissedPush(title: string, body: string, url: string, tag?: string, category?: string): Promise<void> {
-    return new Promise((resolve) => {
-        const req = indexedDB.open('kegelkasse_notifications', 1)
-        req.onupgradeneeded = (e) => {
-            ;(e.target as IDBOpenDBRequest).result.createObjectStore('missed', {autoIncrement: true})
-        }
-        req.onsuccess = () => {
-            const db = req.result
-            const tx = db.transaction('missed', 'readwrite')
-            tx.objectStore('missed').add({title, body, url, tag, category, receivedAt: new Date().toISOString()})
-            tx.oncomplete = () => { db.close(); resolve() }
-            tx.onerror = () => { db.close(); resolve() }
-        }
-        req.onerror = () => resolve()
-    })
-}
-
 self.addEventListener('push', (event) => {
     const data = event.data?.json() ?? {}
     const title = data.title ?? 'Kegelkasse'
@@ -130,13 +114,16 @@ self.addEventListener('push', (event) => {
     const update = data.update === true
     const category = update || tag === 'kegelkasse-release' ? 'app_updates' : undefined
 
-    // Always store in IndexedDB (for when app boots later) AND broadcast to open windows
-    const broadcastAndStore = Promise.all([
-        storeMissedPush(title, body, url, tag, category),
-        self.clients
-            .matchAll({ type: 'window', includeUncontrolled: true })
-            .then((clients) => clients.forEach((c) => c.postMessage({ type: 'push-received', title, body, url, tag, category }))),
-    ])
+    // Store the push for the app's next start, count it on the icon, then tell open windows, which
+    // correct the count to what their bell shows. Nothing of this while signed out: the push is for
+    // the previous account.
+    const broadcastAndStore = getStoredToken().then(async (token) => {
+        if (!token) return
+        await storeMissedPush({title, body, url, tag, category})
+        await updateBadgeAfterPush()
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        clients.forEach((c) => c.postMessage({ type: 'push-received', title, body, url, tag, category }))
+    })
 
     event.waitUntil(
         Promise.all([

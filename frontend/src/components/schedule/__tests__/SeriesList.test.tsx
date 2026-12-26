@@ -12,7 +12,11 @@ import {SeriesList} from '../SeriesList'
 
 const SERIES: EveningSeries = {
     id: 7, repeat: 'month_nth', start_date: '2027-01-08', until: null, time: '19:30', venue: null, note: null,
-    guest_requests_enabled: true, adoptable_count: 6,
+    guest_requests_enabled: true, adoptable: [
+        {id: 1, scheduled_at: '2026-11-13T19:30', on_rule: true},
+        {id: 2, scheduled_at: '2026-12-11T19:30', on_rule: true},
+        {id: 3, scheduled_at: '2026-12-19T18:00', on_rule: false},
+    ],
 }
 const onEnd = vi.fn()
 
@@ -34,17 +38,21 @@ describe('SeriesList', () => {
         expect(screen.getByText('Bis 31.12.2027')).toBeInTheDocument()
     })
 
-    it('takes existing dates into the series', async () => {
+    it('takes the chosen dates into the series, fitting ones are preselected', async () => {
         show([SERIES])
         fireEvent.click(await screen.findByText('Jeden 2. Freitag im Monat'))
-        fireEvent.click(await screen.findByText('Vorhandene Termine übernehmen? (6)'))
-        expect(await screen.findByText(/^6 einzelne Termine/)).toBeInTheDocument()
+        fireEvent.click(await screen.findByText('Vorhandene Termine übernehmen? (3)'))
+        const boxes = await screen.findAllByRole('checkbox')
+        expect(boxes.map(b => (b as HTMLInputElement).checked)).toEqual([true, true, false])
+        expect(screen.getAllByText('Liegt nicht im Rhythmus der Serie')).toHaveLength(1)
+        fireEvent.click(boxes[0])
+        fireEvent.click(boxes[2])
         fireEvent.click(screen.getByText('In die Serie übernehmen'))
-        await waitFor(() => expect(api.adoptIntoSeries).toHaveBeenCalledWith(7))
+        await waitFor(() => expect(api.adoptIntoSeries).toHaveBeenCalledWith(7, [2, 3]))
     })
 
     it('ends a series only after a confirmation', async () => {
-        show([{...SERIES, adoptable_count: 0}])
+        show([{...SERIES, adoptable: []}])
         fireEvent.click(await screen.findByText('Jeden 2. Freitag im Monat'))
         expect(screen.queryByText(/Vorhandene Termine/)).not.toBeInTheDocument()
         fireEvent.click(await screen.findByText('Serie beenden'))

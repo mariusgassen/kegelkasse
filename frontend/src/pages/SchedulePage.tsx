@@ -14,7 +14,7 @@ import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {router} from '@/router'
 import {useEveningList} from '@/hooks/useEvening.ts'
-import {ClubPin, ClubTeam, Evening, EveningListItem, EveningSeriesInfo, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
+import {AdoptableEvening, ClubPin, ClubTeam, Evening, EveningListItem, EveningSeriesInfo, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {UnplannedAttendanceSheet} from '@/pages/EveningPage.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {type SheetAction} from '@/components/ui/ActionSheet.tsx'
@@ -473,7 +473,7 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
     onClose: () => void
     onSaved: () => void
     /** A new series found single dates on its days that could join it. */
-    onAdoptable: (seriesId: number, count: number) => void
+    onAdoptable: (seriesId: number, evenings: AdoptableEvening[]) => void
 }) {
     const t = useT()
     const initialDatetime = initial?.scheduled_at?.slice(0, 16) ?? `${todayDateInput()}T${defaultTime}`
@@ -494,12 +494,12 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
             if (initial) await api.updateScheduledEvening(initial.id, payload)
             else if (series) {
                 const {date: _date, ...shared} = payload
-                const {id, adoptable_count} = await api.createEveningSeries({
+                const {id, adoptable} = await api.createEveningSeries({
                     ...shared, start: datetime, repeat: effectiveRepeat(startDay, series.repeat),
                     until: series.until || undefined,
                 })
                 showToast(t('schedule.series.created'))
-                if (adoptable_count > 0) onAdoptable(id, adoptable_count)
+                if (adoptable.some(e => e.on_rule)) onAdoptable(id, adoptable)
             } else await api.createScheduledEvening(payload)
             onSaved()
             onClose()
@@ -1042,7 +1042,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const [seriesScope, setSeriesScope] = useState<{ action: 'edit' | 'delete'; se: ScheduledEvening } | null>(null)
     const [editSeries, setEditSeries] = useState<EveningSeriesInfo | null>(null)
     const [deleting, setDeleting] = useState(false)
-    const [adopt, setAdopt] = useState<{ seriesId: number; count: number } | null>(null)
+    const [adopt, setAdopt] = useState<{ seriesId: number; evenings: AdoptableEvening[] } | null>(null)
     const [startFor, setStartFor] = useState<ScheduledEvening | null>(null)
 
     // Deep link: ?event=ID → auto-open RSVP quick sheet (member) or RSVP sheet (admin).
@@ -1190,7 +1190,7 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                     defaultTime={defaultTime}
                     onClose={() => setEditSheet(null)}
                     onSaved={invalidate}
-                    onAdoptable={(seriesId, count) => setAdopt({seriesId, count})}
+                    onAdoptable={(seriesId, evenings) => setAdopt({seriesId, evenings})}
                 />
             )}
             {rsvpSheet && <RsvpSheet se={rsvpSheet} onClose={() => setRsvpSheet(null)}/>}
