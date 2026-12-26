@@ -216,6 +216,11 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
   Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
 
+Wer im Laufe des Jahres ausgetreten ist, steht mit seiner Mitgliedszeit bei den Mitgliedern. Bei Gästen
+steht neben dem gebuchten Betrag, was sie wegen des Gästedeckels tatsächlich zahlen. Der
+Abwesenheitsbeitrag rechnet mit den vollen Strafen der Gäste; wie viel mehr die Abwesenden dadurch zahlen,
+steht unter **Verein im Detail**.
+
 Strafarten, die als [Nachtrag oder Korrektur](strafen#nachtrag-oder-korrektur) markiert sind, stehen bei
 jedem Abend getrennt.
 

@@ -7,6 +7,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ConfigDict, Field
 from core.schemas import TrimmedModel
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
@@ -28,6 +29,7 @@ from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, ScheduledEveningGuest
 from models.user import User, UserRole, InviteToken, CLUB_ASSIGNABLE_ROLES, normalize_roles
 from services.audit_log import record_audit, snapshot_regular_member
+from services.membership import memberships, set_memberships
 
 logger = logging.getLogger(__name__)
 
@@ -262,6 +264,7 @@ def _member_dict(
         "avatar": resolved_avatar,
         "deactivated_at": m.deactivated_at.isoformat() if m.deactivated_at else None,
         "joined_at": m.joined_at.isoformat() if m.joined_at else None,
+        "memberships": memberships(m),
         "evening_count": evening_count,
     }
 
@@ -303,6 +306,12 @@ def list_regular_members(include_inactive: bool = False, db: Session = Depends(g
     ]
 
 
+class MembershipSpell(TrimmedModel):
+    model_config = ConfigDict(populate_by_name=True)
+    start: Optional[date] = Field(None, alias="from")  # empty: since before the app
+    end: Optional[date] = Field(None, alias="to")  # first day no longer a member; empty: still one
+
+
 class RegularMemberCreate(TrimmedModel):
     name: str
     nickname: Optional[str] = None
@@ -314,6 +323,8 @@ class RegularMemberCreate(TrimmedModel):
     # Admin-only here (members edit their own via /auth/profile); ISO date YYYY-MM-DD (empty = clear)
     birth_date: Optional[str] = None
     birthday_opt_out: Optional[bool] = None
+    # Admin-only, on update; all spells in order, replaces joined_at
+    memberships: Optional[list[MembershipSpell]] = Field(None, max_length=20)
 
 
 def _parse_optional_dt(raw: str) -> datetime:
@@ -394,6 +405,11 @@ def update_regular_member(mid: int, data: RegularMemberCreate, db: Session = Dep
     before_birth_date = m.birth_date
     is_admin_user = user.has_role(UserRole.admin)
     if is_admin_user:
+        if data.memberships is not None:
+            try:
+                set_memberships(m, [(s.start, s.end) for s in data.memberships])
+            except ValueError as exc:
+                raise HTTPException(400, str(exc))
         if "joined_at" in data.model_fields_set:
             m.joined_at = _parse_optional_dt(data.joined_at) if data.joined_at else None
         if "birth_date" in data.model_fields_set:
@@ -538,7 +554,7 @@ def purge_penalties_since_deactivation(mid: int, db: Session = Depends(get_db),
 
 
 @router.delete("/regular-members/{mid}")
-def delete_regular_member(mid: int, db: Session = Depends(get_db),
+def delete_regular_member(mid: int, left_on: Optional[date] = None, db: Session = Depends(get_db),
                           user: User = Depends(require_club_admin)):
     m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
     if not m: raise HTTPException(404)
@@ -552,7 +568,8 @@ def delete_regular_member(mid: int, db: Session = Depends(get_db),
     before_m = snapshot_regular_member(m)
     m.is_guest = True
     if m.deactivated_at is None:
-        m.deactivated_at = datetime.now(timezone.utc)  # exit date: the guest cap applies from here on
+        # Exit date: the guest cap applies from here on
+        m.deactivated_at = _parse_optional_dt(left_on.isoformat()) if left_on else datetime.now(timezone.utc)
     for pin in db.query(ClubPin).filter(ClubPin.holder_regular_member_id == mid).all():
         pin.holder_regular_member_id = None
         pin.holder_name = None
@@ -581,7 +598,9 @@ def delete_regular_member(mid: int, db: Session = Depends(get_db),
 
 
 class ReactivateRegularMemberBody(TrimmedModel):
-    # ISO date (club wall-clock day) a guest becomes a member; earlier evenings keep the guest cap
+    # ISO date (club wall-clock day) a guest becomes a member; earlier evenings keep the guest cap.
+    # For a former member: the day they came back, required once they were removed. Omitted for a member
+    # who was only deactivated, it undoes that.
     joined_at: Optional[str] = None
 
 
@@ -594,15 +613,21 @@ def reactivate_regular_member(mid: int, data: Optional[ReactivateRegularMemberBo
     m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
     if not m: raise HTTPException(404)
     # Only a pure guest gets a join date: evenings from that day on count as member evenings. A former
-    # member coming back keeps their history (and any earlier join date) instead of being capped retroactively.
+    # member coming back keeps their earlier spells instead of being capped retroactively.
     # Members removed before exit dates were recorded have no deactivated_at; their absence penalties
     # (only ever logged for members) still mark them as former members.
     was_member = m.deactivated_at is not None or db.query(PenaltyLog.id).filter(
         PenaltyLog.regular_member_id == m.id, PenaltyLog.player_id.is_(None)).first() is not None
     before_m = snapshot_regular_member(m)
-    if m.is_guest and not was_member and m.joined_at is None:
-        if data and data.joined_at:
-            m.joined_at = _parse_optional_dt(data.joined_at)
+    back = _parse_optional_dt(data.joined_at) if data and data.joined_at else None
+    if m.deactivated_at is not None and (back or m.is_guest):
+        if back is None or back.date() < m.deactivated_at.date():
+            raise HTTPException(400, "Der Wiedereintritt braucht ein Datum ab dem Austritt")
+        m.past_memberships = memberships(m)
+        m.joined_at = back
+    elif m.is_guest and not was_member and m.joined_at is None:
+        if back:
+            m.joined_at = back
         else:
             m.joined_at = wall_now().replace(hour=0, minute=0, second=0, microsecond=0)
     m.is_guest = False

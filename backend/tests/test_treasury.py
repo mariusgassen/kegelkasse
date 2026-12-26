@@ -1499,15 +1499,43 @@ class TestMemberBalancesBeforeJoin:
         db.refresh(m)
         self._evening_with_penalties(db, club, admin_user, m, datetime(2024, 3, 1, 20, tzinfo=timezone.utc))
 
-        assert client.delete(f"/api/v1/club/regular-members/{m.id}", headers=admin_headers).status_code == 200
+        url = f"/api/v1/club/regular-members/{m.id}"
+        assert client.delete(f"{url}?left_on=2025-12-01", headers=admin_headers).status_code == 200
+        for body in ({}, {"joined_at": "2025-11-01"}):  # coming back takes a date after leaving
+            assert client.patch(f"{url}/reactivate", headers=admin_headers, json=body).status_code == 400
         r = client.patch(f"/api/v1/club/regular-members/{m.id}/reactivate", headers=admin_headers,
                          json={"joined_at": "2026-01-01"})
         assert r.status_code == 200
         db.refresh(m)
-        assert m.joined_at is None  # no retroactive guest window over the old membership
+        assert m.past_memberships == [{"from": None, "to": "2025-12-01"}]
         assert self._penalty_total(client, auth_headers, m.id) == 15.0
 
-    def test_promoted_guest_leaving_and_rejoining_keeps_original_join_date(
+    def test_rejoining_later_keeps_both_spells(
+        self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
+    ):
+        db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
+        m = RegularMember(club_id=club.id, name="Zurück", is_guest=True, deactivated_at=datetime(2024, 5, 1))
+        db.add(m)
+        db.commit()
+        for month in (3, 6, 9):  # member, guest, member again
+            self._evening_with_penalties(db, club, admin_user, m, datetime(2024, month, 1, 20, tzinfo=timezone.utc))
+        r = client.patch(f"/api/v1/club/regular-members/{m.id}/reactivate", headers=admin_headers,
+                         json={"joined_at": "2024-08-01"})
+        assert r.status_code == 200
+        assert self._penalty_total(client, auth_headers, m.id) == 35.0
+
+        url = f"/api/v1/club/regular-members/{m.id}"
+        spells = [{"from": None, "to": "2024-05-01"}, {"from": "2024-08-01", "to": None}]
+        rows = client.get("/api/v1/club/regular-members", headers=auth_headers).json()
+        assert next(x for x in rows if x["id"] == m.id)["memberships"] == spells
+        # Never gone after all; members may not change it
+        whole = {"name": "Zurück", "memberships": [{"from": None, "to": None}]}
+        assert client.put(url, headers=auth_headers, json=whole).json()["memberships"] == spells
+        assert client.put(url, headers=admin_headers, json=whole).json()["memberships"] == whole["memberships"]
+        assert self._penalty_total(client, auth_headers, m.id) == 45.0
+        assert client.put(url, headers=admin_headers, json={"name": "Zurück", "memberships": []}).status_code == 400
+
+    def test_promoted_guest_leaving_and_rejoining_keeps_original_membership(
         self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,
     ):
         db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))
@@ -1520,7 +1548,8 @@ class TestMemberBalancesBeforeJoin:
         client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
                      json={"joined_at": "2024-05-01"})
         self._evening_with_penalties(db, club, admin_user, g, datetime(2024, 6, 1, 20, tzinfo=timezone.utc))  # member
-        assert client.delete(f"/api/v1/club/regular-members/{g.id}", headers=admin_headers).status_code == 200
+        assert client.delete(f"/api/v1/club/regular-members/{g.id}?left_on=2025-12-01",
+                             headers=admin_headers).status_code == 200
         # While gone (guest again): the guest window before joining stays capped, the member window is full
         guests = client.get("/api/v1/club/guest-balances", headers=auth_headers).json()
         assert next(r for r in guests if r["regular_member_id"] == g.id)["penalty_total"] == 20.0
@@ -1528,7 +1557,7 @@ class TestMemberBalancesBeforeJoin:
         client.patch(f"/api/v1/club/regular-members/{g.id}/reactivate", headers=admin_headers,
                      json={"joined_at": "2026-01-01"})
         db.refresh(g)
-        assert g.joined_at.date().isoformat() == "2024-05-01"
+        assert g.past_memberships == [{"from": "2024-05-01", "to": "2025-12-01"}]
         assert self._penalty_total(client, auth_headers, g.id) == 20.0
 
     def test_join_date_defaults_to_the_club_day(

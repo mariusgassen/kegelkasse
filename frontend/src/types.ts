@@ -335,6 +335,14 @@ export interface Club {
     settings: ClubSettings
 }
 
+/** One spell of membership in ISO days. `to` is the first day no longer a member. */
+export interface Membership {
+    /** Null: since before the club used the app. */
+    from: string | null
+    /** Null: still a member. */
+    to: string | null
+}
+
 export interface RegularMember {
     id: number
     name: string
@@ -349,6 +357,8 @@ export interface RegularMember {
     avatar: string | null
     deactivated_at: string | null
     joined_at?: string | null
+    /** All spells in order; empty for whoever was only ever a guest. */
+    memberships?: Membership[]
     birth_date?: string | null
     birthday_opt_out?: boolean
     evening_count?: number
@@ -935,9 +945,7 @@ export interface WrappedPrepMember extends Omit<WrappedStats,
     id: number
     name: string
     status: 'member' | 'former'
-    /** Empty for whoever was already there the year before. */
-    joined_on: string | null
-    left_on: string | null
+    memberships: Membership[]
     /** Part of `penalty_total`: what staying away cost. */
     absence_total: number
     absence_count: number
@@ -955,7 +963,10 @@ export interface WrappedPrepEvening {
     absence_total: number
     /** Sums carried over or corrected that were only entered on this evening. */
     correction_total: number
-    players: { name: string; guest: boolean; penalties: number; beers: number; shots: number; wins: number }[]
+    /** What the absent paid more together because guests' fines count in full towards the average. */
+    absence_extra: number
+    /** `pays`: what a guest has to pay of the `penalties`. */
+    players: { name: string; guest: boolean; penalties: number; pays?: number; beers: number; shots: number; wins: number }[]
     absences: { name: string; amount: number; cancelled: boolean }[]
     games: { name: string; winners: string[]; team: string | null; scores: Record<string, number>; minutes: number | null }[]
     tips: { name: string; tip: string; hit: boolean }[]
@@ -972,10 +983,15 @@ export interface WrappedPrep {
             penalties_by_type: WrappedPenaltyType[]
             drink_varieties: Record<string, number>
             prediction_tips: number
+            /** What a guest pays per evening at most; null without a cap. */
+            guest_cap: number | null
+            /** What was booked for guests beyond the cap. */
+            guests_waived: number
+            absence_extra: number
         }
         previous_year: ClubWrappedStats | null
         members: WrappedPrepMember[]
-        guests: { name: string; evenings: string[]; penalty_total: number }[]
+        guests: { name: string; evenings: string[]; penalty_total: number; pays_total: number }[]
         evenings: WrappedPrepEvening[]
         treasury: {
             opening_cash: number

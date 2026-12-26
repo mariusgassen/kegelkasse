@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
 import {euro as fe} from '@/lib/format.ts'
+import {formatMemberships} from '@/lib/membership.ts'
 import type {WrappedPenaltyType, WrappedPrep as Prep, WrappedPrepEvening, WrappedPrepMember} from '@/types.ts'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {StatTile} from '@/components/ui/StatTile.tsx'
@@ -9,11 +10,18 @@ import {StatTile} from '@/components/ui/StatTile.tsx'
 type Row = [label: string, value: string]
 
 const day = (iso: string) => iso.split('-').reverse().join('.')
+/** A guest pays less than was booked once the cap applies. */
+const useGuestAmount = () => {
+    const t = useT()
+    return (booked: number, pays = booked) =>
+        pays < booked ? `${fe(pays)} (${t('wrapped.prep.booked')} ${fe(booked)})` : fe(booked)
+}
 const penaltyRow = (p: WrappedPenaltyType): Row => [`${p.name} (${p.count}×)`, fe(p.amount)]
 
 /** The year in detail: everything Claude gets to see is here to look up as well. */
 export function PrepFigures({facts}: {facts: Prep['facts']}) {
     const t = useT()
+    const paid = useGuestAmount()
     const {club, previous_year: before, treasury, guests, trips, polls} = facts
     const versus = (value: number | undefined, format: (v: number) => string = String) =>
         value === undefined ? '' : ` (${t('wrapped.prep.before')} ${format(value)})`
@@ -21,6 +29,11 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
         [t('wrapped.club.card.games'), `${club.game_count}${versus(before?.game_count)}`],
         [t('wrapped.prep.penaltyCount'), `${club.penalty_count}${versus(before?.penalty_count)}`],
         [t('wrapped.prep.absences'), `${club.absence_count} · ${fe(club.absence_total)}`],
+        ...(club.guest_cap !== null ? [
+            [t('wrapped.prep.guestCap'), fe(club.guest_cap)],
+            [t('wrapped.prep.guestsWaived'), fe(club.guests_waived)],
+            [t('wrapped.prep.absenceExtra'), fe(club.absence_extra)],
+        ] as Row[] : []),
         [t('wrapped.prep.drinks'), `🍺 ${club.total_beers} · 🥃 ${club.total_shots}`],
         ...(club.throw_count ? [[t('wrapped.prep.throws'), String(club.throw_count)] as Row] : []),
         [t('wrapped.prep.tips'), String(club.prediction_tips)],
@@ -55,7 +68,7 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
             </Section>
             {guests.length > 0 && (
                 <Section title={`${t('wrapped.prep.guests')} (${guests.length})`}>
-                    <Rows rows={guests.map(g => [`${g.name} · ${g.evenings.map(day).join(', ')}`, fe(g.penalty_total)])}/>
+                    <Rows rows={guests.map(g => [`${g.name} · ${g.evenings.map(day).join(', ')}`, paid(g.penalty_total, g.pays_total)])}/>
                 </Section>
             )}
             <Section title={`${t('stats.evenings')} (${facts.evenings.length})`}>
@@ -117,10 +130,11 @@ function Entry({name, amount, children}: {name: string; amount: number; children
 
 function EveningFigures({e}: {e: WrappedPrepEvening}) {
     const t = useT()
+    const paid = useGuestAmount()
     const lines = [
         [e.venue, e.trip && `🚌 ${e.trip}`, `${e.player_count} ${t('wrapped.prep.players')}`].filter(Boolean).join(' · '),
         e.correction_total !== 0 && `📄 ${t('wrapped.prep.corrections')} ${fe(e.correction_total)}`,
-        e.players.map(p => `${p.name}${p.guest ? ` (${t('wrapped.prep.guest')})` : ''} ${fe(p.penalties)}`).join(', '),
+        e.players.map(p => `${p.name}${p.guest ? ` (${t('wrapped.prep.guest')})` : ''} ${paid(p.penalties, p.pays)}`).join(', '),
         e.absences.length > 0 && `🏠 ${e.absences.map(a => `${a.name} ${fe(a.amount)}`).join(', ')}`,
         ...e.games.map(g => `🏆 ${g.name}: ${g.team ? `${g.team} (${g.winners.join(', ')})` : g.winners.join(', ') || '–'}`),
         e.tips.length > 0 && `🔮 ${e.tips.map(tip => `${tip.name} → ${tip.tip}${tip.hit ? ' ✓' : ''}`).join(', ')}`,
@@ -136,8 +150,8 @@ function EveningFigures({e}: {e: WrappedPrepEvening}) {
 function MemberFigures({m}: {m: WrappedPrepMember}) {
     const t = useT()
     const status = [
-        m.joined_on && `${t('wrapped.prep.joined')} ${day(m.joined_on)}`,
-        m.status === 'former' && [t('wrapped.prep.left'), m.left_on && day(m.left_on)].filter(Boolean).join(' '),
+        m.status === 'former' && t('wrapped.prep.left'),
+        formatMemberships(m.memberships, t('wrapped.prep.joined'), t('member.membershipUntil')),
     ].filter(Boolean).join(' · ')
     const details = [
         `📅 ${m.evenings_attended} (${m.attendance_pct} %)`,

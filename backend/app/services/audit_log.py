@@ -232,6 +232,7 @@ def snapshot_regular_member(m: RegularMember) -> dict[str, Any]:
         "is_active": bool(m.is_active),
         "deactivated_at": m.deactivated_at.isoformat() if m.deactivated_at else None,
         "joined_at": m.joined_at.isoformat() if m.joined_at else None,
+        "past_memberships": m.past_memberships or [],
         "email_set": bool(m.email),
         "birth_date_set": bool(getattr(m, "birth_date", None)),
         "birthday_opt_out": bool(getattr(m, "birthday_opt_out", False)),

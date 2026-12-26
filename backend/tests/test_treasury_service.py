@@ -1,5 +1,5 @@
 """Unit tests for backend/app/services/treasury.py — Decimal precision and canonical balances."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -10,8 +10,8 @@ from models.evening import Evening, EveningPlayer, RegularMember
 from models.payment import MemberPayment
 from models.penalty import PenaltyLog, PenaltyMode
 from models.user import User
+from services.membership import before_leave, memberships, set_memberships, was_guest
 from services.treasury import (
-    before_leave,
     compute_guest_balances,
     compute_member_balance_map,
     compute_member_balances,
@@ -269,3 +269,37 @@ class TestYearModeAndGuests:
         listed = {r["regular_member_id"]: r for r in compute_guest_balances(db, club.id)}[guest.id]
         assert single["penalty_total"] == listed["penalty_total"] == 5.0
         assert single["balance"] == listed["balance"] == -5.0
+
+
+class TestMemberships:
+    def _member(self, **kw) -> RegularMember:
+        return RegularMember(name="X", **{"is_guest": False, "past_memberships": [], **kw})
+
+    def test_every_spell_counts(self):
+        m = self._member(joined_at=datetime(2026, 1, 1), past_memberships=[{"from": "2024-01-01", "to": "2024-06-01"}])
+        days = [(2023, 12, 1), (2024, 3, 1), (2024, 6, 1), (2025, 1, 1), (2026, 1, 1)]
+        assert [was_guest(m, datetime(*d, 20)) for d in days] == [True, False, True, True, False]
+
+    def test_set_and_read_back(self):
+        m = self._member(is_guest=True, deactivated_at=datetime(2025, 5, 5, 13, 30))
+        spells = [(None, date(2020, 1, 1)), (date(2024, 1, 1), date(2025, 5, 5))]
+        set_memberships(m, spells)
+        assert memberships(m) == [{"from": None, "to": "2020-01-01"}, {"from": "2024-01-01", "to": "2025-05-05"}]
+        assert m.deactivated_at == datetime(2025, 5, 5, 13, 30)  # same day: the time stays
+        set_memberships(m, [])
+        assert (memberships(m), m.joined_at, m.deactivated_at) == ([], None, None)
+
+    @pytest.mark.parametrize("member, spells", [
+        ({}, []),
+        ({}, [(date(2024, 1, 1), date(2025, 1, 1))]),
+        ({}, [(None, date(2025, 1, 1)), (date(2024, 1, 1), None)]),
+        ({}, [(None, date(2025, 1, 1)), (None, None)]),
+        ({}, [(None, None), (date(2024, 1, 1), None)]),
+        ({"is_guest": True}, [(date(2024, 1, 1), None)]),
+        ({"is_guest": True}, [(date(2024, 1, 1), date(2023, 1, 1))]),
+        ({"is_guest": True}, [(date(2024, 1, 1), date(2099, 1, 1))]),
+        ({"deactivated_at": datetime(2025, 1, 1)}, []),
+    ])
+    def test_refuses_what_does_not_fit(self, member, spells):
+        with pytest.raises(ValueError):
+            set_memberships(self._member(**member), spells)

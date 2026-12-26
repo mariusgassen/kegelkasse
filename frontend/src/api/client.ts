@@ -814,10 +814,11 @@ export const api = {
         request<RegularMember[]>('GET', includeInactive ? '/club/regular-members?include_inactive=true' : '/club/regular-members'),
     createRegularMember: (d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string; birth_date?: string; birthday_opt_out?: boolean }) =>
         request<RegularMember>('POST', '/club/regular-members', d),
-    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; joined_at?: string; birth_date?: string; birthday_opt_out?: boolean }) =>
+    updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; memberships?: import('../types').Membership[]; birth_date?: string; birthday_opt_out?: boolean }) =>
         request<RegularMember>('PUT', `/club/regular-members/${id}`, d),
     getCelebrations: () => request<ClubCelebrations>('GET', '/club/celebrations'),
-    deleteRegularMember: (id: number) => request<void>('DELETE', `/club/regular-members/${id}`),
+    deleteRegularMember: (id: number, leftOn?: string) =>
+        request<void>('DELETE', `/club/regular-members/${id}${leftOn ? `?left_on=${leftOn}` : ''}`),
     reactivateRegularMember: (id: number, joinedAt?: string | null) =>
         request<void>('PATCH', `/club/regular-members/${id}/reactivate`,
             joinedAt ? {joined_at: joinedAt} : undefined),
