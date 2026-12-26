@@ -20,6 +20,7 @@ export const ROUTE_PAGES = [
     'evening',
     'treasury',
     'schedule',
+    'verein',
     'committee',
     'stats',
     'club',
