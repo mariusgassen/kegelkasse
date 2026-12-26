@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {isAdmin, useAppStore} from '@/store/app.ts'
@@ -37,9 +37,12 @@ function fTime(ms: number) {
 
 interface ProtocolPageProps {
     onQuickEntry?: () => void
+    /** Set by an app shortcut: open the capture sheet, by tapping or by voice. */
+    captureRequest?: 'penalty' | 'voice' | null
+    onCaptureRequestHandled?: () => void
 }
 
-export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
+export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHandled}: ProtocolPageProps) {
     const t = useT()
     const qc = useQueryClient()
     const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
@@ -88,6 +91,13 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
 
     // Capture sheet, filters behind one button, entries under their game
     const [captureOpen, setCaptureOpen] = useState(false)
+    const [captureByVoice, setCaptureByVoice] = useState(false)
+    useEffect(() => {
+        if (!captureRequest) return
+        setCaptureByVoice(captureRequest === 'voice')
+        setCaptureOpen(true)
+        onCaptureRequestHandled?.()
+    }, [captureRequest]) // eslint-disable-line react-hooks/exhaustive-deps
     const [filterOpen, setFilterOpen] = useState(false)
 
     // Edit sheet
@@ -548,7 +558,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
 
             {/* The capture buttons stay within the thumb's reach */}
             <div className="sticky bottom-0 z-10 -mx-3 mt-auto flex flex-shrink-0 gap-2 border-t border-line bg-canvas px-3 py-2.5">
-                <Button variant="primary" className="flex-1 !min-h-12" onClick={() => setCaptureOpen(true)}>
+                <Button variant="primary" className="flex-1 !min-h-12" onClick={() => { setCaptureByVoice(false); setCaptureOpen(true) }}>
                     <Plus size={20} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.addPenalty')}
                 </Button>
                 {players.length > 0 && (
@@ -577,6 +587,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             )}
             {captureOpen && (
                 <CaptureSheet evening={evening} invalidate={invalidate} cancelPendingItem={cancelPendingItem}
+                              startWithVoice={captureByVoice}
                               onClose={() => setCaptureOpen(false)}
                               onCustom={() => {
                                   setCaptureOpen(false)

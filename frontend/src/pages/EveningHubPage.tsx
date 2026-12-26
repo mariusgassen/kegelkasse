@@ -43,6 +43,15 @@ export function EveningHubPage() {
     const [deepLinkItemId, setDeepLinkItemId] = useState<number | null>(null)
     const [deepLinkCommentId, setDeepLinkCommentId] = useState<number | null>(null)
     const hashVersion = useDeepLinkVersion()
+    const [captureRequest, setCaptureRequest] = useState<'penalty' | 'voice' | null>(null)
+
+    // App shortcut "enter a penalty" / "say a penalty": waits until the evening is there
+    useEffect(() => {
+        const capture = getHashParams().get('capture')
+        if (!evening || (capture !== 'penalty' && capture !== 'voice')) return
+        clearHashParams()
+        if (!evening.is_closed && evening.players.length > 0) setCaptureRequest(capture)
+    }, [hashVersion, evening?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Parse deep-link params (on mount and on router-search changes)
     useEffect(() => {
@@ -146,6 +155,8 @@ export function EveningHubPage() {
                 )}
                 <div style={{position: 'absolute', inset: 0, display: effectiveTab === 'penalties' ? 'block' : 'none'}}>
                     <ProtocolPage
+                        captureRequest={captureRequest}
+                        onCaptureRequestHandled={() => setCaptureRequest(null)}
                         onQuickEntry={!isClosed && (evening?.players.length ?? 0) > 0
                             ? () => setQuickEntryOpen(true)
                             : undefined}

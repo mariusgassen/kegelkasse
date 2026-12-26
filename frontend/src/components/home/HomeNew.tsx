@@ -14,7 +14,7 @@ import {
 import type {CelebrationItem, ScheduledEvening} from '@/types.ts'
 import {CelebrationBanner, ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {LiveEveningHero} from './LiveEveningHero.tsx'
-import {PasskeyNudgeCard} from './PasskeyNudgeCard.tsx'
+import {GettingStartedCard} from './GettingStartedCard.tsx'
 import {COMMUNITY_ICON, NEWS_FILTERS, openAllNews, openCommunityItem} from './community.ts'
 import {euro as money} from '@/lib/format.ts'
 
@@ -80,7 +80,7 @@ export function HomeNew({
                 ? <LiveEveningHero eveningId={activeEveningId}/>
                 : <h1 className="pt-1 font-display text-2xl font-bold">{dateTitle(locale)}</h1>}
 
-            <PasskeyNudgeCard/>
+            <GettingStartedCard/>
             {celebrationsToday && celebrationsToday.length > 0 && (
                 <div className="my-2">
                     <CelebrationBanner celebrations={celebrationsToday} mode="today"/>

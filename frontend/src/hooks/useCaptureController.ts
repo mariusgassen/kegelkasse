@@ -410,6 +410,13 @@ export function useCaptureController(options: CaptureControllerOptions) {
         dispatch({type: 'prune', playerIds: players.map(p => p.id), penaltyTypeIds: penaltyTypes.map(pt => pt.id)})
     }, [playerIds, typeIds, dispatch])
 
+    /** Books several finished bookings at once, whoever is selected right now (voice capture). */
+    const bookAll = useCallback((bookings: Booking[]) => {
+        if (stateRef.current.selected.length) dispatch({type: 'release'})
+        bookings.forEach(booking => { bookRef.current(booking) })
+        setHoldKey(k => k + 1)
+    }, [dispatch])
+
     const bookDrinks = useCallback((kind: DrinkKind, participantIds: number[], variety?: string) => {
         const {eveningId} = optionsRef.current
         const ts = nextTimestamp()
@@ -681,6 +688,7 @@ export function useCaptureController(options: CaptureControllerOptions) {
         cancel,
         discard: () => dispatch({type: 'discard'}),
         untray: (index: number) => dispatch({type: 'untray', index}),
+        bookAll,
         bookDrinks,
         bookCustom,
         removeEntry,

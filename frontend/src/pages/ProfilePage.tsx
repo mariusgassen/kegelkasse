@@ -5,6 +5,7 @@ import {useHashTab} from '@/hooks/usePage.ts'
 import {router} from '@/router'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
+import {GettingStartedSheet} from '@/components/home/GettingStartedSheet.tsx'
 import {WrappedDeck} from '@/components/WrappedDeck'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {Button} from '@/components/ui/Button.tsx'
@@ -32,6 +33,7 @@ export function ProfilePage() {
     const operator = isSuperadmin(useAppStore(s => s.user))
     const [area, setArea] = useHashTab<ProfileArea>('season', [...AREAS])
     const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+    const [gettingStartedOpen, setGettingStartedOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
     // Legacy links & bookmarks sometimes still ask for `?tab=settings`; replace directly so Back doesn't loop
@@ -80,12 +82,13 @@ export function ProfilePage() {
             {area === 'app' && (
                 <>
                     <InstallRow onShowHowTo={() => setInstallHowToOpen(true)}/>
-                    <HelpLinks onWhatsNew={() => setWhatsNewOpen(true)}/>
+                    <HelpLinks onWhatsNew={() => setWhatsNewOpen(true)} onGettingStarted={() => setGettingStartedOpen(true)}/>
                     <VersionLine/>
                 </>
             )}
 
             <WhatsNewSheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)}/>
+            {gettingStartedOpen && <GettingStartedSheet onClose={() => setGettingStartedOpen(false)}/>}
             <InstallHowToSheet open={installHowToOpen} onClose={() => setInstallHowToOpen(false)}/>
             {wrapped && <WrappedDeck open onClose={() => setWrapped(null)} stats={wrapped}/>}
         </div>

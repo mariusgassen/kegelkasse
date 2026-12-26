@@ -5,6 +5,8 @@ Club-branded PWA app icons (#102):
   GET /app-icon/{token}/manifest.webmanifest, /app-icon/{token}/{kind}.png — public, token-gated
 """
 import io
+import json
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -214,6 +216,12 @@ class TestPublic:
         assert all(i["type"] == "image/png" for i in m["icons"])
         assert {i["purpose"] for i in m["icons"]} == {"any", "maskable"}
         assert {i["sizes"] for i in m["icons"]} == {"192x192", "512x512"}
+
+    def test_manifest_offers_the_stock_shortcuts(self, client, admin_headers, db, club):
+        _enable(client, admin_headers)
+        m = client.get(f"/api/v1/app-icon/{_token(db, club)}/manifest.webmanifest").json()
+        stock = Path(__file__).resolve().parents[2] / "frontend" / "pwaShortcuts.json"
+        assert m["shortcuts"] == json.loads(stock.read_text(encoding="utf-8"))
 
     def test_icons_render_and_cache(self, client, admin_headers, db, club, logo):
         _enable(client, admin_headers)

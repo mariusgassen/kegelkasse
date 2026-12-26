@@ -161,7 +161,7 @@ function Sections({tab}: {tab: 'season' | 'settings'}) {
             </form>
             <AppearanceSettings/>
             <NotificationSettings state={notifications}/>
-            <HelpLinks onWhatsNew={vi.fn()}/>
+            <HelpLinks onGettingStarted={vi.fn()} onWhatsNew={vi.fn()}/>
             <AccountActions/>
             <VersionLine/>
         </>

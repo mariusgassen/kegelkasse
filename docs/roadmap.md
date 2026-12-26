@@ -35,7 +35,7 @@ Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur d
 |---|---|---|
 | In-App Community-Roadmap & Feedback | Abgeschlossen | Live unter `/roadmap` mit Upvoting, Kommentaren & Tagging (R1, ab 1.74) |
 | Desktop-Master-Detail | Geplant | Zweispaltige Ansicht für große Bildschirme (R2) |
-| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | Geplant | Geführter Einstieg und Schnellerfassung (R3) |
+| Onboarding, App-Shortcuts, Sprach-Schnellerfassung | In Arbeit | Geführter Einstieg und Schnellerfassung (R3) |
 | Fehler: Erinnerungen mit stornierten Zahlungen/gelöschten Terminen | Abgeschlossen | In derselben Treasury-Logik für Salden und Termin-Filter (R57) |
 | Kassenansicht für Mitglieder vereinfachen | Abgeschlossen | Eigenes Konto zuerst, Analyse und Kassenwart-Werkzeuge dahinter (R70) |
 | Zentraler Treasury-Service & exakte Dezimalbeträge | Abgeschlossen | `services/treasury.py`, `Numeric(10, 2)` statt Float (R71) |
