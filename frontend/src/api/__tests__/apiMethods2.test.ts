@@ -742,6 +742,15 @@ describe('api.getMemberAchievements', () => {
     })
 })
 
+describe('api.getMyWrappedYears', () => {
+    it('GETs /stats/me/wrapped', async () => {
+        mockFetch.mockResolvedValueOnce(jsonOk([2026, 2025]))
+        const { api } = await import('../client')
+        expect(await api.getMyWrappedYears()).toEqual([2026, 2025])
+        expect(mockFetch.mock.calls[0][0]).toBe('/api/v1/stats/me/wrapped')
+    })
+})
+
 describe('api.getMyWrapped', () => {
     it('GETs /stats/me/wrapped/{year}', async () => {
         mockFetch.mockResolvedValueOnce(jsonOk({ year: 2025, has_data: false }))

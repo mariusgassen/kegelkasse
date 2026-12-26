@@ -10,6 +10,7 @@
  */
 import type {Evening, EveningPlayer} from '@/types'
 import {penaltyEuro} from '@/lib/liveEvening'
+import {DEFAULT_DARK_BG, deriveTokens} from '@/lib/tokens'
 
 function displayName(p: EveningPlayer): string {
     return p.nickname || p.name
@@ -99,6 +100,19 @@ export interface RecapTheme {
     line: string
 }
 
+/** Club colours on the dark default canvas, independent of the viewer's light/dark setting. */
+export function recapTheme(settings: { primary_color?: string | null; secondary_color?: string | null } | null | undefined): RecapTheme {
+    const tokens = deriveTokens({
+        primary: settings?.primary_color ?? undefined,
+        secondary: settings?.secondary_color ?? undefined,
+        bg: DEFAULT_DARK_BG,
+    })
+    return {
+        canvas: tokens['--canvas'], ink: tokens['--ink'], muted: tokens['--muted'],
+        accent: tokens['--accent'], onAccent: tokens['--on-accent'], line: tokens['--line'],
+    }
+}
+
 export interface RecapBranding {
     clubName: string
     logoUrl: string | null
@@ -141,11 +155,11 @@ interface StatRow {
 }
 
 /**
- * Draws the recap card to an offscreen canvas and resolves a PNG blob. Falls back to a plain
- * initial badge when the club has no logo or the logo fails to load (self-hosted upload that 404s,
- * offline, etc.) — a broken image must never abort the whole card.
+ * Creates the card canvas with background, accent band, club logo, club name and title. Falls back
+ * to a plain initial badge when the club has no logo or the logo fails to load (self-hosted upload
+ * that 404s, offline, etc.) — a broken image must never abort the whole card.
  */
-export async function renderRecapCardImage(recap: EveningRecap, theme: RecapTheme, branding: RecapBranding, labels: RecapLabels): Promise<Blob> {
+export async function createRecapCanvas(theme: RecapTheme, branding: RecapBranding, title: string, bandHeight = 220) {
     const canvas = document.createElement('canvas')
     canvas.width = CARD_WIDTH
     canvas.height = CARD_HEIGHT
@@ -157,7 +171,7 @@ export async function renderRecapCardImage(recap: EveningRecap, theme: RecapThem
 
     // ── Header band ──
     ctx.fillStyle = theme.accent
-    ctx.fillRect(0, 0, CARD_WIDTH, 220)
+    ctx.fillRect(0, 0, CARD_WIDTH, bandHeight)
 
     const logoX = 60, logoY = 60, logoSize = 100
     let logoDrawn = false
@@ -194,7 +208,23 @@ export async function renderRecapCardImage(recap: EveningRecap, theme: RecapThem
     ctx.font = 'bold 40px sans-serif'
     ctx.fillText(branding.clubName, logoX + logoSize + 30, logoY + 45)
     ctx.font = '28px sans-serif'
-    ctx.fillText(labels.title, logoX + logoSize + 30, logoY + 85)
+    ctx.fillText(title, logoX + logoSize + 30, logoY + 85)
+
+    return {canvas, ctx}
+}
+
+export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+            if (blob) resolve(blob)
+            else reject(new Error('recap card: canvas.toBlob returned null'))
+        }, 'image/png')
+    })
+}
+
+/** Draws the recap card to an offscreen canvas and resolves a PNG blob. */
+export async function renderRecapCardImage(recap: EveningRecap, theme: RecapTheme, branding: RecapBranding, labels: RecapLabels): Promise<Blob> {
+    const {canvas, ctx} = await createRecapCanvas(theme, branding, labels.title)
 
     // ── Date / venue line ──
     ctx.fillStyle = theme.ink
@@ -249,12 +279,7 @@ export async function renderRecapCardImage(recap: EveningRecap, theme: RecapThem
     ctx.textAlign = 'center'
     ctx.fillText(labels.footer, CARD_WIDTH / 2, CARD_HEIGHT - 40)
 
-    return new Promise((resolve, reject) => {
-        canvas.toBlob(blob => {
-            if (blob) resolve(blob)
-            else reject(new Error('recap card: canvas.toBlob returned null'))
-        }, 'image/png')
-    })
+    return canvasToPng(canvas)
 }
 
 export type RecapShareResult = 'shared' | 'downloaded'

@@ -5,13 +5,20 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, extract, or_
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
 from core.database import get_db
+from core.clubtime import wall_now
+from models.committee import ClubTrip, TripRsvp
 from models.evening import Evening, EveningPlayer, RegularMember, KingPrediction
 from models.game import Game
+from models.payment import ClubExpense
+from models.penalty import PenaltyLog
+from models.schedule import RsvpStatus
 from models.season import SeasonSnapshot
+from models.sticker import Sticker
 from models.user import User
 from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
 from services.treasury import penalty_euro as _penalty_euro
@@ -517,6 +524,56 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     }
 
 
+def _wrapped_stickers(db: Session, club_id: int, member_id: int, year: int) -> dict:
+    """Stickers the member put up in the year, and where."""
+    start, end = datetime(year, 1, 1), datetime(year + 1, 1, 1)
+    stickers = db.query(Sticker).join(User, User.id == Sticker.created_by).filter(
+        Sticker.club_id == club_id,
+        Sticker.is_deleted.is_(False),
+        User.regular_member_id == member_id,
+        or_(
+            and_(Sticker.stuck_on >= start.date(), Sticker.stuck_on < end.date()),
+            and_(Sticker.stuck_on.is_(None), Sticker.created_at >= start, Sticker.created_at < end),
+        ),
+    ).order_by(Sticker.id).all()
+    return {
+        "sticker_count": len(stickers),
+        "sticker_places": list(dict.fromkeys(s.place_name for s in stickers)),
+    }
+
+
+def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
+    """What the year's Kegelfahrt cost the club per head, if the member came along.
+
+    Heads are the members who said yes plus everyone in the trip's evening, which is where
+    guests are listed. There is one trip a year; should there be more, the latest one counts.
+    """
+    trips = db.query(ClubTrip).filter(
+        ClubTrip.club_id == club_id,
+        ClubTrip.is_deleted.is_(False),
+        ClubTrip.date >= datetime(year, 1, 1),
+        ClubTrip.date < datetime(year + 1, 1, 1),
+    ).order_by(ClubTrip.date.desc())
+    for trip in trips:
+        # Costs are still coming in while the trip is on
+        if trip.last_day >= wall_now().date():
+            continue
+        members = {r.regular_member_id for r in db.query(TripRsvp).filter(
+            TripRsvp.trip_id == trip.id, TripRsvp.status == RsvpStatus.attending)}
+        guests = 0
+        for p in db.query(EveningPlayer).join(Evening).filter(Evening.trip_id == trip.id):
+            if p.regular_member_id is None:
+                guests += 1
+            else:
+                members.add(p.regular_member_id)
+        total = sum(e.amount for e in db.query(ClubExpense).filter(
+            ClubExpense.club_id == club_id, ClubExpense.trip_id == trip.id, ClubExpense.is_deleted.is_(False)))
+        if member_id in members and total > 0:
+            return {"trip": {"destination": trip.destination,
+                             "cost_per_head": round(total / (len(members) + guests), 2)}}
+    return {"trip": None}
+
+
 def _year_penalty_by_member(evenings: list) -> dict:
     """penalty € total per regular_member_id across the given evenings."""
     totals: dict = defaultdict(float)
@@ -745,6 +802,27 @@ def get_member_achievements(
     return {"regular_member_id": member_id, "achievements": _compute_achievements(evenings, member_id, preds)}
 
 
+@router.get("/me/wrapped")
+def list_my_wrapped_years(db: Session = Depends(get_db), user: User = Depends(require_club_member)) -> list[int]:
+    """Years with a recap for the current user (attended or fined for absence), newest first."""
+    mid = user.regular_member_id
+    if not mid:
+        return []
+    year = extract("year", Evening.date)
+    rows = db.query(year).filter(
+        Evening.club_id == user.club_id,
+        or_(
+            Evening.players.any(EveningPlayer.regular_member_id == mid),
+            Evening.penalty_log.any(and_(
+                PenaltyLog.player_id.is_(None),
+                PenaltyLog.regular_member_id == mid,
+                PenaltyLog.is_deleted.is_(False),
+            )),
+        ),
+    ).distinct().all()
+    return sorted((int(r[0]) for r in rows), reverse=True)
+
+
 @router.get("/me/wrapped/{year}")
 def get_my_wrapped(year: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     """Personal 'Kegel-Wrapped' year recap for the current user."""
@@ -757,7 +835,9 @@ def get_my_wrapped(year: int, db: Session = Depends(get_db), user: User = Depend
     if not mid:
         return _compute_wrapped([], 0, year, {})
     preds = _member_predictions(db, user.club_id, mid)
-    return _compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings), preds)
+    return {**_compute_wrapped(evenings, mid, year, _year_penalty_by_member(evenings), preds),
+            **_wrapped_stickers(db, user.club_id, mid, year),
+            **_wrapped_trip(db, user.club_id, mid, year)}
 
 
 @router.get("/members/{member_id}/wrapped/{year}")
@@ -780,7 +860,9 @@ def get_member_wrapped(
         Evening.date < datetime(year + 1, 1, 1),
     ).all()
     preds = _member_predictions(db, user.club_id, member_id)
-    return _compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings), preds)
+    return {**_compute_wrapped(evenings, member_id, year, _year_penalty_by_member(evenings), preds),
+            **_wrapped_stickers(db, user.club_id, member_id, year),
+            **_wrapped_trip(db, user.club_id, member_id, year)}
 
 
 @router.get("/me/{year}")

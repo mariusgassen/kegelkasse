@@ -869,6 +869,11 @@ export interface WrappedStats {
     prediction_tips?: number
     prediction_hits?: number
     prediction_points?: number
+    /** Stickers put up; absent in answers cached before this existed. */
+    sticker_count?: number
+    sticker_places?: string[]
+    /** The year's Kegelfahrt, if the member came along and expenses were booked on it. */
+    trip?: { destination: string; cost_per_head: number } | null
     game_wins: number
     total_beers: number
     total_shots: number

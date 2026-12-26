@@ -2,9 +2,17 @@ import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import type {WrappedStats} from '@/types'
-import {buildWrappedCards, type WrappedAccent} from '@/lib/wrapped'
-import {useThrowTracking} from '@/hooks/useClub.ts'
+import {buildWrappedCards, type WrappedAccent, type WrappedCard} from '@/lib/wrapped'
+import {useClub, useThrowTracking} from '@/hooks/useClub.ts'
 import {euro as fe} from '@/lib/format.ts'
+import {recapTheme, shareOrDownloadRecapImage} from '@/lib/recapCard'
+import {renderWrappedCardImage} from '@/lib/wrappedCard'
+import {useAppStore} from '@/store/app'
+import {Button} from '@/components/ui/Button'
+import {CountUp} from '@/components/ui/CountUp'
+import {burstConfetti} from '@/lib/celebrate'
+import {DURATION, flourishEnabled} from '@/lib/motion'
+import {Share2} from 'lucide-react'
 
 const ACCENT_CLASS: Record<WrappedAccent, string> = {
     primary: 'text-accent-fg',
@@ -12,6 +20,31 @@ const ACCENT_CLASS: Record<WrappedAccent, string> = {
     red: 'text-danger-fg',
     green: 'text-positive-fg',
     cream: 'text-ink',
+}
+
+const ACCENT_GLOW: Record<WrappedAccent, string> = {
+    primary: 'var(--accent-fg)',
+    amber: 'var(--accent-fg)',
+    red: 'var(--danger-fg)',
+    green: 'var(--positive-fg)',
+    cream: 'var(--ink)',
+}
+
+/** Where the card's emoji rises in the background; negative delays spread them over the height. */
+const FLOATS = [
+    {left: '6%', size: 'text-5xl', delay: -1},
+    {left: '24%', size: 'text-3xl', delay: -5},
+    {left: '44%', size: 'text-6xl', delay: -7},
+    {left: '63%', size: 'text-3xl', delay: -3},
+    {left: '82%', size: 'text-5xl', delay: -6},
+]
+
+/** The card's figure, counting up from zero when the card appears. */
+function CardValue({card}: {card: WrappedCard}) {
+    const [target, setTarget] = useState(() => flourishEnabled() ? 0 : card.count?.value ?? 0)
+    useEffect(() => setTarget(card.count?.value ?? 0), [card])
+    if (!card.count) return card.value
+    return <CountUp value={target} format={card.count.format} duration={DURATION.slow * 2} className="tabular-nums"/>
 }
 
 interface WrappedDeckProps {
@@ -23,20 +56,39 @@ interface WrappedDeckProps {
 export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
     const t = useT()
     const throwTracking = useThrowTracking()
+    const {data: club} = useClub()
+    const {user, regularMembers} = useAppStore()
+    const [sharing, setSharing] = useState(false)
+    // Shown in the deck itself: it covers the island that renders toasts
+    const [shareNote, setShareNote] = useState<{text: string; failed?: boolean} | null>(null)
     const cards = useMemo(() => buildWrappedCards(stats, fe, throwTracking), [stats, throwTracking])
     const [idx, setIdx] = useState(0)
+    // The side a card comes in from
+    const [back, setBack] = useState(false)
+    const isFinale = cards[idx]?.id === 'finale'
     const touchStartX = useRef<number | null>(null)
 
     useEffect(() => {
-        if (open) setIdx(0)
+        if (!open) return
+        setIdx(0)
+        setBack(false)
     }, [open])
+
+    useEffect(() => {
+        if (open && isFinale && flourishEnabled()) burstConfetti()
+    }, [open, isFinale])
 
     useEffect(() => {
         if (!open) return
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose()
-            else if (e.key === 'ArrowRight') setIdx(i => Math.min(cards.length - 1, i + 1))
-            else if (e.key === 'ArrowLeft') setIdx(i => Math.max(0, i - 1))
+            else if (e.key === 'ArrowRight') {
+                setBack(false)
+                setIdx(i => Math.min(cards.length - 1, i + 1))
+            } else if (e.key === 'ArrowLeft') {
+                setBack(true)
+                setIdx(i => Math.max(0, i - 1))
+            }
         }
         document.addEventListener('keydown', onKey)
         document.body.style.overflow = 'hidden'
@@ -49,13 +101,17 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
     if (!open) return null
 
     // Advancing past the final card closes the deck (the last slide reads "tap to finish").
+    const goTo = (i: number) => {
+        setBack(i < idx)
+        setIdx(i)
+    }
     const next = () => {
         if (idx >= cards.length - 1) onClose()
-        else setIdx(idx + 1)
+        else goTo(idx + 1)
     }
-    const prev = () => setIdx(i => Math.max(0, i - 1))
+    const prev = () => goTo(Math.max(0, idx - 1))
     const card = cards[idx]
-    const isFinale = card.id === 'finale'
+    const line = (n: number) => ({animationDelay: `calc(var(--motion-fast) * ${n})`})
     const accent = ACCENT_CLASS[card.accent]
 
     const onTouchStart = (e: React.TouchEvent) => {
@@ -69,6 +125,26 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         touchStartX.current = null
     }
 
+    async function share() {
+        const member = regularMembers.find(m => m.id === stats.regular_member_id)
+        const clubName = club?.name ?? 'Kegelkasse'
+        const title = `${t('wrapped.title')} ${stats.year}`
+        const name = member ? member.nickname || member.name : user?.name ?? ''
+        setSharing(true)
+        setShareNote(null)
+        try {
+            const blob = await renderWrappedCardImage(cards, recapTheme(club?.settings),
+                {clubName, logoUrl: club?.settings?.logo_url ?? null}, {title, name}, key => t(key as never))
+            const result = await shareOrDownloadRecapImage(blob, `jahresrueckblick-${stats.year}.png`, title, title)
+            setShareNote({text: t(result === 'shared' ? 'recap.shared' : 'recap.downloaded')})
+        } catch (e) {
+            // Closing the system share dialog is not a failure
+            if ((e as Error)?.name !== 'AbortError') setShareNote({text: t('error.generic'), failed: true})
+        } finally {
+            setSharing(false)
+        }
+    }
+
     // Tap left third → prev, otherwise → next (Instagram-story style).
     const onTap = (e: React.MouseEvent) => {
         const {left, width} = e.currentTarget.getBoundingClientRect()
@@ -79,7 +155,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
 
     return (
         <div
-            className="fixed inset-0 z-[60] flex flex-col"
+            className="fixed inset-0 z-[60] isolate flex flex-col"
             style={{
                 background: 'radial-gradient(circle at 50% 20%, var(--surface-2), var(--canvas) 70%)',
                 paddingTop: 'env(safe-area-inset-top)',
@@ -89,19 +165,32 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
             aria-modal="true"
             aria-label={t('wrapped.title')}
         >
+            {/* Backdrop of the current card */}
+            <div key={`backdrop-${card.id}`} aria-hidden="true"
+                 className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+                <div className="kce-wrapped-glow absolute inset-0"
+                     style={{background: `radial-gradient(circle at 50% 42%, color-mix(in srgb, ${ACCENT_GLOW[card.accent]} 24%, transparent), transparent 62%)`}}/>
+                {flourishEnabled() && FLOATS.map(f => (
+                    <span key={f.left} className={`kce-wrapped-float absolute -bottom-4 ${f.size}`}
+                          style={{left: f.left, animationDelay: `calc(var(--motion-ambient) * ${f.delay})`}}>
+                        {card.emoji}
+                    </span>
+                ))}
+            </div>
+
             {/* Progress segments — tappable to jump to any card (incl. back). */}
             <div className="flex gap-1 px-3 pt-3 pb-1">
                 {cards.map((c, i) => (
                     <button
                         key={c.id}
                         type="button"
-                        onClick={() => setIdx(i)}
+                        onClick={() => goTo(i)}
                         aria-label={t(c.headlineKey as never)}
                         className="flex-1 py-2 -my-1 cursor-pointer"
                     >
                         <div className="h-1 rounded-full overflow-hidden bg-line">
                             <div
-                                className="h-full bg-ink transition-[width,opacity]"
+                                className="h-full bg-ink transition-[width,opacity] duration-(--motion-slow)"
                                 style={{width: i <= idx ? '100%' : '0%', opacity: i <= idx ? 1 : 0.3}}
                             />
                         </div>
@@ -129,43 +218,52 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                 onTouchStart={onTouchStart}
                 onTouchEnd={onTouchEnd}
             >
-                <div className="text-7xl mb-6 animate-[pop_.4s_ease]" key={card.id}>{card.emoji}</div>
-
-                {isFinale ? (
-                    <>
-                        <div className="text-xs font-bold text-muted uppercase tracking-[0.2em] mb-3">
-                            {t(card.headlineKey as never)}
-                        </div>
-                        <div className={`font-display font-bold text-4xl leading-tight ${accent}`}>
-                            {card.subtextKey ? t(card.subtextKey as never) : ''}
-                        </div>
-                        {card.subtextKey && (
-                            <div className="text-sm text-ink/80 mt-3 max-w-xs">
-                                {t(`${card.subtextKey}.sub` as never)}
-                            </div>
-                        )}
-                    </>
-                ) : (
-                    <>
-                        <div className="text-xs font-bold text-muted uppercase tracking-[0.2em] mb-4">
-                            {t(card.headlineKey as never)}
-                        </div>
-                        <div className={`font-display font-bold text-6xl leading-none ${accent}`}>
-                            {card.value}
-                        </div>
-                        {(card.subtextKey || card.subtextValue) && (
-                            <div className="text-sm text-ink/80 mt-4">
+                {/* Remounted per card, which starts its entrance */}
+                <div key={card.id} className="kce-wrapped-card" data-back={back || undefined}>
+                    <div className={`kce-wrapped-emoji mb-6 ${isFinale ? 'text-8xl' : 'text-7xl'}`}>{card.emoji}</div>
+                    <div className="kce-wrapped-line text-xs font-bold text-muted uppercase tracking-[0.2em] mb-4" style={line(1)}>
+                        {t(card.headlineKey as never)}
+                    </div>
+                    {isFinale ? (
+                        <>
+                            <div className={`kce-wrapped-line font-display font-bold text-4xl leading-tight ${accent}`} style={line(2)}>
                                 {card.subtextKey ? t(card.subtextKey as never) : ''}
-                                {card.subtextKey && card.subtextValue ? ' ' : ''}
-                                {card.subtextValue ?? ''}
                             </div>
-                        )}
-                    </>
-                )}
+                            {card.subtextKey && (
+                                <div className="kce-wrapped-line text-sm text-ink/80 mt-3 max-w-xs" style={line(3)}>
+                                    {t(`${card.subtextKey}.sub` as never)}
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <>
+                            <div className={`kce-wrapped-line font-display font-bold text-6xl leading-none ${accent}`} style={line(2)}>
+                                <CardValue card={card}/>
+                            </div>
+                            {(card.subtextKey || card.subtextValue) && (
+                                <div className="kce-wrapped-line text-sm text-ink/80 mt-4" style={line(3)}>
+                                    {card.subtextKey ? t(card.subtextKey as never) : ''}
+                                    {card.subtextKey && card.subtextValue ? ' ' : ''}
+                                    {card.subtextValue ?? ''}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
 
-            <div className="flex items-center justify-center gap-2 pb-6 text-sm text-muted">
+            <div className="flex items-center justify-center gap-2 pb-4 text-sm text-muted">
                 {idx < cards.length - 1 ? `${t('wrapped.tapNext')} →` : `${t('wrapped.tapDone')} ✓`}
+            </div>
+            <div className="px-4 pb-4">
+                <div role="status" className={`text-sm text-center ${shareNote?.failed ? 'text-danger-fg' : 'text-positive-fg'}`}>
+                    {shareNote && <p className="pb-2">{shareNote.text}</p>}
+                </div>
+                <Button type="button" variant={isFinale ? 'primary' : 'secondary'} block disabled={sharing} onClick={() => void share()}
+                        className="flex items-center justify-center gap-2">
+                    <Share2 size={16} aria-hidden="true"/>
+                    {t('wrapped.share')}
+                </Button>
             </div>
         </div>
     )
