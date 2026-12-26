@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.89.0](https://github.com/mariusgassen/kegelkasse/compare/v1.88.0...v1.89.0) (2026-12-26)
+
+
+### Features
+
+* Jahresrückblick erscheint erst nach dem ersten Kegelabend des neuen Jahres ([#806](https://github.com/mariusgassen/kegelkasse/issues/806)) ([24a9421](https://github.com/mariusgassen/kegelkasse/commit/24a9421f3c2a6d604ead0cac4d9a323bdab79edb))
+* Jahresrückblick in Ruhe vorbereiten: Vollbild, Entwürfe, KI-Ideen und alle Rohdaten ([#811](https://github.com/mariusgassen/kegelkasse/issues/811)) ([fbf9593](https://github.com/mariusgassen/kegelkasse/commit/fbf9593e397cb2406123eb4a18a16346ebd38eeb))
+* Kassenwart kann den Jahresrückblick ab Dezember vorbereiten, mit Zahlen im Detail und KI-Manuskript ([#809](https://github.com/mariusgassen/kegelkasse/issues/809)) ([fafc793](https://github.com/mariusgassen/kegelkasse/commit/fafc7937b70771b3caa19415b35b3a54b57c03ab))
+* Ortsvorschläge beim Tippen im Sticker-Formular ([#804](https://github.com/mariusgassen/kegelkasse/issues/804)) ([00f24c4](https://github.com/mariusgassen/kegelkasse/commit/00f24c4ec63707ce87a6800b26565ca350e6a381))
+* Push-Benachrichtigung zum Jahresrückblick am Tag nach dem ersten Kegelabend ([#807](https://github.com/mariusgassen/kegelkasse/issues/807)) ([7e72d3e](https://github.com/mariusgassen/kegelkasse/commit/7e72d3e2cd10aadb079ad720492a552964807de4))
+* Sticker auf der Karte anzeigen und den Ort per Suche finden ([#803](https://github.com/mariusgassen/kegelkasse/issues/803)) ([12f2909](https://github.com/mariusgassen/kegelkasse/commit/12f290985392a8d81afe355e883afab5ed6ffc3b))
+* Updates ohne Unterbrechung vorbereiten, Abende laden nach Verbindungsabbruch neu ([#812](https://github.com/mariusgassen/kegelkasse/issues/812)) ([470268b](https://github.com/mariusgassen/kegelkasse/commit/470268b513e8f51ccde6a1f7aac436e36be2c132))
+
+
+### Bug Fixes
+
+* App ist nach Updates schneller wieder erreichbar ([#810](https://github.com/mariusgassen/kegelkasse/issues/810)) ([5a1a6a3](https://github.com/mariusgassen/kegelkasse/commit/5a1a6a3ccd97a0acd258d9dc650f79a9972d3e80))
+* Ortssuche funktioniert auch, wenn OpenStreetMap nicht antwortet ([#808](https://github.com/mariusgassen/kegelkasse/issues/808)) ([c1f5fb8](https://github.com/mariusgassen/kegelkasse/commit/c1f5fb802cccececd0c939d97a6eb8d301c36740))
+
 ## [1.88.0](https://github.com/mariusgassen/kegelkasse/compare/v1.87.0...v1.88.0) (2026-12-26)
 
 
