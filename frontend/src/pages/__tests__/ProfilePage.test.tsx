@@ -28,7 +28,7 @@ vi.mock('@/api/client.ts', () => ({
     },
     authState: {setToken: vi.fn()},
     api: {
-        getMyStats: vi.fn(), getMyThrowStats: vi.fn(), getMyAchievements: vi.fn(), getMyWrapped: vi.fn(),
+        getMyStats: vi.fn(), getMyThrowStats: vi.fn(), getMyAchievements: vi.fn(), getMyWrapped: vi.fn(), getMyWrappedYears: vi.fn(),
         getMyBalance: vi.fn(), getClub: vi.fn(), getBowlingLeaderboard: vi.fn(), getMyPaymentRequests: vi.fn(),
         getPushStatus: vi.fn(), getPushPreferences: vi.fn(), updatePushPreferences: vi.fn(),
         updateProfile: vi.fn(), updateAvatar: vi.fn(), updateLocale: vi.fn(), me: vi.fn(),
@@ -62,6 +62,7 @@ beforeEach(async () => {
     const {api} = await import('@/api/client.ts')
     vi.mocked(api.getMyBalance).mockResolvedValue({balance: -3, penalty_total: 3, payments_total: 0} as any)
     vi.mocked(api.getClub).mockResolvedValue({id: 1, name: 'Club', settings: {}} as any)
+    vi.mocked(api.getMyWrappedYears).mockResolvedValue([])
     vi.mocked(api.getMyPaymentRequests).mockResolvedValue([])
     vi.mocked(api.getBowlingLeaderboard).mockResolvedValue([])
     vi.mocked(api.getPushStatus).mockResolvedValue({configured: false, email_configured: true} as any)

@@ -134,4 +134,26 @@ describe('buildWrappedCards', () => {
         })
         expect(ids(s)).toEqual(['intro', 'attendance', 'penalties', 'king', 'wins', 'finale'])
     })
+
+    it('includes stickers with the first three places', () => {
+        const cards = buildWrappedCards(stats({
+            sticker_count: 5, sticker_places: ['Rom', 'Oslo', 'Wien', 'Bonn', 'Kiel'],
+        }), fe)
+        expect(cards.find(c => c.id === 'stickers')).toMatchObject({value: '5', subtextValue: 'Rom, Oslo, Wien +2'})
+    })
+
+    it('includes what the trip cost per head', () => {
+        const cards = buildWrappedCards(stats({trip: {destination: 'Mallorca', cost_per_head: 212.5}}), fe)
+        expect(cards.find(c => c.id === 'trip')).toMatchObject({value: '€212.50', subtextValue: 'Mallorca'})
+        expect(ids(stats({trip: null}))).not.toContain('trip')
+    })
+
+    it('counts up to exactly the shown value', () => {
+        const cards = buildWrappedCards(stats({
+            evenings_attended: 8, total_evenings: 10, penalty_count: 4, penalty_total: 12.5, king_count: 3,
+        }), fe)
+        const counting = cards.filter(c => c.count)
+        expect(counting.map(c => c.id)).toEqual(['attendance', 'penalties', 'king'])
+        for (const c of counting) expect(c.count!.format(c.count!.value)).toBe(c.value)
+    })
 })

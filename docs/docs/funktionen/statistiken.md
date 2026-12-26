@@ -170,6 +170,9 @@ Highlights des Jahres:
 - Lieblingsstrafe (häufigster Straftyp)
 - Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
 - Getränkerunden (Bier & Schnaps)
+- Geklebte Sticker und ihre Orte
+- Was die Kegelfahrt pro Kopf gekostet hat: die mit der Fahrt verknüpften Vereinsausgaben geteilt durch
+  alle Mitfahrer samt Gästen (nur wenn du dabei warst und die Fahrt vorbei ist)
 - Wurfschnitt und bester Abend
 - Strafen-Rang im Verein
 - Eine augenzwinkernde **Kegler-Typ**-Auszeichnung zum Abschluss (z. B.
@@ -177,6 +180,15 @@ Highlights des Jahres:
 
 Die Story wird per Tippen (rechte Seite = weiter, linke Seite = zurück) oder
 Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
+
+Der Knopf zeigt immer deinen neuesten Rückblick: Bis zu deinem ersten Kegelabend im
+neuen Jahr ist das der des Vorjahres. Ältere Jahre findest du darunter unter
+**Frühere Rückblicke**.
+
+Mit **Rückblick teilen** am unteren Rand wird aus allen Karten ein einzelnes Bild mit
+deinem Namen, deinem Kegler-Typ und deinen Zahlen. Auf dem Handy öffnet sich der
+System-Teilen-Dialog (z. B. direkt in die WhatsApp-Gruppe); wo das nicht möglich ist,
+wird das Bild heruntergeladen. Das Bild enthält auch deine Strafen und Getränkerunden.
 
 ## Datengrundlage
 

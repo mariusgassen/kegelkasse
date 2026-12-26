@@ -1181,6 +1181,8 @@ export const api = {
     getMyAchievements: () => request<import('../types').AchievementsResponse>('GET', '/stats/me/achievements'),
     getMemberAchievements: (memberId: number) =>
         request<import('../types').AchievementsResponse>('GET', `/stats/members/${memberId}/achievements`),
+    /** Years the member has a review for, newest first. */
+    getMyWrappedYears: () => request<number[]>('GET', '/stats/me/wrapped'),
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),

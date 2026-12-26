@@ -77,6 +77,7 @@ vi.mock('@/api/client.ts', () => ({
         getMyThrowStats: vi.fn(),
         getMyAchievements: vi.fn(),
         getMyWrapped: vi.fn(),
+        getMyWrappedYears: vi.fn(),
         getMyBalance: vi.fn(),
         getClub: vi.fn(),
         getVapidPublicKey: vi.fn(),
@@ -147,11 +148,13 @@ function makeWrapper() {
     }
 }
 
+const onWrapped = vi.fn()
+
 /** The profile page's sections, without its area picker: the season, or everything else at once. */
 function Sections({tab}: {tab: 'season' | 'settings'}) {
     const form = useAccountForm()
     const notifications = useNotificationSettings(tab === 'settings')
-    if (tab === 'season') return <SeasonSection onWrapped={vi.fn()}/>
+    if (tab === 'season') return <SeasonSection onWrapped={onWrapped}/>
     return (
         <>
             <AvatarEditor/>
@@ -198,6 +201,7 @@ async function setupAsMember() {
 
 async function setupApiMocks() {
     const { api } = await import('@/api/client.ts')
+    vi.mocked(api.getMyWrappedYears).mockResolvedValue([])
     vi.mocked(api.getMyStats).mockResolvedValue(MY_STATS as any)
     vi.mocked(api.getMyBalance).mockResolvedValue({ balance: 0, penalty_total: 0, payments_total: 0 } as any)
     vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -1581,5 +1585,51 @@ describe('Profile — bowling leaderboard (Easter egg)', () => {
         // The name text node must not have the badge concatenated onto it (e.g. "Hanscommon.me").
         expect(screen.getByText('Hans')).toBeInTheDocument()
         expect(screen.getByText('common.me')).toBeInTheDocument()
+    })
+})
+
+describe('SeasonSection — year reviews', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupAsMember()
+        await setupApiMocks()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMyWrapped).mockImplementation(async year => ({ year } as any))
+    })
+
+    async function withYears(years: number[]) {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getMyWrappedYears).mockResolvedValue(years)
+        await renderSections()
+    }
+
+    it('opens the newest review, even when it is not from the current year', async () => {
+        await withYears([2020])
+        fireEvent.click(await screen.findByText('wrapped.title 2020'))
+        await waitFor(() => expect(onWrapped).toHaveBeenCalledWith({ year: 2020 }))
+        expect(screen.queryByText('wrapped.earlier')).toBeNull()
+    })
+
+    it('opens an earlier review from the sheet', async () => {
+        await withYears([2021, 2020, 2019])
+        fireEvent.click(await screen.findByRole('button', { name: 'wrapped.earlier' }))
+        fireEvent.click(await screen.findByRole('button', { name: '2019' }))
+        await waitFor(() => expect(onWrapped).toHaveBeenCalledWith({ year: 2019 }))
+    })
+
+    it('reports a review that fails to load', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { toastError } = await import('@/utils/error.ts')
+        const error = new Error('offline')
+        vi.mocked(api.getMyWrapped).mockRejectedValue(error)
+        await withYears([2020])
+        fireEvent.click(await screen.findByText('wrapped.title 2020'))
+        await waitFor(() => expect(toastError).toHaveBeenCalledWith(error))
+        expect(onWrapped).not.toHaveBeenCalled()
+    })
+
+    it('shows nothing without any review', async () => {
+        await withYears([])
+        expect(screen.queryByText(/wrapped\.title/)).toBeNull()
     })
 })
