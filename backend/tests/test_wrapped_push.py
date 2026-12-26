@@ -20,6 +20,8 @@ NEXT_DAY = FIRST + timedelta(days=1)
 
 @pytest.fixture(autouse=True)
 def cleanup(db: Session, club: Club, user: User):
+    db.query(NotificationLog).delete()  # other modules leave theirs in the shared database
+    db.commit()
     yield
     db.rollback()
     user.regular_member_id = None
