@@ -46,7 +46,8 @@ export function Presenter({draft, year, start, onClose}: {draft: WrappedDraft; y
     const steps = stepCount(slide)
     const shown = viewAt(section, at.section, slide, at.step, `${t('wrapped.title')} ${year}`)
     const view = {...shown, celebrate: shown.celebrate && !at.back}
-    const failed = useTvBoard(draft.id, tv ? view : null)
+    const nextPhoto = slides.slice(at.section + 1).find(s => s?.kind === 'photo' && s.media_url)?.media_url ?? null
+    const failed = useTvBoard(draft.id, tv ? {...view, next_photo: nextPhoto} : null)
     const last = at.section === sections.length - 1 && at.step === steps - 1
 
     function next() {
@@ -82,7 +83,7 @@ export function Presenter({draft, year, start, onClose}: {draft: WrappedDraft; y
     }, [])
 
     // The room may be out of reach of the network by then
-    useEffect(() => slides.forEach(s => preloadImage(s?.media_url ?? undefined, 960)), [slides])
+    useEffect(() => slides.forEach(s => preloadImage(s?.media_url ?? undefined, mode === 'slides' ? 1600 : 960)), [slides, mode])
 
     useEffect(() => {
         if (view.celebrate && flourishEnabled()) burstConfetti()

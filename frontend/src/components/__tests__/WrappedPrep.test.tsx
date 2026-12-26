@@ -28,6 +28,7 @@ vi.mock('@/components/ui/Sheet.tsx', () => ({
 
 import {api} from '@/api/client.ts'
 import {WrappedPrep} from '../WrappedPrep'
+import type {WrappedSlide} from '@/types.ts'
 
 const CLUB = {
     year: 2026, evening_count: 20, avg_players: 8.5, guest_count: 3, penalty_total: 900, penalty_count: 400,
@@ -352,10 +353,10 @@ describe('slides', () => {
 })
 
 describe('presenting', () => {
-    async function present() {
+    async function present(last: Partial<WrappedSlide> = {suggested: true}) {
         vi.mocked(api.showOnTv).mockResolvedValue(undefined)
         vi.mocked(api.leaveTv).mockResolvedValue(undefined)
-        await openPrep([draft(1, {text: SCRIPT, slides: [slide(), slide({heading: 'Ende', position: 1, suggested: true})]})])
+        await openPrep([draft(1, {text: SCRIPT, slides: [slide(), slide({heading: 'Ende', position: 1, ...last})]})])
         fireEvent.click(button('wrapped.prep.tab.slides'))
         fireEvent.click(button('presentation.open'))
         return within(screen.getByRole('dialog', {name: 'presentation.title'}))
@@ -392,6 +393,13 @@ describe('presenting', () => {
             {name: null, value: null}, {name: 'Udo', value: '50 €'}]))
         fireEvent.keyDown(document, {key: 'Escape'})
         await waitFor(() => expect(api.leaveTv).toHaveBeenCalledWith(1))
+    })
+
+    it('tells the TV board which photo to load ahead', async () => {
+        const photo = '/uploads/media/media_1_a.jpg'
+        const view = await present({kind: 'photo', media_url: photo})
+        fireEvent.click(view.getByRole('switch', {name: 'presentation.tv'}))
+        await waitFor(() => expect(vi.mocked(api.showOnTv).mock.lastCall?.[1]).toMatchObject({media_url: null, next_photo: photo}))
     })
 
     it('shows the slides big on this device, notes only on request', async () => {

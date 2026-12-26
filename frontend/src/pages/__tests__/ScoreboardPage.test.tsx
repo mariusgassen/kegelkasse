@@ -106,6 +106,23 @@ describe('ScoreboardPage', () => {
         expect(screen.queryByTestId('scoreboard-active')).not.toBeInTheDocument()
     })
 
+    it('loads the next photo ahead and shows a small copy until the big one is there', async () => {
+        const requested: string[] = []
+        vi.stubGlobal('Image', class { set src(url: string) { requested.push(url) } })
+        try {
+            await renderPage(payload(null, {presentation: {
+                slide: 1, kind: 'photo', title: 'Kegelfahrt', value: null, caption: null, rows: [], celebrate: false,
+                media_url: '/uploads/media/media_1_a.jpg', next_photo: '/uploads/media/media_1_b.jpg',
+            }}))
+            expect(requested).toEqual(['/uploads/media/media_1_b.jpg?w=1600'])
+            const photo = screen.getByTestId('scoreboard-presentation').querySelector('img')!
+            expect(photo).toHaveAttribute('src', '/uploads/media/media_1_a.jpg?w=1600')
+            expect(photo.style.background).toContain('media_1_a.jpg?w=480')
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
     it('shows whose turn it is and who is next', async () => {
         await renderPage(payload(evening({game: game()})))
         expect(screen.getByTestId('scoreboard-active')).toHaveTextContent('Rudi')

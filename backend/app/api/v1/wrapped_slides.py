@@ -60,6 +60,7 @@ class TvView(TrimmedModel):
     caption: Optional[str] = Field(None, max_length=CAPTION_MAX)
     rows: list[TvRow] = Field([], max_length=ROWS_MAX)
     media_url: Optional[str] = None
+    next_photo: Optional[str] = None  # for the board to load ahead, not to show
     celebrate: bool = False
 
 

@@ -557,8 +557,9 @@ class TestTv:
         assert board() is None
 
     def test_only_photos_of_the_club(self, client: TestClient, treasurer, draft):
-        view = {**TV_VIEW, "media_url": "https://example.com/x.jpg"}
-        assert client.put(f"{draft}/tv", headers=treasurer, json=view).status_code == 400
+        for field in ("media_url", "next_photo"):
+            view = {**TV_VIEW, field: "https://example.com/x.jpg"}
+            assert client.put(f"{draft}/tv", headers=treasurer, json=view).status_code == 400
 
     def test_tells_the_board_only_about_changes(self, client: TestClient, club: Club, treasurer, draft):
         q = event_bus.subscribe(tv_channel(club.id), 4711)

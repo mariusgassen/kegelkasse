@@ -26,7 +26,9 @@ export function SlideView({view, photoWidth = 1600}: {view: TvView; photoWidth?:
                     ? <p key="answer" className="kce-wrapped-emoji font-display font-bold leading-tight text-accent-fg" style={size(9)}>{view.value}</p>
                     : <p key="open" className="leading-none text-muted" style={size(9)} role="img" aria-label={t('presentation.covered')}>🤔</p>)}
                 {view.kind === 'photo' && view.media_url && (
-                    <img src={thumbUrl(view.media_url, photoWidth)} alt="" className="min-h-0 w-full flex-1 object-contain"/>
+                    // The small copy is there at once and fills the same place until the big one has loaded
+                    <img src={thumbUrl(view.media_url, photoWidth)} alt="" className="min-h-0 w-full flex-1 object-contain"
+                         style={photoWidth > 480 ? {background: `url("${thumbUrl(view.media_url, 480)}") center / contain no-repeat`} : undefined}/>
                 )}
                 {view.kind === 'ranking' && (
                     <ol className="flex w-full flex-col" style={{maxWidth: '80cqw', gap: '1cqh'}}>

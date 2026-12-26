@@ -1049,6 +1049,8 @@ export interface TvView {
     /** Null: still covered. */
     rows: { name: string | null; value: string | null }[]
     media_url: string | null
+    /** For the TV board to load ahead, not to show. */
+    next_photo?: string | null
     celebrate: boolean
 }
 

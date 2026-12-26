@@ -21,6 +21,7 @@ import {burstConfetti, celebrate} from '@/lib/celebrate'
 import {Maximize} from 'lucide-react'
 import {useBoardUpdate} from '@/hooks/useBoardUpdate'
 import {useWakeLock} from '@/hooks/useWakeLock'
+import {preloadImage} from '@/lib/mediaUrl'
 import {flourishEnabled} from '@/lib/motion'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {AppLogoAnimated} from '@/components/Logo'
@@ -146,6 +147,7 @@ export function ScoreboardPage({token}: {token: string}) {
     useEffect(() => {
         if (presentation?.celebrate && flourishEnabled()) burstConfetti()
     }, [presentation?.celebrate, presentation?.slide])
+    useEffect(() => preloadImage(presentation?.next_photo ?? undefined, 1600), [presentation?.next_photo])
 
     const shell: React.CSSProperties = {
         position: 'fixed', inset: 0, zIndex: 100,
