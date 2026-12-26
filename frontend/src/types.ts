@@ -632,6 +632,8 @@ export interface PenaltyType {
     default_amount: number
     // Optional preset audio call-out (see lib/soundboard.ts), played when this penalty is logged.
     sound_key: string | null
+    /** Carries over or corrects a sum instead of standing for an offence. */
+    is_correction?: boolean
 }
 
 export interface ClubTeam {
@@ -700,6 +702,7 @@ export interface ClubConfigPenaltyType {
     name: string
     default_amount: number
     sound_key: string | null
+    is_correction?: boolean
 }
 
 export interface ClubConfigGameTemplate {
@@ -765,6 +768,8 @@ export interface PenaltyLogEntry {
     regular_member_id: number | null
     game_id: number | null
     client_timestamp: number
+    /** A sum carried over or corrected by hand: counts in totals, sets no records. */
+    is_correction?: boolean
 }
 
 export type GameStatus = 'open' | 'running' | 'finished'
@@ -917,34 +922,92 @@ export interface ClubWrappedStats {
 }
 
 /** What the presenter of a year review works from; see backend api/v1/wrapped_prep.py. */
+export interface WrappedPenaltyType {
+    name: string
+    count: number
+    amount: number
+}
+
 export interface WrappedPrepMember extends Omit<WrappedStats,
     'year' | 'regular_member_id' | 'has_data' | 'total_evenings' | 'ranked_members' | 'trip'> {
     id: number
     name: string
+    status: 'member' | 'former'
+    /** Empty for whoever was already there the year before. */
+    joined_on: string | null
+    left_on: string | null
+    /** Part of `penalty_total`: what staying away cost. */
+    absence_total: number
+    absence_count: number
+    penalties_by_type: WrappedPenaltyType[]
+}
+
+export interface WrappedPrepEvening {
+    date: string
+    venue: string | null
+    trip: string | null
+    player_count: number
+    king: string | null
+    /** Without the absences and `correction_total`. */
+    penalty_total: number
+    absence_total: number
+    /** Sums carried over or corrected that were only entered on this evening. */
+    correction_total: number
+    players: { name: string; guest: boolean; penalties: number; beers: number; shots: number; wins: number }[]
+    absences: { name: string; amount: number; cancelled: boolean }[]
+    games: { name: string; winners: string[]; team: string | null; scores: Record<string, number>; minutes: number | null }[]
+    tips: { name: string; tip: string; hit: boolean }[]
+    highlights: string[]
 }
 
 export interface WrappedPrep {
     facts: {
         year: number
-        club: ClubWrappedStats & { president: string | null }
+        club: ClubWrappedStats & {
+            president: string | null
+            absence_total: number
+            absence_count: number
+            penalties_by_type: WrappedPenaltyType[]
+            drink_varieties: Record<string, number>
+            prediction_tips: number
+        }
         previous_year: ClubWrappedStats | null
         members: WrappedPrepMember[]
-        evenings: {
-            date: string
-            venue: string | null
-            player_count: number
-            king: string | null
-            penalty_total: number
-            top_payer: { name: string; amount: number } | null
-            highlights: string[]
-        }[]
+        guests: { name: string; evenings: string[]; penalty_total: number }[]
+        evenings: WrappedPrepEvening[]
+        treasury: {
+            opening_cash: number
+            deposits: number
+            payouts: number
+            other_income: number
+            expenses: number
+            closing_cash: number
+            expenses_by_category: { category: string; amount: number }[]
+            biggest_expenses: { date: string; description: string; amount: number }[]
+            open_now: number
+        }
+        trips: { destination: string; from: string; to: string; participants: string[] }[]
+        polls: { question: string; closed: boolean; results: Record<string, number> }[]
     }
-    text: string
+    drafts: WrappedDraft[]
 }
 
-export interface WrappedPrepTurn {
+export interface WrappedDraft {
+    id: number
+    title: string
+    text: string
+    messages: WrappedMessage[]
+    created_by_name: string | null
+    updated_at: string | null
+}
+
+export interface WrappedMessage {
     role: 'user' | 'assistant'
     text: string
+    /** Text for the manuscript, to be appended or, with `replaces`, to take its place. */
+    passage?: string | null
+    replaces?: boolean
+    suggestions?: string[]
 }
 
 export interface Game {
@@ -1326,8 +1389,7 @@ export interface AiSettings extends Record<AiFeature, boolean> {
     search_model: string
     calls_per_hour: number
     recap_evening_prompt: string
-    recap_season_prompt: string
-    default_prompts: { recap_evening_prompt: string; recap_season_prompt: string }
+    default_prompts: { recap_evening_prompt: string }
     key_configured: boolean
     models: string[]
     max_calls_per_hour: number

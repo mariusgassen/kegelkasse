@@ -1,6 +1,6 @@
 """Tests for api/v1/wrapped_prep.py: figures, manuscript and the conversation with Claude."""
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -13,9 +13,11 @@ from api.v1 import wrapped_prep
 from core.config import settings
 from core.security import create_access_token, get_password_hash
 from models.club import Club
-from models.evening import Evening, EveningHighlight, EveningPlayer, RegularMember
+from models.committee import ClubPoll, ClubTrip, PollOption, TripRsvp
+from models.evening import Evening, EveningHighlight, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
-from models.penalty import PenaltyLog
+from models.payment import ClubExpense, MemberPayment
+from models.penalty import PenaltyLog, PenaltyType
 from models.season import WrappedDraft
 from models.user import User, UserRole
 
@@ -27,7 +29,8 @@ def cleanup(db: Session, club: Club):
     ai_api._limiter.reset()
     yield
     db.rollback()
-    for model in (WrappedDraft, PenaltyLog, Game, EveningHighlight, EveningPlayer, Evening, RegularMember):
+    for model in (WrappedDraft, KingPrediction, TripRsvp, ClubTrip, PollOption, ClubPoll, ClubExpense, MemberPayment,
+                  PenaltyLog, Game, EveningHighlight, EveningPlayer, Evening, RegularMember):
         db.query(model).delete(synchronize_session=False)
     db.query(User).filter(User.email.like("%@prep.de")).delete(synchronize_session=False)
     db.commit()
@@ -83,7 +86,7 @@ def year_2026(db: Session, club: Club) -> None:
 
 class FakeClaude:
     def __init__(self, **payload):
-        self.payload = {"reply": "Fertig.", "text": None, "suggestions": ["a", "b", "c", "d", "e"], **payload}
+        self.payload = {"reply": "Fertig.", "passage": None, "replaces": False, "suggestions": ["a", "b", "c", "d", "e"], **payload}
         self.calls: list[dict] = []
 
     def __call__(self, **kwargs):
@@ -100,16 +103,26 @@ def claude(monkeypatch) -> FakeClaude:
     return fake
 
 
+@pytest.fixture()
+def draft(client: TestClient, treasurer: dict) -> str:
+    """URL of a fresh draft."""
+    r = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Entwurf 1", "text": "Meins"})
+    return f"/api/v1/wrapped-prep/drafts/{r.json()['id']}"
+
+
 class TestAccess:
     def test_requires_auth(self, client: TestClient):
         assert client.get(URL).status_code in (401, 403)
 
-    def test_members_get_no_spoilers(self, client: TestClient, db: Session, club: Club, treasurer, year_2026, claude):
+    def test_members_get_no_spoilers(self, client: TestClient, db: Session, club: Club, year_2026, draft, claude):
         for role in (UserRole.member, UserRole.admin):
             headers = _headers(db, club, role)
             assert client.get(URL, headers=headers).status_code == 403
-            assert client.put(URL, headers=headers, json={"text": "x"}).status_code == 403
-            assert client.post(f"{URL}/ask", headers=headers, json={"message": "x"}).status_code == 403
+            assert client.post(f"{URL}/drafts", headers=headers, json={"title": "x"}).status_code == 403
+            assert client.patch(draft, headers=headers, json={"text": "x"}).status_code == 403
+            assert client.delete(draft, headers=headers).status_code == 403
+            assert client.post(f"{draft}/ask", headers=headers, json={"message": "x"}).status_code == 403
+            assert client.post(f"{draft}/suggestions", headers=headers, json={}).status_code == 403
         assert claude.calls == []
 
     def test_operator_may(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
@@ -118,62 +131,197 @@ class TestAccess:
     def test_opens_in_december(self, client: TestClient, treasurer, year_2026, monkeypatch):
         _today(monkeypatch, 2026, 11, 30)
         assert client.get(URL, headers=treasurer).status_code == 403
-        assert client.put(URL, headers=treasurer, json={"text": "x"}).status_code == 403
+        assert client.post(f"{URL}/drafts", headers=treasurer, json={"title": "x"}).status_code == 403
         _today(monkeypatch, 2027, 1, 5)
         assert client.get(URL, headers=treasurer).status_code == 200
+
+    def test_drafts_of_other_clubs_stay_hidden(self, client: TestClient, db: Session, club: Club, treasurer, claude):
+        other = Club(name="Andere", slug="andere-prep")
+        db.add(other)
+        db.flush()
+        foreign = WrappedDraft(club_id=other.id, year=2026, title="Geheim", text="x", messages=[])
+        db.add(foreign)
+        db.commit()
+        url = f"/api/v1/wrapped-prep/drafts/{foreign.id}"
+        assert client.patch(url, headers=treasurer, json={"text": "y"}).status_code == 404
+        assert client.delete(url, headers=treasurer).status_code == 404
+        assert client.post(f"{url}/ask", headers=treasurer, json={"message": "x"}).status_code == 404
+        db.delete(foreign)
+        db.delete(other)
+        db.commit()
 
 
 class TestFigures:
     def test_details(self, client: TestClient, treasurer, year_2026):
         data = client.get(URL, headers=treasurer).json()
         facts = data["facts"]
-        assert data["text"] == ""
+        assert data["drafts"] == []
         assert (facts["club"]["evening_count"], facts["club"]["president"]) == (1, "Tina")
         assert facts["previous_year"] is None
         assert [(m["name"], m["penalty_total"], m["king_count"], m["game_wins"]) for m in facts["members"]] == [
             ("Tina", 2.0, 0, 1), ("Pudelkönig", 0.5, 1, 0)]
-        assert facts["evenings"] == [{
-            "date": "2026-03-10", "venue": "Eichhorn", "player_count": 3, "king": "Pudelkönig", "penalty_total": 2.5,
-            "top_payer": {"name": "Tina", "amount": 2.0}, "highlights": ["Alle Neune"]}]
+        evening = facts["evenings"][0]
+        assert (evening["date"], evening["venue"], evening["king"], evening["penalty_total"], evening["highlights"]) == (
+            "2026-03-10", "Eichhorn", "Pudelkönig", 2.5, ["Alle Neune"])
+        assert [(p["name"], p["guest"], p["penalties"], p["wins"]) for p in evening["players"]] == [
+            ("Tina", False, 2.0, 1), ("Pudelkönig", False, 0.5, 0), ("Gustav", True, 0.0, 0)]
+        assert [(g["name"], g["winners"]) for g in evening["games"]] == [("Präsident", ["Tina"])]
+        assert facts["guests"] == [{"name": "Gustav", "evenings": ["2026-03-10"], "penalty_total": 0.0}]
+
+    def test_absences_are_told_apart(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        eileen = RegularMember(club_id=club.id, name="Eileen Neu", joined_at=datetime(2026, 4, 1))
+        db.add(eileen)
+        db.flush()
+        april = Evening(club_id=club.id, date=datetime(2026, 4, 14, 20, tzinfo=timezone.utc), is_closed=True)
+        march = db.query(Evening).one()
+        db.add(april)
+        db.flush()
+        db.add_all([
+            EveningPlayer(evening_id=april.id, regular_member_id=eileen.id, name=eileen.name),
+            PenaltyLog(evening_id=march.id, regular_member_id=eileen.id, player_name="Eileen",
+                       penalty_type_name="Abwesenheit", amount=1.25, client_timestamp=4),
+        ])
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        row = next(m for m in facts["members"] if m["name"] == "Eileen")
+        assert (row["joined_on"], row["absence_total"], row["absence_count"],
+                row["penalties_by_type"]) == ("2026-04-01", 1.25, 1, [])
+        assert next(m for m in facts["members"] if m["name"] == "Tina")["joined_on"] is None
+        assert (facts["club"]["absence_total"], facts["club"]["penalty_total"]) == (1.25, 3.75)
+        assert facts["club"]["penalties_by_type"] == [
+            {"name": "Handy", "count": 1, "amount": 2.0, "correction": False},
+            {"name": "Pudel", "count": 1, "amount": 0.5, "correction": False}]
+        assert facts["evenings"][0]["absences"] == [{"name": "Eileen", "amount": 1.25, "cancelled": False}]
+        assert facts["evenings"][0]["penalty_total"] == 2.5
+
+    def test_corrections_count_but_set_no_records(self, client: TestClient, db: Session, treasurer, year_2026):
+        tina = db.query(EveningPlayer).filter_by(name="Tina Beispiel").one()
+        db.add(PenaltyLog(evening_id=tina.evening_id, player_id=tina.id, player_name=tina.name,
+                          penalty_type_name="Nachtrag", amount=40, client_timestamp=5))
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        row = facts["members"][0]
+        assert (row["name"], row["penalty_total"], row["biggest_penalty"]["name"], row["top_penalty_type"]["name"]) == (
+            "Tina", 42, "Handy", "Handy")
+        assert facts["club"]["penalty_total"] == 42.5
+        assert facts["club"]["top_penalty_type"]["name"] != "Nachtrag"
+        evening = facts["evenings"][0]
+        assert (evening["penalty_total"], evening["correction_total"], evening["players"][0]["penalties"]) == (2.5, 40, 2)
+
+        records = client.get("/api/v1/stats/records", headers=treasurer).json()
+        values = {r["key"]: r["value"] for r in records["records"]}
+        assert (values["biggest_single_penalty"], values["most_expensive_evening"], values["worst_evening_member"]) == (
+            2, 2.5, 2)
+        assert records["seasons"][0]["penalty_total"] == 42.5
+
+    def test_marked_types_are_corrections(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        """The mark on the type decides, for entries made before as well."""
+        kind = PenaltyType(club_id=club.id, name="Handy", is_correction=True)
+        db.add(kind)
+        db.commit()
+        tina = client.get(URL, headers=treasurer).json()["facts"]["members"][0]
+        assert (tina["penalty_total"], tina["biggest_penalty"], tina["penalties_by_type"][0]["correction"]) == (
+            2, None, True)
+        db.delete(kind)
+        db.commit()
+
+    def test_treasury_trips_and_polls(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        tina = db.query(RegularMember).filter_by(name="Tina Beispiel").one()
+        trip = ClubTrip(club_id=club.id, date=datetime(2026, 6, 5), destination="Pilsen")
+        poll = ClubPoll(club_id=club.id, title="Wohin?", created_at=datetime(2026, 2, 1))
+        db.add_all([trip, poll])
+        db.flush()
+        db.add_all([
+            TripRsvp(trip_id=trip.id, regular_member_id=tina.id, status="attending"),
+            PollOption(poll_id=poll.id, text="Pilsen"),
+            MemberPayment(club_id=club.id, regular_member_id=tina.id, amount=50, date=date(2025, 12, 1)),
+            MemberPayment(club_id=club.id, regular_member_id=tina.id, amount=30, date=date(2026, 5, 1)),
+            ClubExpense(club_id=club.id, amount=20, description="Bahn Mai", category="lane", date=date(2026, 5, 2)),
+        ])
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        treasury = facts["treasury"]
+        assert (treasury["opening_cash"], treasury["deposits"], treasury["closing_cash"]) == (50, 30, 60)
+        assert treasury["expenses_by_category"] == [{"category": "lane", "amount": 20}]
+        assert treasury["biggest_expenses"] == [{"date": "2026-05-02", "description": "Bahn Mai", "amount": 20}]
+        assert treasury["open_now"] == 0.5  # Karl's penalty
+        assert [(tr["destination"], tr["participants"]) for tr in facts["trips"]] == [("Pilsen", ["Tina"])]
+        assert facts["polls"] == [{"question": "Wohin?", "closed": False, "results": {"Pilsen": 0}}]
+
+    def test_king_tips(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        karl, tina = (db.query(RegularMember).filter_by(name=n).one() for n in ("Karl Mustermann", "Tina Beispiel"))
+        db.add(KingPrediction(club_id=club.id, evening_id=db.query(Evening).one().id,
+                              predictor_member_id=tina.id, predicted_member_id=karl.id))
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        assert facts["club"]["prediction_tips"] == 1
+        assert facts["evenings"][0]["tips"] == [{"name": "Tina", "tip": "Pudelkönig", "hit": True}]
 
     def test_404_without_evenings(self, client: TestClient, treasurer):
         assert client.get(URL, headers=treasurer).status_code == 404
 
 
-class TestManuscript:
-    def test_saves_and_replaces(self, client: TestClient, treasurer, year_2026):
-        for text in ("Erster", "Zweiter"):
-            assert client.put(URL, headers=treasurer, json={"text": text}).status_code == 200
-            assert client.get(URL, headers=treasurer).json()["text"] == text
+class TestDrafts:
+    def test_keeps_several(self, client: TestClient, treasurer, year_2026, draft):
+        client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Kurzfassung"})
+        assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).status_code == 200
+        assert client.patch(draft, headers=treasurer, json={"title": "Lang"}).status_code == 200
+        drafts = client.get(URL, headers=treasurer).json()["drafts"]
+        assert {(d["title"], d["text"]) for d in drafts} == {("Lang", "Neu"), ("Kurzfassung", "")}
+        assert client.delete(draft, headers=treasurer).status_code == 204
+        assert [d["title"] for d in client.get(URL, headers=treasurer).json()["drafts"]] == ["Kurzfassung"]
 
-    def test_rejects_overlong_text(self, client: TestClient, treasurer):
-        assert client.put(URL, headers=treasurer, json={"text": "x" * 20001}).status_code == 422
+    def test_names_the_author(self, client: TestClient, db: Session, club: Club, treasurer, year_2026, draft):
+        drafts = client.get(URL, headers=_headers(db, club, UserRole.superadmin)).json()["drafts"]
+        assert drafts[0]["created_by_name"] == "treasurer"
+        client.patch(draft, headers=treasurer, json={"text": "Neu"})
+        assert client.get(URL, headers=treasurer).json()["drafts"][0]["created_by_name"] == "treasurer"
+
+    def test_text_can_be_emptied(self, client: TestClient, treasurer, draft):
+        assert client.patch(draft, headers=treasurer, json={"text": ""}).json()["text"] == ""
+
+    def test_validates(self, client: TestClient, treasurer, draft):
+        assert client.patch(draft, headers=treasurer, json={"text": "x" * 20001}).status_code == 422
+        assert client.patch(draft, headers=treasurer, json={"title": " "}).status_code == 422
 
 
 class TestAsk:
-    def test_question_leaves_the_manuscript_alone(self, client: TestClient, treasurer, year_2026, claude):
-        client.put(URL, headers=treasurer, json={"text": "Meins"})
-        r = client.post(f"{URL}/ask", headers=treasurer, json={"message": "Wer war am teuersten?"})
-        assert r.json() == {"reply": "Fertig.", "text": None, "suggestions": ["a", "b", "c", "d"]}
-        assert client.get(URL, headers=treasurer).json()["text"] == "Meins"
+    def test_offers_a_passage_and_leaves_the_manuscript_alone(self, client: TestClient, treasurer, year_2026,
+                                                              draft, claude):
+        claude.payload.update(passage="# Unser Jahr", replaces=True)
+        r = client.post(f"{draft}/ask", headers=treasurer, json={"message": "Mach es kürzer"})
+        assert r.json()["messages"] == [
+            {"role": "user", "text": "Mach es kürzer"},
+            {"role": "assistant", "text": "Fertig.", "passage": "# Unser Jahr", "replaces": True,
+             "suggestions": ["a", "b", "c", "d"]},
+        ]
+        saved = client.get(URL, headers=treasurer).json()["drafts"][0]
+        assert saved["text"] == "Meins"
+        assert saved["messages"] == r.json()["messages"]
 
-    def test_new_manuscript_is_saved(self, client: TestClient, treasurer, year_2026, claude):
-        claude.payload["text"] = "# Unser Jahr"
-        r = client.post(f"{URL}/ask", headers=treasurer, json={
-            "message": "Kürzer bitte", "text": "Alter Entwurf", "history": [{"role": "assistant", "text": "Vorherige"}]})
-        assert r.json()["text"] == "# Unser Jahr"
-        assert client.get(URL, headers=treasurer).json()["text"] == "# Unser Jahr"
-        sent = claude.calls[0]["messages"][0]["content"]
-        assert all(s in sent for s in ("Kürzer bitte", "Alter Entwurf", "Vorherige", "Alle Neune"))
+    def test_claude_sees_figures_manuscript_and_conversation(self, client: TestClient, treasurer, year_2026,
+                                                             draft, claude):
+        client.post(f"{draft}/ask", headers=treasurer, json={"message": "Erste Frage"})
+        r = client.post(f"{draft}/ask", headers=treasurer, json={"message": "Zweite Frage"})
+        assert len(r.json()["messages"]) == 4
+        assert r.json()["messages"][3]["replaces"] is False
+        sent = claude.calls[1]["messages"][0]["content"]
+        assert all(s in sent for s in ("Erste Frage", "Zweite Frage", "Meins", "Alle Neune"))
         # Kegelname or first name only
         assert "Mustermann" not in sent and "Beispiel" not in sent and "Gans" not in sent
 
-    def test_needs_a_message(self, client: TestClient, treasurer, year_2026, claude):
-        assert client.post(f"{URL}/ask", headers=treasurer, json={"message": "  "}).status_code == 422
+    def test_more_suggestions(self, client: TestClient, treasurer, year_2026, draft, claude):
+        r = client.post(f"{draft}/suggestions", headers=treasurer, json={"shown": ["Schon gesehen"]})
+        assert r.json() == {"suggestions": ["a", "b", "c", "d"]}
+        assert "Schon gesehen" in claude.calls[0]["messages"][0]["content"]
+        assert client.get(URL, headers=treasurer).json()["drafts"][0]["messages"] == []
 
-    def test_without_key(self, client: TestClient, treasurer, year_2026, monkeypatch):
+    def test_needs_a_message(self, client: TestClient, treasurer, year_2026, draft, claude):
+        assert client.post(f"{draft}/ask", headers=treasurer, json={"message": "  "}).status_code == 422
+
+    def test_without_key(self, client: TestClient, treasurer, year_2026, draft, monkeypatch):
         monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "")
-        assert client.post(f"{URL}/ask", headers=treasurer, json={"message": "Hallo"}).status_code == 503
+        assert client.post(f"{draft}/ask", headers=treasurer, json={"message": "Hallo"}).status_code == 503
 
-    def test_404_without_evenings(self, client: TestClient, treasurer, claude):
-        assert client.post(f"{URL}/ask", headers=treasurer, json={"message": "Hallo"}).status_code == 404
+    def test_404_without_evenings(self, client: TestClient, treasurer, draft, claude):
+        assert client.post(f"{draft}/ask", headers=treasurer, json={"message": "Hallo"}).status_code == 404

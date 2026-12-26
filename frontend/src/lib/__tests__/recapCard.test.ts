@@ -80,6 +80,16 @@ describe('computeEveningRecap', () => {
         expect(top.amount).toBe(2)
     })
 
+    it('skips carried over sums for topPenalty but keeps them in the total', () => {
+        const entry = {
+            id: 1, player_id: 1, team_id: null, player_name: 'A', penalty_type_name: 'Nachtrag', icon: '📄', amount: 40,
+            mode: 'euro' as const, unit_amount: null, regular_member_id: null, game_id: null, client_timestamp: 1, is_correction: true,
+        }
+        const recap = computeEveningRecap({...baseEvening(), penalty_log: [entry]})!
+        expect(recap.topPenalty).toBeNull()
+        expect(recap.totalPenaltyEuro).toBe(40)
+    })
+
     it('topPenalty is null when there are no penalties', () => {
         expect(computeEveningRecap(baseEvening())!.topPenalty).toBeNull()
     })

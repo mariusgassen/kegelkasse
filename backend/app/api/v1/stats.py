@@ -424,6 +424,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
                 amt = _penalty_euro(log)
                 penalty_total += amt
                 penalty_count += 1
+                if log.is_correction:
+                    continue
                 pt = penalty_type_counts[log.penalty_type_name]
                 pt["count"] += 1
                 pt["icon"] = log.icon or "⚠️"
@@ -584,11 +586,11 @@ def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
 
 
 def _year_penalty_by_member(evenings: list) -> dict:
-    """penalty € total per regular_member_id across the given evenings."""
+    """penalty € total per member across the given evenings. Guests are not ranked."""
     totals: dict = defaultdict(float)
     for e in evenings:
         for p in e.players:
-            if p.regular_member_id is None:
+            if _is_guest_player(p):
                 continue
             for log in e.penalty_log:
                 if log.player_id == p.id and not log.is_deleted:
@@ -656,11 +658,15 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
             attendance[mid].append(mid in attending)
 
         evening_penalty = 0.0
+        corrections = 0.0
         per_player_penalty: dict = defaultdict(float)
         for log in e.penalty_log:
             if log.is_deleted:
                 continue
             euro = _penalty_euro(log)
+            if log.is_correction:
+                corrections += euro
+                continue
             evening_penalty += euro
             if log.player_id is not None:
                 per_player_penalty[log.player_id] += euro
@@ -705,7 +711,7 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
         year = e.date.year
         season = seasons[year]
         season["evening_count"] += 1
-        season["penalty_total"] += evening_penalty
+        season["penalty_total"] += evening_penalty + corrections
         season["drink_count"] += evening_drinks
         season["player_ids"].update(p.id for p in e.players)
 
@@ -822,7 +828,7 @@ def _compute_club_wrapped(evenings: list, year: int) -> dict:
         for r in e.drink_rounds:
             if not r.is_deleted:
                 drinks["beer" if r.drink_type == "beer" else "shots"] += len(r.participant_ids or [])
-    types = Counter(log.penalty_type_name for log in logs if log.player_id is not None)
+    types = Counter(log.penalty_type_name for log in logs if log.player_id is not None and not log.is_correction)
     top = types.most_common(1)
     pins = [th.pins for e in evenings for g in e.games if not g.is_deleted for th in g.throws]
     return {

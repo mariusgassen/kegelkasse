@@ -183,7 +183,7 @@ def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
                          "game_id": l.game_id,
                          "player_name": l.player_name, "penalty_type_name": l.penalty_type_name,
                          "icon": l.icon, "amount": l.amount, "mode": l.mode,
-                         "unit_amount": l.unit_amount,
+                         "unit_amount": l.unit_amount, "is_correction": l.is_correction,
                          "client_timestamp": l.client_timestamp}
                         for l in e.penalty_log if not l.is_deleted],
         "games": [{"id": g.id, "name": g.name, "is_opener": g.is_opener,

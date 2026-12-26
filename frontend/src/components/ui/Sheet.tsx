@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom'
 import {useT} from '@/i18n'
 import {MORPH_NAME} from '@/lib/viewTransition'
 import {DURATION, EASING} from '@/lib/motion'
+import {useKeyboardViewport} from '@/hooks/useKeyboardViewport.ts'
 import {X} from 'lucide-react'
 
 interface SheetProps {
@@ -54,24 +55,8 @@ export function Sheet({open, onClose, title, header, children, onSubmit, overlay
         }
     }, [open])
 
-    // The on-screen keyboard shrinks the *visual* viewport but (notably on iOS) not the layout
-    // viewport the fixed overlay is sized to, so a bottom-anchored sheet ends up behind the keyboard.
-    // Follow the visual viewport instead.
-    const [viewport, setViewport] = useState<{top: number; height: number} | null>(null)
-    useEffect(() => {
-        const vv = window.visualViewport
-        if (!open || !vv) return
-        const update = () => setViewport(
-            vv.height < window.innerHeight - 80 ? {top: vv.offsetTop, height: vv.height} : null)
-        update()
-        vv.addEventListener('resize', update)
-        vv.addEventListener('scroll', update)
-        return () => {
-            vv.removeEventListener('resize', update)
-            vv.removeEventListener('scroll', update)
-            setViewport(null)
-        }
-    }, [open])
+    // A bottom-anchored sheet has to stay above the on-screen keyboard
+    const viewport = useKeyboardViewport(open)
 
     useEffect(() => {
         document.body.style.overflow = open ? 'hidden' : ''

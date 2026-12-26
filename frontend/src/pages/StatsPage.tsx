@@ -5,7 +5,6 @@ import {wrappedPrepOpen} from '@/lib/wrapped.ts'
 import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useMemo, useState} from 'react'
-import {AiRecapButton} from '@/components/ai/AiRecapButton.tsx'
 import {useEveningList} from '../hooks/useEvening'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useQuery} from '@tanstack/react-query'
@@ -1598,7 +1597,6 @@ export function StatsPage() {
                     </div>
                     {(wrappedReleased(year) || preparesWrapped) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
                     {preparesWrapped && <div className="mb-4"><WrappedPrep year={year}/></div>}
-                    <AiRecapButton target={{kind: 'season', year}} className="btn-secondary btn-sm w-full mb-4"/>
 
                     <YearEveningsBarChart evenings={yearStats.evenings ?? []} t={t}/>
 

@@ -829,9 +829,9 @@ export const api = {
 
     // Penalty types
     listPenaltyTypes: () => request<PenaltyType[]>('GET', '/club/penalty-types'),
-    createPenaltyType: (d: { icon: string; name: string; default_amount: number; sound_key?: string | null }) =>
+    createPenaltyType: (d: { icon: string; name: string; default_amount: number; sound_key?: string | null; is_correction?: boolean }) =>
         request<PenaltyType>('POST', '/club/penalty-types', d),
-    updatePenaltyType: (id: number, d: { icon: string; name: string; default_amount: number; sound_key?: string | null }) =>
+    updatePenaltyType: (id: number, d: { icon: string; name: string; default_amount: number; sound_key?: string | null; is_correction?: boolean }) =>
         request<PenaltyType>('PUT', `/club/penalty-types/${id}`, d),
     deletePenaltyType: (id: number) => request<void>('DELETE', `/club/penalty-types/${id}`),
 
@@ -1229,9 +1229,15 @@ export const api = {
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
     getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
-    saveWrappedPrep: (year: number, text: string) => request<{ text: string }>('PUT', `/wrapped-prep/${year}`, {text}),
-    askWrappedPrep: (year: number, d: { message: string; text: string; history: import('../types').WrappedPrepTurn[] }) =>
-        request<{ reply: string; text: string | null; suggestions: string[] }>('POST', `/wrapped-prep/${year}/ask`, d),
+    createWrappedDraft: (year: number, d: { title: string; text?: string }) =>
+        request<import('../types').WrappedDraft>('POST', `/wrapped-prep/${year}/drafts`, d),
+    updateWrappedDraft: (id: number, d: { title?: string; text?: string }) =>
+        request<import('../types').WrappedDraft>('PATCH', `/wrapped-prep/drafts/${id}`, d),
+    deleteWrappedDraft: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}`),
+    askWrappedDraft: (id: number, message: string) =>
+        request<{ messages: import('../types').WrappedMessage[] }>('POST', `/wrapped-prep/drafts/${id}/ask`, {message}),
+    suggestForWrappedDraft: (id: number, shown: string[]) =>
+        request<{ suggestions: string[] }>('POST', `/wrapped-prep/drafts/${id}/suggestions`, {shown}),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),
     getKingPredictionLeaderboard: (year: number) =>
@@ -1300,10 +1306,9 @@ export const api = {
     // Optional Claude-powered features (hidden when the server has no ANTHROPIC_API_KEY)
     getAiStatus: () => request<AiStatus>('GET', '/ai/status'),
     getAiSettings: () => request<AiSettings>('GET', '/ai/settings'),
-    updateAiSettings: (d: Partial<Pick<AiSettings, AiFeature | 'model' | 'search_model' | 'calls_per_hour' | 'recap_evening_prompt' | 'recap_season_prompt'>>) =>
+    updateAiSettings: (d: Partial<Pick<AiSettings, AiFeature | 'model' | 'search_model' | 'calls_per_hour' | 'recap_evening_prompt'>>) =>
         request<AiSettings>('PATCH', '/ai/settings', d),
     aiRecapEvening: (eveningId: number, hint?: string) => request<AiRecap>('POST', `/ai/recap/evening/${eveningId}`, hint ? {hint} : undefined),
-    aiRecapSeason: (year: number, hint?: string) => request<AiRecap>('POST', `/ai/recap/season/${year}`, hint ? {hint} : undefined),
     aiSuggestPenaltyTypes: () => request<{ suggestions: AiPenaltySuggestion[] }>('POST', '/ai/suggest/penalty-types'),
     aiSuggestNickname: (memberId: number, hint?: string) => request<{ suggestions: AiNicknameSuggestion[] }>('POST', `/ai/suggest/nickname/${memberId}`, hint ? {hint} : undefined),
     aiAsk: (question: string) => request<AiAnswer>('POST', '/ai/ask', {question}),

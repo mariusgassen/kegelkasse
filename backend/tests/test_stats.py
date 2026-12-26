@@ -1271,6 +1271,21 @@ class TestWrapped:
         assert data["penalty_rank"] == 2
         assert data["ranked_members"] == 2
 
+    def test_penalty_rank_skips_guests(self, client: TestClient, member_headers: dict, db: Session,
+                                       evening_2025: Evening, player: EveningPlayer):
+        guest = RegularMember(club_id=evening_2025.club_id, name="Teurer Gast", is_guest=True)
+        db.add(guest)
+        db.flush()
+        guest_player = EveningPlayer(evening_id=evening_2025.id, regular_member_id=guest.id, name="Teurer Gast")
+        db.add(guest_player)
+        db.flush()
+        for p, amount in ((player, 5.0), (guest_player, 50.0)):
+            db.add(PenaltyLog(evening_id=evening_2025.id, player_id=p.id, player_name=p.name,
+                              penalty_type_name="P", amount=amount, client_timestamp=1))
+        db.commit()
+        data = client.get("/api/v1/stats/me/wrapped/2025", headers=member_headers).json()
+        assert (data["penalty_rank"], data["ranked_members"]) == (1, 1)
+
     def test_title_sinner_when_top_penalized(self, client: TestClient, member_headers: dict,
                                              db: Session, evening_2025: Evening,
                                              player: EveningPlayer):
