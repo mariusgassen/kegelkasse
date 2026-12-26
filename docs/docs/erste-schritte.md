@@ -179,6 +179,17 @@ Sprache — z. B. findet „März" (oder „March" im englischen Modus) alle Abe
 in diesem Monat.
 :::
 
+## Wenn eine Seite nicht lädt
+
+Lässt sich ein Bereich nicht öffnen, sagt dir die App, woran es liegt:
+
+- **Es gibt eine neue Version** — die App wurde aktualisiert, während du sie offen hattest. Tippe auf
+  **Neu laden**
+- **Keine Verbindung** — sobald du wieder Internet hast, erscheint der Knopf **Neu laden**
+- **Da ist etwas schiefgelaufen** — ein anderer Fehler. Lade die Seite neu oder öffne einen anderen Bereich
+
+Die App lädt nie von selbst neu, wenn eine Seite fehlt.
+
 ## Passwort zurücksetzen
 
 Falls du dein Passwort vergessen hast:

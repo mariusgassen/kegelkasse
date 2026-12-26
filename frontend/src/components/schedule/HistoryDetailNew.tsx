@@ -9,7 +9,8 @@ import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
-import {finishedGames, penaltyTotals} from '@/lib/historyTotals.ts'
+import {MeBadge} from '@/components/ui/MemberBadges.tsx'
+import {finishedGames, type GuestRules, myEvening, penaltyTotals} from '@/lib/historyTotals.ts'
 import {buildEventFeed} from '@/lib/liveEvening.ts'
 import type {Evening} from '@/types.ts'
 import {euro as money} from '@/lib/format.ts'
@@ -24,7 +25,7 @@ function Line({name, value}: {name: ReactNode; value: ReactNode}) {
 }
 
 /** What happened on a past evening, unfolded below its row. */
-export function HistoryDetailNew({detail, title, actions, sharing, onShare, timeline}: {
+export function HistoryDetailNew({detail, title, actions, sharing, onShare, timeline, memberId, guests}: {
     detail: Evening
     title: string
     /** Reopen and delete, as far as they apply. */
@@ -33,15 +34,32 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
     onShare: () => void
     /** The full penalty timeline with its filters. */
     timeline: ReactNode
+    /** The viewer's own member, if their account has one. */
+    memberId: number | null | undefined
+    guests: GuestRules
 }) {
     const t = useT()
     const games = finishedGames(detail)
-    const totals = penaltyTotals(detail)
+    const totals = penaltyTotals(detail, guests)
+    const mine = myEvening(detail, memberId, guests)
     const beers = detail.drink_rounds.filter(r => r.drink_type === 'beer').length
     const shots = detail.drink_rounds.filter(r => r.drink_type === 'shots').length
 
     return (
         <div className="border-b border-line/70 pb-4 pt-3">
+            {mine && (
+                <section className="mb-4 [&>div:first-child]:mt-0">
+                    <LedgerHeading as="h3" title={t('history.myEvening')}
+                                   aside={<span className="font-bold text-ink">{money(mine.sum)}</span>}/>
+                    {mine.lines.length === 0 && <p className="py-2 text-sm text-muted">{t('history.myNoPenalties')}</p>}
+                    {mine.lines.map(p => (
+                        <Line key={p.name} name={`${p.icon} ${p.name}${p.count > 1 ? ` ×${p.count}` : ''}`}
+                              value={money(p.value)}/>
+                    ))}
+                    {mine.capped > 0 && <Line name={t('history.guestCap')} value={money(-mine.capped)}/>}
+                </section>
+            )}
+
             <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" className="flex flex-1 items-center justify-center gap-1.5"
                         disabled={sharing} onClick={onShare}>
@@ -66,7 +84,12 @@ export function HistoryDetailNew({detail, title, actions, sharing, onShare, time
                 <>
                     <LedgerHeading as="h3" title={t('nav.penalties')} aside={money(totals.sum)}/>
                     {totals.byPlayer.map(p => (
-                        <Line key={p.name} name={p.name}
+                        <Line key={`${p.memberId}-${p.name}`}
+                              name={memberId != null && p.memberId === memberId
+                                  ? <span className="flex items-center gap-1.5">
+                                      <span className="truncate">{p.name}</span><MeBadge/>
+                                  </span>
+                                  : p.name}
                               value={<span className="font-bold text-danger-fg">{money(p.amount)}</span>}/>
                     ))}
                     <ExpandableCard bare headerClassName="!min-h-11"

@@ -19,6 +19,7 @@ import {UnplannedAttendanceSheet} from '@/pages/EveningPage.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {type SheetAction} from '@/components/ui/ActionSheet.tsx'
 import {todayDateInput} from '@/lib/datetime.ts'
+import {penaltyTotals} from '@/lib/historyTotals.ts'
 import {computeEveningRecap, renderRecapCardImage, shareOrDownloadRecapImage} from '@/lib/recapCard'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {useClub} from '@/hooks/useClub.ts'
@@ -754,8 +755,10 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
     const user = useAppStore(s => s.user)
     const setActiveEveningId = useAppStore(s => s.setActiveEveningId)
     const activeEveningId = useAppStore(s => s.activeEveningId)
+    const regularMembers = useAppStore(s => s.regularMembers)
     const {data: evenings, isLoading} = useEveningList()
     const {data: club} = useClub()
+    const guestRules = {cap: club?.settings?.guest_penalty_cap, members: regularMembers}
 
     const [search, setSearch] = useState('')
     const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -846,8 +849,10 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
     }
 
     async function handleShareRecap(ev: EveningListItem, detail: Evening) {
-        const recap = computeEveningRecap(detail)
-        if (!recap) return
+        const computed = computeEveningRecap(detail)
+        if (!computed) return
+        // The same sum as in the unfolded evening the card is shared from
+        const recap = {...computed, totalPenaltyEuro: penaltyTotals(detail, guestRules).sum}
         setSharingId(ev.id)
         try {
             const tokens = deriveTokens({
@@ -935,7 +940,8 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                                     <HistoryDetailNew detail={expandedEvening} title={fDate(ev.date)}
                                                       actions={historyActions(ev)} sharing={sharingId === ev.id}
                                                       onShare={() => handleShareRecap(ev, expandedEvening)}
-                                                      timeline={timeline(expandedEvening)}/>
+                                                      timeline={timeline(expandedEvening)}
+                                                      memberId={user?.regular_member_id} guests={guestRules}/>
                                 ) : <SkeletonChart height="4rem" className="py-2"/>)}
                             </div>
                         )

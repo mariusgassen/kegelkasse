@@ -10,12 +10,12 @@ vi.mock('@/i18n', () => ({ useT: () => (key: string) => key }))
 
 // StatsPage drives its Abend/Jahr tabs via useHashTab (router-backed). Rendered bare here
 // (no RouterProvider), so back it with a stateful in-memory mock that flips reactively on click.
-let __statsTab = 'evening'
+let __statsTab: string | undefined = 'evening'
 vi.mock('@/hooks/usePage.ts', () => ({
     useHashTab: (initial: string) => {
         const [, force] = React.useReducer((x) => x + 1, 0)
-        if (__statsTab === undefined) __statsTab = initial
-        return [__statsTab, (t: string) => { __statsTab = t; force() }]
+        // Like the router: no tab in the address until one is chosen or linked
+        return [__statsTab ?? initial, (t: string) => { __statsTab = t; force() }]
     },
 }))
 
@@ -233,6 +233,48 @@ async function renderStatsPage(tab?: 'evening' | 'year' | 'lab') {
     }
     return result
 }
+
+describe('StatsPage — default tab', () => {
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        storeState.activeEveningId = null
+        await setupDefaultMocks()
+        __statsTab = undefined
+    })
+
+    const renderDefault = async () => {
+        const { StatsPage } = await import('../StatsPage')
+        return render(<StatsPage />, { wrapper: makeWrapper() })
+    }
+    // The page's own strip comes first; the lab has further ones inside
+    const activeTab = () => screen.getAllByRole('button', { current: 'page' })[0].textContent
+
+    it('starts with the season', async () => {
+        await renderDefault()
+        expect(activeTab()).toBe('stats.year')
+    })
+
+    it('starts with the evening while one is running', async () => {
+        storeState.activeEveningId = 10
+        await renderDefault()
+        expect(activeTab()).toBe('stats.evening')
+    })
+
+    it('does not switch when an evening starts or ends meanwhile', async () => {
+        const { StatsPage } = await import('../StatsPage')
+        const { rerender } = await renderDefault()
+        storeState.activeEveningId = 10
+        rerender(<StatsPage />)
+        expect(activeTab()).toBe('stats.year')
+    })
+
+    it('keeps a linked tab', async () => {
+        __statsTab = 'lab'
+        storeState.activeEveningId = 10
+        await renderDefault()
+        expect(activeTab()).toBe('stats.tab.lab')
+    })
+})
 
 async function setupDefaultMocks() {
     const { useEveningList } = await import('@/hooks/useEvening.ts')

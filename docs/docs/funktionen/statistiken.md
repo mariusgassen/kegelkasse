@@ -16,6 +16,8 @@ Navigiere zu **Statistiken** (📊) in der Navigation. Die Seite ist in drei Tab
 
 Die Tabs **Abend** und **Jahr** beantworten auf einen Blick „was ist passiert" und „wer führt". Alles, was man bewusst aufsucht, steckt im **Labor** — so bleiben die beiden anderen Tabs kurz.
 
+Die Seite startet mit **Jahr**, während eines laufenden Kegelabends mit **Abend**. Links, die direkt auf einen Tab zeigen, öffnen weiterhin diesen Tab. Beginnt oder endet ein Abend, während die Seite offen ist, bleibt der Tab stehen.
+
 ## Jahresranking
 
 ### Ansicht

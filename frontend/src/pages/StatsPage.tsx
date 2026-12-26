@@ -1275,7 +1275,9 @@ export function StatsPage() {
     const user = useAppStore(s => s.user)
     const activeEveningId = useAppStore(s => s.activeEveningId)
     const currentYear = new Date().getFullYear()
-    const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>('evening', ['evening', 'year', 'lab'])
+    // Decided once per visit: an evening that starts or ends meanwhile must not switch the tab
+    const [defaultTab] = useState(() => activeEveningId ? 'evening' as const : 'year' as const)
+    const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>(defaultTab, ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
     const [memberSearch, setMemberSearch] = useState('')
     const [showAllMembers, setShowAllMembers] = useState(false)
