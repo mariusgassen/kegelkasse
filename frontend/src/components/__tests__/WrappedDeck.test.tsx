@@ -12,13 +12,9 @@ vi.mock('@/hooks/useClub.ts', () => ({
 vi.mock('@/store/app', () => ({
     useAppStore: () => ({user: {name: 'Account'}, regularMembers: [{id: 1, name: 'Hans', nickname: 'Hansi'}]}),
 }))
-const {renderImage, shareImage, showToast, toastError} = vi.hoisted(() => ({
-    renderImage: vi.fn(), shareImage: vi.fn(), showToast: vi.fn(), toastError: vi.fn(),
-}))
+const {renderImage, shareImage} = vi.hoisted(() => ({renderImage: vi.fn(), shareImage: vi.fn()}))
 vi.mock('@/lib/wrappedCard', () => ({renderWrappedCardImage: renderImage}))
 vi.mock('@/lib/recapCard', () => ({recapTheme: () => ({}), shareOrDownloadRecapImage: shareImage}))
-vi.mock('@/components/ui/Toast', () => ({showToast}))
-vi.mock('@/utils/error', () => ({toastError}))
 
 import {WrappedDeck} from '../WrappedDeck'
 
@@ -124,7 +120,7 @@ describe('WrappedDeck', () => {
 
         it('shares one image of all cards under the display name and keeps the deck open', async () => {
             share()
-            await waitFor(() => expect(showToast).toHaveBeenCalledWith('recap.shared'))
+            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('recap.shared'))
             const [cards, , branding, labels] = renderImage.mock.calls[0]
             expect(cards.map((c: {id: string}) => c.id)).toEqual(['intro', 'king', 'finale'])
             expect(branding).toEqual({clubName: 'KC Test', logoUrl: null})
@@ -136,7 +132,7 @@ describe('WrappedDeck', () => {
         it('says so when the image was downloaded instead', async () => {
             shareImage.mockResolvedValue('downloaded')
             share()
-            await waitFor(() => expect(showToast).toHaveBeenCalledWith('recap.downloaded'))
+            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('recap.downloaded'))
         })
 
         it('stays silent when the share dialog is dismissed', async () => {
@@ -144,15 +140,13 @@ describe('WrappedDeck', () => {
             share()
             await waitFor(() => expect(shareImage).toHaveBeenCalled())
             await waitFor(() => expect(screen.getByRole('button', {name: 'wrapped.share'})).not.toBeDisabled())
-            expect(toastError).not.toHaveBeenCalled()
-            expect(showToast).not.toHaveBeenCalled()
+            expect(screen.getByRole('status')).toBeEmptyDOMElement()
         })
 
         it('reports a failed render', async () => {
-            const error = new Error('no canvas')
-            renderImage.mockRejectedValue(error)
+            renderImage.mockRejectedValue(new Error('no canvas'))
             share()
-            await waitFor(() => expect(toastError).toHaveBeenCalledWith(error))
+            await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('error.generic'))
         })
     })
 })

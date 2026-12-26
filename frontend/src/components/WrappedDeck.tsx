@@ -9,8 +9,6 @@ import {recapTheme, shareOrDownloadRecapImage} from '@/lib/recapCard'
 import {renderWrappedCardImage} from '@/lib/wrappedCard'
 import {useAppStore} from '@/store/app'
 import {Button} from '@/components/ui/Button'
-import {showToast} from '@/components/ui/Toast'
-import {toastError} from '@/utils/error'
 import {Share2} from 'lucide-react'
 
 const ACCENT_CLASS: Record<WrappedAccent, string> = {
@@ -33,6 +31,8 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
     const {data: club} = useClub()
     const {user, regularMembers} = useAppStore()
     const [sharing, setSharing] = useState(false)
+    // Shown in the deck itself: it covers the island that renders toasts
+    const [shareNote, setShareNote] = useState<{text: string; failed?: boolean} | null>(null)
     const cards = useMemo(() => buildWrappedCards(stats, fe, throwTracking), [stats, throwTracking])
     const [idx, setIdx] = useState(0)
     const touchStartX = useRef<number | null>(null)
@@ -85,14 +85,15 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         const title = `${t('wrapped.title')} ${stats.year}`
         const name = member ? member.nickname || member.name : user?.name ?? ''
         setSharing(true)
+        setShareNote(null)
         try {
             const blob = await renderWrappedCardImage(cards, recapTheme(club?.settings),
                 {clubName, logoUrl: club?.settings?.logo_url ?? null}, {title, name}, key => t(key as never))
             const result = await shareOrDownloadRecapImage(blob, `jahresrueckblick-${stats.year}.png`, title, title)
-            showToast(t(result === 'shared' ? 'recap.shared' : 'recap.downloaded'))
+            setShareNote({text: t(result === 'shared' ? 'recap.shared' : 'recap.downloaded')})
         } catch (e) {
             // Closing the system share dialog is not a failure
-            if ((e as Error)?.name !== 'AbortError') toastError(e)
+            if ((e as Error)?.name !== 'AbortError') setShareNote({text: t('error.generic'), failed: true})
         } finally {
             setSharing(false)
         }
@@ -197,6 +198,9 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                 {idx < cards.length - 1 ? `${t('wrapped.tapNext')} →` : `${t('wrapped.tapDone')} ✓`}
             </div>
             <div className="px-4 pb-4">
+                <div role="status" className={`text-sm text-center ${shareNote?.failed ? 'text-danger-fg' : 'text-positive-fg'}`}>
+                    {shareNote && <p className="pb-2">{shareNote.text}</p>}
+                </div>
                 <Button type="button" block disabled={sharing} onClick={() => void share()}
                         className="flex items-center justify-center gap-2">
                     <Share2 size={16} aria-hidden="true"/>
