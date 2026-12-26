@@ -60,6 +60,7 @@ import {
     PaymentRequest,
     PgBackrestStanza,
     ClubPoll,
+    AdoptableEvening,
     EveningSeries,
     SeasonSnapshot,
     BowlingLeaderboardEntry,
@@ -1027,9 +1028,10 @@ export const api = {
     createScheduledEvening: (d: { date: string; venue?: string; note?: string; guest_requests_enabled?: boolean }) =>
         request<ScheduledEvening>('POST', '/schedule/', d),
     createEveningSeries: (d: { start: string; repeat: SeriesRepeat; until?: string; venue?: string; note?: string; guest_requests_enabled?: boolean }) =>
-        request<{ id: number; created_count: number; adoptable_count: number }>('POST', '/schedule/series', d),
+        request<{ id: number; created_count: number; adoptable: AdoptableEvening[] }>('POST', '/schedule/series', d),
     listEveningSeries: () => request<EveningSeries[]>('GET', '/schedule/series'),
-    adoptIntoSeries: (seriesId: number) => request<{ adopted_count: number }>('POST', `/schedule/series/${seriesId}/adopt`),
+    adoptIntoSeries: (seriesId: number, eveningIds: number[]) =>
+        request<{ adopted_count: number }>('POST', `/schedule/series/${seriesId}/adopt`, {evening_ids: eveningIds}),
     updateEveningSeries: (seriesId: number, d: { time: string; until: string | null; venue: string | null; note: string | null; guest_requests_enabled: boolean }) =>
         request<{ created_count: number; cancelled_count: number }>('PUT', `/schedule/series/${seriesId}`, d),
     endEveningSeries: (seriesId: number) => request<{ cancelled_count: number }>('DELETE', `/schedule/series/${seriesId}`),

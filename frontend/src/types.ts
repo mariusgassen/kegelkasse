@@ -188,10 +188,16 @@ export interface EveningSeriesInfo {
     guest_requests_enabled: boolean
 }
 
+/** An upcoming single evening that could join a series. */
+export interface AdoptableEvening {
+    id: number
+    scheduled_at: string  // YYYY-MM-DDTHH:MM
+    on_rule: boolean  // follows the rhythm of the series
+}
+
 /** A running series in the overview. */
 export interface EveningSeries extends EveningSeriesInfo {
-    /** Upcoming single evenings on days of the rule that could join the series. */
-    adoptable_count: number
+    adoptable: AdoptableEvening[]
 }
 
 export interface ScheduledEvening {

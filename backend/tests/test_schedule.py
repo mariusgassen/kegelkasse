@@ -743,11 +743,14 @@ class TestEveningSeries:
         db.add(evening)
         db.commit()
         resp = self._create(client, auth_headers).json()
-        assert resp["adoptable_count"] == 2
-        assert client.get(self.URL, headers=auth_headers).json()[0]["adoptable_count"] == 2
+        # The played evening is not offered; the other day is, but marked as off the rhythm
+        assert [(a["scheduled_at"], a["on_rule"]) for a in resp["adoptable"]] == [
+            ("2027-01-08T18:00", True), ("2027-02-12T19:30", True), ("2027-02-13T19:30", False)]
+        assert client.get(self.URL, headers=auth_headers).json()[0]["adoptable"] == resp["adoptable"]
+        ids = {"evening_ids": [a["id"] for a in resp["adoptable"] if a["on_rule"]] + [played["id"]]}
         url = f"{self.URL}/{resp['id']}/adopt"
-        assert client.post(url, headers=auth_headers).json() == {"adopted_count": 2}
-        assert client.post(url, headers=auth_headers).json() == {"adopted_count": 0}
+        assert client.post(url, json=ids, headers=auth_headers).json() == {"adopted_count": 2}
+        assert client.post(url, json=ids, headers=auth_headers).json() == {"adopted_count": 0}
         evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
         # Only the fitting days joined, unchanged; neither the other day nor the played evening did
         assert [(e["scheduled_at"], bool(e["series"])) for e in evenings[:4]] == [
@@ -756,14 +759,29 @@ class TestEveningSeries:
         db.delete(evening)
         db.commit()
 
+    @pytest.mark.parametrize("repeat, start, fitting, other", [
+        ("month_nth", "2027-07-09T19:30", "2027-02-12", "2027-02-19"),
+        ("month_last", "2027-07-30T19:30", "2027-02-26", "2027-02-19"),
+        ("week2", "2027-07-09T19:30", "2027-06-25", "2027-07-02"),
+    ])
+    def test_offers_evenings_before_the_series_starts(self, client: TestClient, auth_headers, repeat, start, fitting, other):
+        for day in (fitting, other):
+            client.post("/api/v1/schedule/", json={"date": f"{day}T19:30"}, headers=auth_headers)
+        resp = self._create(client, auth_headers, start=start, repeat=repeat).json()
+        assert {a["scheduled_at"][:10]: a["on_rule"] for a in resp["adoptable"]} == {fitting: True, other: False}
+        # Off the rhythm is fine when chosen
+        url = f"{self.URL}/{resp['id']}/adopt"
+        ids = [a["id"] for a in resp["adoptable"]]
+        assert client.post(url, json={"evening_ids": ids}, headers=auth_headers).json() == {"adopted_count": 2}
+
     def test_list_only_running_series(self, client: TestClient, auth_headers):
         series_id = self._create(client, auth_headers).json()["id"]
         assert [s["id"] for s in client.get(self.URL, headers=auth_headers).json()] == [series_id]
         client.delete(f"{self.URL}/{series_id}", headers=auth_headers)
         assert client.get(self.URL, headers=auth_headers).json() == []
-        assert client.post(f"{self.URL}/{series_id}/adopt", headers=auth_headers).status_code == 404
+        assert client.post(f"{self.URL}/{series_id}/adopt", json={"evening_ids": []}, headers=auth_headers).status_code == 404
         assert client.get(self.URL).status_code == 401
-        assert client.post(f"{self.URL}/{series_id}/adopt").status_code == 401
+        assert client.post(f"{self.URL}/{series_id}/adopt", json={"evening_ids": []}).status_code == 401
 
     def test_until_limits_the_series(self, client: TestClient, db, auth_headers):
         assert self._create(client, auth_headers, repeat="week2", until="2027-02-05").json()["created_count"] == 3

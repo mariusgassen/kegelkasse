@@ -2099,7 +2099,7 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { home_venue: 'Gasthaus' } } as any)
         vi.mocked(api.listScheduledEvenings).mockResolvedValue([])
         vi.mocked(api.listPins).mockResolvedValue([])
-        vi.mocked(api.createEveningSeries).mockResolvedValue({ id: 1, created_count: 6, adoptable_count: 6 })
+        vi.mocked(api.createEveningSeries).mockResolvedValue({ id: 1, created_count: 6, adoptable: [{ id: 5, scheduled_at: '2027-02-12T19:30', on_rule: true }] })
         const { container } = await renderSchedulePage()
         await waitFor(() => expect(api.getClub).toHaveBeenCalled())
         fireEvent.click(await screen.findByText(/schedule\.add/))
@@ -2112,7 +2112,7 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         expect(api.createScheduledEvening).not.toHaveBeenCalled()
         // Existing single dates on the same days: asked once, then taken in
         fireEvent.click(await screen.findByText('schedule.series.adopt'))
-        await waitFor(() => expect(api.adoptIntoSeries).toHaveBeenCalledWith(1))
+        await waitFor(() => expect(api.adoptIntoSeries).toHaveBeenCalledWith(1, [5]))
     })
 
     describe('a date of a series', () => {

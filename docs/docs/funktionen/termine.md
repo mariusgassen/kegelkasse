@@ -36,7 +36,7 @@ Unter den kommenden Terminen steht jede laufende **Serie** mit ihrem Rhythmus un
 
 Im Kalender-Abo folgt nach dem letzten eingetragenen Termin ein **wiederkehrender Eintrag** ohne Ende (oder bis zum Enddatum). So siehst du die Abende auch in den Jahren danach. Zu- und absagen kannst du, sobald ein Termin in der App eingetragen ist.
 
-**Vorhandene Termine übernehmen:** Liegen schon einzelne Termine auf Tagen der Serie, fragt die App nach dem Anlegen, ob sie dazugehören sollen. Uhrzeit, Lokal, Zusagen und Gäste bleiben dabei erhalten. Das geht auch später über die Serie in der Liste.
+**Vorhandene Termine übernehmen:** Gibt es schon kommende Einzeltermine im Rhythmus der Serie, fragt die App nach dem Anlegen, welche davon dazugehören sollen, auch wenn sie vor dem ersten Serientermin liegen. Später geht das jederzeit: Tippe unter den kommenden Terminen auf die Serie und dann auf **Vorhandene Termine übernehmen?**. Passende Termine sind vorausgewählt, andere kannst du dazunehmen. Uhrzeit, Lokal, Zusagen und Gäste bleiben erhalten.
 
 Beim **Bearbeiten** und **Löschen** eines Serientermins fragt die App, was gemeint ist:
 
