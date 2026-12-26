@@ -20,25 +20,16 @@ Das Getränke-Modul protokolliert Bier- und Schnappsrunden während eines Abends
 
 ## Runde in der Schnellerfassung
 
-Im [neuen Design](./neues-design) wählst du zuerst **Bierrunde** oder **Schnapsrunde**; alle
-Anwesenden trinken mit, bis du jemanden abwählst. Im klassischen Design gilt:
-
-In der **Schnellerfassung** (⚡, Tablet-Vollbild) werden Getränkerunden genauso
-eingetragen wie Strafen: Wähle in der linken Spalte die **teilnehmenden Spieler**
-(Mehrfachauswahl) und tippe dann im mittleren Panel auf **🍺 Bier** oder
-**🥃 Schnaps**. Die Runde wird sofort für alle ausgewählten Spieler gebucht und
-die Auswahl zurückgesetzt — kein separates Dialog-Fenster nötig.
-
-Unter den Knöpfen zeigt eine **Zeitleiste** alle Runden des Abends: von der ersten Runde links bis
-jetzt rechts, ein Strich pro Runde (Bier in der Vereinsfarbe, Schnaps in der Zweitfarbe). Je höher
-der Strich, desto mehr Leute waren in der Runde.
+In der **Schnellerfassung** (⚡) wählst du zuerst **Bierrunde** oder **Schnapsrunde**. Danach trinken
+alle Anwesenden mit: Tippe nur an, wer nicht dabei ist, und bestätige mit **Runde buchen**. Darunter
+steht die letzte Runde, damit keine doppelt gebucht wird.
 
 ### Geburtstagsrunde & Jubiläumsrunde 🎂
 
 Steht am Abend ein Geburtstag oder Vereinsjubiläum an, lässt sich eine passende Runde mit einem Tipp buchen:
 
 - Im **Live-Modus** direkt über den Knopf **🎂 Geburtstagsrunde** (bzw. **🎉 Jubiläumsrunde**) im Glückwunsch-Banner: Art (Bier/Schnaps), vorausgefüllte Bezeichnung und Teilnehmer (standardmäßig alle Spieler des Abends) können vor dem Buchen noch angepasst werden.
-- In der **Schnellerfassung** (neues Design, Getränke-Ansicht) erscheint unter den Buchungsknöpfen zusätzlich ein Schnell-Knopf pro Jubilar, der die Runde direkt mit passender Bezeichnung bucht.
+- In der **Schnellerfassung** (Getränke-Ansicht) erscheint unter den Buchungsknöpfen zusätzlich ein Schnell-Knopf pro Jubilar, der die Runde direkt mit passender Bezeichnung bucht.
 
 ## Runde bearbeiten
 

@@ -58,9 +58,9 @@ describe('Loading', () => {
 // ── Empty ─────────────────────────────────────────────────────────────────────
 
 describe('Empty', () => {
-    it('renders the text alone in the new design', async () => {
+    it('renders the text alone', async () => {
         const { Empty } = await import('../Empty')
-        render(<Empty icon="🎳" text="No items found" />)
+        render(<Empty text="No items found" />)
         expect(screen.queryByText('🎳')).not.toBeInTheDocument()
         expect(screen.getByText('No items found')).toBeInTheDocument()
     })

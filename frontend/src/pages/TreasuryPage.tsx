@@ -1,6 +1,5 @@
 import {clubEventsFromBookings, monthlyStatements} from '@/lib/balanceHistory.ts'
-import {Caption} from '@/components/ui/Caption.tsx'
-import {Fragment, lazy, type ReactNode, Suspense, useEffect, useState} from 'react'
+import {lazy, Suspense, useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {isAdmin, isAuditor, isTreasurer, useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
@@ -8,11 +7,8 @@ import {api} from '@/api/client.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
-import {Empty} from '@/components/ui/Empty.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
-import {CountUp} from '@/components/ui/CountUp'
-import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {TreasuryAudit} from '@/components/treasury/TreasuryAudit.tsx'
@@ -29,13 +25,12 @@ import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion} from '@/hooks/useDeepLink.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {cashPaidIn, paidShare, treasurySummary} from '@/lib/treasurySummary.ts'
-import {cashFlowSegments, fill, maxAbs, penaltyScale} from '@/lib/treasuryBars.ts'
-import {BarLegend, ProportionBar} from '@/components/ui/ProportionBar.tsx'
+import {fill, maxAbs} from '@/lib/treasuryBars.ts'
+import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {clubBankAccount} from '@/lib/girocode.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
 import type {ClubTrip} from '@/types.ts'
-import {useUiDesign} from '@/lib/design'
 import {OverviewNew} from '@/components/treasury/OverviewNew.tsx'
 import {AccountsNew} from '@/components/treasury/AccountsNew.tsx'
 import {BookingsNew, type BookingLine} from '@/components/treasury/BookingsNew.tsx'
@@ -43,24 +38,18 @@ import {StatementNew} from '@/components/treasury/StatementNew.tsx'
 import {monthKey as monthKeyOf} from '@/lib/monthGroups.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {Button} from '@/components/ui/Button.tsx'
-import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
-import {MINUS} from '@/lib/format.ts'
-import {Deco, useDeco} from '@/components/ui/Deco.tsx'
-import {ChevronDown} from 'lucide-react'
 import {
-    fDate, fe, PaidShareBar, PenaltyBar, TripPicker,
+    fe, PaidShareBar, TripPicker,
     type Balance, type BookingEntry, type EditTarget, type Expense, type MemberPayment, type Payment,
 } from '@/components/treasury/treasuryShared.tsx'
 
 export function TreasuryPage() {
-    const deco = useDeco()
     const t = useT()
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const regularMembers = useAppStore(s => s.regularMembers)
     const hasClubTreasurer = regularMembers.some(m => m.is_treasurer)
     const admin = isTreasurer(user) || (isAdmin(user) && !hasClubTreasurer)
-    const isNewDesign = useUiDesign() === 'new'
 
     // Übersicht is the glance level (one card per core question); Analyse is the drill-in
     // destination that owns the player filter, the itemized money flow and the history graph.
@@ -500,7 +489,6 @@ export function TreasuryPage() {
     // must show the club's real figures. The player filter and its leaving-member
     // simulation live in the Analyse tab and scope that tab only.
     const summary = treasurySummary(balances, guestBalances as Balance[], expenses as Expense[])
-    const kassenstand = summary.cashOnHand
 
     const totalOutstanding = balances.reduce((s, b) => b.balance < 0 ? s + Math.abs(b.balance) : s, 0)
     const totalSurplus = balances.reduce((s, b) => b.balance > 0 ? s + b.balance : s, 0)
@@ -554,7 +542,6 @@ export function TreasuryPage() {
         forceOpen || (monthToggles[`${scope}:${key}`] ?? newest)
     const toggleMonth = (scope: string, key: string, open: boolean) =>
         setMonthToggles(prev => ({...prev, [`${scope}:${key}`]: !open}))
-    const entryDate = (e: BookingEntry) => new Date(e.data.date ?? e.data.created_at ?? '')
     // Two thin bars under a month header — in vs. out on one scale shared by every month,
     // so a busy month is visibly longer than a quiet one.
     const monthBars = (inflow: number, outflow: number, scale: number, testid: string) => scale > 0 && (
@@ -564,32 +551,6 @@ export function TreasuryPage() {
             <ProportionBar height={4} total={scale} ariaLabel="" segments={[{key: 'out', value: Math.abs(outflow), color: 'var(--danger)'}]}/>
         </span>
     )
-    const monthSeparator = (entry: BookingEntry, idx: number) => {
-        const d = entryDate(entry)
-        const key = monthKeyOf(d)
-        if (idx > 0 && monthKeyOf(entryDate(filteredBookings[idx - 1])) === key) return null
-        const m = monthStatements.get(key)
-        const open = isMonthOpen('book', key, key === monthKeyOf(entryDate(filteredBookings[0])), bq !== '')
-        return (
-            <button type="button" aria-expanded={open}
-                 className="w-full flex flex-wrap justify-between items-baseline gap-x-2 text-left text-xs font-bold text-muted mt-3 mb-2 pb-1 border-b border-line"
-                 data-testid="booking-month-sep"
-                 onClick={() => toggleMonth('book', key, open)}>
-                <span className="flex items-center gap-1">
-                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={open ? '' : '-rotate-90'}/>
-                    {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}
-                </span>
-                {m && (
-                    <span className="text-right">
-                        <span className="text-positive-fg">{fe(m.inflow)}</span>
-                        {' · '}<span className="text-danger-fg">{fe(m.outflow)}</span>
-                        {' · '}{t('treasury.bookings.monthClosing')}: <span className="text-ink">{fe(m.closing)}</span>
-                    </span>
-                )}
-                {m && monthBars(m.inflow, m.outflow, bookingMonthScale, 'booking-month-bars')}
-            </button>
-        )
-    }
 
     const paypalHandle = (club as any)?.settings?.paypal_me as string | undefined
     const bankAccount = clubBankAccount(club?.settings)
@@ -601,46 +562,19 @@ export function TreasuryPage() {
     const pendingRequestCount = admin ? paymentRequests.length : 0
     const isMoreTab = (id: string) => id === 'analysis' || id === 'charts' || id === 'audit'
     const TABS = [
-        {id: 'overview', label: t('treasury.tab.overview'), icon: '📊'},
-        {id: 'analysis', label: t('treasury.tab.analysis'), icon: '🔬'},
-        {id: 'charts', label: t('treasury.tab.charts'), icon: '📈'},
-        {id: 'accounts', label: t('treasury.tab.accounts') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : ''), icon: '👤'},
-        {id: 'bookings', label: t('treasury.tab.bookings'), icon: '📒'},
-        {id: 'audit', label: t('treasury.tab.audit'), icon: '🔍'},
+        {id: 'overview', label: t('treasury.tab.overview')},
+        {id: 'analysis', label: t('treasury.tab.analysis')},
+        {id: 'charts', label: t('treasury.tab.charts')},
+        {id: 'accounts', label: t('treasury.tab.accounts') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : '')},
+        {id: 'bookings', label: t('treasury.tab.bookings')},
+        {id: 'audit', label: t('treasury.tab.audit')},
     ] as const
 
     // Statement (payments + penalties per evening) for an expanded account.
     const statementMonthScale = maxAbs([...statementMonths(accountStatement).values()].flatMap(m => [m.paid, m.penalties]))
     const eveningScale = maxAbs(accountStatement.flatMap(e => e.kind === 'evening' ? [e.total] : []))
-    const statementMonthSeparator = (entry: (typeof accountStatement)[number], idx: number) => {
-        const d = new Date(entry.date ?? '')
-        const key = monthKeyOf(d)
-        if (idx > 0 && monthKeyOf(new Date(accountStatement[idx - 1].date ?? '')) === key) return null
-        const m = statementMonths(accountStatement).get(key)
-        const open = isMonthOpen(`acct${expandedMember}`, key, key === monthKeyOf(new Date(accountStatement[0].date ?? '')))
-        return (
-            <button type="button" aria-expanded={open}
-                 className="w-full flex flex-wrap justify-between items-baseline gap-x-2 text-left text-xs font-bold text-muted mt-3 mb-2 pb-1 border-b border-line"
-                 data-testid="statement-month-sep"
-                 onClick={() => toggleMonth(`acct${expandedMember}`, key, open)}>
-                <span className="flex items-center gap-1">
-                    <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className={open ? '' : '-rotate-90'}/>
-                    {d.toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}
-                </span>
-                {m && (
-                    <span className="text-right">
-                        <span className="text-positive-fg">{fe(m.paid)}</span>
-                        {' · '}<span className="text-danger-fg">{fe(-m.penalties)}</span>
-                        {' · '}{t('treasury.statement.monthClosing')}: <span className={m.closing >= 0 ? 'text-positive-fg' : 'text-danger-fg'}>{fe(m.closing)}</span>
-                    </span>
-                )}
-                {m && monthBars(m.paid, m.penalties, statementMonthScale, 'statement-month-bars')}
-            </button>
-        )
-    }
 
-    const renderStatement = (memberId: number, memberName: string) => isNewDesign
-        && !memberPaymentsLoading && !memberPenaltiesLoading && accountStatement.length > 0 ? (
+    const renderStatement = (memberId: number, memberName: string) => !memberPaymentsLoading && !memberPenaltiesLoading && accountStatement.length > 0 ? (
         <StatementNew entries={accountStatement} months={statementMonths(accountStatement)} eveningScale={eveningScale}
                       isOpen={(key, newest) => isMonthOpen(`acct${expandedMember}`, key, newest)}
                       onToggle={(key, open) => toggleMonth(`acct${expandedMember}`, key, open)}
@@ -648,57 +582,10 @@ export function TreasuryPage() {
                       admin={admin}
                       onEdit={p => openEditPayment(p, memberId, memberName)}
                       onDelete={p => setConfirmDeletePayment({id: p.id, memberId})}/>
-    ) : (
-        <>
-        {memberPaymentsLoading || memberPenaltiesLoading
-            ? <SkeletonRows rows={3}/>
-            : accountStatement.length === 0
-            ?
-            <p className="text-xs text-muted mb-2">{t('treasury.payment.noHistory')}</p>
-            : accountStatement.map((entry, idx) => <Fragment key={entry.key}>{statementMonthSeparator(entry, idx)}{isMonthOpen(`acct${expandedMember}`, monthKeyOf(new Date(entry.date ?? '')), monthKeyOf(new Date(entry.date ?? '')) === monthKeyOf(new Date(accountStatement[0].date ?? ''))) && (entry.kind === 'evening' ? (
-                <div className="flex items-center gap-2 mb-1.5 text-xs"
-                     data-testid="statement-evening">
-                    <span className="font-bold flex-shrink-0 w-20 text-danger-fg">
-                        {fe(-entry.total)}
-                    </span>
-                    <span className="text-muted truncate flex-1">
-                        {entry.absenceOnly ? '🚪' : '🎳'} {entry.absenceOnly ? t('treasury.statement.absence') : t('treasury.statement.evening')}
-                        {' · '}{entry.count === 1 ? t('treasury.statement.penaltyCountOne') : t('treasury.statement.penaltyCount').replace('{n}', String(entry.count))}
-                    </span>
-                    <ProportionBar className="w-12 flex-shrink-0" height={6} total={eveningScale} data-testid="statement-evening-bar"
-                                   ariaLabel={fe(entry.total)}
-                                   segments={[{key: 'total', value: entry.total, color: 'var(--danger)'}]}/>
-                    <span className="text-muted flex-shrink-0">{fDate(entry.date)}</span>
-                    {admin && <span className="w-[30px] flex-shrink-0" aria-hidden="true"/>}
-                </div>
-            ) : (() => { const p = entry.payment; return (
-                <div className="flex items-center gap-2 mb-1.5 text-xs">
-                    <span
-                        className={`font-bold flex-shrink-0 w-20 ${p.amount >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                        {p.amount >= 0 ? '+' : ''}{fe(p.amount)}
-                    </span>
-                    <span
-                        className="text-muted truncate flex-1">{p.note ?? (p.amount >= 0 ? t('treasury.payment.deposit') : t('treasury.payment.withdrawal'))}</span>
-                    <span
-                        className="text-muted flex-shrink-0">{p.updated_at && <span role="img" aria-label={t('treasury.booking.edited')}>✏️ </span>}{fDate(p.date ?? p.created_at)}</span>
-                    {admin && (
+    ) : memberPaymentsLoading || memberPenaltiesLoading ? <SkeletonRows rows={3}/>
+        : <p className="text-xs text-muted mb-2">{t('treasury.payment.noHistory')}</p>
 
-                        <CardActionMenu title={t('treasury.booking.edit')} actions={[
-
-                            {icon: '✏️', label: t('action.edit'), onClick: () => openEditPayment(p, memberId, memberName)},
-
-                            {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => setConfirmDeletePayment({id: p.id, memberId: memberId})},
-
-                        ]}/>
-
-                    )}
-                </div>
-            )})())}</Fragment>)
-        }
-        </>
-    )
-
-    // My account below the figure: share paid, trend and history. Both designs show it
+    // My account below the figure: share paid, trend and history
     const myDetails = myBalanceEntry && (
         <>
             {paidShare(myBalanceEntry) !== null && (
@@ -793,7 +680,7 @@ export function TreasuryPage() {
                 )
             ) : (
                 <div className="text-xs text-accent-fg text-center py-1">
-                    <Deco>⏳ </Deco>{t('paymentRequest.pending')}
+                    {t('paymentRequest.pending')}
                 </div>
             )}
         </div>
@@ -815,55 +702,29 @@ export function TreasuryPage() {
         ? new Date(iso).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''
 
     /** Payments members reported that wait for the treasurer. */
-    const pendingRequests = admin && paymentRequests.length > 0 && (isNewDesign ? (
-            <div className="mb-3">
-                {paymentRequests.map(r => (
-                    <div key={r.id} className={`mb-2 rounded-xl bg-surface p-3.5 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
-                        <p className="text-base font-bold">
-                            {fill(t('paymentRequest.reports'), {name: r.member_name, amount: fe(r.amount)})}
-                        </p>
-                        <p className="text-sm text-muted">
-                            {[r.note, requestDate(r.created_at), t('paymentRequest.waiting')].filter(Boolean).join(' · ')}
-                        </p>
-                        <div className="mt-3 flex gap-2">
-                            <Button variant="primary" className="flex-1 !min-h-12"
-                                    onClick={() => confirmRequest(r.id, r.regular_member_id)}>
-                                {t('paymentRequest.confirmPayment')}
-                            </Button>
-                            <Button variant="secondary" className="!min-h-12" onClick={() => rejectRequest(r.id)}>
-                                {t('paymentRequest.reject')}
-                            </Button>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        ) : (
-            <div className="mb-4">
-                <div className="sec-heading"><Deco>⏳</Deco> <span>{t('paymentRequest.pendingTitle')}</span></div>
-                {paymentRequests.map(r => (
-                    <div key={r.id} className={`kce-card p-3 mb-2 flex items-center gap-3 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
-                        <div className="flex-1 min-w-0">
-                            <div className="text-sm font-bold truncate">{r.member_name}</div>
-                            <div className="text-xs text-muted">
-                                {requestDate(r.created_at)}
-                                {r.note ? ` · ${r.note}` : ''}
-                            </div>
-                        </div>
-                        <span className="font-bold text-accent-fg flex-shrink-0">{fe(r.amount)}</span>
-                        <Button
-                            variant="primary" size="sm" className="flex-shrink-0 text-xs px-2 py-1"
-                            onClick={() => confirmRequest(r.id, r.regular_member_id)}>
-                            {t('paymentRequest.confirm')}
+    const pendingRequests = admin && paymentRequests.length > 0 && (
+        <div className="mb-3">
+            {paymentRequests.map(r => (
+                <div key={r.id} className={`mb-2 rounded-xl bg-surface p-3.5 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
+                    <p className="text-base font-bold">
+                        {fill(t('paymentRequest.reports'), {name: r.member_name, amount: fe(r.amount)})}
+                    </p>
+                    <p className="text-sm text-muted">
+                        {[r.note, requestDate(r.created_at), t('paymentRequest.waiting')].filter(Boolean).join(' · ')}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                        <Button variant="primary" className="flex-1 !min-h-12"
+                                onClick={() => confirmRequest(r.id, r.regular_member_id)}>
+                            {t('paymentRequest.confirmPayment')}
                         </Button>
-                        <Button
-                            variant="secondary" size="sm" className="flex-shrink-0 text-xs px-2 py-1"
-                            onClick={() => rejectRequest(r.id)}>
+                        <Button variant="secondary" className="!min-h-12" onClick={() => rejectRequest(r.id)}>
                             {t('paymentRequest.reject')}
                         </Button>
                     </div>
-                ))}
-            </div>
-    ))
+                </div>
+            ))}
+        </div>
+    )
 
     // Me first, then whoever owes the most
     const sortedAccounts = [...filteredBalances].sort((a, b) => {
@@ -902,10 +763,8 @@ export function TreasuryPage() {
     /** Who paid which part of their penalties, folded away on the accounts tab. */
     const shareChart = balances.length > 0 && (
         <ExpandableCard className="mb-3"
-                        headerClassName={isNewDesign ? '!min-h-11' : ''}
-                        title={isNewDesign
-                            ? <span className="text-sm font-bold text-accent-fg">{t('treasury.accounts.shareChart')}</span>
-                            : <span className="text-xs font-bold text-muted"><Deco>📊 </Deco>{t('treasury.accounts.shareChart')}</span>}>
+                        headerClassName="!min-h-11"
+                        title={<span className="text-sm font-bold text-accent-fg">{t('treasury.accounts.shareChart')}</span>}>
                 <div>
                     <div className="flex items-center justify-end gap-3 text-xs text-muted mb-2">
                         <span className="flex items-center gap-1">
@@ -946,10 +805,8 @@ export function TreasuryPage() {
         </ExpandableCard>
     )
 
-    /** Chips in the sheets that pick a person; the new design's are full-sized. */
-    const pickClass = (selected: boolean) => isNewDesign
-        ? `chip ${selected ? 'active' : ''}`
-        : `flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${selected ? 'bg-accent text-on-accent border-accent' : 'bg-surface-2 text-muted border-line'}`
+    /** Chips in the sheets that pick a person. */
+    const pickClass = (selected: boolean) => `chip ${selected ? 'active' : ''}`
 
     const isClubBooking = bookingTarget === 'club'
     const showAsExpense = !isClubBooking && bookingDirection === 'in'
@@ -959,43 +816,26 @@ export function TreasuryPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            {/* New design: the tabs say where you are, and the export sits beside the cash figure */}
-            {!isNewDesign && <div className="flex items-center justify-between mb-3">
-                <div className="sec-heading mb-0"><Deco>💰 </Deco>{t('nav.treasury')}</div>
-                {admin && (
-                    <button
-                        type="button"
-                        onClick={() => setShowExportSheet(true)}
-                        className="kce-hit flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-surface-2 text-muted hover:bg-surface transition">
-                        <Deco>📊</Deco> <span>{t('report.export')}</span>
-                    </button>
-                )}
-            </div>}
-
-            {/* Tab strip */}
-            {isNewDesign ? (
-                <>
-                    {/* Four tabs; the three evaluating ones share "more" */}
-                    <Tabs items={[
-                        ...TABS.filter(tb => !isMoreTab(tb.id)),
-                        {id: 'more', label: t('treasury.tab.more')},
-                    ]} value={isMoreTab(tab) ? 'more' : tab} className="mb-3"
-                          onChange={id => setTab(id === 'more' ? 'analysis' : id as typeof tab)}/>
-                    {isMoreTab(tab) && (
-                        <div className="kce-segment kce-segment-raised flex gap-1 mb-3" role="group" aria-label={t('treasury.tab.more')}>
-                            {TABS.filter(tb => isMoreTab(tb.id)).map(tb => (
-                                <button key={tb.id} type="button" aria-pressed={tab === tb.id}
-                                        className="flex-1 font-bold" onClick={() => setTab(tb.id)}>
-                                    {tb.label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </>
-            ) : <Tabs items={TABS} value={tab} onChange={setTab} className="mb-4"/>}
+            {/* The tabs say where you are, and the export sits beside the cash figure */}
+            {/* Four tabs; the three evaluating ones share "more" */}
+            <Tabs items={[
+                ...TABS.filter(tb => !isMoreTab(tb.id)),
+                {id: 'more', label: t('treasury.tab.more')},
+            ]} value={isMoreTab(tab) ? 'more' : tab} className="mb-3"
+                  onChange={id => setTab(id === 'more' ? 'analysis' : id as typeof tab)}/>
+            {isMoreTab(tab) && (
+                <div className="kce-segment kce-segment-raised flex gap-1 mb-3" role="group" aria-label={t('treasury.tab.more')}>
+                    {TABS.filter(tb => isMoreTab(tb.id)).map(tb => (
+                        <button key={tb.id} type="button" aria-pressed={tab === tb.id}
+                                className="flex-1 font-bold" onClick={() => setTab(tb.id)}>
+                            {tb.label}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             {/* ── Übersicht ── */}
-            {tab === 'overview' && isNewDesign && (
+            {tab === 'overview' && (
                 <OverviewNew
                     requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
                     summary={summary} mine={myBalanceEntry} myDetails={myDetails} myPayment={myPayment}
@@ -1015,292 +855,6 @@ export function TreasuryPage() {
                     onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onRemind={remindDebtors} reminding={remindingDebtors}/>
             )}
-            {tab === 'overview' && !isNewDesign && (
-                <div>
-                    {/* Mein Konto — own status first: what did I pay, what is still open? */}
-                    {myBalanceEntry && (
-                        <div className="kce-card p-4 mb-3">
-                            <Caption className="mb-1">
-                                <Deco>👤 </Deco>{t('treasury.my.title')}
-                            </Caption>
-                            <div className="flex items-end justify-between gap-3">
-                                <div>
-                                    {myBalanceEntry.balance < -0.01 ? (
-                                        <>
-                                            <div className="font-display font-bold text-2xl text-danger-fg">{fe(Math.abs(myBalanceEntry.balance))}</div>
-                                            <div className="text-sm text-danger-fg font-bold">{t('treasury.my.owe')}</div>
-                                        </>
-                                    ) : myBalanceEntry.balance > 0.01 ? (
-                                        <>
-                                            <div className="font-display font-bold text-2xl text-positive-fg">+{fe(myBalanceEntry.balance)}</div>
-                                            <div className="text-sm text-positive-fg font-bold">{t('treasury.my.credit')}</div>
-                                            <div className="text-xs text-muted">{t('treasury.my.creditHint')}</div>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <div className="font-display font-bold text-2xl text-positive-fg">✓ {t('treasury.my.settled')}</div>
-                                            <div className="text-xs text-muted">{t('treasury.my.settledHint')}</div>
-                                        </>
-                                    )}
-                                </div>
-                                <div className="text-right text-xs text-muted flex-shrink-0">
-                                    <div>{t('treasury.penaltiesLabel')}: <span className="font-bold text-ink">{fe(myBalanceEntry.penalty_total)}</span></div>
-                                    <div>{t('treasury.paidLabel')}: <span className="font-bold text-ink">{fe(myBalanceEntry.payments_total)}</span></div>
-                                </div>
-                            </div>
-                            {myDetails}
-                            {myPayment}
-                        </div>
-                    )}
-
-                    {/* Was ist in der Kasse? — the club's money at a glance. The rows state the
-                        flow; the itemized bookings behind each row live in the Analyse tab. */}
-                    <div className="kce-card p-4 mb-3"
-                         style={{background: 'linear-gradient(135deg, var(--surface), var(--surface-2))'}}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <Caption className="mb-0.5">💰
-                                    {t('treasury.cashOnHand')}
-                                </Caption>
-                                <CountUp value={kassenstand} format={fe}
-                                         className={`font-display font-bold text-3xl block ${kassenstand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}/>
-                                <div className="text-xs text-muted mt-1">
-                                    {summary.outstanding > 0
-                                        ? fill(t('treasury.cashOnHandSplit'), {cash: fe(summary.settledCash), open: fe(summary.outstanding)})
-                                        : t('treasury.cashOnHandHint')}
-                                </div>
-                            </div>
-                            <span className="text-4xl opacity-20">💰</span>
-                        </div>
-                        <div className="mt-3 pt-2 border-t border-line flex flex-col gap-1 text-xs">
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted"><Deco>⬆ </Deco>{t('treasury.flow.paidIn')}</span>
-                                <span className="font-bold text-positive-fg" data-testid="glance-amount-paidIn">+<CountUp value={summary.paidIn} format={fe}/></span>
-                            </div>
-                            {summary.credit > 0 && (
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted"><Deco>🪙 </Deco>{t('treasury.flow.credit')}</span>
-                                    <span className="font-bold text-danger-fg" data-testid="glance-amount-credit">{MINUS}<CountUp value={summary.credit} format={fe}/></span>
-                                </div>
-                            )}
-                            <div className="flex items-center justify-between">
-                                <span className="text-muted"><Deco>⬇ </Deco>{t('treasury.flow.expenses')}</span>
-                                <span className="font-bold text-danger-fg" data-testid="glance-amount-expenses">{MINUS}<CountUp value={summary.expensesGross} format={fe}/></span>
-                            </div>
-                            {summary.otherIncome > 0 && (
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted"><Deco>⬆ </Deco>{t('treasury.flow.otherIncome')}</span>
-                                    <span className="font-bold text-positive-fg" data-testid="glance-amount-otherIncome">+<CountUp value={summary.otherIncome} format={fe}/></span>
-                                </div>
-                            )}
-                            {summary.outstanding > 0 && (
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted"><Deco>🔴 </Deco>{t('treasury.flow.outstanding')}</span>
-                                    <span className="font-bold text-positive-fg" data-testid="glance-amount-outstanding">+<CountUp value={summary.outstanding} format={fe}/></span>
-                                </div>
-                            )}
-                        </div>
-                        {/* The flow rows as one picture: of everything that came in, how much was spent and
-                            how much is still in the till — with what is still owed appended. */}
-                        {(() => {
-                            const [spent, cash, open] = cashFlowSegments(summary)
-                            return (
-                                <button type="button" className="block w-full text-left mt-3" onClick={() => setTab('analysis')}
-                                        aria-label={fill(t('treasury.bar.flowAria'), {spent: fe(spent.value), cash: fe(cash.value), open: fe(open.value)})}>
-                                    <ProportionBar data-testid="cash-flow-bar" height={10} ariaLabel=""
-                                                   segments={[
-                                                       {key: 'expenses', value: spent.value, color: 'var(--danger)'},
-                                                       {key: 'cash', value: cash.value, color: 'var(--positive)'},
-                                                       {key: 'outstanding', value: open.value, color: 'var(--danger-tint)'},
-                                                   ]}/>
-                                    <BarLegend items={[
-                                        {key: 'expenses', color: 'var(--danger)', label: t('treasury.bar.spent')},
-                                        {key: 'cash', color: 'var(--positive)', label: t('treasury.bar.cash')},
-                                        ...(open.value > 0 ? [{key: 'outstanding', color: 'var(--danger-tint)', label: t('treasury.bar.open')}] : []),
-                                    ]}/>
-                                </button>
-                            )
-                        })()}
-                    </div>
-
-                    {/* Wer schuldet noch? — the two tiles head one answer; the lists below spell it out. */}
-                    <div className="sec-heading">{t('treasury.whoOwes')}</div>
-                    <div className="grid grid-cols-2 gap-2 mb-4">
-                        <div className="kce-card p-4 flex flex-col gap-1">
-                            <span className="text-xs text-muted"><Deco>🔴</Deco> <span>{t('treasury.openLabel')}</span></span>
-                            <span className="font-display font-bold text-danger-fg text-xl">{fe(totalOutstanding)}</span>
-                            <span
-                                className="text-xs text-muted">{debtors.length} {t('treasury.membersCount')}</span>
-                        </div>
-                        <div className="kce-card p-4 flex flex-col gap-1">
-                            <span className="text-xs text-muted"><Deco>🟢</Deco> <span>{t('treasury.creditLabel')}</span></span>
-                            <span className="font-display font-bold text-positive-fg text-xl">{fe(totalSurplus)}</span>
-                            <span
-                                className="text-xs text-muted">{credits.length} {t('treasury.membersCount')}</span>
-                        </div>
-                    </div>
-                    {/* Head count behind the two tiles: how many owe, are square, or hold credit. */}
-                    {balances.length > 0 && (
-                        <div className="mb-4 -mt-2" data-testid="member-split">
-                            <ProportionBar height={8} data-testid="member-split-bar"
-                                           ariaLabel={fill(t('treasury.bar.membersAria'), {owe: debtors.length, settled: exactlySettled.length, credit: credits.length})}
-                                           segments={[
-                                               {key: 'owe', value: debtors.length, color: 'var(--danger)'},
-                                               {key: 'settled', value: exactlySettled.length, color: 'var(--line)'},
-                                               {key: 'credit', value: credits.length, color: 'var(--positive)'},
-                                           ]}/>
-                            <BarLegend items={[
-                                {key: 'owe', color: 'var(--danger)', label: t('treasury.bar.owe'), value: String(debtors.length)},
-                                {key: 'settled', color: 'var(--line)', label: t('treasury.bar.settled'), value: String(exactlySettled.length)},
-                                {key: 'credit', color: 'var(--positive)', label: t('treasury.bar.credit'), value: String(credits.length)},
-                            ]}/>
-                        </div>
-                    )}
-
-                    {balancesLoading && balances.length === 0
-                        ? <SkeletonRows rows={3}/>
-                        : debtors.length === 0 && credits.length === 0
-                        ? <div
-                            className="kce-card p-4 text-center text-sm font-bold text-positive-fg">{t('treasury.noOutstanding')} 🎉</div>
-                        : null
-                    }
-
-                    {debtors.length > 0 && (
-                        <>
-                            <div className="sec-heading flex items-center justify-between">
-                                <span><Deco>🔴</Deco> <span>{t('treasury.openLabel')}</span></span>
-                                {admin && (
-                                    <button
-                                        disabled={remindingDebtors}
-                                        onClick={remindDebtors}
-                                        className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-surface-2 text-muted transition">
-                                        {remindingDebtors ? '…' : t('treasury.remindDebtors')}
-                                    </button>
-                                )}
-                            </div>
-                            {debtors.map((b, i) => {
-                                const isMe = b.regular_member_id === myRegularMemberId
-                                return (
-                                    <div key={b.regular_member_id} className="kce-card mb-2 overflow-hidden">
-                                        <div className="p-3 flex items-center gap-3">
-                                            <span
-                                                className="text-sm font-display font-bold text-muted w-5 text-center flex-shrink-0">
-                                                {i + 1}.
-                                            </span>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                                    {b.nickname || b.name}
-                                                    {isMe && <MeBadge/>}
-                                                </div>
-                                                <div className="text-xs text-muted">
-                                                    {t('treasury.penaltiesLabel')}: {fe(b.penalty_total)} · {t('treasury.paidLabel')}: {fe(b.payments_total)}
-                                                </div>
-                                                <PenaltyBar b={b} scale={penaltyScale(debtors)}/>
-                                            </div>
-                                            <span
-                                                className="font-bold text-danger-fg text-sm flex-shrink-0">{fe(b.balance)}</span>
-                                            {admin && (
-                                                <Button variant="primary" size="sm" className="flex-shrink-0"
-                                                        onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                    {t('treasury.payment.settle')}
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </>
-                    )}
-
-                    {credits.length > 0 && (
-                        <>
-                            <div className="sec-heading mt-2"><Deco>🟢</Deco> <span>{t('treasury.creditLabel')}</span></div>
-                            <p className="text-xs text-muted mb-2">{t('treasury.creditHint')}</p>
-                            {[...credits].sort((a, b) => {
-                        if (a.regular_member_id === myRegularMemberId) return -1
-                        if (b.regular_member_id === myRegularMemberId) return 1
-                        return 0
-                    }).map(b => (
-                                <div key={b.regular_member_id} className="kce-card p-3 mb-2 flex items-center gap-3">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                            {b.nickname || b.name}
-                                            {b.regular_member_id === myRegularMemberId && <MeBadge/>}
-                                        </div>
-                                        <div className="text-xs text-muted">
-                                            {t('treasury.penaltiesLabel')}: {fe(b.penalty_total)} · {t('treasury.paidLabel')}: {fe(b.payments_total)}
-                                        </div>
-                                    </div>
-                                    <span
-                                        className="font-bold text-positive-fg text-sm flex-shrink-0">+{fe(b.balance)}</span>
-                                </div>
-                            ))}
-                        </>
-                    )}
-
-                    {exactlySettled.length > 0 && (debtors.length > 0 || credits.length > 0) && (
-                        <div className="mt-2">
-                            <ExpandableCard bare
-                                            headerClassName="justify-center gap-1 text-xs text-muted"
-                                            title={<>+ {exactlySettled.length} {t('treasury.settledCount')}</>}>
-                                <div className="flex flex-wrap justify-center gap-1.5 mt-1.5">
-                                    {[...exactlySettled].sort((a, b) => {
-                                        if (a.regular_member_id === myRegularMemberId) return -1
-                                        if (b.regular_member_id === myRegularMemberId) return 1
-                                        return 0
-                                    }).map(b => (
-                                        <span key={b.regular_member_id}
-                                              className="px-2 py-1 rounded-full bg-surface-2 border border-line text-sm text-muted flex items-center gap-1">
-                                            {b.nickname || b.name}
-                                            {b.regular_member_id === myRegularMemberId &&
-                                                <MeBadge/>}
-                                        </span>
-                                    ))}
-                                </div>
-                            </ExpandableCard>
-                        </div>
-                    )}
-
-                    {/* ── Gäste ausstehend ── */}
-                    {guestDebtors.length > 0 && (
-                        <>
-                            <div className="sec-heading mt-3"><Deco>👤 </Deco>{t('treasury.guestsLabel')}</div>
-                            <p className="text-xs text-muted mb-2">{t('treasury.guestsHint')}</p>
-                            {guestDebtors.map(b => (
-                                <div key={b.regular_member_id}
-                                     className="kce-card mb-2 overflow-hidden">
-                                    <div className="p-3 flex items-center gap-3">
-                                        <span className="text-sm">👤</span>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-bold truncate">{b.nickname || b.name}</div>
-                                            <div className="text-xs text-muted">
-                                                {t('treasury.penaltiesLabel')}: {fe(b.penalty_total)} · {t('treasury.paidLabel')}: {fe(b.payments_total)}
-                                            </div>
-                                            <PenaltyBar b={b} scale={penaltyScale(guestDebtors)}/>
-                                        </div>
-                                        <span className="font-bold text-danger-fg text-sm flex-shrink-0">{fe(b.balance)}</span>
-                                        {admin && (
-                                            <Button variant="primary" size="sm" className="flex-shrink-0"
-                                                    onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                {t('treasury.payment.settle')}
-                                            </Button>
-                                        )}
-                                    </div>
-                                    {admin && (
-                                        <div className="border-t border-line px-3 pb-3 pt-2">
-                                            <Button variant="secondary" size="sm" block
-                                                    onClick={() => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                ↪️ {t('treasury.transfer.button')}
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                        </>
-                    )}
-
-                </div>
-            )}
 
             {/* ── Analyse ── */}
             {tab === 'analysis' && <TreasuryAnalysis/>}
@@ -1308,7 +862,7 @@ export function TreasuryPage() {
             {tab === 'audit' && <TreasuryAudit/>}
 
             {/* ── Konten ── */}
-            {tab === 'accounts' && isNewDesign && (
+            {tab === 'accounts' && (
                 <AccountsNew
                     requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
                     totals={balances.length > 0
@@ -1324,180 +878,9 @@ export function TreasuryPage() {
                     onRecord={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name)}
                     onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}/>
             )}
-            {tab === 'accounts' && !isNewDesign && (
-                <div>
-                    {pendingRequests}
-                    {admin && paymentRequests.length === 0 && (
-                        <div className="text-xs text-muted text-center py-2 mb-3">
-                            {t('paymentRequest.none')}
-                        </div>
-                    )}
-
-                    {/* Gesamt-Übersicht: offene & bezahlte Beträge über alle Konten */}
-                    {balances.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2 mb-3">
-                            <div className="kce-card p-4 flex flex-col gap-1">
-                                <span className="text-xs text-muted">{t('treasury.accounts.totalOpen')}</span>
-                                <span className="font-display font-bold text-danger-fg text-xl">{fe(totalOutstanding)}</span>
-                                <span className="text-xs text-muted">{debtors.length} {t('treasury.membersCount')}</span>
-                            </div>
-                            <div className="kce-card p-4 flex flex-col gap-1">
-                                <span className="text-xs text-muted">{t('treasury.accounts.totalPaid')}</span>
-                                <span className="font-display font-bold text-positive-fg text-xl">{fe(totalPaidMembers)}</span>
-                                {totalSurplus > 0
-                                    ? <span className="text-xs text-muted">{t('treasury.accounts.creditOwed')}: {fe(totalSurplus)}</span>
-                                    : <span className="text-xs text-muted">{credits.length} {t('treasury.membersCount')}</span>
-                                }
-                            </div>
-                            {/* Both totals as one bar: how much of everything owed has been paid. */}
-                            <ProportionBar className="col-span-2" data-testid="accounts-total-bar" height={10}
-                                           ariaLabel={fill(t('treasury.bar.penaltyAria'), {paid: fe(totalPaidMembers), open: fe(totalOutstanding)})}
-                                           segments={[
-                                               {key: 'paid', value: totalPaidMembers, color: 'var(--positive)'},
-                                               {key: 'open', value: totalOutstanding, color: 'var(--danger)'},
-                                           ]}/>
-                        </div>
-                    )}
-
-                    {shareChart}
-
-                    <SearchInput
-                        className="mb-3"
-                        value={accountSearch}
-                        onChange={setAccountSearch}
-                        placeholder={t('treasury.accounts.search')}
-                    />
-                    {balancesLoading && balances.length === 0
-                        ? <SkeletonRows rows={5}/>
-                        : filteredBalances.length === 0
-                        ? <Empty icon="👤" text={t(aq ? 'search.noResults' : 'treasury.noData')}/>
-                        : sortedAccounts.map(b => {
-                            const hasDebt = b.balance < -0.01
-                            const hasCredit = b.balance > 0.01
-                            const isExpanded = expandedMember === b.regular_member_id
-                            const isMe = b.regular_member_id === myRegularMemberId
-                            const dotColor = hasDebt
-                                ? 'linear-gradient(135deg,var(--danger),color-mix(in srgb, var(--danger) 70%, black))'
-                                : hasCredit
-                                    ? 'linear-gradient(135deg,var(--positive),color-mix(in srgb, var(--positive) 70%, black))'
-                                    : 'linear-gradient(135deg,var(--muted),color-mix(in srgb, var(--muted) 70%, black))'
-                            return (
-                                <div key={b.regular_member_id} className="kce-card mb-2 overflow-hidden">
-                                    <button className="w-full p-3 flex items-center gap-3 text-left"
-                                            onClick={() => setExpandedMember(isExpanded ? null : b.regular_member_id)}>
-                                        <div
-                                            className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-on-accent text-xs flex-shrink-0"
-                                            style={{background: dotColor}}>
-                                            {(b.nickname || b.name)[0].toUpperCase()}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                                {b.nickname || b.name}
-                                                {isMe && <MeBadge/>}
-                                            </div>
-                                            <div className="text-xs text-muted">
-                                                {t('treasury.penaltiesLabel')}: {fe(b.penalty_total)} · {t('treasury.paidLabel')}: {fe(b.payments_total)}
-                                            </div>
-                                            <PenaltyBar b={b} scale={penaltyScale(balances)}/>
-                                        </div>
-                                        <div className="text-right flex-shrink-0">
-                                            {hasDebt && (
-                                                <div className="font-bold text-sm text-danger-fg">{fe(b.balance)}</div>
-                                            )}
-                                            {hasCredit && (
-                                                <div className="font-bold text-sm text-positive-fg">+{fe(b.balance)}</div>
-                                            )}
-                                            {!hasDebt && !hasCredit && (
-                                                <div className="text-sm text-muted">✓</div>
-                                            )}
-                                        </div>
-                                    </button>
-
-                                    {isExpanded && (
-                                        <div className="border-t border-line px-3 pb-3 pt-2">
-                                            <div
-                                                className="text-xs font-bold text-muted mb-2">{t('treasury.payment.history')}</div>
-                                            {renderStatement(b.regular_member_id, b.nickname || b.name)}
-                                            {isMe && myPayment}
-                                            {admin && (
-                                                <div className="flex gap-2 mt-2">
-                                                    {hasDebt && (
-                                                        <Button variant="primary" size="sm" className="flex-1"
-                                                                onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                            <Deco>💸 </Deco>{t('treasury.payment.settle')}
-                                                        </Button>
-                                                    )}
-                                                    <button
-                                                        className={`btn-secondary btn-sm ${hasDebt ? '' : 'w-full'}`}
-                                                        onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name)}>
-                                                        + {t('treasury.payment.record')}
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            )
-                        })
-                    }
-
-                    {/* Guest accounts section */}
-                    {(guestBalances as Balance[]).length > 0 && (
-                        <>
-                            <div className="sec-heading mt-3"><Deco>👤 </Deco>{t('treasury.guestsLabel')}</div>
-                            {sortedGuests.map(b => {
-                                const hasDebt = b.balance < -0.01
-                                const isExpanded = expandedMember === b.regular_member_id
-                                return (
-                                    <div key={b.regular_member_id} className="kce-card mb-2 overflow-hidden">
-                                        <div className="p-3 flex items-center gap-3">
-                                            <button type="button" className="flex-1 min-w-0 flex items-center gap-3 text-left"
-                                                    aria-expanded={isExpanded}
-                                                    onClick={() => setExpandedMember(isExpanded ? null : b.regular_member_id)}>
-                                                <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-on-accent text-xs flex-shrink-0"
-                                                     style={{background: hasDebt ? 'linear-gradient(135deg,var(--danger),color-mix(in srgb, var(--danger) 70%, black))' : 'linear-gradient(135deg,var(--muted),color-mix(in srgb, var(--muted) 70%, black))'}}>
-                                                    {(b.nickname || b.name)[0].toUpperCase()}
-                                                </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="text-sm font-bold truncate flex items-center gap-1">
-                                                        {b.nickname || b.name}
-                                                        <span className="text-xs text-muted font-bold border border-line rounded px-1">{t('player.guestLabel')}</span>
-                                                    </div>
-                                                    <div className="text-xs text-muted">
-                                                        {t('treasury.penaltiesLabel')}: {fe(b.penalty_total)} · {t('treasury.paidLabel')}: {fe(b.payments_total)}
-                                                    </div>
-                                                    <PenaltyBar b={b} scale={penaltyScale(guestBalances as Balance[])}/>
-                                                </div>
-                                                <div className="text-right flex-shrink-0">
-                                                    {hasDebt
-                                                        ? <div className="font-bold text-sm text-danger-fg">{fe(b.balance)}</div>
-                                                        : <div className="text-sm text-muted">✓</div>
-                                                    }
-                                                </div>
-                                            </button>
-                                            {admin && hasDebt && (
-                                                <Button variant="primary" size="sm" className="flex-shrink-0"
-                                                        onClick={() => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}>
-                                                    {t('treasury.payment.settle')}
-                                                </Button>
-                                            )}
-                                        </div>
-                                        {isExpanded && (
-                                            <div className="border-t border-line px-3 pb-3 pt-2">
-                                                <div className="text-xs font-bold text-muted mb-2">{t('treasury.payment.history')}</div>
-                                                {renderStatement(b.regular_member_id, b.nickname || b.name)}
-                                            </div>
-                                        )}
-                                    </div>
-                                )
-                            })}
-                        </>
-                    )}
-                </div>
-            )}
 
             {/* ── Buchungen ── */}
-            {tab === 'bookings' && isNewDesign && (
+            {tab === 'bookings' && (
                 <BookingsNew
                     cash={summary.cashOnHand} bookBalance={summary.settledCash + summary.credit} admin={admin} onAdd={openBookingSheet}
                     search={bookingSearch} onSearch={setBookingSearch}
@@ -1506,112 +889,6 @@ export function TreasuryPage() {
                     isOpen={(key, newest) => isMonthOpen('book', key, newest)}
                     onToggle={(key, open) => toggleMonth('book', key, open)}
                     monthBars={m => monthBars(m.inflow, m.outflow, bookingMonthScale, 'booking-month-bars')}/>
-            )}
-            {tab === 'bookings' && !isNewDesign && (
-                <div>
-                    <SearchInput
-                        className="mb-3"
-                        value={bookingSearch}
-                        onChange={setBookingSearch}
-                        placeholder={t('treasury.bookings.search')}
-                    />
-                    <div className="flex items-center justify-between mb-3">
-                        <div>
-                            <span className="text-xs text-muted">{t('treasury.bookings.saldo')}</span>
-                            <div className={`font-bold text-sm ${summary.cashOnHand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>{fe(summary.cashOnHand)}</div>
-                            {Math.abs(summary.settledCash + summary.credit - summary.cashOnHand) > 0.005 && (
-                                <div className="text-xs text-muted">
-                                    {fill(t('treasury.bookings.bookBalance'), {total: fe(summary.settledCash + summary.credit)})}
-                                </div>
-                            )}
-                        </div>
-                        {admin && (
-                            <Button variant="primary" size="sm" onClick={openBookingSheet}>
-                                + {t('treasury.booking.add')}
-                            </Button>
-                        )}
-                    </div>
-
-                    {(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0
-                        ? <SkeletonRows rows={6}/>
-                        : filteredBookings.length === 0
-                        ? <Empty icon="📋" text={t(bq ? 'search.noResults' : 'treasury.payment.noHistory')}/>
-                        : filteredBookings.map((entry, idx) => <Fragment key={`${entry.kind}-${entry.data.id}`}>{monthSeparator(entry, idx)}{isMonthOpen('book', monthKeyOf(entryDate(entry)), monthKeyOf(entryDate(entry)) === monthKeyOf(entryDate(filteredBookings[0])), bq !== '') && ((): ReactNode => {
-                            if (entry.kind === 'payment') {
-                                const p = entry.data
-                                return (
-                                    <div key={`p-${p.id}`} className="kce-card p-3 mb-2 flex items-center gap-3">
-                                        <span className={`text-xl flex-shrink-0 ${p.is_writeoff ? 'text-muted' : p.amount >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                                            {p.is_writeoff ? '🧾' : p.amount >= 0 ? '⬆' : '⬇'}
-                                        </span>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                                {p.member_name}
-                                                {p.regular_member_id === myRegularMemberId && <MeBadge/>}
-                                            </div>
-                                            <div className="text-xs text-muted truncate">
-                                                {p.is_writeoff && <>{t('treasury.payment.writeoff')}{p.note ? ' · ' : ''}</>}
-                                                {p.note ?? (p.is_writeoff ? '' : p.amount >= 0 ? t('treasury.payment.deposit') : t('treasury.payment.withdrawal'))}
-                                            </div>
-                                        </div>
-                                        <div className="text-right flex-shrink-0">
-                                            <div className={`font-bold text-sm ${p.is_writeoff ? 'text-muted' : p.amount >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                                                {p.amount >= 0 ? '+' : ''}{fe(p.amount)}
-                                            </div>
-                                            <div className="text-xs text-muted">{p.updated_at && <span role="img" aria-label={t('treasury.booking.edited')}>✏️ </span>}{fDate(p.date ?? p.created_at)}</div>
-                                        </div>
-                                        {admin && (
-
-                                            <CardActionMenu title={t('treasury.booking.edit')} actions={[
-
-                                                {icon: '✏️', label: t('action.edit'), onClick: () => openEditPayment(p, p.regular_member_id, p.member_name)},
-
-                                                {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => setConfirmDeletePayment({id: p.id, memberId: p.regular_member_id})},
-
-                                            ]}/>
-
-                                        )}
-                                    </div>
-                                )
-                            } else {
-                                const e = entry.data
-                                return (
-                                    <div key={`e-${e.id}`} className="kce-card p-3 mb-2 flex items-center gap-3">
-                                        <span className={`text-xl flex-shrink-0 ${e.amount < 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                                            {e.amount < 0 ? '⬆' : '⬇'}
-                                        </span>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-bold truncate flex items-center gap-1.5">
-                                                {e.description}
-                                                <span className="text-xs text-muted font-bold border border-line rounded px-1">{t('treasury.booking.club')}</span>
-                                            </div>
-                                            {e.trip_id != null && tripName(e.trip_id) && (
-                                                <div className="text-xs text-muted truncate">🚌 {tripName(e.trip_id)}</div>
-                                            )}
-                                        </div>
-                                        <div className="text-right flex-shrink-0">
-                                            <div className={`font-bold text-sm ${e.amount < 0 ? 'text-positive-fg' : 'text-danger-fg'}`}>
-                                                {e.amount < 0 ? '+' : MINUS}{fe(Math.abs(e.amount))}
-                                            </div>
-                                            <div className="text-xs text-muted">{e.updated_at && <span role="img" aria-label={t('treasury.booking.edited')}>✏️ </span>}{fDate(e.date ?? e.created_at)}</div>
-                                        </div>
-                                        {admin && (
-
-                                            <CardActionMenu title={t('treasury.booking.edit')} actions={[
-
-                                                {icon: '✏️', label: t('action.edit'), onClick: () => openEditExpense(e)},
-
-                                                {icon: '🗑️', label: t('action.delete'), danger: true, onClick: () => setConfirmDeleteExpense(e.id)},
-
-                                            ]}/>
-
-                                        )}
-                                    </div>
-                                )
-                            }
-                        })()}</Fragment>)
-                    }
-                </div>
             )}
 
             {/* Confirm payment deletion */}
@@ -1635,8 +912,7 @@ export function TreasuryPage() {
             </ConfirmSheet>
 
             {/* Edit booking sheet */}
-            <Sheet open={!!editTarget} onClose={() => setEditTarget(null)}
-                   icon="✏️" title={`${t('treasury.booking.edit')}`} onSubmit={submitEdit}>
+            <Sheet open={!!editTarget} onClose={() => setEditTarget(null)} title={t('treasury.booking.edit')} onSubmit={submitEdit}>
                 <div className="flex flex-col gap-3">
                     {editTarget?.kind === 'payment' && (
                         <div><label className="field-label">{t('treasury.booking.for')}: <span className="font-bold text-ink">{editTarget.label}</span></label></div>
@@ -1646,12 +922,12 @@ export function TreasuryPage() {
                     <ModeToggle
                         options={editTarget?.kind === 'expense'
                             ? [
-                                {value: 'in', label: `${deco('⬆')}${t('treasury.booking.income')}`},
-                                {value: 'out', label: `${deco('⬇')}${t('treasury.booking.expense')}`},
+                                {value: 'in', label: t('treasury.booking.income')},
+                                {value: 'out', label: t('treasury.booking.expense')},
                             ]
                             : [
-                                {value: 'in', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
-                                {value: 'out', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
+                                {value: 'in', label: t('treasury.payment.deposit')},
+                                {value: 'out', label: t('treasury.payment.withdrawal')},
                             ]
                         }
                         value={editDirection}
@@ -1703,8 +979,7 @@ export function TreasuryPage() {
             </Sheet>
 
             {/* Guest cost transfer sheet */}
-            <Sheet open={!!transferGuest} onClose={() => setTransferGuest(null)}
-                   icon="↪️" title={`${t('treasury.transfer.title')}`} onSubmit={submitTransfer}>
+            <Sheet open={!!transferGuest} onClose={() => setTransferGuest(null)} title={t('treasury.transfer.title')} onSubmit={submitTransfer}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('treasury.transfer.hint')}
@@ -1746,13 +1021,12 @@ export function TreasuryPage() {
             </Sheet>
 
             {/* Payment sheet */}
-            <Sheet open={!!paymentTarget} onClose={() => setPaymentTarget(null)}
-                   icon="💰" title={`${paymentTarget?.name ?? ''}`} onSubmit={submitPayment}>
+            <Sheet open={!!paymentTarget} onClose={() => setPaymentTarget(null)} title={paymentTarget?.name ?? ''} onSubmit={submitPayment}>
                 <div className="flex flex-col gap-3">
                     <ModeToggle
                         options={[
-                            {value: 'deposit', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
-                            {value: 'withdrawal', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
+                            {value: 'deposit', label: t('treasury.payment.deposit')},
+                            {value: 'withdrawal', label: t('treasury.payment.withdrawal')},
                         ]}
                         value={paymentMode}
                         onChange={v => setPaymentMode(v as 'deposit' | 'withdrawal')}/>
@@ -1778,8 +1052,7 @@ export function TreasuryPage() {
             </Sheet>
 
             {/* New booking sheet */}
-            <Sheet open={bookingSheet} onClose={() => setBookingSheet(false)}
-                   icon="📋" title={`${t('treasury.booking.add')}`} onSubmit={submitBooking}>
+            <Sheet open={bookingSheet} onClose={() => setBookingSheet(false)} title={t('treasury.booking.add')} onSubmit={submitBooking}>
                 <div className="flex flex-col gap-3">
                     {/* Target: Club or member */}
                     <Field label={t('treasury.booking.for')}>
@@ -1787,7 +1060,7 @@ export function TreasuryPage() {
                             <button type="button"
                                     className={pickClass(bookingTarget === 'club')}
                                     onClick={() => { setBookingTarget('club'); setBookingDirection('out') }}>
-                                <Deco>🏛️ </Deco>{t('treasury.booking.club')}
+                                {t('treasury.booking.club')}
                             </button>
                             {memberPickerList.map(m => (
                                 <button key={m.regular_member_id} type="button"
@@ -1803,12 +1076,12 @@ export function TreasuryPage() {
                     <ModeToggle
                         options={isClubBooking
                             ? [
-                                {value: 'in', label: `${deco('⬆')}${t('treasury.booking.income')}`},
-                                {value: 'out', label: `${deco('⬇')}${t('treasury.booking.expense')}`},
+                                {value: 'in', label: t('treasury.booking.income')},
+                                {value: 'out', label: t('treasury.booking.expense')},
                             ]
                             : [
-                                {value: 'in', label: `${deco('⬆')}${t('treasury.payment.deposit')}`},
-                                {value: 'out', label: `${deco('⬇')}${t('treasury.payment.withdrawal')}`},
+                                {value: 'in', label: t('treasury.payment.deposit')},
+                                {value: 'out', label: t('treasury.payment.withdrawal')},
                             ]
                         }
                         value={bookingDirection}
@@ -1861,8 +1134,7 @@ export function TreasuryPage() {
             </Sheet>
 
             {/* Export sheet — admin only */}
-            <Sheet open={showExportSheet} onClose={() => setShowExportSheet(false)}
-                   icon="📊" title={`${t('report.export')}`} onSubmit={downloadReport}>
+            <Sheet open={showExportSheet} onClose={() => setShowExportSheet(false)} title={t('report.export')} onSubmit={downloadReport}>
                 <div className="flex flex-col gap-3">
                     <Field label={t('report.year')}>
                         <select

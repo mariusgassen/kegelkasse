@@ -25,7 +25,6 @@ vi.mock('@/utils/hashParams.ts', () => ({
 
 vi.mock('@/api/client.ts', () => ({
     api: {
-        updateEvening: vi.fn(),
         addHighlight: vi.fn(),
         deleteHighlight: vi.fn(),
     },
@@ -48,7 +47,11 @@ vi.mock('@/components/ui/MediaUploadButton.tsx', () => ({
 }))
 
 vi.mock('../ProtocolPage', () => ({
-    ProtocolPage: () => <div data-testid="protocol-page">Protocol</div>,
+    ProtocolPage: ({ onQuickEntry }: { onQuickEntry?: () => void }) => (
+        <div data-testid="protocol-page">
+            {onQuickEntry && <button type="button" onClick={onQuickEntry}>open-quick-entry</button>}
+        </div>
+    ),
 }))
 
 vi.mock('../GamesPage', () => ({
@@ -96,7 +99,7 @@ async function renderHubPage(props = {}) {
 
 beforeEach(async () => {
     const { useAppStore } = await import('@/store/app.ts')
-    useAppStore.setState({ user: { id: 1, ui_design: 'classic' } as any })
+    useAppStore.setState({ user: { id: 1 } as any })
 })
 
 afterEach(async () => {
@@ -142,42 +145,6 @@ describe('EveningHubPage — with active evening', () => {
         expect(screen.getByText(/evening.tab.log/)).toBeInTheDocument()
         expect(screen.getByText(/nav.games/)).toBeInTheDocument()
         expect(screen.getByText(/evening.tab.highlights/)).toBeInTheDocument()
-    })
-
-    it('shows the close button for an open evening', async () => {
-        await setup()
-        expect(screen.getByText('evening.end')).toBeInTheDocument()
-    })
-
-    it('shows close-confirm sheet when close button clicked', async () => {
-        await setup()
-        fireEvent.click(screen.getByText('evening.end'))
-        expect(screen.getByText('evening.endConfirm')).toBeInTheDocument()
-        expect(screen.getByText('action.cancel')).toBeInTheDocument()
-    })
-
-    it('hides confirm sheet when cancel is clicked', async () => {
-        await setup()
-        fireEvent.click(screen.getByText('evening.end'))
-        expect(screen.getByText('action.cancel')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('action.cancel'))
-        expect(screen.queryByText('evening.endConfirm')).not.toBeInTheDocument()
-    })
-
-    it('calls api.updateEvening to close evening when confirmed', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
-        await setup()
-        fireEvent.click(screen.getByText('evening.end'))
-        fireEvent.click(screen.getByText('action.done'))
-        await waitFor(() => {
-            expect(api.updateEvening).toHaveBeenCalledWith(1, { is_closed: true, ended_at: expect.any(String) })
-        })
-    })
-
-    it('shows reopen button for a closed evening', async () => {
-        await setup(makeEvening({ is_closed: true }))
-        expect(screen.getByText('evening.reopen')).toBeInTheDocument()
     })
 
     it('shows empty state in highlights tab when no highlights', async () => {
@@ -266,142 +233,6 @@ describe('EveningHubPage — with active evening', () => {
         const tabButtons = screen.getAllByText(/nav\.games/)
         fireEvent.click(tabButtons[0])
         expect(setSubTab).toHaveBeenCalledWith('games')
-    })
-})
-
-describe('EveningHubPage — reopen closed evening', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-
-    async function setupClosed() {
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        const invalidate = vi.fn()
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: makeEvening({ is_closed: true }), isLoading: false, invalidate,
-            activeEveningId: 1, isPending: false,
-        } as any)
-        vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
-        return { invalidate, ...(await renderHubPage()) }
-    }
-
-    it('calls api.updateEvening with is_closed=false when reopen clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
-        const { invalidate } = await setupClosed()
-        fireEvent.click(screen.getByText('evening.reopen'))
-        await waitFor(() => {
-            expect(api.updateEvening).toHaveBeenCalledWith(1, { is_closed: false })
-        })
-        await waitFor(() => {
-            expect(invalidate).toHaveBeenCalled()
-        })
-    })
-
-    it('calls toastError when reopen fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.updateEvening).mockRejectedValueOnce(new Error('network error'))
-        await setupClosed()
-        fireEvent.click(screen.getByText('evening.reopen'))
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled()
-        })
-    })
-
-    it('does not show the close button for a closed evening', async () => {
-        await setupClosed()
-        expect(screen.queryByText('evening.end')).not.toBeInTheDocument()
-    })
-})
-
-describe('EveningHubPage — close evening edge cases', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-
-    async function setupOpen() {
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        const invalidate = vi.fn()
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: makeEvening(), isLoading: false, invalidate,
-            activeEveningId: 1, isPending: false,
-        } as any)
-        vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
-        return { invalidate, ...(await renderHubPage()) }
-    }
-
-    it('calls toastError when closing fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.updateEvening).mockRejectedValueOnce(new Error('fail'))
-        await setupOpen()
-        fireEvent.click(screen.getByText('evening.end'))
-        fireEvent.click(screen.getByText('action.done'))
-        await waitFor(() => {
-            expect(toastError).toHaveBeenCalled()
-        })
-    })
-
-    it('calls invalidate after successfully closing evening', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
-        const { invalidate } = await setupOpen()
-        fireEvent.click(screen.getByText('evening.end'))
-        fireEvent.click(screen.getByText('action.done'))
-        await waitFor(() => {
-            expect(invalidate).toHaveBeenCalled()
-        })
-    })
-
-    it('blocks closing while a game is running', async () => {
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: makeEvening({games: [{id: 9, status: 'running'}]}), isLoading: false, invalidate: vi.fn(),
-            activeEveningId: 1, isPending: false,
-        } as any)
-        vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
-        await renderHubPage()
-        fireEvent.click(screen.getByText('evening.end'))
-        expect(screen.getByText('evening.endRunningGame')).toBeInTheDocument()
-        expect(screen.getByText('action.done').closest('button')).toBeDisabled()
-    })
-
-    it('does not show 📚 button in close-confirm sheet', async () => {
-        await setupOpen()
-        fireEvent.click(screen.getByText('evening.end'))
-        expect(screen.queryByText('📚')).not.toBeInTheDocument()
-    })
-
-    it('prefills the end-time picker with local wall-clock time, not UTC', async () => {
-        await setupOpen()
-        fireEvent.click(screen.getByText('evening.end'))
-        const input = document.querySelector('input[type="datetime-local"]') as HTMLInputElement
-        expect(input).not.toBeNull()
-        const now = new Date()
-        const pad = (n: number) => String(n).padStart(2, '0')
-        const local = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-            + `T${pad(now.getHours())}:${pad(now.getMinutes())}`
-        expect(input.value).toBe(local)
-    })
-
-    it('sends the picked end time as a timezone-aware instant', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
-        await setupOpen()
-        fireEvent.click(screen.getByText('evening.end'))
-        const input = document.querySelector('input[type="datetime-local"]') as HTMLInputElement
-        fireEvent.change(input, { target: { value: '2026-02-15T22:15' } })
-        fireEvent.click(screen.getByText('action.done'))
-        await waitFor(() => {
-            expect(api.updateEvening).toHaveBeenCalledWith(expect.any(Number), {
-                is_closed: true,
-                ended_at: new Date(2026, 1, 15, 22, 15).toISOString(),
-            })
-        })
     })
 })
 
@@ -610,47 +441,8 @@ describe('EveningHubPage — protocol and games sub-pages', () => {
         } as any)
         vi.mocked(useHashTab).mockReturnValue(['penalties', setSubTab] as any)
         await renderHubPage()
-        fireEvent.click(screen.getByText('evening.manage'))
+        fireEvent.click(screen.getByRole('button', { name: 'evening.manage' }))
         expect(setSubTab).toHaveBeenCalledWith('manage')
-    })
-})
-
-describe('EveningHubPage — close evening invalidates evenings query', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-
-    it('invalidates evenings query after close confirmed', async () => {
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
-        const invalidate = vi.fn()
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: makeEvening(), isLoading: false, invalidate,
-            activeEveningId: 1, isPending: false,
-        } as any)
-        vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
-        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        const invalidateQueriesSpy = vi.spyOn(qc, 'invalidateQueries')
-
-        const { EveningHubPage } = await import('../EveningHubPage')
-        render(
-            <QueryClientProvider client={qc}>
-                <EveningHubPage />
-            </QueryClientProvider>
-        )
-
-        fireEvent.click(screen.getByText('evening.end'))
-        fireEvent.click(screen.getByText('action.done'))
-        await waitFor(() => {
-            expect(api.updateEvening).toHaveBeenCalledWith(1, { is_closed: true, ended_at: expect.any(String) })
-        })
-        await waitFor(() => {
-            expect(invalidateQueriesSpy).toHaveBeenCalledWith(
-                expect.objectContaining({ queryKey: ['evenings'] })
-            )
-        })
     })
 })
 
@@ -791,7 +583,7 @@ describe('EveningHubPage — quick entry overlay', () => {
         vi.clearAllMocks()
     })
 
-    it('shows the Quick Entry button in the sub-tab strip and opens the overlay on click', async () => {
+    it('opens the overlay from the capture buttons of the protocol', async () => {
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useActiveEvening).mockReturnValue({
@@ -799,11 +591,9 @@ describe('EveningHubPage — quick entry overlay', () => {
             isLoading: false, invalidate: vi.fn(),
             activeEveningId: 1, isPending: false,
         } as any)
-        vi.mocked(useHashTab).mockReturnValue(['games', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
         await renderHubPage()
-        const btn = screen.getByTestId('hub-quick-entry-btn')
-        expect(btn).toHaveTextContent('quickEntry.open')
-        fireEvent.click(btn)
+        fireEvent.click(screen.getByText('open-quick-entry'))
         expect(screen.getByTestId('tablet-quick-entry')).toBeInTheDocument()
     })
 
@@ -817,7 +607,7 @@ describe('EveningHubPage — quick entry overlay', () => {
         } as any)
         vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
         await renderHubPage()
-        expect(screen.queryByTestId('hub-quick-entry-btn')).not.toBeInTheDocument()
+        expect(screen.queryByText('open-quick-entry')).not.toBeInTheDocument()
         expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
     })
 
@@ -831,7 +621,7 @@ describe('EveningHubPage — quick entry overlay', () => {
         } as any)
         vi.mocked(useHashTab).mockReturnValue(['penalties', vi.fn()] as any)
         await renderHubPage()
-        expect(screen.queryByTestId('hub-quick-entry-btn')).not.toBeInTheDocument()
+        expect(screen.queryByText('open-quick-entry')).not.toBeInTheDocument()
         expect(screen.queryByTestId('tablet-quick-entry')).not.toBeInTheDocument()
     })
 })
@@ -878,11 +668,11 @@ describe('EveningHubPage — deep-link hash parsing', () => {
     })
 })
 
-describe('EveningHubPage — new design', () => {
+describe('EveningHubPage — tab bar', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useAppStore } = await import('@/store/app.ts')
-        useAppStore.setState({user: {id: 1, ui_design: 'new'} as any})
+        useAppStore.setState({user: {id: 1} as any})
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useActiveEvening).mockReturnValue({
@@ -904,9 +694,8 @@ describe('EveningHubPage — new design', () => {
         expect(within(strip).getByRole('button', {name: 'evening.tab.log'})).toHaveAttribute('aria-current', 'page')
     })
 
-    it('leaves ending the evening to the manage tab and quick entry to the capture buttons', async () => {
+    it('leaves ending the evening to the manage tab', async () => {
         await renderHubPage()
         expect(screen.queryByText('evening.end')).not.toBeInTheDocument()
-        expect(screen.queryByTestId('hub-quick-entry-btn')).not.toBeInTheDocument()
     })
 })

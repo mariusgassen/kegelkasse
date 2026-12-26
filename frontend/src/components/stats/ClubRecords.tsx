@@ -48,7 +48,7 @@ export function ClubRecords({myMemberId, onSelectMember}: {
     if (isLoading && !data) return <SkeletonRows rows={3}/>
 
     const records = visibleRecords(data?.records ?? [], throwTracking)
-    if (records.length === 0) return <Empty icon="🏅" text={t('stats.records.empty')}/>
+    if (records.length === 0) return <Empty text={t('stats.records.empty')}/>
 
     return (
         <div className="mb-4">

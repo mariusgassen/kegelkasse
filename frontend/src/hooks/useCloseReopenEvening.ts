@@ -6,7 +6,7 @@ import {toastError} from '@/utils/error.ts'
 import {dateTimeInputToIso, nowDateTimeInput, toDateTimeInput} from '@/lib/datetime.ts'
 
 /**
- * Shared close/reopen-evening logic for EveningHubPage and EveningPage.
+ * Close/reopen-evening logic of EveningPage.
  * Canonical close behavior: clears activeEveningId and invalidates both
  * ['evenings'] and ['schedule'] so SchedulePage doesn't show a stale
  * "active evening" card (see CLAUDE.md roadmap #26).

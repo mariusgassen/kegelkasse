@@ -22,7 +22,6 @@ import {cashPaidIn, refundPaidIn, shareSettlement, treasurySummary, writeOffOuts
 import {fill} from '@/lib/treasuryBars.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {euro as fe, MINUS} from '@/lib/format.ts'
-import {Deco, useDeco} from '@/components/ui/Deco.tsx'
 
 function fDate(iso: string | null) {
     if (!iso) return ''
@@ -52,8 +51,7 @@ type Expense = {
 // just a number to take on faith.
 type FlowItem = { id?: number | null; label: string; amount: number; date?: string | null }
 
-function FlowRow({icon, label, amountLabel, colorClass, open, onToggle, items, myId, noEntriesLabel, testId}: {
-    icon: string
+function FlowRow({label, amountLabel, colorClass, open, onToggle, items, myId, noEntriesLabel, testId}: {
     label: string
     amountLabel: string
     colorClass: string
@@ -67,7 +65,7 @@ function FlowRow({icon, label, amountLabel, colorClass, open, onToggle, items, m
     return (
         <div>
             <button type="button" className="flex items-center justify-between w-full text-left" onClick={onToggle}>
-                <span className="text-muted"><Deco>{icon} </Deco>{label}</span>
+                <span className="text-muted">{label}</span>
                 <span className={`font-bold ${colorClass}`} data-testid={testId}>{amountLabel}</span>
             </button>
             {open && (
@@ -108,7 +106,6 @@ function FlowRow({icon, label, amountLabel, colorClass, open, onToggle, items, m
 const MONTHS_SHOWN = 6
 
 export function TreasuryAnalysis() {
-    const deco = useDeco()
     const t = useT()
     const user = useAppStore(s => s.user)
     const myRegularMemberId = user?.regular_member_id
@@ -266,7 +263,7 @@ export function TreasuryAnalysis() {
             <div className="kce-card p-3 mb-3" data-testid="balance-filter">
                 <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-xs font-bold text-muted truncate">
-                        <Deco>🔍 </Deco>{t('treasury.balanceFilter.title')}
+                        {t('treasury.balanceFilter.title')}
                         {balanceFilterActive && (
                             <span className="ml-1.5 px-1.5 py-0.5 rounded bg-accent text-on-accent text-xs font-bold"
                                   data-testid="balance-filter-active">{balanceFilterIds.size}</span>
@@ -360,35 +357,30 @@ export function TreasuryAnalysis() {
                             </div>
                         )}
                     </div>
-                    <Deco><span className="text-3xl opacity-20">📊</span></Deco>
                 </div>
                 <div className="pt-2 border-t border-line flex flex-col gap-1 text-xs">
-                    <FlowRow
-                        icon="⬆" label={t('treasury.flow.paidIn')}
+                    <FlowRow label={t('treasury.flow.paidIn')}
                         amountLabel={`+${fe(summary.paidIn)}`} colorClass="text-positive-fg"
                         open={flowDetail === 'paidIn'} onToggle={() => setFlowDetail(flowDetail === 'paidIn' ? null : 'paidIn')}
                         items={paidInBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
                         testId="flow-amount-paidIn"
                     />
                     {summary.credit > 0 && (
-                        <FlowRow
-                            icon="🪙" label={t('treasury.flow.credit')}
+                        <FlowRow label={t('treasury.flow.credit')}
                             amountLabel={`${MINUS}${fe(summary.credit)}`} colorClass="text-danger-fg"
                             open={flowDetail === 'credit'} onToggle={() => setFlowDetail(flowDetail === 'credit' ? null : 'credit')}
                             items={creditBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
                             testId="flow-amount-credit"
                         />
                     )}
-                    <FlowRow
-                        icon="⬇" label={t('treasury.flow.expenses')}
+                    <FlowRow label={t('treasury.flow.expenses')}
                         amountLabel={`${MINUS}${fe(summary.expensesGross)}`} colorClass="text-danger-fg"
                         open={flowDetail === 'expenses'} onToggle={() => setFlowDetail(flowDetail === 'expenses' ? null : 'expenses')}
                         items={expensesBreakdown} noEntriesLabel={t('treasury.flow.noEntries')}
                         testId="flow-amount-expenses"
                     />
                     {summary.otherIncome > 0 && (
-                        <FlowRow
-                            icon="⬆" label={t('treasury.flow.otherIncome')}
+                        <FlowRow label={t('treasury.flow.otherIncome')}
                             amountLabel={`+${fe(summary.otherIncome)}`} colorClass="text-positive-fg"
                             open={flowDetail === 'otherIncome'} onToggle={() => setFlowDetail(flowDetail === 'otherIncome' ? null : 'otherIncome')}
                             items={otherIncomeBreakdown} noEntriesLabel={t('treasury.flow.noEntries')}
@@ -397,7 +389,7 @@ export function TreasuryAnalysis() {
                     )}
                     {Math.abs(shareOut) >= 0.005 && (
                         <div className="flex items-center justify-between">
-                            <span className="text-muted"><Deco>⚖️ </Deco>{t('treasury.flow.shareSettlement')}</span>
+                            <span className="text-muted">{t('treasury.flow.shareSettlement')}</span>
                             <span className={`font-bold ${shareOut > 0 ? 'text-danger-fg' : 'text-positive-fg'}`}
                                   data-testid="flow-amount-share">
                                 {shareOut > 0 ? `${MINUS}${fe(shareOut)}` : `+${fe(-shareOut)}`}
@@ -405,8 +397,7 @@ export function TreasuryAnalysis() {
                         </div>
                     )}
                     {summary.outstanding > 0 && (
-                        <FlowRow
-                            icon="🔴" label={t('treasury.flow.outstanding')}
+                        <FlowRow label={t('treasury.flow.outstanding')}
                             amountLabel={`+${fe(summary.outstanding)}`} colorClass="text-positive-fg"
                             open={flowDetail === 'outstanding'} onToggle={() => setFlowDetail(flowDetail === 'outstanding' ? null : 'outstanding')}
                             items={outstandingBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
@@ -418,11 +409,11 @@ export function TreasuryAnalysis() {
 
             {/* ── Saldo-Verlauf ── */}
             <div className="kce-card p-3 mb-3">
-                <div className="sec-heading mb-2"><Deco>📈 </Deco>{t('treasury.history.heading')}</div>
+                <div className="sec-heading mb-2">{t('treasury.history.heading')}</div>
                 <ModeToggle
                     options={[
-                        {value: 'club', label: `${deco('🏛️')}${t('treasury.history.scopeClub')}`},
-                        {value: 'member', label: `${deco('👤')}${t('treasury.history.scopeMember')}`},
+                        {value: 'club', label: t('treasury.history.scopeClub')},
+                        {value: 'member', label: t('treasury.history.scopeMember')},
                     ]}
                     value={historyScope}
                     onChange={v => setHistoryScope(v as 'club' | 'member')}/>
@@ -461,7 +452,7 @@ export function TreasuryAnalysis() {
 
             {/* ── Stichtag & Monatsstände ── */}
             <div className="kce-card p-3 mt-3" data-testid="statements-card">
-                <div className="sec-heading mb-2"><Deco>🗓️ </Deco>{t('treasury.statements.heading')}</div>
+                <div className="sec-heading mb-2">{t('treasury.statements.heading')}</div>
                 <label className="field-label" htmlFor="statements-asof">{t('treasury.statements.asOf')}</label>
                 <input id="statements-asof" type="date" className="kce-input mb-2" value={asOf}
                        onChange={e => setAsOf(e.target.value)}/>

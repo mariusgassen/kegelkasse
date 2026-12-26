@@ -17,7 +17,6 @@ import {
     windowBounds,
 } from '@/lib/balanceHistory.ts'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 const BH_AXIS_FONT = 12
 const BH_VH = 180
@@ -287,7 +286,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
             {loading && !hasData ? (
                 <SkeletonChart height="180px"/>
             ) : !hasData ? (
-                <Empty icon="📈" text={t('treasury.history.noData')}/>
+                <Empty text={t('treasury.history.noData')}/>
             ) : isAll ? (
                 <div className="overflow-x-auto">{chart}</div>
             ) : chart}
@@ -326,7 +325,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
                     </div>
                 </>
             ) : (
-                <div className="text-xs text-muted mt-2 px-1.5"><Deco>☝️ </Deco>{t('treasury.history.tapHint')}</div>
+                <div className="text-xs text-muted mt-2 px-1.5">{t('treasury.history.tapHint')}</div>
             ))}
 
             {hasData && (

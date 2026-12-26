@@ -6,7 +6,7 @@ import {useThrowTracking} from '@/hooks/useClub.ts'
 import {useEveningSnapshot} from '@/hooks/useEvening.ts'
 import {euro as money} from '@/lib/format.ts'
 
-/** The new design's start page opens on the running evening: what it adds up to and who is throwing. */
+/** The start page opens on the running evening: what it adds up to and who is throwing. */
 export function LiveEveningHero({eveningId}: { eveningId: number }) {
     const t = useT()
     const throwTracking = useThrowTracking()

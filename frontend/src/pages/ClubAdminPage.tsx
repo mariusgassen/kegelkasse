@@ -39,7 +39,6 @@ import {captureHoldMs} from '@/lib/clubSettings'
 import {formatIban, isValidIban, MAX_ACCOUNT_HOLDER, normalizeIban} from '@/lib/girocode'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
-import {useUiDesign} from '@/lib/design'
 import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {Button} from '@/components/ui/Button.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
@@ -47,7 +46,6 @@ import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 /** Areas that moved to the operator's page. */
 const OPERATOR_TABS: string[] = ['clubs', 'roles', 'backups']
@@ -55,7 +53,6 @@ const OPERATOR_TABS: string[] = ['clubs', 'roles', 'backups']
 export function ClubAdminPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
-    const isNewDesign = useUiDesign() === 'new'
     const {setPenaltyTypes, setRegularMembers, setGameTemplates} = useAppStore()
     const [tab, setTab] = useHashTab<'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'roles' | 'members' | 'pins' | 'season' | 'audit' | 'backups'>('settings', ['settings', 'penalties', 'templates', 'teams', 'clubs', 'roles', 'members', 'pins', 'season', 'audit', 'backups'])
 
@@ -103,7 +100,7 @@ export function ClubAdminPage() {
     // A link to an area this user does not have (the default one included) leads to their own
     const own = TABS.find(tb => tb.id === 'settings') ?? TABS.find(tb => tb.id === 'season') ?? TABS[0]
     const movedToOperator = OPERATOR_TABS.includes(tab)
-    const shownTab = (limited || isNewDesign || movedToOperator) && !TABS.some(tb => tb.id === tab) ? own.id : tab
+    const shownTab = !TABS.some(tb => tb.id === tab) ? own.id : tab
     // Old links and bookmarks to the operator's areas lead to their own page now
     const toOperator = movedToOperator && isSuperadmin(user)
     useEffect(() => {
@@ -112,18 +109,11 @@ export function ClubAdminPage() {
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
-            {/* Header: title + tab strip. New design: no second strip under the section navigation */}
+            {/* No second tab strip under the section navigation */}
             <div className="flex-shrink-0 px-3 pt-3 pb-0">
-                {isNewDesign ? (
-                    <div className="mb-2 border-b border-line/70 pb-1">
-                        <AreaPicker label={t('club.title')} items={TABS} value={shownTab} onChange={setTab as (id: string) => void}/>
-                    </div>
-                ) : (
-                    <>
-                        <div className="sec-heading">{t('club.title')}</div>
-                        <Tabs items={TABS} value={shownTab} onChange={setTab as any} className="mb-3"/>
-                    </>
-                )}
+                <div className="mb-2 border-b border-line/70 pb-1">
+                    <AreaPicker label={t('club.title')} items={TABS} value={shownTab} onChange={setTab as (id: string) => void}/>
+                </div>
             </div>
 
             {/* Members tab: full-height mounted sub-page */}
@@ -471,7 +461,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                         </Button>
                         <Button variant="secondary" className="text-xs px-3 py-2"
                                 onClick={handleRandomPalette}>
-                            <Deco>✨ </Deco>{t('club.palette.random')}
+                            {t('club.palette.random')}
                         </Button>
                     </div>
                     {suggestions.length > 0 && (
@@ -680,7 +670,7 @@ function AppIconCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3"><Deco>📱 </Deco>{t('appIcon.title')}</div>
+            <div className="sec-heading mb-3">{t('appIcon.title')}</div>
             <Switch checked={enabled} onChange={next => mutation.mutate({enabled: next})} label={t('appIcon.enable')} hint={t('appIcon.hint')} disabled={busy}/>
 
             {data && (
@@ -754,7 +744,7 @@ function ScoreboardLinkCard({token, canRegenerate = false}: {token: string | nul
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3"><Deco>📺 </Deco>{t('scoreboard.title')}</div>
+            <div className="sec-heading mb-3">{t('scoreboard.title')}</div>
             <p className="text-xs text-muted mb-3">{t('scoreboard.hint')}</p>
             {url ? (
                 <>
@@ -880,7 +870,7 @@ function ClubConfigCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-3"><Deco>📤</Deco> <span>{t('club.config.title')}</span></div>
+            <div className="sec-heading mb-3"><span>{t('club.config.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('club.config.hint')}</p>
             <div className="flex gap-2">
                 <Button variant="secondary" className="flex-1" onClick={exportConfig} disabled={!isOnline}>
@@ -1128,7 +1118,7 @@ function TelegramSettingsCard() {
 
     return (
         <div className="kce-card p-4">
-            <div className="sec-heading mb-2"><Deco>📨</Deco> <span>{t('telegram.title')}</span></div>
+            <div className="sec-heading mb-2"><span>{t('telegram.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('telegram.hint')}</p>
 
             <div className="flex items-center justify-between py-1 mb-2">
@@ -1228,7 +1218,7 @@ function AiSettingsCard() {
 
     return (
         <div className="kce-card p-4" data-testid="ai-settings">
-            <div className="sec-heading mb-2"><Deco>✨ </Deco>{t('ai.settings.title')}</div>
+            <div className="sec-heading mb-2">{t('ai.settings.title')}</div>
             <p className="text-xs text-muted mb-3">{t('ai.settings.hint')}</p>
             {!form.key_configured && (
                 <p className="text-sm text-danger-fg mb-3" data-testid="ai-settings-no-key">{t('ai.settings.noKey')}</p>
@@ -1461,7 +1451,7 @@ function ReminderSettingsCard() {
             {/* auto_report */}
             <div className="mb-4 border-t border-surface-2 pt-4">
                 <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink"><Deco>📊</Deco> <span>{t('reminders.auto_report')}</span></span>
+                    <span className="text-sm font-bold text-ink"><span>{t('reminders.auto_report')}</span></span>
                     <ReminderToggle value={!!autoReport.enabled} onChange={v => setAutoReport(s => ({...s, enabled: v}))} />
                 </div>
                 <p className="text-xs text-muted mb-2">{t('reminders.auto_report.hint')}</p>
@@ -1493,7 +1483,7 @@ function ReminderSettingsCard() {
             {/* birthday_reminder */}
             <div className="mb-4 border-t border-surface-2 pt-4">
                 <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink"><Deco>🎂 </Deco>{t('reminders.birthday_reminder')}</span>
+                    <span className="text-sm font-bold text-ink">{t('reminders.birthday_reminder')}</span>
                     <ReminderToggle value={!!birthdayReminder.enabled} onChange={v => setBirthdayReminder(s => ({...s, enabled: v}))} />
                 </div>
                 <p className="text-xs text-muted mb-2">{t('reminders.birthday_reminder.hint')}</p>
@@ -1770,7 +1760,7 @@ function GameTemplatesTab({templates, onChanged}: { templates: GameTemplate[]; o
     return (
         <div>
             <AddButton label={t('club.template.add')} className="mb-3" onClick={openNew} disabled={!isOnline}/>
-            {!templates.length && <Empty icon="🏆" text={t('club.template.none')}/>}
+            {!templates.length && <Empty text={t('club.template.none')}/>}
             {templates.map((gt, i) => (
                 <div key={gt.id} className="kce-card p-3 mb-2 flex items-start gap-3">
                     <div className="flex-1">
@@ -1927,7 +1917,7 @@ function ClubTeamsTab() {
             <p className="text-xs text-muted mb-3">{t('club.teams.description')}</p>
             <AddButton label={t('club.teams.add')} className="mb-3" disabled={!isOnline} onClick={openNew}/>
             {isLoading ? <SkeletonRows rows={3}/>
-                : teams.length === 0 && <Empty icon="🤝" text={t('club.teams.none')}/>}
+                : teams.length === 0 && <Empty text={t('club.teams.none')}/>}
             {teams.map(team => (
                 <div key={team.id} className="kce-card p-3 mb-2 flex items-center gap-3">
                     <div
@@ -2013,7 +2003,7 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
     return (
         <div>
             <AddButton label={t('pin.add')} className="mb-3" onClick={openNew}/>
-            {isLoading ? <SkeletonRows rows={3}/> : pins.length === 0 && <Empty icon="📌" text={t('pin.none')}/>}
+            {isLoading ? <SkeletonRows rows={3}/> : pins.length === 0 && <Empty text={t('pin.none')}/>}
             {pins.map(p => {
                 const holderMember = p.holder_regular_member_id
                     ? regularMembers.find(m => m.id === p.holder_regular_member_id)

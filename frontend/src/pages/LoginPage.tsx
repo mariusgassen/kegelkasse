@@ -10,7 +10,6 @@ import {InlineError} from '@/components/ui/InlineError.tsx'
 import {clearAuthParams} from '@/hooks/usePage.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 interface LoginPageProps {
     onLogin?: () => void
@@ -213,7 +212,7 @@ export function LoginPage({onLogin}: LoginPageProps) {
                             </Field>
                             <InlineError text={error}/>
                             <Button type="submit" variant="primary" className="mt-1" disabled={loading || passkeyLoading}>
-                                {loading ? t('action.loading') : <><Deco>🎳</Deco> <span>{t('auth.loginButton')}</span></>}
+                                {loading ? t('action.loading') : <span>{t('auth.loginButton')}</span>}
                             </Button>
                             {passkeySupported && (
                                 <Button type="button" variant="secondary" disabled={loading || passkeyLoading}

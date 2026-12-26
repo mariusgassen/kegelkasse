@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react'
 import {ChevronDown, ChevronRight} from 'lucide-react'
 
-/** Section heading of the new design's flat lists, optionally with a link on the right. */
+/** Section heading of the flat lists, optionally with a link on the right. */
 export function LedgerHeading({title, action, onAction, aside, as: Heading = 'h2'}: {
     /** `h3` for the parts of something that already has a heading. */
     as?: 'h2' | 'h3'
@@ -40,7 +40,7 @@ interface LedgerRowProps {
     trailing?: ReactNode
 }
 
-/** One line of the new design's flat lists: what it is on the left, the figure on the right. */
+/** One line of the flat lists: what it is on the left, the figure on the right. */
 export function LedgerRow({lead, title, subtitle, value, onClick, expanded, trailing}: LedgerRowProps) {
     const content = (
         <>

@@ -3,14 +3,12 @@ import {useInfiniteQuery} from '@tanstack/react-query'
 import {ChevronRight, Download} from 'lucide-react'
 import {api} from '@/api/client.ts'
 import {Button} from '@/components/ui/Button.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {type Locale, useI18n, useT} from '@/i18n'
-import {useUiDesign} from '@/lib/design'
 import type {AuditLogCategory, AuditLogEntry, AuditLogFilters} from '@/types.ts'
 import {toastError} from '@/utils/error.ts'
 
@@ -24,12 +22,6 @@ const CATEGORY_OPTIONS: { id: AuditLogCategory | ''; labelKey: string; icon: str
     {id: 'member', labelKey: 'auditLog.category.member', icon: '👥'},
 ]
 
-const CATEGORY_ICON: Record<AuditLogCategory, string> = {
-    treasury: '💰',
-    penalty: '⚠️',
-    settings: '⚙️',
-    member: '👥',
-}
 
 function formatTimestamp(iso: string | null, locale: Locale): string {
     if (!iso) return '–'
@@ -66,7 +58,6 @@ export function diffSnapshotKeys(
 export function AuditLogTab() {
     const t = useT()
     const locale = useI18n((s) => s.locale)
-    const isNew = useUiDesign() === 'new'
 
     const [category, setCategory] = useState<AuditLogCategory | ''>('')
     const [actorId, setActorId] = useState<number | null>(null)
@@ -180,7 +171,6 @@ export function AuditLogTab() {
                         className={`chip ${category === opt.id ? 'active' : ''}`}
                         onClick={() => setCategory(opt.id)}
                     >
-                        <Deco>{opt.icon} </Deco>
                         {t(opt.labelKey as Parameters<typeof t>[0])}
                     </button>
                 ))}
@@ -232,9 +222,9 @@ export function AuditLogTab() {
             {isLoading ? (
                 <SkeletonRows rows={5}/>
             ) : items.length === 0 ? (
-                <Empty icon="📜" text={t('auditLog.empty')}/>
+                <Empty text={t('auditLog.empty')}/>
             ) : (
-                <div className={isNew ? 'divide-y divide-line/70 border-t border-b border-line/70' : 'space-y-2'}>
+                <div className="divide-y divide-line/70 border-t border-b border-line/70">
                     {items.map(item => (
                         <button
                             key={item.id}
@@ -243,10 +233,9 @@ export function AuditLogTab() {
                             data-testid={`audit-entry-${item.id}`}
                             className={[
                                 'w-full text-left flex items-center gap-2.5 transition active:opacity-80',
-                                isNew ? 'py-2.5' : 'kce-card p-3',
+                                'py-2.5',
                             ].join(' ')}
                         >
-                            <Deco><span className="text-lg flex-shrink-0">{CATEGORY_ICON[item.category] ?? '📜'}</span></Deco>
                             <div className="min-w-0 flex-1">
                                 <div className="text-sm font-bold text-ink truncate">{item.summary}</div>
                                 <div className="text-xs text-muted flex flex-wrap items-center gap-x-2 mt-0.5">

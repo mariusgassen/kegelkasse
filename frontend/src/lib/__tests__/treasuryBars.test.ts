@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest'
-import {cashFlowSegments, fill, maxAbs, penaltyScale, penaltySegments, runningBalance} from '@/lib/treasuryBars.ts'
+import {cashFlowSegments, fill, maxAbs, runningBalance} from '@/lib/treasuryBars.ts'
 
 describe('cashFlowSegments', () => {
     it('splits the inflow into spent and remaining, then appends what is owed', () => {
@@ -27,35 +27,7 @@ describe('cashFlowSegments', () => {
     })
 })
 
-describe('penaltySegments', () => {
-    it('splits penalties into paid and open', () => {
-        expect(penaltySegments({balance: -30, penalty_total: 100})).toEqual([
-            {key: 'paid', value: 70},
-            {key: 'open', value: 30},
-        ])
-    })
-
-    it('treats credit as fully paid', () => {
-        expect(penaltySegments({balance: 20, penalty_total: 50})).toEqual([
-            {key: 'paid', value: 50},
-            {key: 'open', value: 0},
-        ])
-    })
-
-    it('never goes negative when debt exceeds penalties (e.g. an entry fee)', () => {
-        expect(penaltySegments({balance: -80, penalty_total: 50})).toEqual([
-            {key: 'paid', value: 0},
-            {key: 'open', value: 80},
-        ])
-    })
-})
-
 describe('scales', () => {
-    it('penaltyScale is the longest bar in the list', () => {
-        expect(penaltyScale([{balance: -10, penalty_total: 40}, {balance: -90, penalty_total: 60}])).toBe(90)
-        expect(penaltyScale([])).toBe(0)
-    })
-
     it('maxAbs ignores sign', () => {
         expect(maxAbs([3, -7, 5])).toBe(7)
         expect(maxAbs([])).toBe(0)

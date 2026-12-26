@@ -25,15 +25,12 @@ import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
-import {useUiDesign} from '@/lib/design'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 export function EveningPage() {
     const t = useT()
     const {evening, isLoading, invalidate, activeEveningId, isPending, cancelPendingItem} = useActiveEvening()
-    const isNewDesign = useUiDesign() === 'new'
     const {regularMembers, user} = useAppStore()
     const {data: club} = useQuery({queryKey: ['club'], queryFn: api.getClub, staleTime: 60000})
     const {closeConfirm, setCloseConfirm, closing, closeEndedAt, setCloseEndedAt, openCloseConfirm, confirmClose, reopen} =
@@ -79,12 +76,12 @@ export function EveningPage() {
     if (!activeEveningId && !evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading kce-tab-title"><Deco>🎳 </Deco>{t('nav.evening')}</div>
+                <div className="sec-heading kce-tab-title">{t('nav.evening')}</div>
                 <div className="kce-card p-5">
-                    <Empty icon="🎳" text={t('evening.noActiveHint')}/>
+                    <Empty text={t('evening.noActiveHint')}/>
                     <Button variant="primary" block className="mt-2"
                             onClick={() => router.navigate({to: '/schedule'}).catch(() => {})}>
-                        <Deco>📅</Deco> <span>{t('evening.goToSchedule')}</span>
+                         <span>{t('evening.goToSchedule')}</span>
                     </Button>
                 </div>
             </div>
@@ -182,7 +179,7 @@ export function EveningPage() {
     return (
         <div className="page-scroll px-3 py-3 pb-24">
             <div className="flex items-center justify-between mb-3">
-                <div className="sec-heading kce-tab-title mb-0"><Deco>🎳 </Deco>{t('nav.evening')}</div>
+                <div className="sec-heading kce-tab-title mb-0">{t('nav.evening')}</div>
                 {!evening.is_closed && (
                     <span
                         className="text-xs font-extrabold tracking-widest text-accent-fg border border-accent rounded px-1.5 py-0.5">
@@ -194,7 +191,6 @@ export function EveningPage() {
             {/* Pending-sync banner for offline-created evenings */}
             {isPending && (
                 <div className="mb-3 p-3 rounded-lg bg-accent-tint border border-accent/30 text-xs text-accent-tint-fg flex items-center gap-2">
-                    <Deco>⏳</Deco>
                     <span>{t('sync.pendingEvening')}</span>
                 </div>
             )}
@@ -204,7 +200,7 @@ export function EveningPage() {
                 <div className="flex items-start justify-between gap-2">
                     <div>
                         <div className="text-sm font-bold">{formatDate(evening.date)}</div>
-                        {evening.venue && <div className="text-xs text-muted mt-0.5"><Deco>📍 </Deco>{evening.venue}</div>}
+                        {evening.venue && <div className="text-xs text-muted mt-0.5">{evening.venue}</div>}
                         {evening.note && <Markdown text={evening.note} className="text-xs text-muted mt-0.5 italic"/>}
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -224,12 +220,10 @@ export function EveningPage() {
                 </div>
             </div>
 
-            {/* New design: kept here, out of the way of the capture buttons on the protocol */}
-            {isNewDesign && (
-                <div className="mb-3">
-                    <AbsencePenalties evening={evening} onDone={invalidate}/>
-                </div>
-            )}
+            {/* Kept here, out of the way of the capture buttons on the protocol */}
+            <div className="mb-3">
+                <AbsencePenalties evening={evening} onDone={invalidate}/>
+            </div>
 
             {/* Close-confirm sheet */}
             {closeConfirm && (
@@ -271,7 +265,7 @@ export function EveningPage() {
             {/* ── Teams (first, so they're set up before players are assigned) ── */}
             <div className="flex items-center justify-between mb-2">
                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                    <Deco>🤝 </Deco>Teams ({teams.length})
+                    Teams ({teams.length})
                 </div>
                 {!evening.is_closed && (
                     <div className="flex gap-1">
@@ -285,7 +279,7 @@ export function EveningPage() {
                                             toastError(e)
                                         }
                                     }}>
-                                <Deco>📋</Deco> <span>{t('team.fromTemplateBadge')}</span>
+                                 <span>{t('team.fromTemplateBadge')}</span>
                             </Button>
                         )}
                         <Button variant="secondary" size="xs" aria-label={t('team.randomize')}
@@ -313,7 +307,7 @@ export function EveningPage() {
             </div>
 
             {teams.length === 0
-                ? <Empty icon="🤝" text={t('club.teams.none')}/>
+                ? <Empty text={t('club.teams.none')}/>
                 : teams.map(team => {
                     const members = players.filter(p => p.team_id === team.id)
                     return (
@@ -346,7 +340,7 @@ export function EveningPage() {
             {/* ── Players ── */}
             <div className="flex items-center justify-between mb-2 mt-4">
                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                    <Deco>👤 </Deco>{t('team.members')} ({players.length})
+                    {t('team.members')} ({players.length})
                 </div>
                 {!evening.is_closed && (
                     <AddButton label={t('player.add')} onClick={() => {
@@ -359,7 +353,7 @@ export function EveningPage() {
             </div>
 
             {players.length === 0
-                ? <Empty icon="👤" text={t('player.noPlayers')}/>
+                ? <Empty text={t('player.noPlayers')}/>
                 : [...players].sort((a, b) => {
                     if (a.regular_member_id === user?.regular_member_id) return -1
                     if (b.regular_member_id === user?.regular_member_id) return 1
@@ -435,11 +429,11 @@ export function EveningPage() {
             {/* ── Highlights ── */}
             <div className="flex items-center justify-between mb-2 mt-4">
                 <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                    <Deco>✨ </Deco>{t('highlight.title')} ({evening.highlights.length})
+                    {t('highlight.title')} ({evening.highlights.length})
                 </div>
             </div>
             {evening.highlights.length === 0
-                ? <Empty icon="✨" text={t('highlight.none')}/>
+                ? <Empty text={t('highlight.none')}/>
                 : <div className="flex flex-col gap-1.5 mb-2">
                     {evening.highlights.map(h => (
                         <div key={h.id} className="kce-card p-3">
@@ -830,7 +824,7 @@ export function UnplannedAttendanceSheet({eveningId, onDone, onCancel}: {
                 {/* Attendance checklist */}
                 <div>
                     <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                        <Deco>👥 </Deco>{t('team.members')} ({checkedIds.size}/{activeMembers.length})
+                        {t('team.members')} ({checkedIds.size}/{activeMembers.length})
                     </div>
                     <div className="max-h-60 overflow-y-auto space-y-0.5 pr-1">
                         {sortedMembers.map((m: RegularMember) => {
@@ -881,7 +875,7 @@ export function UnplannedAttendanceSheet({eveningId, onDone, onCancel}: {
                 {knownGuests.length > 0 && (
                     <div className="pt-2 border-t border-surface-2">
                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                            <Deco>🧑‍🤝‍🧑 </Deco>{t('player.knownGuests')}
+                            {t('player.knownGuests')}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                             {knownGuests.map((m: RegularMember) => (
@@ -900,7 +894,7 @@ export function UnplannedAttendanceSheet({eveningId, onDone, onCancel}: {
                 {/* New guest input */}
                 <div className={knownGuests.length > 0 ? '' : 'pt-2 border-t border-surface-2'}>
                     <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-1.5">
-                        <Deco>🧑‍🤝‍🧑 </Deco>{t('player.newGuest')}
+                        {t('player.newGuest')}
                     </div>
                     <input
                         className="kce-input"
@@ -914,7 +908,7 @@ export function UnplannedAttendanceSheet({eveningId, onDone, onCancel}: {
                 {pins.some((p: ClubPin) => p.holder_regular_member_id && checkedIds.has(p.holder_regular_member_id)) && (
                     <div className="pt-2 border-t border-surface-2">
                         <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2">
-                            <Deco>📌 </Deco>{t('pin.title')}
+                            {t('pin.title')}
                         </div>
                         {pins.filter((p: ClubPin) => p.holder_regular_member_id && checkedIds.has(p.holder_regular_member_id)).map((pin: ClubPin) => {
                             const brought = !missingPinIds.has(pin.id)
@@ -947,7 +941,7 @@ export function UnplannedAttendanceSheet({eveningId, onDone, onCancel}: {
                         {t('action.cancel')}
                     </Button>
                     <Button variant="primary" className="flex-1" onClick={handleDone} disabled={saving}>
-                        {saving ? t('action.loading') : <><Deco>🍺</Deco> <span>{t('evening.startButton')}</span></>}
+                        {saving ? t('action.loading') : <span>{t('evening.startButton')}</span>}
                     </Button>
                 </div>
             </div>

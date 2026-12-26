@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { estimateTextWidth } from '@/lib/chartAxis.ts'
@@ -23,10 +23,10 @@ vi.mock('@/hooks/useEvening.ts', () => ({
     useEveningList: vi.fn(),
 }))
 
-const CLASSIC_USER = { ui_design: 'classic' as const }
+const TEST_USER = {}
 
 const storeState = {
-    user: { ...CLASSIC_USER } as any,
+    user: { ...TEST_USER } as any,
     activeEveningId: null as any,
     regularMembers: [] as any[],
 }
@@ -315,7 +315,6 @@ async function setupWithUser(regular_member_id: number = 2) {
         preferred_locale: 'de',
         avatar: null,
         regular_member_id,
-        ui_design: 'classic',
     }
     storeState.user = user
     const { useAppStore } = await import('@/store/app.ts')
@@ -327,7 +326,7 @@ async function setupWithUser(regular_member_id: number = 2) {
 describe('StatsPage — loading and empty states', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -380,7 +379,7 @@ describe('StatsPage — loading and empty states', () => {
 describe('StatsPage — year section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -393,14 +392,12 @@ describe('StatsPage — year section', () => {
         })
     })
 
-    it('shows a year chip button for each year that has evenings', async () => {
+    it('offers each year that has evenings', async () => {
         await setupWithEvenings()
         await renderStatsPage('year')
-        await waitFor(() => {
-            // EVENING_LIST has both dates in 2026 → one chip for 2026
-            const chips = screen.getAllByRole('button', { name: '2026' })
-            expect(chips.length).toBeGreaterThanOrEqual(1)
-        })
+        fireEvent.click(await screen.findByRole('button', { name: /stats\.pickYear/ }))
+        // EVENING_LIST has both dates in 2026 → one entry for 2026
+        expect(within(screen.getByRole('dialog')).getAllByRole('button', { name: '2026' })).toHaveLength(1)
     })
 
     it('clicking a year chip calls getYearStats with that year', async () => {
@@ -440,7 +437,7 @@ describe('StatsPage — year section', () => {
 describe('StatsPage — member ranking', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -530,7 +527,7 @@ describe('StatsPage — hall of shame', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         throwTrackingMock.mockReturnValue(true)
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -599,7 +596,7 @@ describe('StatsPage — hall of shame', () => {
 describe('StatsPage — current user highlighting', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -666,7 +663,7 @@ const EVENING_WITH_PLAYERS = {
 describe('StatsPage — evening analysis section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -679,17 +676,17 @@ describe('StatsPage — evening analysis section', () => {
         })
     })
 
-    it('renders date chips for each evening', async () => {
+    it('offers each evening by date', async () => {
         await setupWithEvenings()
         await renderStatsPage()
-        await waitFor(() => {
-            // 15.03.26 and 20.01.26 formatted via de-DE locale
-            expect(screen.getByText(/15\.03\.26/)).toBeInTheDocument()
-            expect(screen.getByText(/20\.01\.26/)).toBeInTheDocument()
-        })
+        fireEvent.click(await screen.findByRole('button', { name: /stats\.pickEvening/ }))
+        // 15.03.26 and 20.01.26 formatted via de-DE locale
+        const sheet = within(screen.getByRole('dialog'))
+        expect(sheet.getByText(/15\.03\.26/)).toBeInTheDocument()
+        expect(sheet.getByText(/20\.01\.26/)).toBeInTheDocument()
     })
 
-    it('venue is shown alongside date in evening chip', async () => {
+    it('venue is shown alongside the date', async () => {
         await setupWithEvenings()
         await renderStatsPage()
         await waitFor(() => {
@@ -697,16 +694,12 @@ describe('StatsPage — evening analysis section', () => {
         })
     })
 
-    it('selecting an evening chip updates the query for that evening', async () => {
+    it('selecting an evening updates the query for that evening', async () => {
         await setupWithEvenings()
         const { api } = await import('@/api/client.ts')
         await renderStatsPage()
-        await waitFor(() => {
-            expect(screen.getByText(/20\.01\.26/)).toBeInTheDocument()
-        })
-        // Click the second evening chip
-        const chip = screen.getByText(/20\.01\.26/)
-        fireEvent.click(chip)
+        fireEvent.click(await screen.findByRole('button', { name: /stats\.pickEvening/ }))
+        fireEvent.click(within(screen.getByRole('dialog')).getByText(/20\.01\.26/))
         await waitFor(() => {
             // After picking, getEvening should have been called (initially for id=10, then for id=11)
             expect(vi.mocked(api.getEvening)).toHaveBeenCalledWith(11)
@@ -719,7 +712,7 @@ describe('StatsPage — evening analysis section', () => {
 describe('StatsPage — evening stats with player data', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -827,7 +820,7 @@ describe('StatsPage — evening stats with player data', () => {
 describe('StatsPage — correlation section', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -914,7 +907,7 @@ describe('StatsPage — correlation section', () => {
 describe('StatsPage — cumulative chart axis labels', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER }
+        storeState.user = { ...TEST_USER }
         storeState.activeEveningId = null
         storeState.regularMembers = []
     })
@@ -952,13 +945,13 @@ describe('StatsPage — cumulative chart axis labels', () => {
     })
 })
 
-describe('StatsPage — new design pickers', () => {
+describe('StatsPage — pickers', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
-        storeState.user = { ui_design: 'new' }
+        storeState.user = {}
         await setupDefaultMocks()
     })
-    afterEach(() => { storeState.user = { ...CLASSIC_USER } })
+    afterEach(() => { storeState.user = { ...TEST_USER } })
 
     it.each(['year', 'lab'] as const)('opens the %s tab of a club without any evening', async tab => {
         await renderStatsPage(tab)
@@ -980,10 +973,10 @@ describe('StatsPage — new design pickers', () => {
 describe('StatsPage — Königs-Tippspiel leaderboard', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
-        storeState.user = { ...CLASSIC_USER, regular_member_id: 2 }
+        storeState.user = { ...TEST_USER, regular_member_id: 2 }
         await setupWithEvenings()
     })
-    afterEach(() => { storeState.user = { ...CLASSIC_USER } })
+    afterEach(() => { storeState.user = { ...TEST_USER } })
 
     it('renders the king prediction leaderboard in the year tab when entries exist', async () => {
         const { api } = await import('@/api/client.ts')

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ClubPoll } from '@/types.ts'
@@ -14,7 +14,7 @@ vi.mock('@/hooks/usePage.ts', () => ({
 }))
 
 vi.mock('@/store/app.ts', () => ({
-    useAppStore: vi.fn((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] })),
+    useAppStore: vi.fn((sel: any) => sel({ user: {}, regularMembers: [] })),
     isAdmin: vi.fn(() => false),
 }))
 
@@ -104,6 +104,12 @@ async function renderCommitteePage() {
     return render(<CommitteePage />, { wrapper: makeWrapper() })
 }
 
+/** Opens the area picker and chooses an area in its sheet. */
+async function pickArea(label: string) {
+    fireEvent.click(await screen.findByRole('button', { name: /committee\.pick/ }))
+    fireEvent.click(within(screen.getByTestId('sheet')).getByText(label))
+}
+
 // Edit/delete/… live behind a ⋮ action menu (CardActionMenu). The kebab trigger carries
 // aria-label 'action.more'; opening it renders the action list, where each action shows its
 // (mocked-i18n) label as text.
@@ -157,7 +163,6 @@ async function setupAsAdmin() {
             preferred_locale: 'de',
             avatar: null,
             regular_member_id: 1,
-            ui_design: 'classic' as const,
         },
         regularMembers: [],
     }))
@@ -177,7 +182,6 @@ async function setupAsCommitteeMember() {
             preferred_locale: 'de',
             avatar: null,
             regular_member_id: 5,
-            ui_design: 'classic' as const,
         },
         regularMembers: [
             { id: 5, name: 'VA Member', nickname: null, is_committee: true },
@@ -197,21 +201,21 @@ describe('CommitteePage — page structure', () => {
         vi.clearAllMocks()
     })
 
-    it('has no page heading and keeps the filters on one non-wrapping row', async () => {
+    it('has no page heading and names the chosen area', async () => {
         await setupDefaultMocks()
         await renderCommitteePage()
-        const group = await screen.findByRole('group', { name: 'committee.title' })
+        const picker = await screen.findByRole('button', { name: /committee\.pick/ })
         expect(screen.queryByText('committee.title')).not.toBeInTheDocument()
-        expect(group.className).not.toContain('flex-wrap')
+        expect(picker).toHaveTextContent('committee.tab.announcements')
     })
 
-    it('shows tab strip with announcements and trips tabs', async () => {
+    it('offers the announcements and trips in the area picker', async () => {
         await setupDefaultMocks()
         await renderCommitteePage()
-        await waitFor(() => {
-            expect(screen.getByText('committee.tab.announcements')).toBeInTheDocument()
-            expect(screen.getByText('committee.tab.trips')).toBeInTheDocument()
-        })
+        fireEvent.click(await screen.findByRole('button', { name: /committee\.pick/ }))
+        const dialog = screen.getByTestId('sheet')
+        expect(within(dialog).getByText('committee.tab.announcements')).toBeInTheDocument()
+        expect(within(dialog).getByText('committee.tab.trips')).toBeInTheDocument()
     })
 
     it('renders the announcements tab content when on announcements tab', async () => {
@@ -375,7 +379,7 @@ describe('CommitteePage — admin and canWrite', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, regularMembers: [] }))
     })
 
     it('admin sees add announcement button', async () => {
@@ -428,7 +432,7 @@ describe('CommitteePage — add announcement sheet', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, regularMembers: [] }))
     })
 
     it('add announcement sheet opens when button is clicked', async () => {
@@ -486,30 +490,24 @@ describe('CommitteePage — tab switching', () => {
         vi.clearAllMocks()
     })
 
-    it('clicking trips tab calls setTab with trips', async () => {
+    it('choosing trips calls setTab with trips', async () => {
         await setupDefaultMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
         const setTab = vi.fn()
         vi.mocked(useHashTab).mockReturnValue(['announcements', setTab] as any)
         await renderCommitteePage()
-        await waitFor(() => {
-            expect(screen.getByText('committee.tab.trips')).toBeInTheDocument()
-        })
-        fireEvent.click(screen.getByText('committee.tab.trips'))
+        await pickArea('committee.tab.trips')
         expect(setTab).toHaveBeenCalledWith('trips')
     })
 
-    it('clicking announcements tab calls setTab with announcements', async () => {
+    it('choosing announcements calls setTab with announcements', async () => {
         await setupOnTripsTab()
         await setupDefaultMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
         const setTab = vi.fn()
         vi.mocked(useHashTab).mockReturnValue(['trips', setTab] as any)
         await renderCommitteePage()
-        await waitFor(() => {
-            expect(screen.getByText('committee.tab.announcements')).toBeInTheDocument()
-        })
-        fireEvent.click(screen.getByText('committee.tab.announcements'))
+        await pickArea('committee.tab.announcements')
         expect(setTab).toHaveBeenCalledWith('announcements')
     })
 })
@@ -978,12 +976,13 @@ describe('CommitteePage — polls tab', () => {
         })
     })
 
-    it('shows vote button when not voted', async () => {
+    it('shows vote button only once an option is chosen', async () => {
         await setupPollsMocks(POLLS_UNVOTED)
         await renderCommitteePage()
-        await waitFor(() => {
-            expect(screen.getByText('committee.poll.vote')).toBeInTheDocument()
-        })
+        const option = await screen.findByText('Pizza')
+        expect(screen.queryByText('committee.poll.vote')).not.toBeInTheDocument()
+        fireEvent.click(option)
+        expect(screen.getByText('committee.poll.vote')).toBeInTheDocument()
     })
 
     it('calls api.castVote when option selected and vote button clicked', async () => {
@@ -1362,7 +1361,7 @@ describe('CommitteePage — deep link parsing', () => {
         vi.mocked(useHashTab).mockReturnValue(['announcements', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, regularMembers: [] }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.listAnnouncements).mockResolvedValue([] as any)
         vi.mocked(api.listTrips).mockResolvedValue([] as any)
@@ -1456,12 +1455,12 @@ describe('CommitteePage — merged feed', () => {
         expect(order('Harz')).toBeLessThan(order('Umfr'))
         expect(order('Umfr')).toBeLessThan(order('Ank'))
 
-        fireEvent.click(screen.getByText('committee.tab.polls'))
+        await pickArea('committee.tab.polls')
         expect(setTab).toHaveBeenCalledWith('polls')
     })
 })
 
-describe('CommitteePage — new design', () => {
+describe('CommitteePage — picker, votes and search', () => {
     const setTab = vi.fn()
     const POLL = {
         id: 7, title: 'Wohin?', text: null, mode: 'single', is_closed: false, can_edit: false, created_at: '2026-01-02T10:00:00',
@@ -1470,12 +1469,12 @@ describe('CommitteePage — new design', () => {
 
     beforeEach(() => vi.clearAllMocks())
 
-    async function open(design: 'new' | 'classic' = 'new') {
+    async function open() {
         const {useHashTab} = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue(['all', setTab] as any)
         const {isAdmin, useAppStore} = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({user: {id: 1, ui_design: design}, regularMembers: []}))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({user: {id: 1}, regularMembers: []}))
         await setupDefaultMocks()
         const {api} = await import('@/api/client.ts')
         vi.mocked(api.listPolls).mockResolvedValue([POLL] as any)
@@ -1504,12 +1503,6 @@ describe('CommitteePage — new design', () => {
         fireEvent.change(screen.getByRole('textbox', {name: 'committee.search'}), {target: {value: 'zzz'}})
         expect(screen.getByText('search.noResults').tagName).toBe('P')
     })
-
-    it('keeps the filter chips and the waiting vote button in the classic design', async () => {
-        await open('classic')
-        expect(screen.getByRole('group', {name: 'committee.title'})).toBeInTheDocument()
-        expect(screen.getByRole('button', {name: 'committee.poll.vote'})).toBeDisabled()
-    })
 })
 
 describe('CommitteePage — document previews', () => {
@@ -1526,4 +1519,3 @@ describe('CommitteePage — document previews', () => {
         expect(screen.queryByText(/\*\*|##/)).not.toBeInTheDocument()
     })
 })
-

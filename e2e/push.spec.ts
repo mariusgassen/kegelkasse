@@ -88,29 +88,22 @@ async function stubPushApis(page: Page, { subscribed = false } = {}): Promise<vo
     }, { subscribed })
 }
 
-/** Open notification settings: /profile -> AreaPicker -> Notifications (new default), with classic ProfileSheet fallback. */
+/** Open notification settings: /profile -> AreaPicker -> Notifications. */
 async function openNotificationSettings(page: Page): Promise<void> {
     // The profile button is in the header/nav area
     await page.getByRole('button', { name: /profil|avatar|account/i }).first().click()
-    await page.waitForURL('**/profile*', { timeout: 5000 }).catch(() => {})
-    if (page.url().includes('/profile')) {
-        const picker = page.locator('.page-scroll button[aria-haspopup="dialog"]').first()
-        const notificationsOption = page.getByRole('dialog').getByRole('button', { name: /benachrichtigungen|notifications/i })
-        await expect(picker).toBeVisible({ timeout: 10_000 })
-        await expect(async () => {
-            // Retry if a transient Dynamic Island alert (e.g. WhatsNewNotice on new releases) intercepted the tap
-            if (await picker.getAttribute('aria-expanded') !== 'true') {
-                await picker.click({ timeout: 2000 })
-            }
-            await expect(notificationsOption).toBeVisible({ timeout: 1000 })
-        }).toPass({ timeout: 15_000 })
-        await notificationsOption.click()
-        return
-    }
-    // Legacy classic ProfileSheet fallback
-    await page.waitForSelector('[data-testid="profile-sheet"], .sheet, [role="dialog"]', { timeout: 5000 })
-        .catch(() => {})
-    await page.getByRole('button', { name: /einstellungen|settings/i }).first().click({ timeout: 5000 }).catch(() => {})
+    await page.waitForURL('**/profile*', { timeout: 5000 })
+    const picker = page.locator('.page-scroll button[aria-haspopup="dialog"]').first()
+    const notificationsOption = page.getByRole('dialog').getByRole('button', { name: /benachrichtigungen|notifications/i })
+    await expect(picker).toBeVisible({ timeout: 10_000 })
+    await expect(async () => {
+        // Retry if a transient Dynamic Island alert (e.g. WhatsNewNotice on new releases) intercepted the tap
+        if (await picker.getAttribute('aria-expanded') !== 'true') {
+            await picker.click({ timeout: 2000 })
+        }
+        await expect(notificationsOption).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 15_000 })
+    await notificationsOption.click()
 }
 
 function getPushSwitch(page: Page) {

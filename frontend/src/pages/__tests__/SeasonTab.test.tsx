@@ -324,10 +324,10 @@ describe('SeasonTab — reopen season', () => {
         })
     })
 
-    it('renders flat layout without nested cards in the new design', async () => {
+    it('renders flat layout without nested cards', async () => {
         const { useAppStore } = await import('@/store/app')
         const { api } = await import('@/api/client.ts')
-        useAppStore.setState({ user: { id: 1, ui_design: 'new' } as any })
+        useAppStore.setState({ user: { id: 1 } as any })
         vi.mocked(api.listSeasonSnapshots).mockResolvedValue([SNAP])
         const { unmount } = await renderSeasonTab()
         try {

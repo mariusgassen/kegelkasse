@@ -27,11 +27,8 @@ import {StatsLab} from '@/components/stats/StatsLab.tsx'
 import {useThrowTracking} from '@/hooks/useClub.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
-import {useUiDesign} from '@/lib/design'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
-import {presidentIcon} from '@/hooks/usePresidentIcon'
 
 
 // ── Cumulative chart ────────────────────────────────────────────────────────
@@ -170,15 +167,15 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
     if (!anyPenaltyTotal && !anyDrinkTotal) {
         return (
             <div>
-                <div className="sec-heading text-sm mt-4"><Deco>📈 </Deco>Verlauf</div>
-                <Empty icon="📈" text="Noch keine Daten"/>
+                <div className="sec-heading text-sm mt-4">Verlauf</div>
+                <Empty text="Noch keine Daten"/>
             </div>
         )
     }
 
     return (
         <div>
-            <div className="sec-heading text-sm mt-4"><Deco>📈 </Deco>Verlauf</div>
+            <div className="sec-heading text-sm mt-4">Verlauf</div>
 
             {/* Player filter */}
             <div className="kce-filters flex flex-wrap gap-1.5 mb-3">
@@ -219,7 +216,7 @@ function EveningTimeline({evening, t}: { evening: Evening; t: (k: any) => string
                             </div>
                         ) : (
                             <div className="text-xs text-muted mb-2 px-1.5">
-                                <Deco>☝️ </Deco>{t('stats.tapPenaltyDot')}
+                                {t('stats.tapPenaltyDot')}
                             </div>
                         )}
                     </>
@@ -478,13 +475,13 @@ function EveningDonutChart({evening, totalEuro, penaltyCount, beerRounds, shotRo
                                     className="chip"
                                     style={showAbsent ? {borderColor: 'var(--accent-fg)', color: 'var(--accent-fg)', background: 'color-mix(in srgb, var(--accent) 15%, transparent)'} : {borderColor: 'var(--line)', color: 'var(--muted)', opacity: 0.6}}
                                     onClick={() => { setShowAbsent(v => !v); setSelectedId(null) }}>
-                                <Deco>🏠 </Deco>{t('stats.toggleAbsent')}
+                                {t('stats.toggleAbsent')}
                             </button>
                         )}
                         <button type="button"
                                 className="chip"
                                 onClick={() => setTimelineOpen(true)}>
-                            <Deco>📋 </Deco>{t('stats.penaltyTimeline')}
+                            {t('stats.penaltyTimeline')}
                         </button>
                     </div>
                 </div>
@@ -760,7 +757,7 @@ function YearEveningsBarChart({evenings, t}: {
                     </div>
                 ) : (
                     <span className="text-xs text-muted/50">
-                        <Deco>☝️ </Deco>antippen
+                        antippen
                     </span>
                 )}
             </div>
@@ -878,7 +875,7 @@ function HallOfShame({players, t, onSelect}: {
 
     return (
         <div className="mb-4">
-            <div className="text-xs font-extrabold text-muted uppercase mb-2"><Deco>🙈</Deco> <span>{t('stats.hos')}</span></div>
+            <div className="text-xs font-extrabold text-muted uppercase mb-2"><span>{t('stats.hos')}</span></div>
             {entries.map(e => (
                 <button key={e.key} type="button"
                         className="kce-card p-3 mb-2 flex items-center gap-3 w-full text-left active:opacity-70 transition-opacity"
@@ -907,7 +904,7 @@ function PlayerThrowDetail({memberId, year, t}: { memberId: number; year: number
     if (!data || data.throw_count === 0) return <Empty text={t('stats.noThrowData')}/>
     return (
         <div className="mt-2 pt-2" style={{borderTop: '1px solid var(--line)'}}>
-            <Caption className="mb-1"><Deco>🎳 </Deco>{t('stats.throwStats')}</Caption>
+            <Caption className="mb-1">{t('stats.throwStats')}</Caption>
             <div className="grid grid-cols-3 gap-2 mb-2">
                 <div className="text-center">
                     <div className="font-bold text-ink text-sm">{data.avg_pins ?? '—'}</div>
@@ -1148,7 +1145,7 @@ function EveningPlayerDetailSheet({player, evening, pins, t, onClose}: {
             {/* Throw stats + heatmap */}
             {throwCount > 0 && (
                 <div className="kce-card p-3">
-                    <Caption className="mb-2"><Deco>🎳 </Deco>{t('stats.throwStats')}</Caption>
+                    <Caption className="mb-2">{t('stats.throwStats')}</Caption>
                     <div className="flex justify-around text-center mb-3">
                         <div>
                             <div className="font-bold text-ink text-sm">{totalPins}</div>
@@ -1277,7 +1274,6 @@ export function StatsPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
     const activeEveningId = useAppStore(s => s.activeEveningId)
-    const isNewDesign = useUiDesign() === 'new'
     const currentYear = new Date().getFullYear()
     const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>('evening', ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
@@ -1349,7 +1345,7 @@ export function StatsPage() {
             <Tabs value={tab} onChange={setTab} className="mb-3" items={[
                 {id: 'evening', label: t('stats.evening')},
                 {id: 'year', label: t('stats.year')},
-                {id: 'lab', label: t('stats.tab.lab'), icon: '📊'},
+                {id: 'lab', label: t('stats.tab.lab')},
             ]}/>
 
             {tab === 'evening' && (
@@ -1357,34 +1353,20 @@ export function StatsPage() {
             {eveningsLoading && sortedEvenings.length === 0 ? (
                 <SkeletonRows rows={4}/>
             ) : sortedEvenings.length === 0 ? (
-                <Empty icon="🎳" text={t('stats.noData')}/>
+                <Empty text={t('stats.noData')}/>
             ) : (
                 <>
-                    {/* Evening picker. New design: one line instead of a third row of choices */}
-                    {isNewDesign ? (
-                        <div className="mb-3 border-b border-line/70">
-                            <AreaPicker label={t('stats.pickEvening')} value={String(effectiveId)}
-                                        onChange={id => setPickedId(Number(id))}
-                                        items={(evening && !sortedEvenings.some(e => e.id === evening.id)
-                                            ? [evening, ...sortedEvenings] : sortedEvenings).map(e => ({
-                                            id: String(e.id),
-                                            icon: e.id === activeEveningId ? '🎳' : undefined,
-                                            label: `${fDate(e.date)}${e.venue ? ` · ${e.venue}` : ''}`,
-                                        }))}/>
-                        </div>
-                    ) : <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 -mx-3 px-3" style={{scrollbarWidth: 'none'}}>
-                        {sortedEvenings.map(e => {
-                            const isActive = e.id === activeEveningId
-                            const isSelected = e.id === effectiveId
-                            return (
-                                <button key={e.id} type="button" aria-pressed={isSelected}
-                                        className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition ${isSelected ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
-                                        onClick={() => setPickedId(e.id)}>
-                                    {isActive ? '🎳 ' : ''}{fDate(e.date)}{e.venue ? ` · ${e.venue}` : ''}
-                                </button>
-                            )
-                        })}
-                    </div>}
+                    {/* Evening picker: one line instead of a third row of choices */}
+                    <div className="mb-3 border-b border-line/70">
+                        <AreaPicker label={t('stats.pickEvening')} value={String(effectiveId)}
+                                    onChange={id => setPickedId(Number(id))}
+                                    items={(evening && !sortedEvenings.some(e => e.id === evening.id)
+                                        ? [evening, ...sortedEvenings] : sortedEvenings).map(e => ({
+                                        id: String(e.id),
+                                        icon: e.id === activeEveningId ? '🎳' : undefined,
+                                        label: `${fDate(e.date)}${e.venue ? ` · ${e.venue}` : ''}`,
+                                    }))}/>
+                    </div>
 
                     {evening && eveningStats ? (
                         <>
@@ -1400,7 +1382,7 @@ export function StatsPage() {
 
                             {eveningStats.hallOfFame.length > 0 && (
                                 <>
-                                    <div className="text-xs font-extrabold text-muted uppercase mb-2"><Deco>🏆</Deco> <span>{t('stats.hof')}</span></div>
+                                    <div className="text-xs font-extrabold text-muted uppercase mb-2"><span>{t('stats.hof')}</span></div>
                                     {eveningStats.hallOfFame.map((h, i) => (
                                         <div key={i} className="kce-card p-3 mb-2 flex items-center gap-3">
                                             <span className="text-2xl">{h.icon}</span>
@@ -1418,7 +1400,7 @@ export function StatsPage() {
 
                             {evening.highlights.length > 0 && (
                                 <>
-                                    <div className="sec-heading text-sm mt-4"><Deco>✨ </Deco>{t('highlight.title')}</div>
+                                    <div className="sec-heading text-sm mt-4">{t('highlight.title')}</div>
                                     <div className="flex flex-col gap-2 mb-2">
                                         {[...evening.highlights].reverse().map(h => (
                                             <div key={h.id} id={`item-${h.id}`} className="kce-card p-3">
@@ -1450,7 +1432,7 @@ export function StatsPage() {
 
                             {evening.players.length > 0 && (
                                 <>
-                                    <div className="sec-heading text-sm mt-4"><Deco>🃏 </Deco>Spieler-Karten</div>
+                                    <div className="sec-heading text-sm mt-4">Spieler-Karten</div>
                                     <div className="grid grid-cols-2 gap-2">
                                         {[...evening.players].sort((a, b) => {
                                             if (a.regular_member_id === user?.regular_member_id) return -1
@@ -1581,25 +1563,13 @@ export function StatsPage() {
             )}
 
             {/* Year picker — shared by the Jahr tab and the Statistik-Labor. */}
-            {tab !== 'evening' && (isNewDesign ? (
-            <div className="mb-3 border-b border-line/70">
-                <AreaPicker label={t('stats.pickYear')} value={String(year)} onChange={y => setYear(Number(y))}
-                            items={[...new Set([year, ...yearsWithEvenings])].sort((a, b) => b - a)
-                                .map(y => ({id: String(y), label: String(y)}))}/>
-            </div>
-            ) : (
-            <div className="flex items-center justify-end mb-2">
-                <div className="kce-segment flex gap-1">
-                    {yearsWithEvenings.map(y => (
-                        <button key={y} type="button" aria-pressed={year === y}
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${year === y ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
-                                onClick={() => setYear(y)}>
-                            {y}
-                        </button>
-                    ))}
+            {tab !== 'evening' && (
+                <div className="mb-3 border-b border-line/70">
+                    <AreaPicker label={t('stats.pickYear')} value={String(year)} onChange={y => setYear(Number(y))}
+                                items={[...new Set([year, ...yearsWithEvenings])].sort((a, b) => b - a)
+                                    .map(y => ({id: String(y), label: String(y)}))}/>
                 </div>
-            </div>
-            ))}
+            )}
 
             {tab === 'year' && (
             <>
@@ -1607,7 +1577,7 @@ export function StatsPage() {
             {yearStatsLoading && !yearStats ? (
                 <SkeletonRows rows={4}/>
             ) : !yearStats || yearStats.evening_count === 0 ? (
-                <Empty icon="📅" text={`${t('stats.noYearData')} ${year}`}/>
+                <Empty text={`${t('stats.noYearData')} ${year}`}/>
             ) : (
                 <>
                     <div className="grid grid-cols-3 gap-2 mb-4">
@@ -1691,7 +1661,7 @@ export function StatsPage() {
                     {predBoard && predBoard.leaderboard.length > 0 && (
                         <div className="mt-4" data-testid="king-prediction-leaderboard">
                             <div className="text-xs font-extrabold text-muted uppercase mb-2">
-                                <Deco>🔮 </Deco>{t('kingTip.leaderboardTitle')}
+                                {t('kingTip.leaderboardTitle')}
                             </div>
                             <div className="space-y-1.5">
                                 {predBoard.leaderboard.map((row, idx) => {
@@ -1729,7 +1699,7 @@ export function StatsPage() {
                     {presidents.length > 0 && (
                         <div className="mt-4" data-testid="president-history">
                             <div className="text-xs font-extrabold text-muted uppercase mb-2">
-                                <Deco>{presidentIcon(pins)} </Deco>{t('president.history')}
+                                {t('president.history')}
                             </div>
                             <div className="space-y-1.5">
                                 {presidents.map((row, idx) => {

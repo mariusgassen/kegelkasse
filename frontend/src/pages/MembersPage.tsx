@@ -1,5 +1,4 @@
 import {Plus} from 'lucide-react'
-import {Caption} from '@/components/ui/Caption.tsx'
 import {useState} from 'react'
 import {NicknameSuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
@@ -13,7 +12,6 @@ import {api} from '@/api/client.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ActionItem, CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet.tsx'
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
-import {useUiDesign} from '@/lib/design'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {MemberRow} from '@/components/ui/MemberRow.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
@@ -30,7 +28,6 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Switch} from '@/components/ui/Switch.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 type MemberAction = SheetAction
 
@@ -46,9 +43,6 @@ export function MembersPage() {
     const t = useT()
     const isOnline = useOnline()
     const qc = useQueryClient()
-    const isNewDesign = useUiDesign() === 'new'
-    // The new design's rows touch: a hairline separates them
-    const rowGap = isNewDesign ? '' : 'mb-2'
     const {regularMembers, setRegularMembers, user, setUser} = useAppStore()
     const {evening, invalidate: invalidateEvening} = useActiveEvening()
     const admin = isAdmin(user)
@@ -525,7 +519,7 @@ export function MembersPage() {
     })
     const inactiveUsers = appUsers.filter(u => !u.is_active)
 
-    // What the admin does to the club as a whole; the new design keeps it behind one menu
+    // What the admin does to the club as a whole, behind one menu
     const clubActions: SheetAction[] = !admin ? [] : [
         {icon: '🛡️', label: t('member.roles.menu'), onClick: () => setRolesMenuOpen(true)},
         {icon: '📨', label: t('club.tab.invites'), disabled: !isOnline, onClick: openGeneralInvite},
@@ -538,62 +532,29 @@ export function MembersPage() {
     // Who has no app access is only known once the accounts are there
     const accountsMissing = usersFailed && appUsers.length === 0
     // A search without hits must not claim the club has nobody
-    const nothing = (key: Parameters<typeof t>[0], icon: string) => {
+    const nothing = (key: Parameters<typeof t>[0]) => {
         const text = t(q ? 'search.noResults' : key)
-        return isNewDesign ? <p className="py-3 text-sm text-muted">{text}</p> : <Empty icon={icon} text={text}/>
+        return <p className="py-3 text-sm text-muted">{text}</p>
     }
 
     return (
-        <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} py-3 pb-24`}>
+        <div className="page-scroll px-4 py-3 pb-24">
 
             {/* ── Suche ── */}
-            {isNewDesign ? (
-                <div className="flex items-center gap-2">
-                    <SearchInput className="min-w-0 flex-1" value={search} onChange={setSearch}
-                                 placeholder={t('member.search')}/>
-                    {admin && <AddButton iconOnly label={t('member.add')} onClick={openNew}/>}
-                    <CardActionMenu title={t('member.manage')} label={t('member.manage')} actions={clubActions}/>
-                </div>
-            ) : (
-                <SearchInput
-                    className="mb-4"
-                    value={search}
-                    onChange={setSearch}
-                    placeholder={t('member.search')}
-                />
-            )}
+            <div className="flex items-center gap-2">
+                <SearchInput className="min-w-0 flex-1" value={search} onChange={setSearch}
+                             placeholder={t('member.search')}/>
+                {admin && <AddButton iconOnly label={t('member.add')} onClick={openNew}/>}
+                <CardActionMenu title={t('member.manage')} label={t('member.manage')} actions={clubActions}/>
+            </div>
 
             {/* ── App-Nutzer ── */}
-            {isNewDesign ? <LedgerHeading title={t('member.appUsers')} aside={activeUsers.length || undefined}/> : (
-            <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="sec-heading mb-0">{t('member.appUsers')}</div>
-                <div className="flex flex-wrap justify-end gap-1">
-                    {admin && (
-                        <Button variant="secondary" size="xs" data-testid="members-roles-menu-btn"
-                                onClick={() => setRolesMenuOpen(true)}>
-                            <Deco>🛡️ </Deco>{t('member.roles.menu')}
-                        </Button>
-                    )}
-                    {admin && (
-                        <Button variant="secondary" size="xs" disabled={!isOnline} onClick={openGeneralInvite}>
-                            <Deco>📨 </Deco>{t('club.tab.invites')}
-                        </Button>
-                    )}
-                    {admin && inactiveUsers.length > 0 && (
-                        <button
-                            className={`text-xs font-bold px-2 py-1 rounded-lg transition ${showInactive ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
-                            onClick={() => setShowInactive(v => !v)}>
-                            {showInactive ? t('member.hideInactive') : `+ ${inactiveUsers.length} ${t('member.showInactive')}`}
-                        </button>
-                    )}
-                </div>
-            </div>
-            )}
+            <LedgerHeading title={t('member.appUsers')} aside={activeUsers.length || undefined}/>
 
             {usersLoading && activeUsers.length === 0
                 ? <SkeletonRows rows={3}/>
                 : activeUsers.length === 0
-                ? nothing('member.noAppUsers', '📱')
+                ? nothing('member.noAppUsers')
                 : activeUsers.map(u => {
                     const linked = regularMembers.find(m => m.id === u.regular_member_id)
                     const displayName = linked?.nickname || u.name
@@ -627,7 +588,6 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={u.id}
-                            className={rowGap}
                             name={displayName}
                             avatar={u.avatar}
                             isMe={u.id === user?.id}
@@ -655,7 +615,7 @@ export function MembersPage() {
             }
 
             {/* Inactive users */}
-            {showInactive && inactiveUsers.length > 0 && isNewDesign && (
+            {showInactive && inactiveUsers.length > 0 && (
                 <>
                     <LedgerHeading title={t('member.inactive')} aside={inactiveUsers.length}/>
                     {inactiveUsers.map(u => (
@@ -669,44 +629,14 @@ export function MembersPage() {
                     ))}
                 </>
             )}
-            {showInactive && inactiveUsers.length > 0 && !isNewDesign && (
-                <>
-                    <Caption className="mt-3 mb-2">{t('member.inactive')}
-                    </Caption>
-                    {inactiveUsers.map(u => (
-                        <div key={u.id} className="kce-card p-3 mb-2 flex items-center gap-3 opacity-50">
-                            <Avatar name={u.name} variant="muted"/>
-                            <div className="flex-1 min-w-0">
-                                <div className="text-sm font-bold truncate line-through">{u.name}</div>
-                            </div>
-                            {admin && (
-                                <Button variant="secondary" size="xs" className="opacity-100"
-                                        onClick={() => handleReactivate(u.id)}>
-                                    <span aria-hidden="true">↩</span> <span>{t('member.reactivate')}</span>
-                                </Button>
-                            )}
-                        </div>
-                    ))}
-                </>
-            )}
 
             {/* ── Spieler-Roster ── */}
-            {isNewDesign ? (
-                // Without the accounts the list holds the whole roster, and must not be called otherwise
-                <LedgerHeading title={t(accountsMissing ? 'member.roster' : 'member.withoutApp')}
-                               aside={usersLoading ? undefined : unlinkedRoster.length || undefined}/>
-            ) : (
-                <div className="flex items-center justify-between mt-4 mb-3">
-                    <div className="sec-heading mb-0">{t('member.roster')}</div>
-                    {admin && (
-                        <AddButton label={t('member.add')} onClick={openNew}/>
-                    )}
-                </div>
-            )}
-            {isNewDesign && usersLoading
+            <LedgerHeading title={t(accountsMissing ? 'member.roster' : 'member.withoutApp')}
+                           aside={usersLoading ? undefined : unlinkedRoster.length || undefined}/>
+            {usersLoading
                 ? <SkeletonRows rows={5}/>
                 : unlinkedRoster.length === 0
-                ? nothing(isNewDesign && !accountsMissing ? 'member.allWithApp' : 'member.none', '👥')
+                ? nothing(!accountsMissing ? 'member.allWithApp' : 'member.none')
                 : unlinkedRoster.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name
@@ -739,7 +669,6 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={m.id}
-                            className={rowGap}
                             name={displayName}
                             avatar={m.avatar}
                             avatarVariant={deactivated ? 'muted' : undefined}
@@ -762,8 +691,7 @@ export function MembersPage() {
 
             {/* ── Gäste ── */}
             {savedGuests.length > 0 && (<>
-                {isNewDesign ? <LedgerHeading title={t('player.knownGuests')} aside={savedGuests.length}/>
-                    : <div className="sec-heading mt-4">{t('player.knownGuests')}</div>}
+                <LedgerHeading title={t('player.knownGuests')} aside={savedGuests.length}/>
                 {savedGuests.map(m => {
                     const inEvening = alreadyInEvening.has(m.id)
                     const displayName = m.nickname || m.name
@@ -785,12 +713,11 @@ export function MembersPage() {
                     return (
                         <MemberRow
                             key={m.id}
-                            className={rowGap}
                             name={displayName}
                             avatar={m.avatar}
                             avatarVariant="muted"
-                            // In the new design the heading already says that these are guests
-                            meta={<>{m.nickname ? m.name + ' · ' : ''}{!isNewDesign && <><span>{t('member.guestLabel')}</span> · </>}<span>{formatEveningCount(m.evening_count)}</span></>}
+                            // The heading already says that these are guests
+                            meta={<>{m.nickname ? m.name + ' · ' : ''}<span>{formatEveningCount(m.evening_count)}</span></>}
                             trailing={inEvening
                                 ? <span className="text-accent-fg text-sm flex-shrink-0" aria-hidden="true">✓</span>
                                 : undefined}
@@ -803,7 +730,7 @@ export function MembersPage() {
 
             {/* Row action sheet — actions for the tapped member/user */}
             <Sheet open={!!actionSheet} onClose={() => setActionSheet(null)} title={actionSheet?.title ?? ''} morph>
-                <div className={isNewDesign ? 'flex flex-col' : 'flex flex-col gap-2'}>
+                <div className="flex flex-col">
                     {actionSheet?.actions.map((a, i) => <ActionItem key={i} {...a}/>)}
                 </div>
             </Sheet>
@@ -892,7 +819,7 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1"
                                 onClick={() => promoteConfirm && promote(promoteConfirm)}>
-                            <Deco>⬆️ </Deco>{t('member.reactivateRoster')}
+                            {t('member.reactivateRoster')}
                         </Button>
                     </div>
                 </div>
@@ -925,7 +852,7 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1"
                                 onClick={() => deactivateConfirm && deactivate(deactivateConfirm)}>
-                            <Deco>⏸️ </Deco>{t('member.action.deactivateRoster')}
+                            {t('member.action.deactivateRoster')}
                         </Button>
                     </div>
                 </div>
@@ -948,15 +875,14 @@ export function MembersPage() {
                         </Button>
                         <Button variant="primary" size="sm" className="flex-1" disabled={purging}
                                 onClick={() => purgeConfirm && purgePenalties(purgeConfirm)}>
-                            <Deco>🧹 </Deco>{t('member.action.purgePenalties')}
+                            {t('member.action.purgePenalties')}
                         </Button>
                     </div>
                 </div>
             </Sheet>
 
             {/* Link to roster sheet */}
-            <Sheet open={linkSheet} onClose={() => setLinkSheet(false)}
-                   icon="🔗" title={`${linkUserName} ${t('member.linkWith')}`}>
+            <Sheet open={linkSheet} onClose={() => setLinkSheet(false)} title={`${linkUserName} ${t('member.linkWith')}`}>
                 <div className="flex flex-col gap-2">
                     <p className="text-xs text-muted mb-1">
                         {t('member.linkHint')}
@@ -985,8 +911,7 @@ export function MembersPage() {
             </Sheet>
 
             {/* Merge roster sheet */}
-            <Sheet open={mergeSheet} onClose={() => setMergeSheet(false)}
-                   icon="⇄" title={`"${mergeDiscard?.nickname || mergeDiscard?.name}" (${formatEveningCount(mergeDiscard?.evening_count)}) ${t('member.mergeWith')}`}>
+            <Sheet open={mergeSheet} onClose={() => setMergeSheet(false)} title={`"${mergeDiscard?.nickname || mergeDiscard?.name}" (${formatEveningCount(mergeDiscard?.evening_count)}) ${t('member.mergeWith')}`}>
                 <div className="flex flex-col gap-2">
                     <p className="text-xs text-muted mb-1">
                         {t('member.mergeHint')}
@@ -1012,8 +937,7 @@ export function MembersPage() {
                 </div>
             </Sheet>
 
-            <Sheet open={inviteSheet} onClose={() => setInviteSheet(false)}
-                   icon="📨" title={`Einladung für ${inviteName}`}>
+            <Sheet open={inviteSheet} onClose={() => setInviteSheet(false)} title={`Einladung für ${inviteName}`}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('member.inviteHint')}
@@ -1031,7 +955,7 @@ export function MembersPage() {
                                 }}>{copied ? `✓ ${t('auth.invite.copied')}` : <><span aria-hidden="true">📋</span> <span>{t('club.invite.copy')}</span></>}</Button>
                                 <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
                                     await shareOrCopy(inviteUrl, `Kegelkasse Einladung für ${inviteName}`)
-                                }}><Deco>📤 </Deco>{t('share.button')}</Button>
+                                }}>{t('share.button')}</Button>
                             </div>
                         </>
                     )}
@@ -1039,8 +963,7 @@ export function MembersPage() {
             </Sheet>
 
             {/* Reset password sheet */}
-            <Sheet open={resetSheet} onClose={() => setResetSheet(false)}
-                   icon="🔑" title={`${resetUserName}`}>
+            <Sheet open={resetSheet} onClose={() => setResetSheet(false)} title={resetUserName}>
                 <div className="flex flex-col gap-3">
                     <p className="text-xs text-muted">
                         {t('auth.reset.createLink')} — gültig 7 Tage, einmalig verwendbar.
@@ -1063,7 +986,7 @@ export function MembersPage() {
                                 }}>{resetCopied ? `✓ ${t('auth.invite.copied')}` : <><span aria-hidden="true">📋</span> <span>{t('club.invite.copy')}</span></>}</Button>
                                 <Button variant="primary" size="sm" className="flex-1" onClick={async () => {
                                     await shareOrCopy(resetUrl, `${resetUserName} — Passwort zurücksetzen`)
-                                }}><Deco>📤 </Deco>{t('share.button')}</Button>
+                                }}>{t('share.button')}</Button>
                             </div>
                         </>
                     )}
@@ -1112,8 +1035,7 @@ export function MembersPage() {
             </Sheet>
 
             {/* Manage club roles sheet (per member) */}
-            <Sheet open={!!rolesUser} onClose={() => setRolesUser(null)}
-                   icon="🛡️" title={`${rolesUser?.name ?? ''} — ${t('member.action.manageRoles')}`}>
+            <Sheet open={!!rolesUser} onClose={() => setRolesUser(null)} title={`${rolesUser?.name ?? ''} — ${t('member.action.manageRoles')}`}>
                 {rolesUser && (() => {
                     const activeAdminCount = appUsers.filter(au => au.is_active && getUserRoles(au).includes('admin')).length
                     const currentRoles = getUserRoles(rolesUser)
@@ -1158,8 +1080,7 @@ export function MembersPage() {
             </Sheet>
 
             {/* Club Role Assignment Menu Sheet (by role across all active members) */}
-            <Sheet open={rolesMenuOpen} onClose={() => setRolesMenuOpen(false)}
-                   icon="🛡️" title={`${t('member.roles.menuTitle')}`}>
+            <Sheet open={rolesMenuOpen} onClose={() => setRolesMenuOpen(false)} title={t('member.roles.menuTitle')}>
                 {(() => {
                     const allActiveUsers = appUsers.filter(u => u.is_active)
                     const activeAdminCount = allActiveUsers.filter(u => getUserRoles(u).includes('admin')).length
@@ -1199,7 +1120,7 @@ export function MembersPage() {
                             </p>
 
                             {allActiveUsers.length === 0 ? (
-                                <Empty icon="👥" text={t('member.noAppUsers')}/>
+                                <Empty text={t('member.noAppUsers')}/>
                             ) : (
                                 <div className="flex flex-col gap-2">
                                     {allActiveUsers.map(u => {

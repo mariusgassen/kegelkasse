@@ -17,7 +17,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel?: any) => {
         const store = {
-            user: { ui_design: 'classic' },
+            user: {},
             penaltyTypes: [],
             setPenaltyTypes: vi.fn(),
             regularMembers: [],
@@ -37,12 +37,10 @@ vi.mock('@/api/client.ts', () => ({
         createPenaltyType: vi.fn(),
         addDrinkRound: vi.fn(),
         deleteDrinkRound: vi.fn(),
-        calculateAbsencePenalties: vi.fn(),
     },
 }))
 
 vi.mock('@/utils/error.ts', () => ({ toastError: vi.fn() }))
-vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 vi.mock('@/lib/soundboard', () => ({ playSound: vi.fn() }))
 const audioCalloutsMock = vi.fn(() => true)
 vi.mock('@/hooks/useClub.ts', () => ({ useAudioCallouts: () => audioCalloutsMock(), useCaptureHoldMs: () => 4000 }))
@@ -106,7 +104,7 @@ vi.mock('@/components/ui/EmojiPickerButton.tsx', () => ({
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
 }
 
 const PENALTY_TYPES = [
@@ -185,6 +183,19 @@ async function renderProtocolPage(props: Record<string, any> = {}) {
     return render(<ProtocolPage {...props} />, { wrapper: makeWrapper() })
 }
 
+/** The full form sits behind "custom" in the capture sheet; it can switch to the club's own penalties. */
+function openPenaltySheet() {
+    fireEvent.click(screen.getByRole('button', { name: 'protocol.addPenalty' }))
+    fireEvent.click(within(screen.getByTestId('sheet')).getByRole('button', { name: 'capture.custom' }))
+    fireEvent.click(screen.getByText('penalty.quick'))
+}
+
+function filterBy(label: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'protocol.filter' }))
+    fireEvent.click(within(screen.getByTestId('sheet')).getByRole('button', { name: label }))
+    fireEvent.click(screen.getByText('action.done'))
+}
+
 async function setupDefaultMocks() {
     const { api } = await import('@/api/client.ts')
     vi.mocked(api.listPins).mockResolvedValue([])
@@ -200,7 +211,7 @@ describe('ProtocolPage — no active evening', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -228,32 +239,20 @@ describe('ProtocolPage — with active evening, no penalties', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
     })
 
-    it('shows penalty total row', async () => {
-        await renderProtocolPage()
-        expect(screen.getByText('penalty.total')).toBeInTheDocument()
-    })
-
     it('shows add penalty button', async () => {
         await renderProtocolPage()
-        expect(screen.getByText(/\+ Strafe/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'protocol.addPenalty' })).toBeInTheDocument()
     })
 
     it('shows add drink button', async () => {
         await renderProtocolPage()
-        expect(screen.getByText(/\+ Getränk/)).toBeInTheDocument()
-    })
-
-    it('shows player filter chips when players present', async () => {
-        await renderProtocolPage()
-        // Players list rendered as filter chips
-        expect(screen.getByText('Admin')).toBeInTheDocument()
-        expect(screen.getByText('Hansi')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'protocol.addDrink' })).toBeInTheDocument()
     })
 })
 
@@ -269,7 +268,7 @@ describe('ProtocolPage — with penalty log entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -277,7 +276,7 @@ describe('ProtocolPage — with penalty log entries', () => {
 
     it('shows penalty entry with player name', async () => {
         await renderProtocolPage()
-        expect(screen.getByText('Bier')).toBeInTheDocument()
+        expect(screen.getByText(/Bier/)).toBeInTheDocument()
     })
 
     it('shows penalty type icons', async () => {
@@ -289,47 +288,6 @@ describe('ProtocolPage — with penalty log entries', () => {
         await renderProtocolPage()
         // Player names appear in penalty entries
         expect(screen.getAllByText('Admin').length).toBeGreaterThan(0)
-    })
-
-    it('colours penalties booked during a game with that game\'s band', async () => {
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        const started = new Date(Date.now() - 120000).toISOString()
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: {
-                ...ACTIVE_EVENING, penalty_log: PENALTY_LOG,
-                games: [{ id: 7, name: 'Eröffnung', status: 'running', started_at: started, finished_at: null,
-                    is_opener: false, winner_type: 'individual', turn_mode: 'alternating', winner_ref: null,
-                    winner_name: null, scores: {}, loser_penalty: 0, per_point_penalty: 0, note: null,
-                    sort_order: 0, client_timestamp: 0, template_id: null, active_player_id: null, throws: [] }],
-            } as any,
-            invalidate: vi.fn(),
-        } as any)
-        const { container } = await renderProtocolPage()
-        expect(screen.getByTestId('game-band-start-7')).toBeInTheDocument()
-        expect(container.querySelectorAll('[data-band="0"]').length).toBe(2)
-    })
-})
-
-describe('ProtocolPage — admin features', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: ACTIVE_EVENING as any,
-            invalidate: vi.fn(),
-        } as any)
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
-            return sel ? sel(store) : store
-        })
-        await setupDefaultMocks()
-    })
-
-    it('shows absence penalty calculate button for admin', async () => {
-        await renderProtocolPage()
-        expect(screen.getByText(/penalty\.absence\.calculate/)).toBeInTheDocument()
     })
 })
 
@@ -344,20 +302,15 @@ describe('ProtocolPage — quick entry button', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
     })
 
-    it('shows quick entry button when onQuickEntry prop provided', async () => {
-        await renderProtocolPage({ onQuickEntry: vi.fn() })
-        expect(screen.getByText(/quickEntry\.open/)).toBeInTheDocument()
-    })
-
     it('does not show quick entry button when prop not provided', async () => {
         await renderProtocolPage()
-        expect(screen.queryByText(/quickEntry\.open/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'quickEntry.open' })).not.toBeInTheDocument()
     })
 })
 
@@ -383,7 +336,7 @@ describe('ProtocolPage — drink rounds', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -405,15 +358,15 @@ describe('ProtocolPage — penalty sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
     })
 
-    it('opens penalty sheet when + Strafe button clicked', async () => {
+    it('opens penalty sheet when add penalty button clicked', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -421,7 +374,7 @@ describe('ProtocolPage — penalty sheet', () => {
 
     it('shows penalty types in sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => {
             expect(screen.getByText(/Bier/)).toBeInTheDocument()
         })
@@ -429,7 +382,7 @@ describe('ProtocolPage — penalty sheet', () => {
 
     it('shows quick and custom tabs in sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => {
             expect(screen.getByText('penalty.quick')).toBeInTheDocument()
             expect(screen.getByText('penalty.custom')).toBeInTheDocument()
@@ -438,7 +391,7 @@ describe('ProtocolPage — penalty sheet', () => {
 
     it('submit button is disabled when no player selected', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         // penalty.confirm button should be disabled (playerIds=[])
         const confirmBtn = screen.getByText('penalty.confirm').closest('button')
@@ -447,7 +400,7 @@ describe('ProtocolPage — penalty sheet', () => {
 
     it('shows player options in sheet for players', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => {
             // ChipSelect renders options as buttons
             expect(screen.getAllByText('Admin').length).toBeGreaterThan(0)
@@ -466,15 +419,15 @@ describe('ProtocolPage — drink sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
     })
 
-    it('opens drink sheet when + Getränk button clicked', async () => {
+    it('opens drink sheet when add drink button clicked', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -482,7 +435,7 @@ describe('ProtocolPage — drink sheet', () => {
 
     it('shows drink types in drink sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => {
             expect(screen.getByText(/drinks\.beer/)).toBeInTheDocument()
         })
@@ -492,7 +445,7 @@ describe('ProtocolPage — drink sheet', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.addDrinkRound).mockResolvedValueOnce({} as any)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         // drink sheet uses action.done button (no onSubmit on Sheet)
         await waitFor(() => screen.getByText('action.done'))
         fireEvent.click(screen.getByText('action.done'))
@@ -566,20 +519,10 @@ describe('ProtocolPage — player filter', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
-    })
-
-    it('shows player chips for filtering (action.all + player names)', async () => {
-        await renderProtocolPage()
-        expect(screen.getByText('action.all')).toBeInTheDocument()
-    })
-
-    it('shows penalty count in nav.penalties heading', async () => {
-        await renderProtocolPage()
-        expect(screen.getByText(/nav\.penalties/)).toBeInTheDocument()
     })
 
     it('shows drinks section heading', async () => {
@@ -601,21 +544,21 @@ describe('ProtocolPage — closed evening', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
     })
 
-    it('still shows + Strafe button for closed evening', async () => {
+    it('still shows add penalty button for closed evening', async () => {
         await renderProtocolPage()
         // ProtocolPage always shows the add penalty button regardless of is_closed
-        expect(screen.getByText(/\+ Strafe/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'protocol.addPenalty' })).toBeInTheDocument()
     })
 
     it('still shows penalties in log for closed evening', async () => {
         await renderProtocolPage()
-        expect(screen.getByText('Bier')).toBeInTheDocument()
+        expect(screen.getByText(/Bier/)).toBeInTheDocument()
     })
 })
 
@@ -639,7 +582,7 @@ describe('ProtocolPage — absence penalties', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -661,7 +604,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -669,7 +612,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
 
     it('enables confirm button after selecting a player and penalty type', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         const sheet = screen.getByTestId('sheet')
 
@@ -688,7 +631,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.addPenalty).mockResolvedValueOnce({} as any)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         const sheet = screen.getByTestId('sheet')
 
@@ -711,7 +654,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
         vi.mocked(api.addPenalty).mockResolvedValueOnce({} as any)
         audioCalloutsMock.mockReturnValue(true)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         const sheet = screen.getByTestId('sheet')
         fireEvent.click(within(sheet).getAllByText('Admin')[0])
@@ -729,7 +672,7 @@ describe('ProtocolPage — penalty sheet player selection', () => {
         vi.mocked(api.addPenalty).mockResolvedValueOnce({} as any)
         audioCalloutsMock.mockReturnValue(false)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         const sheet = screen.getByTestId('sheet')
         fireEvent.click(within(sheet).getAllByText('Admin')[0])
@@ -770,7 +713,7 @@ describe('ProtocolPage — drink round entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -788,91 +731,6 @@ describe('ProtocolPage — drink round entries', () => {
     })
 })
 
-describe('ProtocolPage — calculate absence penalties', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: ACTIVE_EVENING as any, invalidate: vi.fn(),
-        } as any)
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
-            return sel ? sel(store) : store
-        })
-        await setupDefaultMocks()
-    })
-
-    it('calls api.calculateAbsencePenalties when button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.calculateAbsencePenalties).mockResolvedValueOnce({ avg: 0, absent_count: 0 } as any)
-        await renderProtocolPage()
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            expect(api.calculateAbsencePenalties).toHaveBeenCalledWith(42)
-        })
-    })
-
-    it('reports the result in a toast so the tap is never left unanswered', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { showToast } = await import('@/components/ui/Toast.tsx')
-        vi.mocked(api.calculateAbsencePenalties).mockResolvedValueOnce({ avg: 2.5, absent_count: 3 } as any)
-        await renderProtocolPage()
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            expect(showToast).toHaveBeenCalledWith(expect.stringContaining('penalty.absence.result'))
-        })
-        expect(vi.mocked(showToast).mock.calls[0][0]).toContain('3')
-    })
-
-    it('says so explicitly when nobody was absent', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { showToast } = await import('@/components/ui/Toast.tsx')
-        vi.mocked(api.calculateAbsencePenalties).mockResolvedValueOnce({ avg: 0, absent_count: 0 } as any)
-        await renderProtocolPage()
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            expect(showToast).toHaveBeenCalledWith('penalty.absence.none', 'info')
-        })
-        await waitFor(() => {
-            expect(screen.getByText('penalty.absence.none')).toBeInTheDocument()
-        })
-    })
-
-    it('shows a loading state on the button while the calculation runs', async () => {
-        const { api } = await import('@/api/client.ts')
-        let resolve!: (v: any) => void
-        vi.mocked(api.calculateAbsencePenalties).mockReturnValueOnce(
-            new Promise(r => { resolve = r }) as any)
-        await renderProtocolPage()
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            expect(screen.getByText(/action\.loading/)).toBeInTheDocument()
-        })
-        resolve({ avg: 0, absent_count: 0 })
-        await waitFor(() => {
-            expect(screen.queryByText(/action\.loading/)).not.toBeInTheDocument()
-        })
-    })
-
-    it('refreshes the balances the calculation just moved', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.calculateAbsencePenalties).mockResolvedValueOnce({ avg: 1, absent_count: 1 } as any)
-        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        const spy = vi.spyOn(qc, 'invalidateQueries')
-        const { ProtocolPage } = await import('@/pages/ProtocolPage.tsx')
-        render(
-            <QueryClientProvider client={qc}><ProtocolPage/></QueryClientProvider>,
-        )
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            expect(spy).toHaveBeenCalledWith({ queryKey: ['member-balances'] })
-            expect(spy).toHaveBeenCalledWith({ queryKey: ['guest-balances'] })
-        })
-    })
-})
-
 // ── new coverage tests ─────────────────────────────────────────────────────────
 
 describe('ProtocolPage — custom penalty tab', () => {
@@ -885,7 +743,7 @@ describe('ProtocolPage — custom penalty tab', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -893,7 +751,7 @@ describe('ProtocolPage — custom penalty tab', () => {
 
     it('switches to custom tab when penalty.custom clicked', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('penalty.custom'))
         await waitFor(() => {
@@ -904,7 +762,7 @@ describe('ProtocolPage — custom penalty tab', () => {
 
     it('custom tab confirm button is disabled when no player or name', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('penalty.custom'))
         await waitFor(() => screen.getByPlaceholderText(/z\.B\. Zu spät/))
@@ -917,7 +775,7 @@ describe('ProtocolPage — custom penalty tab', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.addPenalty).mockResolvedValueOnce({} as any)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('penalty.custom'))
         await waitFor(() => screen.getByPlaceholderText(/z\.B\. Zu spät/))
@@ -1011,7 +869,7 @@ describe('ProtocolPage — drink round delete', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: [], setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1047,7 +905,7 @@ describe('ProtocolPage — drink sheet with player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1055,7 +913,7 @@ describe('ProtocolPage — drink sheet with player selection', () => {
 
     it('shows shots button in drink sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => {
             expect(screen.getByText(/drinks\.shots/)).toBeInTheDocument()
         })
@@ -1065,7 +923,7 @@ describe('ProtocolPage — drink sheet with player selection', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.addDrinkRound).mockResolvedValueOnce({} as any)
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => screen.getByText('action.done'))
         fireEvent.click(screen.getByText('action.done'))
         await waitFor(() => {
@@ -1088,7 +946,7 @@ describe('ProtocolPage — player filter chip', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1098,53 +956,35 @@ describe('ProtocolPage — player filter chip', () => {
         await renderProtocolPage()
         // Both names visible initially
         await waitFor(() => screen.getAllByText('Admin'))
-        // Click the "Hansi" chip in the filter bar (first occurrence is the chip)
-        const hansiChips = screen.getAllByText('Hansi')
-        fireEvent.click(hansiChips[0])
+        filterBy('Hansi')
         // After filtering: "Bier" (Admin's entry) should disappear, Strafe (Hansi's) stays
         await waitFor(() => {
-            expect(screen.queryByText('Bier')).not.toBeInTheDocument()
-            expect(screen.getByText('Strafe')).toBeInTheDocument()
+            expect(screen.queryByText(/Bier/)).not.toBeInTheDocument()
+            expect(screen.getByText(/Strafe/)).toBeInTheDocument()
         })
     })
 
     it('clicking all chip shows all entries again after player filter', async () => {
         await renderProtocolPage()
-        await waitFor(() => screen.getByText('action.all'))
         // Filter by Hansi first
-        const hansiChips = screen.getAllByText('Hansi')
-        fireEvent.click(hansiChips[0])
+        filterBy('Hansi')
         // Now click "All" chip
-        fireEvent.click(screen.getByText('action.all'))
+        filterBy('action.all')
         await waitFor(() => {
-            expect(screen.getByText('Bier')).toBeInTheDocument()
-            expect(screen.getByText('Strafe')).toBeInTheDocument()
-        })
-    })
-
-    it('penalty count in heading reflects the active player filter', async () => {
-        await renderProtocolPage()
-        await waitFor(() => {
-            expect(screen.getByText(/nav\.penalties \(2\)/)).toBeInTheDocument()
-        })
-        const hansiChips = screen.getAllByText('Hansi')
-        fireEvent.click(hansiChips[0])
-        await waitFor(() => {
-            expect(screen.getByText(/nav\.penalties \(1\)/)).toBeInTheDocument()
+            expect(screen.getByText(/Bier/)).toBeInTheDocument()
+            expect(screen.getByText(/Strafe/)).toBeInTheDocument()
         })
     })
 
     it('shows no filtered-sum preview when no filter is active', async () => {
         await renderProtocolPage()
-        await waitFor(() => screen.getByText('action.all'))
         expect(screen.queryByText(/penalty\.filteredTotal/)).not.toBeInTheDocument()
     })
 
     it('shows filtered-sum preview matching the filtered player total', async () => {
         await renderProtocolPage()
         await waitFor(() => screen.getAllByText('Admin'))
-        const hansiChips = screen.getAllByText('Hansi')
-        fireEvent.click(hansiChips[0])
+        filterBy('Hansi')
         await waitFor(() => {
             // Hansi's only entry is a 0.50 € euro-mode penalty
             expect(screen.getByText(/penalty\.filteredTotal.*0,50/)).toBeInTheDocument()
@@ -1175,24 +1015,10 @@ describe('ProtocolPage — game timeline events', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
-    })
-
-    it('renders game started timeline marker', async () => {
-        await renderProtocolPage()
-        await waitFor(() => {
-            expect(screen.getByText(/▶/)).toBeInTheDocument()
-        })
-    })
-
-    it('renders game finished timeline marker with winner name', async () => {
-        await renderProtocolPage()
-        await waitFor(() => {
-            expect(screen.getByText(/🏁/)).toBeInTheDocument()
-        })
     })
 
     it('shows game filter chip when game has penalties linked', async () => {
@@ -1209,37 +1035,10 @@ describe('ProtocolPage — game timeline events', () => {
             evening: eveningWithGamePenalty as any, invalidate: vi.fn(),
         } as any)
         await renderProtocolPage()
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.filter' }))
         await waitFor(() => {
             // game filter chip renders with 🏆 prefix
             expect(screen.getByText(/🏆/)).toBeInTheDocument()
-        })
-    })
-})
-
-describe('ProtocolPage — absence result display', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: ACTIVE_EVENING as any, invalidate: vi.fn(),
-        } as any)
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: ADMIN_USER, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
-            return sel ? sel(store) : store
-        })
-        await setupDefaultMocks()
-    })
-
-    it('shows absence result count after calculation succeeds', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.calculateAbsencePenalties).mockResolvedValueOnce({ avg: 2.50, absent_count: 3 } as any)
-        await renderProtocolPage()
-        fireEvent.click(screen.getByText(/penalty\.absence\.calculate/))
-        await waitFor(() => {
-            // Result renders "N penalty.absence.result · Ø €…"
-            expect(screen.getByText(/penalty\.absence\.result/)).toBeInTheDocument()
         })
     })
 })
@@ -1509,7 +1308,7 @@ describe('ProtocolPage — submitQuick error', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.addPenalty).mockRejectedValueOnce(new Error('add fail'))
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Strafe/))
+        openPenaltySheet()
         await waitFor(() => screen.getByTestId('sheet'))
         const sheet = screen.getByTestId('sheet')
         // ChipSelect renders player names as buttons; click one to select a player
@@ -1560,7 +1359,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         await setupDefaultMocks()
@@ -1568,7 +1367,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
 
     it('changes drink type to shots when shots button clicked', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => screen.getByText(/drinks\.shots/))
         fireEvent.click(screen.getByText(/drinks\.shots/))
         // shots button now active — just verify no error
@@ -1577,7 +1376,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
 
     it('updates variety input in drink sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => screen.getByPlaceholderText(/drinks\.sortPlaceholder/))
         const varietyInput = screen.getByPlaceholderText(/drinks\.sortPlaceholder/) as HTMLInputElement
         fireEvent.change(varietyInput, { target: { value: 'Pils' } })
@@ -1586,7 +1385,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
 
     it('calls onSelectNone to deselect all players in drink sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         await waitFor(() => screen.getByText('action.none'))
         fireEvent.click(screen.getByText('action.none'))
         // After selectNone, drinkPlayerIds is empty → submit button disabled
@@ -1595,7 +1394,7 @@ describe('ProtocolPage — drink sheet interactions', () => {
 
     it('calls onSelectAll after deselecting players in drink sheet', async () => {
         await renderProtocolPage()
-        fireEvent.click(screen.getByText(/\+ Getränk/))
+        fireEvent.click(screen.getByRole('button', { name: 'protocol.addDrink' }))
         // Wait for drink sheet to open (action.none button always appears)
         await waitFor(() => screen.getByText('action.none'))
         // First deselect all to verify the flow
@@ -1637,10 +1436,9 @@ describe('ProtocolPage — admin edit date input', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// New design
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('ProtocolPage — new design', () => {
+describe('ProtocolPage — entries, filters and capture', () => {
     const GAME = {id: 7, name: 'Hausnummer', status: 'finished', started_at: null, finished_at: null, winner_name: 'Admin'}
     const loser = (id: number, player_id: number, player_name: string) => ({
         ...PENALTY_LOG[1], id, player_id, player_name, game_id: 7, penalty_type_name: 'Spielstrafe',
@@ -1661,7 +1459,7 @@ describe('ProtocolPage — new design', () => {
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation(((sel?: any) => {
             const store = {
-                user: { ...ADMIN_USER, ui_design: 'new' }, penaltyTypes: PENALTY_TYPES,
+                user: { ...ADMIN_USER }, penaltyTypes: PENALTY_TYPES,
                 setPenaltyTypes: vi.fn(), regularMembers: [], guestPenaltyCap: null,
             }
             return sel ? sel(store) : store

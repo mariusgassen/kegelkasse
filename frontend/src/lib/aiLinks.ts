@@ -3,7 +3,7 @@ import type {AiLink} from '@/types.ts'
 import {openExternal} from '@/lib/externalLink'
 import {detectStandalone} from '@/hooks/usePwaInstall'
 
-/** Window event that opens the profile: a sheet in the classic look, a page in the new one. */
+/** Window event that opens the profile page. */
 export const OPEN_PROFILE_EVENT = 'kegelkasse:open-profile'
 
 export type OpenProfileDetail = { tab?: 'season' | 'settings' | 'notifications' }

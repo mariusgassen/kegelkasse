@@ -16,7 +16,7 @@ const rosterState = { setRegularMembers: vi.fn() }
 vi.mock('@/store/app.ts', () => ({
     useAppStore: Object.assign(
         vi.fn((sel: any) => sel({
-            user: { ui_design: 'classic' },
+            user: {},
             regularMembers: [],
             setActiveEveningId: vi.fn(),
             activeEveningId: null,
@@ -165,6 +165,13 @@ async function clickCardAction(labelKey: string, index = 0) {
     fireEvent.click(screen.getByText(labelKey))
 }
 
+/** The guests of a date have a sheet of their own; an empty list opens straight on the form. */
+async function openGuestForm() {
+    fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
+    const add = screen.queryByRole('button', { name: 'schedule.addGuest' })
+    if (add) fireEvent.click(add)
+}
+
 async function renderSchedulePage() {
     const { SchedulePage } = await import('../SchedulePage')
     return render(<SchedulePage />, { wrapper: makeWrapper() })
@@ -182,7 +189,7 @@ async function setupAsAdmin() {
     const { isAdmin, useAppStore } = await import('@/store/app.ts')
     vi.mocked(isAdmin).mockReturnValue(true)
     vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
         regularMembers: [],
         setActiveEveningId: vi.fn(),
         activeEveningId: null,
@@ -197,7 +204,7 @@ describe('SchedulePage — basic rendering', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -249,7 +256,7 @@ describe('SchedulePage — admin features', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -278,7 +285,7 @@ describe('SchedulePage — history section', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { useEveningList } = await import('@/hooks/useEvening.ts')
@@ -318,7 +325,7 @@ describe('SchedulePage — upcoming card details', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1 },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -333,33 +340,6 @@ describe('SchedulePage — upcoming card details', () => {
         await renderSchedulePage()
         await waitFor(() => {
             expect(screen.getByText(/Kneipe A/)).toBeInTheDocument()
-        })
-    })
-
-    it('shows RSVP absent button for upcoming event', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/rsvp\.absent/)).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.setRsvp when RSVP absent button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.setRsvp).mockResolvedValueOnce({} as any)
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/rsvp\.absent/))
-        fireEvent.click(screen.getByText(/rsvp\.absent/))
-        await waitFor(() => {
-            expect(api.setRsvp).toHaveBeenCalledWith(1, 'absent')
         })
     })
 
@@ -464,18 +444,6 @@ describe('SchedulePage — admin card features', () => {
             expect(screen.getByText(/schedule\.guests/)).toBeInTheDocument()
         })
     })
-
-    it('shows add guest button in card for admin', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/schedule\.addGuest/)).toBeInTheDocument()
-        })
-    })
 })
 
 describe('SchedulePage — start evening', () => {
@@ -532,7 +500,7 @@ describe('SchedulePage — multiple upcoming', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -570,7 +538,7 @@ describe('SchedulePage — iCal subscribe', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1 },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -681,60 +649,6 @@ describe('SchedulePage — edit schedule sheet', () => {
     })
 })
 
-describe('SchedulePage — RSVP attending', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'member', email: 'm@b.de', name: 'Member', regular_member_id: 1, ui_design: 'classic' },
-            regularMembers: [],
-            setActiveEveningId: vi.fn(), activeEveningId: null,
-        }))
-    })
-
-    it('shows rsvp absent button for upcoming event', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/rsvp\.absent\.short/)).toBeInTheDocument()
-        })
-    })
-
-    it('shows active absent status when already absent', async () => {
-        const { api } = await import('@/api/client.ts')
-        const ABSENT_SCHEDULE = [{ ...UPCOMING_SCHEDULE[0], my_rsvp: 'absent', absent_count: 1, note: null }]
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(ABSENT_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/rsvp\.absent\.active/)).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.removeRsvp when absent active button clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        const ABSENT_SCHEDULE = [{ ...UPCOMING_SCHEDULE[0], my_rsvp: 'absent', absent_count: 1, note: null }]
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(ABSENT_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.removeRsvp).mockResolvedValueOnce(undefined as any)
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/rsvp\.absent\.active/))
-        fireEvent.click(screen.getByText(/rsvp\.absent\.active/))
-        await waitFor(() => {
-            expect(api.removeRsvp).toHaveBeenCalledWith(1)
-        })
-    })
-})
-
 describe('SchedulePage — delete schedule', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
@@ -789,34 +703,6 @@ describe('SchedulePage — delete schedule', () => {
     })
 })
 
-describe('SchedulePage — set RSVP', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2, ui_design: 'classic' },
-            regularMembers: [],
-            setActiveEveningId: vi.fn(), activeEveningId: null,
-        }))
-    })
-
-    it('calls api.setRsvp when absent button clicked (non-absent state)', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.setRsvp).mockResolvedValueOnce(undefined as any)
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/rsvp\.absent\.short/))
-        fireEvent.click(screen.getByText(/rsvp\.absent\.short/))
-        await waitFor(() => {
-            expect(api.setRsvp).toHaveBeenCalledWith(1, 'absent')
-        })
-    })
-})
-
 describe('SchedulePage — update schedule submit', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
@@ -860,7 +746,7 @@ describe('SchedulePage — StartEveningSheet', () => {
         const onStarted = vi.fn()
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: REGULAR_MEMBERS,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -903,7 +789,7 @@ describe('SchedulePage — StartEveningSheet', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [...REGULAR_MEMBERS, {
                 id: 3, name: 'Klaus', nickname: 'Klauschen', is_guest: false, is_active: true,
                 is_committee: false, avatar: null, deactivated_at: '2026-01-01T00:00:00+00:00',
@@ -978,7 +864,7 @@ async function setupAdminWithUpcoming(upcoming: any[] = [UPCOMING_SCHEDULE[0]]) 
     const { isAdmin, useAppStore } = await import('@/store/app.ts')
     vi.mocked(isAdmin).mockReturnValue(true)
     vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+        user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1 },
         regularMembers: [],
         setActiveEveningId: vi.fn(),
         activeEveningId: null,
@@ -1092,33 +978,6 @@ describe('SchedulePage — guest display', () => {
             expect(screen.getByText(/schedule\.guests/)).toBeInTheDocument()
         })
     })
-
-    it('shows guest names when guests section expanded', async () => {
-        await setupAdminWithUpcoming([UPCOMING_WITH_ABSENT])
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/schedule\.guests/)).toBeInTheDocument())
-        // Toggle the guests section
-        fireEvent.click(screen.getByText(/schedule\.guests/))
-        await waitFor(() => {
-            expect(screen.getByText('Gast Hans')).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.removeScheduledGuest when guest ✕ clicked', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.removeScheduledGuest).mockResolvedValue(undefined as any)
-        await setupAdminWithUpcoming([UPCOMING_WITH_ABSENT])
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/schedule\.guests/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/schedule\.guests/))
-        await waitFor(() => expect(screen.getByText('Gast Hans')).toBeInTheDocument())
-        // Guest chip has ✕ button
-        const guestBtns = screen.getAllByLabelText(/^action\.delete: /)
-        fireEvent.click(guestBtns[guestBtns.length - 1])
-        await waitFor(() => {
-            expect(api.removeScheduledGuest).toHaveBeenCalledWith(10, 1)
-        })
-    })
 })
 
 // ── History expanded detail ───────────────────────────────────────────────────
@@ -1129,7 +988,7 @@ describe('SchedulePage — history detail expansion', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [],
+            user: { id: 1, role: 'admin' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { api } = await import('@/api/client.ts')
@@ -1376,109 +1235,6 @@ describe('SchedulePage — history detail expansion', () => {
 
 // ── History reopen / delete / backlog ─────────────────────────────────────────
 
-describe('SchedulePage — history admin actions', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [],
-            setActiveEveningId: vi.fn(), activeEveningId: null,
-        }))
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.getEvening).mockResolvedValue(CLOSED_EVENING_DETAIL as any)
-    })
-
-    it('shows reopen button in expanded history detail (admin)', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [CLOSED_EVENING], isLoading: false } as any)
-
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/Stammlokal/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => {
-            expect(screen.getByText(/history\.reopen/)).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.updateEvening on reopen click', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [CLOSED_EVENING], isLoading: false } as any)
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateEvening).mockResolvedValue({} as any)
-
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/Stammlokal/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => expect(screen.getByText(/history\.reopen/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/history\.reopen/))
-        await waitFor(() => {
-            expect(api.updateEvening).toHaveBeenCalledWith(20, { is_closed: false })
-        })
-    })
-
-    it('shows delete confirm after clicking delete button', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [CLOSED_EVENING], isLoading: false } as any)
-
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/Stammlokal/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/Stammlokal/))
-        // After expanding, the 🗑 action.delete button appears
-        await waitFor(() => expect(screen.getByText(/action\.delete/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/action\.delete/))
-        await waitFor(() => {
-            // Confirm state replaces 🗑 with ✓ action.delete — check the ✓ prefix appears
-            expect(screen.getByRole('button', { name: /✓.*action\.delete/ })).toBeInTheDocument()
-        })
-    })
-
-    it('calls api.deleteEvening on confirm delete', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [CLOSED_EVENING], isLoading: false } as any)
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.deleteEvening).mockResolvedValue(undefined as any)
-
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/Stammlokal/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => expect(screen.getByText(/action\.delete/)).toBeInTheDocument())
-        // Click initial 🗑 action.delete to enter confirm state
-        fireEvent.click(screen.getByText(/action\.delete/))
-        // Wait for confirm state: button text changes to ✓ action.delete
-        await waitFor(() => expect(screen.getByRole('button', { name: /✓.*action\.delete/ })).toBeInTheDocument())
-        // Click confirm button
-        fireEvent.click(screen.getByRole('button', { name: /✓.*action\.delete/ }))
-        await waitFor(() => {
-            expect(api.deleteEvening).toHaveBeenCalledWith(20)
-        })
-    })
-
-    it('shows backlog button for admin', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [], isLoading: false } as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/history\.backlog/)).toBeInTheDocument()
-        })
-    })
-
-    it('opens backlog sheet when + history.backlog clicked', async () => {
-        const { useEveningList } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useEveningList).mockReturnValue({ data: [], isLoading: false } as any)
-        await renderSchedulePage()
-        await waitFor(() => expect(screen.getByText(/history\.backlog/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/history\.backlog/))
-        // backlog sheet opens
-        await waitFor(() => {
-            expect(screen.getByText('evening.date')).toBeInTheDocument()
-        })
-    })
-})
-
 // ── Show less (collapse) ──────────────────────────────────────────────────────
 
 describe('SchedulePage — show less upcoming', () => {
@@ -1502,7 +1258,7 @@ describe('SchedulePage — show less upcoming', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -1551,7 +1307,7 @@ describe('SchedulePage — RsvpQuickSheet deeplink', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2, ui_design: 'classic' },
+            user: { id: 2, role: 'member', email: 'm@test.de', name: 'Hans', regular_member_id: 2 },
             regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -1688,7 +1444,7 @@ describe('SchedulePage — StartEveningSheet doStart', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: REGULAR_MEMBERS,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -1769,42 +1525,6 @@ describe('SchedulePage — StartEveningSheet doStart', () => {
 
 // ── AddGuestForm submit ───────────────────────────────────────────────────────
 
-describe('SchedulePage — AddGuestForm submit', () => {
-    const TODAY_SE = {
-        id: 7, scheduled_at: new Date().toISOString().slice(0, 10) + 'T20:00:00',
-        venue: 'TestBar', evening_id: null,
-        guests: [], my_rsvp: null, rsvp_count: 0, created_by: 1, is_deleted: false, absent_count: 0, note: null,
-    }
-
-    beforeEach(() => { vi.clearAllMocks() })
-
-    it('shows add guest button in upcoming card for admin', async () => {
-        await setupAsAdmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue([TODAY_SE] as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        expect(screen.getByText(/schedule\.addGuest/)).toBeInTheDocument()
-    })
-
-    it('shows guest name input after clicking add guest', async () => {
-        await setupAsAdmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue([TODAY_SE] as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
-        await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
-        expect(screen.getByPlaceholderText(/schedule\.guestName/)).toBeInTheDocument()
-    })
-})
-
 // ── ScheduleEditSheet note field ──────────────────────────────────────────────
 
 describe('SchedulePage — ScheduleEditSheet note field', () => {
@@ -1850,7 +1570,7 @@ describe('SchedulePage — iCal sheet copy button', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [],
+            user: {}, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
@@ -1924,8 +1644,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         vi.mocked(api.addScheduledGuest).mockResolvedValueOnce({ id: 99, name: 'Gaston', regular_member_id: null } as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
         const nameInput = screen.getByPlaceholderText(/schedule\.guestName/)
         fireEvent.change(nameInput, { target: { value: 'Gaston' } })
@@ -1939,7 +1658,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [
                 { id: 10, name: 'Gaston', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -1952,8 +1671,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.listRsvps).mockResolvedValue([] as any)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => {
             expect(screen.getByText('player.knownGuests')).toBeInTheDocument()
             expect(screen.getByText('Gast')).toBeInTheDocument()
@@ -1964,7 +1682,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [
                 {
                     id: 11, name: 'Klaus', nickname: 'Klauschen', is_guest: false, is_active: true,
@@ -1980,8 +1698,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.listRsvps).mockResolvedValue([] as any)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => {
             expect(screen.getByText('player.knownGuests')).toBeInTheDocument()
             expect(screen.getByText('Klauschen')).toBeInTheDocument()
@@ -1992,7 +1709,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [
                 { id: 10, name: 'Gaston', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -2005,8 +1722,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.listRsvps).mockResolvedValue([] as any)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByText('Gast'))
         fireEvent.click(screen.getByText('Gast'))
         const nameInput = screen.getByPlaceholderText(/schedule\.guestName/) as HTMLInputElement
@@ -2017,7 +1733,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [
                 // Kegelname differs from the full name — only the full name may match
                 { id: 10, name: 'Gaston Freundlich', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
@@ -2033,8 +1749,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.addScheduledGuest).mockResolvedValueOnce(
             { id: 99, name: 'Gaston Freundlich', regular_member_id: 10 } as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
         fireEvent.change(screen.getByPlaceholderText(/schedule\.guestName/), { target: { value: 'gaston freundlich' } })
         // Known-guest hint appears and the chip is marked
@@ -2049,7 +1764,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: [
                 { id: 10, name: 'Gaston Freundlich', nickname: 'Gast', is_guest: true, is_active: true, is_committee: false, avatar: null },
             ],
@@ -2063,8 +1778,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         vi.mocked(api.addScheduledGuest).mockResolvedValueOnce({ id: 99, name: 'Gast', regular_member_id: null } as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
         fireEvent.change(screen.getByPlaceholderText(/schedule\.guestName/), { target: { value: 'Gast' } })
         expect(screen.queryByText('schedule.guestKnown')).not.toBeInTheDocument()
@@ -2087,8 +1801,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
             { id: 42, name: 'Neuling', nickname: null, is_guest: true, is_active: true, is_committee: false, avatar: null },
         ] as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
         fireEvent.change(screen.getByPlaceholderText(/schedule\.guestName/), { target: { value: 'Neuling' } })
         fireEvent.click(screen.getByText('action.save'))
@@ -2101,7 +1814,7 @@ describe('SchedulePage — AddGuestForm submit flow', () => {
 
 // ── UpcomingCard: already started + start button ──────────────────────────────
 
-describe('SchedulePage — UpcomingCard already started', () => {
+describe('SchedulePage — starting today', () => {
     const STARTED_SE = {
         id: 11, scheduled_at: new Date().toISOString().slice(0, 10) + 'T20:00:00',
         venue: 'Stammtisch', evening_id: 42,
@@ -2109,27 +1822,6 @@ describe('SchedulePage — UpcomingCard already started', () => {
     }
 
     beforeEach(() => { vi.clearAllMocks() })
-
-    it('shows navigate to active evening button when evening_id is set', async () => {
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        // activeEveningId must match evening_id so the filter includes the item
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
-            regularMembers: [],
-            setActiveEveningId: vi.fn(),
-            activeEveningId: 42,
-        }))
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue([STARTED_SE] as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        await renderSchedulePage()
-        await waitFor(() => {
-            expect(screen.getByText(/evening\.active/)).toBeInTheDocument()
-        })
-    })
 
     it('shows start button that opens StartEveningSheet when clicked', async () => {
         await setupAsAdmin()
@@ -2173,18 +1865,14 @@ describe('SchedulePage — UpcomingCard guest management', () => {
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         vi.mocked(api.removeScheduledGuest).mockRejectedValueOnce(new Error('remove failed'))
         await renderSchedulePage()
-        // Open guests section
-        await waitFor(() => screen.getByText(/schedule\.guests/))
-        fireEvent.click(screen.getByText(/schedule\.guests/))
-        await waitFor(() => screen.getByText('Gaston'))
-        const removeBtns = screen.getAllByLabelText(/^action\.delete: /)
-        fireEvent.click(removeBtns[removeBtns.length - 1])
+        fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'action.delete: Gaston' }))
         await waitFor(() => {
             expect(toastError).toHaveBeenCalled()
         })
     })
 
-    it('shows add guest inline form and submits via onAdded callback', async () => {
+    it('adds another guest to the list', async () => {
         await setupAsAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2193,9 +1881,7 @@ describe('SchedulePage — UpcomingCard guest management', () => {
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         vi.mocked(api.addScheduledGuest).mockResolvedValueOnce({ id: 102, name: 'Neuling', regular_member_id: null } as any)
         await renderSchedulePage()
-        // Open guests section
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
+        await openGuestForm()
         await waitFor(() => screen.getByPlaceholderText(/schedule\.guestName/))
         const nameInput = screen.getByPlaceholderText(/schedule\.guestName/)
         fireEvent.change(nameInput, { target: { value: 'Neuling' } })
@@ -2228,9 +1914,7 @@ describe('SchedulePage — RsvpChips error handling', () => {
         // my_rsvp='attending' → clicking absent calls setRsvp (not removeRsvp)
         vi.mocked(api.setRsvp).mockRejectedValueOnce(new Error('rsvp failed'))
         await renderSchedulePage()
-        // Click the absent button (currently attending, so clicking absent will toggle)
-        await waitFor(() => screen.getByText(/rsvp\.absent/))
-        fireEvent.click(screen.getByText(/rsvp\.absent/))
+        fireEvent.click(await screen.findByRole('button', { name: 'home.rsvp.no' }))
         await waitFor(() => {
             expect(toastError).toHaveBeenCalled()
         })
@@ -2256,7 +1940,7 @@ describe('SchedulePage — StartEveningSheet advanced', () => {
         const { StartEveningSheet } = await import('../SchedulePage')
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             regularMembers: members,
             setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
@@ -2347,7 +2031,7 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, role: 'admin' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2428,7 +2112,7 @@ describe('SchedulePage — HistorySection error handlers', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { id: 1, role: 'admin', regular_member_id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null }
+            const store = { user: { id: 1, role: 'admin', regular_member_id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null }
             return sel ? sel(store) : store
         })
         const { useEveningList } = await import('@/hooks/useEvening.ts')
@@ -2447,8 +2131,8 @@ describe('SchedulePage — HistorySection error handlers', () => {
         await renderSchedulePage()
         await waitFor(() => screen.getByText(/Stammlokal/))
         fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => screen.getByText(/history\.reopen/))
-        fireEvent.click(screen.getByText(/history\.reopen/))
+        await screen.findByText('recap.share')
+        await clickCardAction('history.reopen')
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -2459,12 +2143,9 @@ describe('SchedulePage — HistorySection error handlers', () => {
         await renderSchedulePage()
         await waitFor(() => screen.getByText(/Stammlokal/))
         fireEvent.click(screen.getByText(/Stammlokal/))
-        await waitFor(() => screen.getAllByText(/action\.delete/))
-        const deleteBtns = screen.getAllByText(/action\.delete/)
-        fireEvent.click(deleteBtns[0])
-        await waitFor(() => screen.getByRole('button', { name: /✓.*action\.delete/ }))
-        const confirmBtn = screen.getByRole('button', { name: /✓.*action\.delete/ })
-        fireEvent.click(confirmBtn)
+        await screen.findByText('recap.share')
+        await clickCardAction('action.delete')
+        fireEvent.click(screen.getByRole('button', { name: 'action.confirmDelete' }))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -2472,8 +2153,7 @@ describe('SchedulePage — HistorySection error handlers', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.createEvening).mockResolvedValue({ id: 55 } as any)
         await renderSchedulePage()
-        await waitFor(() => screen.getByText(/history\.backlog/))
-        fireEvent.click(screen.getByText(/history\.backlog/))
+        fireEvent.click(await screen.findByRole('button', { name: 'history.backlog' }))
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.createEvening).toHaveBeenCalled())
@@ -2492,7 +2172,7 @@ describe('SchedulePage — RsvpSheet absent member interaction', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1, role: 'admin' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2562,7 +2242,7 @@ describe('SchedulePage — IcalSheet onClose', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({
@@ -2591,7 +2271,7 @@ describe('SchedulePage — IcalSheet copy (already have basic tests)', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, ui_design: 'classic' }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
+            user: { id: 1 }, regularMembers: [], setActiveEveningId: vi.fn(), activeEveningId: null,
         }))
     })
 
@@ -2627,7 +2307,7 @@ describe('SchedulePage — upcoming card', () => {
     async function open(se: Record<string, unknown>, activeEveningId: number | null = null) {
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [], activeEveningId, setActiveEveningId: vi.fn(),
+            user: {}, regularMembers: [], activeEveningId, setActiveEveningId: vi.fn(),
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2679,7 +2359,7 @@ describe('SchedulePage — left open past midnight', () => {
         vi.setSystemTime(day)
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ui_design: 'classic' }, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
+            user: {}, regularMembers: [], activeEveningId: null, setActiveEveningId: vi.fn(),
         }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2691,7 +2371,7 @@ describe('SchedulePage — left open past midnight', () => {
     })
 })
 
-describe('SchedulePage — new design', () => {
+describe('SchedulePage — dates, guests and history', () => {
     const DATE = { ...UPCOMING_SCHEDULE[0], scheduled_at: FUTURE_DATE + 'T20:00:00', note: null, attending_count: 7, absent_count: 2 }
 
     beforeEach(async () => {
@@ -2709,7 +2389,7 @@ describe('SchedulePage — new design', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: admin ? 'admin' : 'member', ui_design: 'new' }, regularMembers: [],
+            user: { id: 1, role: admin ? 'admin' : 'member' }, regularMembers: [],
             setActiveEveningId: vi.fn(), activeEveningId,
         }))
         await setupDefaultMocks()
@@ -2935,7 +2615,7 @@ describe('SchedulePage — new design', () => {
         expect(screen.getByText('evening.startButton', { exact: false })).toBeInTheDocument()
     })
 
-    it('shows an offline-added guest immediately in the new-design sheet and removes it without server DELETE (#41)', async () => {
+    it('shows an offline-added guest immediately in the sheet and removes it without server DELETE (#41)', async () => {
         const api = await open()
         fireEvent.click(await screen.findByRole('button', { name: /schedule\.guests/ }))
         vi.mocked(api.addScheduledGuest).mockResolvedValueOnce(null as any)
@@ -2944,49 +2624,6 @@ describe('SchedulePage — new design', () => {
         expect(await screen.findAllByText('OfflineGast')).toHaveLength(2)
         fireEvent.click(screen.getByRole('button', { name: 'action.delete: OfflineGast' }))
         await waitFor(() => expect(screen.queryByText('OfflineGast')).not.toBeInTheDocument())
-        expect(api.removeScheduledGuest).not.toHaveBeenCalled()
-    })
-})
-
-describe('SchedulePage — UpcomingCard offline guest (#41)', () => {
-    beforeEach(() => vi.clearAllMocks())
-
-    it('shows an offline-added guest immediately in the classic card and removes it without server DELETE', async () => {
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
-            regularMembers: [],
-            setActiveEveningId: vi.fn(),
-            activeEveningId: null,
-        }))
-        const { api } = await import('@/api/client.ts')
-        const todaySe = {
-            id: 9,
-            scheduled_at: `${new Date().toISOString().slice(0, 10)}T20:00:00`,
-            venue: 'Heim',
-            note: null,
-            evening_id: null,
-            guest_requests_enabled: true,
-            attending_count: 2,
-            absent_count: 0,
-            guests: [],
-            my_rsvp: null,
-        }
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-        vi.mocked(api.listScheduledEvenings).mockResolvedValue([todaySe] as any)
-        vi.mocked(api.listRsvps).mockResolvedValue([] as any)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.addScheduledGuest).mockResolvedValueOnce(null as any)
-
-        await renderSchedulePage()
-        await waitFor(() => screen.getByText(/schedule\.addGuest/))
-        fireEvent.click(screen.getByText(/schedule\.addGuest/))
-        fireEvent.change(screen.getByPlaceholderText('schedule.guestName'), { target: { value: 'KlassikGast' } })
-        fireEvent.click(screen.getByText('action.save'))
-        expect(await screen.findByText('KlassikGast')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'action.delete: KlassikGast' }))
-        await waitFor(() => expect(screen.queryByText('KlassikGast')).not.toBeInTheDocument())
         expect(api.removeScheduledGuest).not.toHaveBeenCalled()
     })
 })

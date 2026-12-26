@@ -24,7 +24,7 @@ vi.mock('@/store/app.ts', async (importOriginal) => {
         ...actual,
         useAppStore: vi.fn((sel?: any) => {
             const store = {
-                user: { ui_design: 'classic' },
+                user: {},
                 regularMembers: [],
                 setPenaltyTypes: vi.fn(),
                 setRegularMembers: vi.fn(),
@@ -133,12 +133,12 @@ vi.mock('@/utils/share.ts', () => ({ shareOrCopy: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', roles: ['admin', 'it_admin'], email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
 }
 
 const SUPERADMIN_USER = {
     id: 1, role: 'superadmin', roles: ['superadmin'], email: 'super@test.de', name: 'Super',
-    username: 'super', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: 'super', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
 }
 
 const PENALTY_TYPES = [
@@ -186,6 +186,10 @@ async function renderClubAdminPage(section?: 'operations' | 'integrations') {
     // The settings tab is split into sub-sections; General is shown first.
     if (section) fireEvent.click(await screen.findByText(`club.settingsSection.${section}`))
     return result
+}
+
+function openAreas() {
+    fireEvent.click(screen.getByRole('button', { name: /^club\.title/ }))
 }
 
 const AI_SETTINGS = {
@@ -269,7 +273,7 @@ describe('ClubAdminPage — tab navigation', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
+            const store = { user: {}, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
             return sel ? sel(store) : store
         })
     })
@@ -284,28 +288,33 @@ describe('ClubAdminPage — tab navigation', () => {
         expect(screen.getByText('club.tab.settings')).toBeInTheDocument()
     })
 
-    it('shows members tab button', async () => {
+    it('offers the members area', async () => {
         await renderClubAdminPage()
+        openAreas()
         expect(screen.getByText('club.tab.members')).toBeInTheDocument()
     })
 
-    it('shows penalties tab button', async () => {
+    it('offers the penalties area', async () => {
         await renderClubAdminPage()
+        openAreas()
         expect(screen.getByText('club.tab.penalties')).toBeInTheDocument()
     })
 
-    it('shows templates tab button', async () => {
+    it('offers the templates area', async () => {
         await renderClubAdminPage()
+        openAreas()
         expect(screen.getByText('club.tab.templates')).toBeInTheDocument()
     })
 
-    it('shows teams tab button', async () => {
+    it('offers the teams area', async () => {
         await renderClubAdminPage()
+        openAreas()
         expect(screen.getByText('club.tab.teams')).toBeInTheDocument()
     })
 
-    it('shows pins tab button', async () => {
+    it('offers the pins area', async () => {
         await renderClubAdminPage()
+        openAreas()
         expect(screen.getByText('club.tab.pins')).toBeInTheDocument()
     })
 
@@ -339,7 +348,7 @@ describe('ClubAdminPage — settings tab', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
+            const store = { user: {}, regularMembers: [], setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn() }
             return sel ? sel(store) : store
         })
         await renderClubAdminPage()
@@ -1936,7 +1945,7 @@ describe('ClubAdminPage — app icon', () => {
     })
 })
 
-describe('ClubAdminPage — new design', () => {
+describe('ClubAdminPage — area picker', () => {
     const setTab = vi.fn()
 
     beforeEach(async () => {
@@ -1947,7 +1956,7 @@ describe('ClubAdminPage — new design', () => {
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
             const store = {
-                user: { ...ADMIN_USER, ui_design: 'new' }, regularMembers: REGULAR_MEMBERS,
+                user: { ...ADMIN_USER }, regularMembers: REGULAR_MEMBERS,
                 setPenaltyTypes: vi.fn(), setRegularMembers: vi.fn(), setGameTemplates: vi.fn(), setGuestPenaltyCap: vi.fn(),
             }
             return sel ? sel(store) : store
@@ -2011,7 +2020,8 @@ describe('ClubAdminPage — treasurers and IT admins', () => {
 
     it('gives a treasurer the season area instead of locked settings', async () => {
         await openAs(['member', 'treasurer'])
-        expect(screen.getByRole('button', { name: /season\.tab/ })).toHaveAttribute('aria-current', 'page')
+        openAreas()
+        expect(screen.getByRole('button', { name: /^season\.tab$/ })).toHaveAttribute('aria-current', 'page')
         expect(screen.queryByText('club.tab.settings')).not.toBeInTheDocument()
         expect(screen.queryByText('club.tab.penalties')).not.toBeInTheDocument()
         expect(screen.queryByText('club.adminOnly')).not.toBeInTheDocument()
@@ -2079,6 +2089,7 @@ describe('ClubAdminPage — the operator areas have moved', () => {
     it('offers a superadmin only the areas of one club', async () => {
         await setupAsSuperadmin()
         await openOn('settings')
+        openAreas()
         expect(screen.getByText('club.tab.penalties')).toBeInTheDocument()
         for (const gone of ['club.tab.clubs', 'club.tab.backups', 'superadmin.roles.title']) {
             expect(screen.queryByText(gone)).not.toBeInTheDocument()

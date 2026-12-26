@@ -35,7 +35,7 @@ export interface BookingLine {
     onDelete: () => void
 }
 
-/** The new design's cash book: the till, then every booking month by month. */
+/** The cash book: the till, then every booking month by month. */
 export function BookingsNew({cash, bookBalance, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
     cash: number
     bookBalance?: number

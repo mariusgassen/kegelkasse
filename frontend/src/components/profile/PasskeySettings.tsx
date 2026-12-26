@@ -4,7 +4,6 @@ import {Fingerprint, KeyRound, Pencil, Plus, Trash2} from 'lucide-react'
 import {api} from '@/api/client'
 import {useI18n, useT} from '@/i18n'
 import {formatShortDate} from '@/lib/datetime'
-import {useUiDesign} from '@/lib/design'
 import {isPasskeyReauthRequired, isPasskeyWrongPassword, usePasskeysQuery} from '@/lib/passkeyOnboarding'
 import {isPasskeySupported} from '@/lib/webauthn'
 import {usePasskeyRegister} from '@/hooks/usePasskeyRegister'
@@ -12,7 +11,6 @@ import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {Button} from '@/components/ui/Button.tsx'
-import {Caption} from '@/components/ui/Caption.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
@@ -28,7 +26,6 @@ type PendingReauthAction =
 export function PasskeySettings() {
     const t = useT()
     const {locale} = useI18n()
-    const isNew = useUiDesign() === 'new'
     const qc = useQueryClient()
     const supported = isPasskeySupported()
 
@@ -223,19 +220,10 @@ export function PasskeySettings() {
         </>
     )
 
-    if (isNew) {
-        return (
-            <section className="flex flex-col gap-2">
-                <LedgerHeading title={t('profile.passkeys.title')}/>
-                {listBody}
-            </section>
-        )
-    }
-
     return (
-        <div className="kce-card p-4 flex flex-col gap-2.5">
-            <Caption>{t('profile.passkeys.title')}</Caption>
+        <section className="flex flex-col gap-2">
+            <LedgerHeading title={t('profile.passkeys.title')}/>
             {listBody}
-        </div>
+        </section>
     )
 }

@@ -15,19 +15,17 @@ import {HeadToHead} from '@/components/stats/HeadToHead.tsx'
 import {SeasonComparison} from '@/components/stats/SeasonComparison.tsx'
 import {CorrelationSection, EveningCorrelationPanel} from '@/components/stats/CorrelationSection.tsx'
 import type {H2HPlayer} from '@/lib/statsLab.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 type EveningOption = { id: number; date: string; venue: string | null }
 
-function Section({icon, titleKey, children}: {
-    icon: string
+function Section({titleKey, children}: {
     titleKey: TranslationKey
     children: React.ReactNode
 }) {
     const t = useT()
     return (
         <div className="mb-2">
-            <div className="sec-heading text-sm mt-4"><Deco>{icon} </Deco>{t(titleKey)}</div>
+            <div className="sec-heading text-sm mt-4">{t(titleKey)}</div>
             {children}
         </div>
     )
@@ -51,15 +49,15 @@ export function StatsLab({year, players, evenings, myMemberId, onSelectYear, onS
 
     return (
         <div data-testid="stats-lab">
-            <Section icon="🏅" titleKey="stats.records.title">
+            <Section titleKey="stats.records.title">
                 <ClubRecords myMemberId={myMemberId} onSelectMember={onSelectMember}/>
             </Section>
 
-            <Section icon="⚔️" titleKey="stats.h2h.title">
+            <Section titleKey="stats.h2h.title">
                 <HeadToHead players={players} myMemberId={myMemberId}/>
             </Section>
 
-            <Section icon="📊" titleKey="stats.seasons.title">
+            <Section titleKey="stats.seasons.title">
                 <SeasonComparison selectedYear={year} onSelectYear={onSelectYear}/>
             </Section>
 
@@ -68,7 +66,7 @@ export function StatsLab({year, players, evenings, myMemberId, onSelectYear, onS
             <CorrelationSection year={year} myMemberId={myMemberId} t={t}/>
 
             {evenings.length === 0 ? (
-                <Empty icon="🎳" text={t('stats.noData')}/>
+                <Empty text={t('stats.noData')}/>
             ) : (
                 <>
                     <Caption className="mt-4 mb-1">

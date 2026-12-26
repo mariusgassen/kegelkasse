@@ -49,7 +49,7 @@ Das **Eröffnungsspiel** (erkennbar am Kronensymbol 👑) bestimmt den **König*
 
 Zwei Momente lösen einen kurzen Konfetti-Effekt inklusive Sound aus: die **Königskrönung** (Eröffnungsspiel mit Spieler-Sieger) und ein Wurf mit **Alle Neune** (alle neun Kegel auf einen Wurf) — egal ob in der normalen Spiele-Ansicht, der Tablet-Schnellerfassung oder am Kamera-Kiosk erfasst.
 
-- Kann in **Profil → Einstellungen → 🎉 Feier-Effekte** komplett deaktiviert werden
+- Kann in **Profil → Konto und Darstellung → 🎉 Feier-Effekte** komplett deaktiviert werden
 - Respektiert die Systemeinstellung „Bewegung reduzieren" (`prefers-reduced-motion`) — dann bleibt nur der Ton, ohne Konfetti-Animation
 
 Ein Wurf mit 0 Kegeln löst keinen eigenen Ton mehr aus — stattdessen wird der 🚨-Buzzer (oder ein
@@ -58,7 +58,7 @@ Strafe. Siehe [Strafen → Audio-Ansagen](strafen.md#audio-ansagen-).
 
 ## Ergebnisse eintragen
 
-Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Im [neuen Design](./neues-design)
+Beim Beenden trägst du die Ergebnisse je Person oder Team ein. Es
 erscheint dafür ein eigenes Zahlenfeld statt der Systemtastatur; **Nächster** springt zur nächsten
 Zeile, und die gerade bearbeitete Zeile rückt bei vielen Spielern automatisch ins Bild. Bei Spielen
 mit manuellen Strafen stehen **Punkte** und **Strafe** nebeneinander in derselben Liste, mit nur

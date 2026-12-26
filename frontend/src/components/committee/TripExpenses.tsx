@@ -15,7 +15,6 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import type {ClubTrip, TripExpenses as TripExpensesData} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 function fDate(iso: string | null) {
     if (!iso) return ''
@@ -71,7 +70,7 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
     }
 
     return (
-        <Sheet open={open} onClose={onClose} icon="💶" title={`${t(expense ? 'trip.expenses.edit' : 'trip.expenses.add')}`} onSubmit={submit}>
+        <Sheet open={open} onClose={onClose} title={t(expense ? 'trip.expenses.edit' : 'trip.expenses.add')} onSubmit={submit}>
             <div className="flex flex-col gap-3">
                 {needsPayer && <Field label={t('trip.expenses.paidByLabel')}>
                     <div className="flex gap-2 flex-wrap" data-testid="trip-expense-payer">
@@ -102,7 +101,7 @@ function AddExpenseSheet({trip, open, onClose, expense}: {
                 </Field>
                 {!expense && <p className="text-xs text-muted">{t('trip.expenses.addHint')}</p>}
                 <Button type="submit" variant="primary" block disabled={saving || !valid}>
-                    <Deco>✓ </Deco>{t('action.save')}
+                    {t('action.save')}
                 </Button>
             </div>
         </Sheet>
@@ -158,7 +157,7 @@ export function TripExpenses({trip, canWrite = false}: { trip: ClubTrip; canWrit
                                 data-testid="trip-expenses"
                                 title={
                                     <span className="font-bold text-ink">
-                                        <Deco>💶 </Deco>{t('trip.expenses')} · <span data-testid="trip-expenses-total">{fe(trip.expense_total ?? 0)}</span>
+                                        {t('trip.expenses')} · <span data-testid="trip-expenses-total">{fe(trip.expense_total ?? 0)}</span>
                                         <span className="text-muted font-normal"> ({trip.expense_count})</span>
                                     </span>
                                 }>

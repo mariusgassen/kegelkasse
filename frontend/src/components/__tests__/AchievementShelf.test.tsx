@@ -21,18 +21,17 @@ const LIST: Achievement[] = [
 
 beforeEach(() => {
     vi.clearAllMocks()
-    useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
+    useAppStore.setState({user: {id: 1} as never})
 })
 afterEach(() => {
     useAppStore.setState({user: null})
 })
 
 describe('AchievementShelf', () => {
-    it('renders the shelf header, count and tap hint', () => {
+    it('renders the shelf header, and count', () => {
         render(<AchievementShelf achievements={LIST}/>)
         expect(screen.getByText('achievement.title')).toBeTruthy()
         expect(screen.getByText('1/2')).toBeTruthy() // one earned of two
-        expect(screen.getByText('achievement.tapHint')).toBeTruthy()
     })
 
     it('does not show a detail panel until a badge is tapped', () => {

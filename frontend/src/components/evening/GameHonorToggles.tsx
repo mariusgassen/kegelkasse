@@ -1,6 +1,4 @@
 import {useT} from '@/i18n'
-import {Deco} from '@/components/ui/Deco.tsx'
-import {usePresidentIcon} from '@/hooks/usePresidentIcon'
 
 interface GameHonorTogglesProps {
     /** Opening game: its winner is the evening's king. */
@@ -19,7 +17,6 @@ interface GameHonorTogglesProps {
  */
 export function GameHonorToggles({opener, onOpener, president, onPresident, openerTaken}: GameHonorTogglesProps) {
     const t = useT()
-    const icon = usePresidentIcon()
     const toggleClass = (on: boolean) =>
         `flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition border ${on ? 'border-accent text-accent-fg bg-accent/10' : 'border-line text-muted'}`
 
@@ -36,7 +33,7 @@ export function GameHonorToggles({opener, onOpener, president, onPresident, open
                             onOpener(!opener)
                         }}>
                     <span>{opener ? '✓' : '+'}</span>
-                    <Deco>👑 </Deco>{t('game.isOpener')}
+                    {t('game.isOpener')}
                 </button>
             )}
             <button type="button" aria-pressed={president} className={toggleClass(president)}
@@ -45,7 +42,7 @@ export function GameHonorToggles({opener, onOpener, president, onPresident, open
                         onPresident(!president)
                     }}>
                 <span>{president ? '✓' : '+'}</span>
-                <Deco>{icon} </Deco>{t('game.presidentGameLabel')}
+                {t('game.presidentGameLabel')}
             </button>
         </div>
     )

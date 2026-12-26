@@ -31,7 +31,7 @@ vi.mock('@/api/client.ts', () => ({
         getMyStats: vi.fn(), getMyThrowStats: vi.fn(), getMyAchievements: vi.fn(), getMyWrapped: vi.fn(),
         getMyBalance: vi.fn(), getClub: vi.fn(), getBowlingLeaderboard: vi.fn(), getMyPaymentRequests: vi.fn(),
         getPushStatus: vi.fn(), getPushPreferences: vi.fn(), updatePushPreferences: vi.fn(),
-        updateProfile: vi.fn(), updateAvatar: vi.fn(), updateLocale: vi.fn(), updateDesign: vi.fn(), me: vi.fn(),
+        updateProfile: vi.fn(), updateAvatar: vi.fn(), updateLocale: vi.fn(), me: vi.fn(),
         testPush: vi.fn(), sendDigestNow: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn(),
         startTelegramLink: vi.fn(), unlinkTelegram: vi.fn(),
         listPasskeys: vi.fn(), beginPasskeyRegistration: vi.fn(), finishPasskeyRegistration: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock('@/components/WhatsNewSheet', () => ({
 
 const MEMBER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans Schmidt', username: 'hans', club_id: 1,
-    avatar: null, regular_member_id: 5, ui_design: 'new',
+    avatar: null, regular_member_id: 5,
 }
 
 beforeAll(() => {
@@ -104,24 +104,6 @@ describe('ProfilePage', () => {
         const api = await open()
         expect(screen.getByText('profile.noMember')).toBeInTheDocument()
         expect(api.getMyBalance).not.toHaveBeenCalled()
-    })
-
-    it('defaults to the new design in account settings and allows switching to classic on demand', async () => {
-        const {api} = await import('@/api/client.ts')
-        const unchosen = { ...MEMBER, ui_design: undefined }
-        user = unchosen
-        vi.mocked(api.updateDesign).mockResolvedValue({ok: true})
-        vi.mocked(api.me).mockResolvedValue({...unchosen, ui_design: 'classic'} as any)
-        await open('account')
-        const group = screen.getByRole('group', {name: 'settings.design.title'})
-        const buttons = within(group).getAllByRole('button')
-        expect(buttons.map(b => b.textContent)).toEqual(['settings.design.new', 'settings.design.classic'])
-        expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
-        expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
-
-        await act(async () => { fireEvent.click(buttons[1]) })
-        expect(api.updateDesign).toHaveBeenCalledWith('classic')
-        expect(setUser).toHaveBeenLastCalledWith({...unchosen, ui_design: 'classic'})
     })
 
     it('keeps typed input while looking at another area, and saves it', async () => {

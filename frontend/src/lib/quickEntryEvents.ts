@@ -6,7 +6,7 @@ export interface QuickEntryEventDetail {
     title: string
     subtitle: string
     badge?: string
-    /** Offered as a button on the receipt (new design). */
+    /** Offered as a button on the receipt. */
     undo?: () => void
 }
 

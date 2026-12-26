@@ -9,7 +9,6 @@ import {useEffect, useState} from 'react'
 import {Plus, Settings, X} from 'lucide-react'
 import {useT} from '@/i18n'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
-import {useUiDesign} from '@/lib/design'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {api} from '@/api/client.ts'
@@ -25,12 +24,8 @@ import {GamesPage} from './GamesPage'
 import {EveningPage} from './EveningPage'
 import {TabletQuickEntryPage} from './TabletQuickEntryPage'
 import {LiveEveningView} from '@/components/evening/LiveEveningView.tsx'
-import {Sheet} from '@/components/ui/Sheet.tsx'
-import {useCloseReopenEvening} from '@/hooks/useCloseReopenEvening.ts'
 import {Button} from '@/components/ui/Button.tsx'
-import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 type SubTab = 'live' | 'penalties' | 'games' | 'highlights' | 'manage'
 
@@ -38,10 +33,6 @@ export function EveningHubPage() {
     const t = useT()
     const {evening, invalidate, activeEveningId} = useActiveEvening()
     const [subTab, setSubTab] = useHashTab<SubTab>('live', ['live', 'penalties', 'games', 'highlights', 'manage'])
-    const {closeConfirm, setCloseConfirm, closing, closeEndedAt, setCloseEndedAt, openCloseConfirm, confirmClose, reopen} =
-        useCloseReopenEvening(evening?.id, invalidate)
-    const hasRunningGame = !!evening?.games?.some(g => g.status === 'running')
-    const design = useUiDesign()
     const [quickEntryOpen, setQuickEntryOpen] = useState(false)
     const [highlightText, setHighlightText] = useState('')
     const [highlightMediaUrl, setHighlightMediaUrl] = useState<string | null>(null)
@@ -90,14 +81,13 @@ export function EveningHubPage() {
 
     // The Live cockpit is only meaningful for a running evening; a closed evening falls back to
     // the protocol as before.
-    // The new design lets the words carry the strip and folds "manage" into an icon, so all five fit
-    const emoji = (e: string) => design === 'new' ? '' : `${e} `
-    const TABS: { id: SubTab; label: string; icon?: string }[] = [
-        ...(!isClosed ? [{id: 'live' as const, label: `${emoji('🔴')}${t('live.tab')}`}] : []),
-        {id: 'penalties', label: `${emoji('📋')}${t('evening.tab.log')}`},
-        {id: 'games', label: `${emoji('🏆')}${t('nav.games')}`},
-        {id: 'highlights', label: `${emoji('✨')}${t('evening.tab.highlights')}`},
-        {id: 'manage', label: t('evening.manage'), icon: '⚙️'},
+    // "Manage" is an icon, so all five fit
+    const TABS: { id: SubTab; label: string }[] = [
+        ...(!isClosed ? [{id: 'live' as const, label: t('live.tab')}] : []),
+        {id: 'penalties', label: t('evening.tab.log')},
+        {id: 'games', label: t('nav.games')},
+        {id: 'highlights', label: t('evening.tab.highlights')},
+        {id: 'manage', label: t('evening.manage')},
     ]
 
     // When the evening is closed the Live tab is gone; render the protocol instead of a blank pane.
@@ -121,84 +111,22 @@ export function EveningHubPage() {
         }
     }
 
-    // Classic only: quick entry and end/reopen in the tab bar. The new design keeps the bar to the
-    // tabs; quick entry sits with the capture buttons and ending the evening on the manage tab.
-    const eveningActions = (
-        <>
-            {!isClosed && (evening?.players.length ?? 0) > 0 && (
-                <Button
-                    variant="primary" size="xs" className="flex-shrink-0 ml-auto"
-                    data-testid="hub-quick-entry-btn"
-                    onClick={() => setQuickEntryOpen(true)}>
-                    <Deco>⚡ </Deco>{t('quickEntry.open')}
-                </Button>
-            )}
-
-            {/* End / reopen evening */}
-            {!isClosed ? (
-                <Button
-                    variant="secondary" size="xs" className="flex-shrink-0 ml-1"
-                    onClick={() => openCloseConfirm(evening?.ended_at)}>
-                    {t('evening.end')}
-                </Button>
-            ) : (
-                <Button
-                    variant="secondary" size="xs" className="flex-shrink-0 ml-1"
-                    disabled={closing}
-                    onClick={reopen}>
-                    {t('evening.reopen')}
-                </Button>
-            )}
-        </>
-    )
-
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             {/* Sub-tab strip */}
-            <div className={`kce-tabs flex items-center gap-1 px-2 flex-shrink-0 overflow-x-auto ${design === 'new' ? '' : 'pt-2 pb-1.5'}`}
+            <div className="kce-tabs flex items-center gap-1 px-2 flex-shrink-0 overflow-x-auto"
                  style={{background: 'var(--canvas)', borderBottom: '1px solid var(--line)'}}>
                 {TABS.map(tb => (
                     <button key={tb.id} type="button" aria-current={effectiveTab === tb.id ? 'page' : undefined}
-                            aria-label={design === 'new' && tb.id === 'manage' ? tb.label : undefined}
+                            aria-label={tb.id === 'manage' ? tb.label : undefined}
                             className={`flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition ${effectiveTab === tb.id ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}
                             onClick={() => setSubTab(tb.id)}>
-                        {design === 'new' && tb.id === 'manage'
+                        {tb.id === 'manage'
                             ? <Settings size={18} aria-hidden="true"/>
                             : tb.label}
                     </button>
                 ))}
-
-                {design === 'classic' && eveningActions}
             </div>
-
-            {/* Close-confirm sheet */}
-            {closeConfirm && (
-                <Sheet
-                    open
-                    title={t('evening.end')}
-                    onClose={() => setCloseConfirm(false)}
-                >
-                    <p className="text-sm text-muted mb-4">{t('evening.endConfirm')}</p>
-                    {hasRunningGame && (
-                        <p className="text-sm text-danger-fg mb-4" role="alert">{t('evening.endRunningGame')}</p>
-                    )}
-                    <Field label={t('evening.endedAt')} className="mb-4">
-                        <input type="datetime-local" className="kce-input" value={closeEndedAt}
-                               onChange={e => setCloseEndedAt(e.target.value)}/>
-                        <p className="text-xs text-muted mt-1">{t('evening.endedAtHint')}</p>
-                    </Field>
-                    <div className="flex gap-2">
-                        <Button type="button" variant="secondary" size="sm" className="flex-1" disabled={closing}
-                                onClick={() => setCloseConfirm(false)}>
-                            {t('action.cancel')}
-                        </Button>
-                        <Button type="button" variant="primary" size="sm" className="flex-1" disabled={closing || hasRunningGame}
-                                onClick={confirmClose}>
-                            {t('action.done')}
-                        </Button>
-                    </div>
-                </Sheet>
-            )}
 
             {/* Sub-pages — always mounted, toggled via display */}
             <div style={{flex: 1, overflow: 'hidden', position: 'relative'}}>
@@ -273,7 +201,7 @@ export function EveningHubPage() {
 
                             {/* Highlight list — newest first */}
                             {evening.highlights.length === 0
-                                ? <Empty icon="✨" text={t('highlight.none')}/>
+                                ? <Empty text={t('highlight.none')}/>
                                 : <div className="flex flex-col gap-2">
                                     {[...evening.highlights].reverse().map(h => (
                                         <div key={h.id} id={`item-${h.id}`} className="kce-card p-3">

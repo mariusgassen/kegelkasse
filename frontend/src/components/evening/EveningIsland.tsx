@@ -641,7 +641,7 @@ function PaymentRequestActivity() {
     const pending = requests?.find(r => r.status === 'pending') ?? null
     const rid = pending?.id ?? null
     const activityId = rid != null ? `payment-request-${rid}` : null
-    const title = pending ? `${t('paymentRequest.pendingTitle')}` : ''
+    const title = pending ? t('paymentRequest.pendingTitle') : ''
     const body = pending ? `${pending.member_name}: ${pending.amount.toLocaleString(user?.preferred_locale ?? 'de', {style: 'currency', currency: 'EUR'})}` : ''
 
     useEffect(() => {

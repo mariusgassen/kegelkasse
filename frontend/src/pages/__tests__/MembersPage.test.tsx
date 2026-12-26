@@ -148,6 +148,17 @@ async function openRowActions(name: string) {
     return screen.getByTestId('sheet')
 }
 
+/** What concerns the whole club sits behind the menu beside the search. */
+async function openClubMenu() {
+    await screen.findByLabelText('member.actionsFor Hansi')
+    fireEvent.click(screen.getByRole('button', { name: 'member.manage' }))
+}
+
+async function chooseInMenu(label: string | RegExp) {
+    await openClubMenu()
+    fireEvent.click(await screen.findByText(label))
+}
+
 async function setupAdmin(members = REGULAR_MEMBERS) {
     const { isAdmin, useAppStore } = await import('@/store/app.ts')
     const { api } = await import('@/api/client.ts')
@@ -181,26 +192,11 @@ describe('MembersPage — display', () => {
         vi.clearAllMocks()
     })
 
-    it('renders member roster section', async () => {
+    it('says so when every member has app access', async () => {
         await setupAdmin()
         await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByText('member.roster')).toBeInTheDocument()
-        })
-    })
-
-    it('renders member names in roster', async () => {
-        await setupAdmin()
-        await renderMembersPage()
-        await waitFor(() => {
-            // Unlinked roster members (Hans is linked to app user, Franz is linked)
-            // The roster shows unlinked members. Let's see who's unlinked.
-            // Hans (id=1) is linked to app user id=10 (regular_member_id=1)
-            // Franz (id=2) is linked to app user id=11 (regular_member_id=2)
-            // Gast (id=3) is a guest, shows in Gäste section
-            // So unlinked roster = [] → shows empty state
-            expect(screen.getByText('member.none')).toBeInTheDocument()
-        })
+        // Everybody is linked to an app user; the guest has a section of their own
+        expect(await screen.findByText('member.allWithApp')).toBeInTheDocument()
     })
 
     it('renders Ich badge for current user in app users', async () => {
@@ -219,21 +215,10 @@ describe('MembersPage — display', () => {
         })
     })
 
-    it('shows + member.add button for admin', async () => {
+    it('shows the add button for admin', async () => {
         await setupAdmin()
         await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByText(/member\.add/)).toBeInTheDocument()
-        })
-    })
-
-    it('does not show + member.add button for non-admin', async () => {
-        await setupMember()
-        await renderMembersPage()
-        await waitFor(() => {
-            // No add button for regular member
-            expect(screen.queryByText(/\+ member\.add/)).not.toBeInTheDocument()
-        })
+        expect(await screen.findByRole('button', { name: 'member.add' })).toBeInTheDocument()
     })
 
     it('shows guest section for guest members', async () => {
@@ -249,14 +234,6 @@ describe('MembersPage — display', () => {
         await renderMembersPage()
         await waitFor(() => {
             expect(screen.getByText('Gast Franz')).toBeInTheDocument()
-        })
-    })
-
-    it('shows member.guestLabel for guest members', async () => {
-        await setupAdmin()
-        await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByText('member.guestLabel')).toBeInTheDocument()
         })
     })
 })
@@ -289,9 +266,7 @@ describe('MembersPage — add member', () => {
     it('opens add member sheet when button clicked', async () => {
         await setupAdmin()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.add/))
-
-        fireEvent.click(screen.getByText(/member\.add/))
+        fireEvent.click(await screen.findByRole('button', { name: 'member.add' }))
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -304,9 +279,7 @@ describe('MembersPage — add member', () => {
             id: 99, name: 'New Member', nickname: null, is_guest: false, is_active: true,
         } as any)
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.add/))
-
-        fireEvent.click(screen.getByText(/member\.add/))
+        fireEvent.click(await screen.findByRole('button', { name: 'member.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
 
         // Fill name (textboxes[0] is the search bar, textboxes[1] is the name input in the sheet)
@@ -324,9 +297,7 @@ describe('MembersPage — add member', () => {
     it('closes sheet when cancel is clicked', async () => {
         await setupAdmin()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.add/))
-
-        fireEvent.click(screen.getByText(/member\.add/))
+        fireEvent.click(await screen.findByRole('button', { name: 'member.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
 
         fireEvent.click(screen.getByText('close-sheet'))
@@ -348,15 +319,6 @@ describe('MembersPage — app user section', () => {
         await renderMembersPage()
         await waitFor(() => {
             expect(screen.getByText('member.noAppUsers')).toBeInTheDocument()
-        })
-    })
-
-    it('shows invite button for admin', async () => {
-        await setupAdmin()
-        await renderMembersPage()
-        await waitFor(() => {
-            // Admin sees the invite button (📨 club.tab.invites)
-            expect(screen.getByText(/club\.tab\.invites/)).toBeInTheDocument()
         })
     })
 })
@@ -650,18 +612,18 @@ describe('MembersPage — unlinked app user', () => {
         })
     })
 
-    it('shows 🔗 link action for unlinked app user', async () => {
+    it('shows the link action for unlinked app user', async () => {
         await setupWithUnlinkedUser()
         await renderMembersPage()
         const actionSheet = await openRowActions('No Roster User')
-        expect(within(actionSheet).getByText('🔗')).toBeInTheDocument()
+        expect(within(actionSheet).getByText('member.action.linkToRoster')).toBeInTheDocument()
     })
 
-    it('opens link sheet when 🔗 action clicked', async () => {
+    it('opens link sheet when the link action clicked', async () => {
         await setupWithUnlinkedUser()
         await renderMembersPage()
         const actionSheet = await openRowActions('No Roster User')
-        fireEvent.click(within(actionSheet).getByText('🔗'))
+        fireEvent.click(within(actionSheet).getByText('member.action.linkToRoster'))
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -686,20 +648,17 @@ describe('MembersPage — inactive users', () => {
         } as any)
     }
 
-    it('shows inactive user count toggle button', async () => {
+    it('shows inactive user count in the menu', async () => {
         await setupWithInactive()
         await renderMembersPage()
-        await waitFor(() => {
-            // button shows "+ 1 member.showInactive"
-            expect(screen.getByText(/member\.showInactive/)).toBeInTheDocument()
-        })
+        await openClubMenu()
+        expect(await screen.findByText('+ 1 member.showInactive')).toBeInTheDocument()
     })
 
     it('reveals inactive users on toggle click', async () => {
         await setupWithInactive()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.showInactive/))
-        fireEvent.click(screen.getByText(/member\.showInactive/))
+        await chooseInMenu(/member\.showInactive/)
         await waitFor(() => {
             expect(screen.getByText('Inactive Pete')).toBeInTheDocument()
         })
@@ -710,8 +669,7 @@ describe('MembersPage — inactive users', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.reactivateMember).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.showInactive/))
-        fireEvent.click(screen.getByText(/member\.showInactive/))
+        await chooseInMenu(/member\.showInactive/)
         await waitFor(() => screen.getByText('member.reactivate'))
         fireEvent.click(screen.getByText('member.reactivate'))
         await waitFor(() => {
@@ -752,7 +710,7 @@ describe('MembersPage — role management and deactivate', () => {
         await renderMembersPage()
         // Deactivate action is only offered for non-self users — Franz Schmidt (id=11)
         const actionSheet = await openRowActions('Franz Schmidt')
-        fireEvent.click(within(actionSheet).getByText('✕'))
+        fireEvent.click(within(actionSheet).getByText('member.action.deactivate'))
         await waitFor(() => {
             expect(api.deactivateMember).toHaveBeenCalledWith(11)
         })
@@ -760,58 +718,6 @@ describe('MembersPage — role management and deactivate', () => {
 })
 
 // ── additional coverage tests ──────────────────────────────────────────────────
-
-describe('MembersPage — invite flow', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-
-    it('shows invite link button for admin', async () => {
-        await setupAdmin()
-        await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByText(/club\.tab\.invites/)).toBeInTheDocument()
-        })
-    })
-
-    it('opens invite link sheet when button clicked', async () => {
-        await setupAdmin()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.createInvite).mockResolvedValueOnce({ token: 'abc123', expires_at: '2026-02-01T00:00:00' } as any)
-        await renderMembersPage()
-        await waitFor(() => screen.getByText(/club\.tab\.invites/))
-        fireEvent.click(screen.getByText(/club\.tab\.invites/))
-        await waitFor(() => {
-            // Invite link is generated and sheet or display appears
-            expect(api.createInvite).toHaveBeenCalled()
-        })
-    })
-})
-
-describe('MembersPage — merge members', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
-
-    it('opens merge confirmation when merge button shown', async () => {
-        // Set up unlinked user + members with overlap
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(api.listPins).mockResolvedValue([] as any)
-        vi.mocked(api.getMembers).mockResolvedValue(APP_USERS as any)
-        vi.mocked(useAppStore).mockReturnValue({
-            user: { id: 10, role: 'admin', email: 'a@b.de', name: 'Admin User', username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1 },
-            regularMembers: MEMBERS_WITH_UNLINKED,
-            setRegularMembers: vi.fn(),
-        } as any)
-        await renderMembersPage()
-        await waitFor(() => {
-            // Page renders without errors
-            expect(screen.getByText('member.roster')).toBeInTheDocument()
-        })
-    })
-})
 
 describe('MembersPage — guest members actions', () => {
     beforeEach(() => {
@@ -1035,13 +941,13 @@ describe('MembersPage — reset password sheet', () => {
         vi.clearAllMocks()
     })
 
-    it('opens reset sheet when 🔑 action clicked', async () => {
+    it('opens reset sheet when the reset action clicked', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.createResetToken).mockResolvedValueOnce({ reset_url: '/auth/reset?token=abc', username: 'admin' } as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Hansi')
-        fireEvent.click(within(actionSheet).getByText('🔑'))
+        fireEvent.click(within(actionSheet).getByText('auth.reset.createLink'))
         await waitFor(() => {
             expect(api.createResetToken).toHaveBeenCalled()
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
@@ -1054,7 +960,7 @@ describe('MembersPage — reset password sheet', () => {
         vi.mocked(api.createResetToken).mockResolvedValueOnce({ reset_url: '/auth/reset?token=xyz', username: 'franz' } as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Franz Schmidt')
-        fireEvent.click(within(actionSheet).getByText('🔑'))
+        fireEvent.click(within(actionSheet).getByText('auth.reset.createLink'))
         await waitFor(() => {
             expect(api.createResetToken).toHaveBeenCalledWith(11)
         })
@@ -1079,7 +985,7 @@ describe('MembersPage — roster member invite', () => {
         } as any)
     }
 
-    it('opens invite sheet when 📨 action clicked on roster member', async () => {
+    it('opens invite sheet when the invite action clicked on roster member', async () => {
         await setupWithUnlinkedMember()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.createMemberInvite).mockResolvedValueOnce({
@@ -1087,7 +993,7 @@ describe('MembersPage — roster member invite', () => {
         } as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('📨'))
+        fireEvent.click(within(actionSheet).getByText('member.action.createInvite'))
         await waitFor(() => {
             expect(api.createMemberInvite).toHaveBeenCalledWith(4)
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
@@ -1100,15 +1006,14 @@ describe('MembersPage — general invite button', () => {
         vi.clearAllMocks()
     })
 
-    it('calls api.createInvite when top 📨 button clicked', async () => {
+    it('calls api.createInvite when the invitation is chosen in the menu', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.createInvite).mockResolvedValueOnce({
             invite_url: '/auth/register?token=gen', token: 'gen',
         } as any)
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/club\.tab\.invites/))
-        fireEvent.click(screen.getByText(/club\.tab\.invites/))
+        await chooseInMenu('club.tab.invites')
         await waitFor(() => {
             expect(api.createInvite).toHaveBeenCalled()
         })
@@ -1121,8 +1026,7 @@ describe('MembersPage — general invite button', () => {
             invite_url: '/auth/register?token=mytoken', token: 'mytoken',
         } as any)
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/club\.tab\.invites/))
-        fireEvent.click(screen.getByText(/club\.tab\.invites/))
+        await chooseInMenu('club.tab.invites')
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -1177,7 +1081,7 @@ describe('MembersPage — link sheet with available members', () => {
 
         await renderMembersPage()
         const actionSheetEl = await openRowActions('No Roster User')
-        fireEvent.click(within(actionSheetEl).getByText('🔗'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.linkToRoster'))
         await waitFor(() => screen.getByTestId('sheet'))
 
         // Inside link sheet, unlinked members from REGULAR_MEMBERS that are not linked to anyone
@@ -1201,7 +1105,7 @@ describe('MembersPage — merge sheet', () => {
         vi.clearAllMocks()
     })
 
-    it('opens merge sheet when ⇄ clicked on roster member', async () => {
+    it('opens merge sheet when merge is chosen on roster member', async () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         const { api } = await import('@/api/client.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
@@ -1214,7 +1118,7 @@ describe('MembersPage — merge sheet', () => {
         } as any)
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheetEl).getByText('⇄'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.merge'))
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -1237,7 +1141,7 @@ describe('MembersPage — merge sheet', () => {
         await renderMembersPage()
         // Klaus (id=4) is the only unlinked roster member
         const actionSheetEl = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheetEl).getByText('⇄'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.merge'))
         await waitFor(() => screen.getByTestId('sheet'))
 
         // Inside merge sheet, regularMembers excluding mergeDiscard (Klaus=4) are shown
@@ -1266,7 +1170,7 @@ describe('MembersPage — guest merge', () => {
         { id: 5, name: 'Gustav Gast', nickname: null, is_guest: true, is_active: true },
     ]
 
-    it('shows ⇄ on guest rows for admins and merges into another guest, offering only guests', async () => {
+    it('offers merging on guest rows for admins and merges into another guest, offering only guests', async () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         const { api } = await import('@/api/client.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
@@ -1282,7 +1186,7 @@ describe('MembersPage — guest merge', () => {
 
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Gustav Gast')
-        fireEvent.click(within(actionSheetEl).getByText('⇄'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.merge'))
         const mergeSheet = await screen.findByTestId('sheet')
         // Merging a guest only offers the other known guests as keep entries —
         // Stammspieler (Hansi, Franz Schmidt) stay out of the list.
@@ -1295,11 +1199,11 @@ describe('MembersPage — guest merge', () => {
         })
     })
 
-    it('does not offer ⇄ on guest rows for non-admins', async () => {
+    it('does not offer merging on guest rows for non-admins', async () => {
         await setupMember(GUESTS_FOR_MERGE)
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Gustav Gast')
-        expect(within(actionSheetEl).queryByText('⇄')).not.toBeInTheDocument()
+        expect(within(actionSheetEl).queryByText('member.action.merge')).not.toBeInTheDocument()
     })
 
     it('renders evening counts on guest cards and in merge sheet', async () => {
@@ -1328,7 +1232,7 @@ describe('MembersPage — guest merge', () => {
 
         // Open merge sheet on empty guest
         const actionSheetEl = await openRowActions('Gustav Empty')
-        fireEvent.click(within(actionSheetEl).getByText('⇄'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.merge'))
         const mergeSheet = await screen.findByTestId('sheet')
 
         // Merge sheet should show candidate with its evening count
@@ -1360,27 +1264,24 @@ describe('MembersPage — inactive toggle details', () => {
     it('hides inactive users by default', async () => {
         await setupWithInactive()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.showInactive/))
+        await screen.findByLabelText('member.actionsFor Hansi')
         expect(screen.queryByText('Inactive Pete')).not.toBeInTheDocument()
     })
 
     it('toggle text changes to hideInactive after revealing', async () => {
         await setupWithInactive()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.showInactive/))
-        fireEvent.click(screen.getByText(/member\.showInactive/))
-        await waitFor(() => {
-            expect(screen.getByText('member.hideInactive')).toBeInTheDocument()
-        })
+        await chooseInMenu(/member\.showInactive/)
+        await openClubMenu()
+        expect(screen.getByText('member.hideInactive')).toBeInTheDocument()
     })
 
     it('clicking toggle again hides inactive users', async () => {
         await setupWithInactive()
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/member\.showInactive/))
-        fireEvent.click(screen.getByText(/member\.showInactive/))
+        await chooseInMenu(/member\.showInactive/)
         await waitFor(() => screen.getByText('Inactive Pete'))
-        fireEvent.click(screen.getByText('member.hideInactive'))
+        await chooseInMenu('member.hideInactive')
         await waitFor(() => {
             expect(screen.queryByText('Inactive Pete')).not.toBeInTheDocument()
         })
@@ -1411,7 +1312,7 @@ describe('MembersPage — invite sheet URL display', () => {
         } as any)
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheetEl).getByText('📨'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.createInvite'))
         await waitFor(() => screen.getByText(/invite\/abc123/))
         expect(screen.getByText(/invite\/abc123/)).toBeInTheDocument()
     })
@@ -1424,7 +1325,7 @@ describe('MembersPage — invite sheet URL display', () => {
         } as any)
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheetEl).getByText('📨'))
+        fireEvent.click(within(actionSheetEl).getByText('member.action.createInvite'))
         await waitFor(() => screen.getByText(/club\.invite\.copy/))
         expect(screen.getByText(/club\.invite\.copy/)).toBeInTheDocument()
     })
@@ -1445,7 +1346,7 @@ describe('MembersPage — reset sheet URL display', () => {
         vi.mocked(api.createResetToken).mockResolvedValueOnce({ reset_url: '/reset/token123' } as any)
         await renderMembersPage()
         const actionSheetEl = await openRowActions('Hansi')
-        fireEvent.click(within(actionSheetEl).getByText('🔑'))
+        fireEvent.click(within(actionSheetEl).getByText('auth.reset.createLink'))
         await waitFor(() => screen.getByText(/reset\/token123/))
         expect(screen.getByText(/reset\/token123/)).toBeInTheDocument()
     })
@@ -1578,7 +1479,7 @@ describe('MembersPage — error handlers', () => {
         vi.mocked(api.createResetToken).mockRejectedValueOnce(new Error('reset fail'))
         await renderMembersPage()
         const actionSheet = await openRowActions('Hansi')
-        fireEvent.click(within(actionSheet).getByText('🔑'))
+        fireEvent.click(within(actionSheet).getByText('auth.reset.createLink'))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -1595,7 +1496,7 @@ describe('MembersPage — error handlers', () => {
         } as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
-        fireEvent.click(within(actionSheet).getByText('📨'))
+        fireEvent.click(within(actionSheet).getByText('member.action.createInvite'))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 
@@ -1623,9 +1524,9 @@ describe('MembersPage — error handlers', () => {
         vi.mocked(api.getMembers).mockResolvedValue(APP_USERS_UNLINKED as any)
         vi.mocked(api.listRegularMembers).mockResolvedValue(MEMBERS_WITH_UNLINKED as any)
         await renderMembersPage()
-        // 🔗 action for user without roster link
+        // Link action for user without roster link
         const actionSheet = await openRowActions('No Roster User')
-        fireEvent.click(within(actionSheet).getByText('🔗'))
+        fireEvent.click(within(actionSheet).getByText('member.action.linkToRoster'))
         await waitFor(() => screen.getByTestId('sheet'))
         // Click any available member chip in the sheet
         const sheetEl = screen.getByTestId('sheet')
@@ -1665,8 +1566,7 @@ describe('MembersPage — invite sheet copy and share buttons', () => {
             invite_url: '/auth/register?token=tok123', token: 'tok123',
         } as any)
         await renderMembersPage()
-        await waitFor(() => screen.getByText(/club\.tab\.invites/))
-        fireEvent.click(screen.getByText(/club\.tab\.invites/))
+        await chooseInMenu('club.tab.invites')
         await waitFor(() => screen.getByTestId('sheet'))
     }
 
@@ -1715,7 +1615,7 @@ describe('MembersPage — reset sheet copy and share buttons', () => {
         vi.mocked(api.createResetToken).mockResolvedValueOnce({ reset_url: '/auth/reset?token=rst' } as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Hansi')
-        fireEvent.click(within(actionSheet).getByText('🔑'))
+        fireEvent.click(within(actionSheet).getByText('auth.reset.createLink'))
         await waitFor(() => screen.getByTestId('sheet'))
     }
 
@@ -1763,29 +1663,13 @@ describe('MembersPage — club role assignment menu', () => {
         vi.clearAllMocks()
     })
 
-    it('shows role assignment menu button for admin and hides for member', async () => {
-        await setupAdmin()
-        const { unmount } = await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByTestId('members-roles-menu-btn')).toBeInTheDocument()
-        })
-        unmount()
-
-        await setupMember()
-        await renderMembersPage()
-        await waitFor(() => {
-            expect(screen.getByText('member.appUsers')).toBeInTheDocument()
-        })
-        expect(screen.queryByTestId('members-roles-menu-btn')).not.toBeInTheDocument()
-    })
-
     it('opens role assignment menu with the 5 club roles (no it_admin or superadmin) and toggles a role', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateMemberRoles).mockResolvedValueOnce({ id: 11, role: 'committee', roles: ['committee'] } as any)
         await renderMembersPage()
 
-        fireEvent.click(await screen.findByTestId('members-roles-menu-btn'))
+        await chooseInMenu('member.roles.menu')
         const sheet = await screen.findByTestId('sheet')
 
         // Check all 5 club roles are present, while platform roles (it_admin, superadmin) are not
@@ -1813,17 +1697,17 @@ describe('MembersPage — club role assignment menu', () => {
     })
 })
 
-describe('MembersPage — new design', () => {
+describe('MembersPage — lists and club menu', () => {
     beforeEach(() => vi.clearAllMocks())
 
-    async function open({design = 'new', admin = true, accounts = Promise.resolve(APP_USERS_WITH_INACTIVE) as Promise<unknown>} = {}) {
+    async function open({admin = true, accounts = Promise.resolve(APP_USERS_WITH_INACTIVE) as Promise<unknown>} = {}) {
         const {isAdmin, useAppStore} = await import('@/store/app.ts')
         const {api} = await import('@/api/client.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(api.listPins).mockResolvedValue([] as any)
         vi.mocked(api.getMembers).mockReturnValue(accounts as any)
         const store = {
-            user: {id: 10, role: admin ? 'admin' : 'member', name: 'Admin User', regular_member_id: 1, ui_design: design},
+            user: {id: 10, role: admin ? 'admin' : 'member', name: 'Admin User', regular_member_id: 1},
             regularMembers: MEMBERS_WITH_UNLINKED, setRegularMembers: vi.fn(), setUser: vi.fn(),
         }
         vi.mocked(useAppStore).mockImplementation(((sel?: any) => sel ? sel(store) : store) as any)
@@ -1889,7 +1773,6 @@ describe('MembersPage — new design', () => {
     it('keeps what concerns the whole club behind one menu', async () => {
         const api = await open()
         await loaded()
-        expect(screen.queryByTestId('members-roles-menu-btn')).not.toBeInTheDocument()
         expect(screen.queryByText('Inactive Pete')).not.toBeInTheDocument()
         fireEvent.click(menu())
         expect(screen.getByText('member.roles.menu')).toBeInTheDocument()
@@ -1923,21 +1806,13 @@ describe('MembersPage — new design', () => {
         expect(screen.getByLabelText('member.actionsFor Klauschen')).toBeInTheDocument()
     })
 
-    it.each(['new', 'classic'])('says a search found nobody (%s)', async design => {
-        await open({design})
+    it('says a search found nobody', async () => {
+        await open()
         await loaded()
         fireEvent.change(screen.getByPlaceholderText('member.search'), {target: {value: 'zzz'}})
         // Both lists of members; the guests' section disappears
         expect(screen.getAllByText('search.noResults')).toHaveLength(2)
         expect(screen.queryByText('member.none')).not.toBeInTheDocument()
         expect(screen.queryByText('member.allWithApp')).not.toBeInTheDocument()
-    })
-
-    it('keeps the classic headings and buttons', async () => {
-        await open({design: 'classic'})
-        await loaded()
-        expect(screen.getByText('member.roster')).toBeInTheDocument()
-        expect(screen.getByTestId('members-roles-menu-btn')).toBeInTheDocument()
-        expect(screen.queryByText('member.withoutApp')).not.toBeInTheDocument()
     })
 })

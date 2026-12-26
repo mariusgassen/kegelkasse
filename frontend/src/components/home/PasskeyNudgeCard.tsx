@@ -13,15 +13,11 @@ import {usePasskeyRegister} from '@/hooks/usePasskeyRegister'
 import {PasskeyReauthSheet} from '@/components/profile/PasskeyReauthSheet'
 import {Button} from '@/components/ui/Button.tsx'
 
-interface PasskeyNudgeCardProps {
-    variant?: 'classic' | 'new'
-}
-
 /**
  * Dismissible start-page card inviting members without any passkey to set one up.
  * Hidden automatically when WebAuthn is unsupported, a passkey exists, or dismissed by the user.
  */
-export function PasskeyNudgeCard({variant = 'classic'}: PasskeyNudgeCardProps) {
+export function PasskeyNudgeCard() {
     const t = useT()
     const userId = useAppStore(s => s.user?.id ?? null)
     const [dismissedForUser, setDismissedForUser] = useState<number | null>(null)
@@ -51,13 +47,7 @@ export function PasskeyNudgeCard({variant = 'classic'}: PasskeyNudgeCardProps) {
             {visible && (
                 <div
                     data-testid="passkey-nudge-card"
-                    className={variant === 'new'
-                        ? 'border-b border-line/70 py-3 flex items-center gap-3'
-                        : 'kce-card p-3 flex items-center gap-3'}
-                    style={variant === 'classic' ? {
-                        background: 'color-mix(in srgb, var(--accent) 10%, var(--surface))',
-                        borderColor: 'color-mix(in srgb, var(--accent) 35%, transparent)',
-                    } : undefined}>
+                    className="border-b border-line/70 py-3 flex items-center gap-3">
                     <div
                         className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
                         style={{background: 'color-mix(in srgb, var(--accent) 16%, transparent)'}}>

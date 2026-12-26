@@ -24,23 +24,18 @@ Die App hat fünf Navigationsbereiche, die für Mitglieder alle zugänglich sind
 
 ## Profil verwalten
 
-Tippe oben rechts auf dein **Profilsymbol**. Im [neuen Design](../funktionen/neues-design#profil) ist
-das Profil eine eigene Seite mit vier Bereichen. Im klassischen Design ist es ein Fenster mit zwei Tabs:
+Tippe oben rechts auf dein **Profilsymbol**. Das [Profil](../funktionen/neues-design#profil) ist eine
+eigene Seite. Deinen **Avatar** änderst du oben durch Antippen des Bildes, darunter wählst du den Bereich:
 
-- **🎳 Meine Saison** (Standard): dein schreibgeschütztes persönliches Dashboard — Kontostand & Zahlung, Jahresstatistiken, Wurf-Performance, Auszeichnungen und der 🎁 Kegel-Wrapped-Jahresrückblick.
-- **⚙️ Einstellungen**: hier kannst du
-  - **Namen** ändern
-  - **Avatar** (Bild) hochladen
-  - **Sprache** wechseln (Deutsch / Englisch)
-  - **Passwort** ändern
+- **Meine Saison** (Standard): dein persönliches Dashboard — Kontostand & Zahlung, Jahresstatistiken, Wurf-Performance, Auszeichnungen und der 🎁 Kegel-Wrapped-Jahresrückblick.
+- **Konto und Darstellung**: hier kannst du
+  - **Namen**, **Login** und **Passwort** ändern (mit **Speichern**)
+  - **Sprache** wechseln (Deutsch / Englisch) und **Hell/Dunkel** wählen
   - **Passkeys (FaceID / TouchID)** hinzufügen, umbenennen oder entfernen
   - **Aktive Sitzungen** auf deinen Geräten einsehen und einzelne oder alle anderen Geräte abmelden
-  - Push-Benachrichtigungen & Erinnerungen konfigurieren
   - Dich **abmelden** oder dein Konto löschen
-
-  Der **Speichern**-Knopf gilt nur für diesen Tab.
-
-Das Profil schließt du über das **✕** oben rechts, mit der **Esc**-Taste, durch Herunterziehen am Griff oder mit einem Tipp neben das Fenster.
+- **Benachrichtigungen**: Push-Benachrichtigungen & Erinnerungen konfigurieren
+- **App und Hilfe**: App installieren, Neuerungen, Roadmap und Dokumentation
 
 ---
 

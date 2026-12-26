@@ -384,9 +384,9 @@ describe('StickersPage', () => {
         expect(screen.getByTestId('sticker-caption-preview')).toHaveTextContent('Direkt am Pier')
     })
 
-    it('uses flat feed styling and kce-filters poster strip in the new design', async () => {
+    it('uses flat feed styling and kce-filters poster strip', async () => {
         const {useAppStore} = await import('@/store/app.ts')
-        useAppStore.setState({user: {id: 1, ui_design: 'new'} as any})
+        useAppStore.setState({user: {id: 1} as any})
         const {unmount} = renderPage()
         try {
             const card = (await screen.findByText('Lisbon')).closest('[id^="sticker-"]')!

@@ -4,11 +4,10 @@ import {
     recentCommunity,
     formatNewsDate,
     balanceState,
-    recentThrowAvgs,
     recentPenaltyEvenings,
     type MemberPenaltyRow,
 } from '../dashboard'
-import type {ClubAnnouncement, ClubTrip, ScheduledEvening, Sticker, ThrowStats} from '../../types'
+import type {ClubAnnouncement, ClubTrip, ScheduledEvening, Sticker} from '../../types'
 
 function se(id: number, scheduled_at: string, evening_id: number | null = null): ScheduledEvening {
     return {
@@ -276,45 +275,6 @@ describe('balanceState', () => {
     it('treats null/undefined as settled', () => {
         expect(balanceState(null)).toBe('settled')
         expect(balanceState(undefined)).toBe('settled')
-    })
-})
-
-describe('recentThrowAvgs', () => {
-    const stats = (evenings: {date: string; avg_pins: number}[]): ThrowStats => ({
-        regular_member_id: 1,
-        year: 2026,
-        total_pins: 0,
-        throw_count: 0,
-        avg_pins: null,
-        best_avg: null,
-        worst_avg: null,
-        evenings: evenings.map(e => ({
-            evening_id: 0, date: e.date, location: null, total_pins: 0, throw_count: 0, avg_pins: e.avg_pins,
-        })),
-    })
-
-    it('returns per-evening averages oldest→newest', () => {
-        const out = recentThrowAvgs(stats([
-            {date: '2026-03-01', avg_pins: 5},
-            {date: '2026-01-01', avg_pins: 3},
-            {date: '2026-02-01', avg_pins: 4},
-        ]), 10)
-        expect(out).toEqual([3, 4, 5])
-    })
-
-    it('keeps only the last N evenings', () => {
-        const out = recentThrowAvgs(stats([
-            {date: '2026-01-01', avg_pins: 1},
-            {date: '2026-02-01', avg_pins: 2},
-            {date: '2026-03-01', avg_pins: 3},
-        ]), 2)
-        expect(out).toEqual([2, 3])
-    })
-
-    it('returns [] when there is no throw data', () => {
-        expect(recentThrowAvgs(undefined, 5)).toEqual([])
-        expect(recentThrowAvgs(null, 5)).toEqual([])
-        expect(recentThrowAvgs(stats([]), 5)).toEqual([])
     })
 })
 

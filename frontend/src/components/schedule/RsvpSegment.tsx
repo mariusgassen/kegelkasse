@@ -3,7 +3,7 @@ import {useT} from '@/i18n'
 import {useRsvp} from '@/hooks/useRsvp.ts'
 import type {ScheduledEvening} from '@/types.ts'
 
-/** The new design's two-way switch for answering a date. */
+/** The two-way switch for answering a date. */
 export function RsvpSegment({se, onChanged, withPrompt}: {
     se: ScheduledEvening
     onChanged: () => void

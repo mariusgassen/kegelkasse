@@ -1,43 +1,34 @@
 ---
 id: neues-design
-title: Neues Design
-sidebar_label: Neues Design
+title: Aufbau der App
+sidebar_label: Aufbau der App
 ---
 
-# Neues Design
+# Aufbau der App
 
-Das neue Design ist die Standardansicht der App: flache Listen statt Karten, ein deutlicher
-Hauptknopf pro Seite, größere Tippflächen und die schnelle Erfassung für den Kegelabend. Wer die
-bisherige Ansicht benötigt, kann bei Bedarf jederzeit auf **Klassisch** umstellen. Vereinsfarben,
-Logo, Hell/Dunkel und alle Daten sind in beiden Designs gleich.
+Alle Bereiche sind gleich aufgebaut: flache Listen, ein deutlicher Hauptknopf pro Seite, große
+Tippflächen und die schnelle Erfassung für den Kegelabend. Diese Seite zeigt, was wo zu finden ist.
 
-## Umschalten
-
-1. Tippe auf dein Profilsymbol oben rechts
-2. Im neuen Design: Bereich **Konto und Darstellung** (im klassischen Design: Tab **⚙️ Einstellungen**)
-3. Wähle unter **Design** zwischen **Neu** und **Klassisch**
-
-Die Wahl gilt **nur für dich, auf all deinen Geräten**. Andere Mitglieder entscheiden selbst, und
-du kannst jederzeit hin- und herwechseln. Das Tablet auf der Bahn folgt dem Konto, das dort
-angemeldet ist. Ohne eigene Wahl ist das neue Design aktiv.
+:::note Klassische Ansicht
+Die frühere Ansicht **Klassisch** und die Auswahl **Design** im Profil gibt es nicht mehr. Wer sie
+genutzt hat, sieht nun dieselbe Ansicht wie alle anderen. Daten, Vereinsfarben, Logo und
+Hell/Dunkel bleiben unverändert.
+:::
 
 ## Profil
 
-Das Profilsymbol oben rechts öffnet im neuen Design **eine eigene Seite** statt eines Fensters. Oben
+Das Profilsymbol oben rechts öffnet **eine eigene Seite**. Oben
 stehen dein Bild (antippen, um es zu ändern) und dein Name. Darunter wählst du den Bereich:
 
 | Bereich | Inhalt |
 |---|---|
 | **Meine Saison** | Kontostand und Zahlung melden, Jahreszahlen, Wurf-Performance, Jahresrückblick, Auszeichnungen |
-| **Konto und Darstellung** | Name, Login und Passwort (mit **Speichern**), Sprache, Hell/Dunkel, Design, Feier-Effekte, Live-Insel, Abmelden, Konto löschen |
+| **Konto und Darstellung** | Name, Login und Passwort (mit **Speichern**), Sprache, Hell/Dunkel, Feier-Effekte, Live-Insel, Abmelden, Konto löschen |
 | **Benachrichtigungen** | Push auf diesem Gerät, Telegram, je Ereignis ein Schalter (sind E-Mail oder Telegram eingerichtet, stattdessen je Kanal ein Symbol: Glocke, Brief, Papierflieger), Erinnerungen, E-Mail-Zusammenfassung |
 | **App und Hilfe** | App installieren, Was ist neu, Roadmap, Komponenten-Buch, Dokumentation |
 
 Sprache, Darstellung und Benachrichtigungen gelten sofort. **Betreiber** haben im Auswahlmenü zusätzlich
 den Punkt **Betreiber**, der in den [Betreiber-Bereich](../rollen/superadmin) führt.
-
-Wo diese Doku **Profil → Einstellungen** nennt, ist im neuen Design der passende Bereich dieser Seite
-gemeint.
 
 ## Strafen erfassen (Schnellerfassung und Handy)
 

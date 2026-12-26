@@ -79,7 +79,7 @@ Kegelkasse startet standardmäßig im dunklen Design. Wer lieber ein helles Desi
 überlassen möchte), kann das im Profil umstellen:
 
 1. Tippe auf dein Profilsymbol oben rechts
-2. Wechsle zum Tab **⚙️ Einstellungen**
+2. Wähle oben den Bereich **Konto und Darstellung**
 3. Wähle unter **Darstellung**: **Dunkel**, **Hell** oder **System**
 
 **System** folgt automatisch der Geräteeinstellung (z. B. dem hellen/dunklen Modus deines Handys) und
@@ -91,11 +91,6 @@ Markenfarbe in beiden Modi erkennbar: im hellen Modus wird sie so weit abgedunke
 Lesbarkeit nötig ist, behält dabei aber ihren Farbton. Dasselbe gilt für Teamfarben, Beträge in Rot/Grün
 und Abzeichen-Stufen — jede Schrift- und Linienfarbe wird gegen ihren Hintergrund geprüft, sodass keine
 Kombination aus Vereinsfarbe und Hell/Dunkel-Modus unleserlich werden kann.
-
-## Design: Neu (Standard) oder Klassisch
-
-Unter **Profil → Konto und Darstellung** wählst du bei **Design**, ob du das [neue Standard-Design](./funktionen/neues-design)
-nutzt oder bei Bedarf auf die klassische Legacy-Ansicht (**Klassisch**) wechselst.
 
 ## Schriftgrößen
 

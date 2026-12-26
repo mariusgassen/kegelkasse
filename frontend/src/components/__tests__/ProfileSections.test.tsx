@@ -2,6 +2,15 @@ import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AccountActions } from '@/components/profile/AccountActions.tsx'
+import { AccountFields } from '@/components/profile/AccountFields.tsx'
+import { AppearanceSettings } from '@/components/profile/AppearanceSettings.tsx'
+import { AvatarEditor } from '@/components/profile/AvatarEditor.tsx'
+import { HelpLinks, VersionLine } from '@/components/profile/HelpLinks.tsx'
+import { NotificationSettings } from '@/components/profile/NotificationSettings.tsx'
+import { SeasonSection } from '@/components/profile/SeasonSection.tsx'
+import { useAccountForm } from '@/components/profile/useAccountForm.ts'
+import { useNotificationSettings } from '@/components/profile/useNotificationSettings.ts'
 
 // ── browser API stubs ──────────────────────────────────────────────────────────
 
@@ -85,7 +94,6 @@ vi.mock('@/api/client.ts', () => ({
         createPaymentRequest: vi.fn(),
         getMyPaymentRequests: vi.fn(),
         updateLocale: vi.fn(),
-        updateDesign: vi.fn(),
         me: vi.fn(),
         testPush: vi.fn(),
         sendDigestNow: vi.fn(),
@@ -113,12 +121,12 @@ vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin User',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
 }
 
 const MEMBER_USER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans Schmidt',
-    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5, ui_design: 'classic' as const,
+    username: 'hans', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5,
 }
 
 const MY_STATS = {
@@ -139,18 +147,32 @@ function makeWrapper() {
     }
 }
 
-async function renderProfileSheet(props: { open?: boolean; onClose?: () => void; tab?: 'season' | 'settings' } = {}) {
-    const { ProfileSheet } = await import('../ProfileSheet')
+/** The profile page's sections, without its area picker: the season, or everything else at once. */
+function Sections({tab}: {tab: 'season' | 'settings'}) {
+    const form = useAccountForm()
+    const notifications = useNotificationSettings(tab === 'settings')
+    if (tab === 'season') return <SeasonSection onWrapped={vi.fn()}/>
+    return (
+        <>
+            <AvatarEditor/>
+            <form onSubmit={e => { e.preventDefault(); void form.save() }}>
+                <AccountFields form={form}/>
+                <button type="submit">action.save</button>
+            </form>
+            <AppearanceSettings/>
+            <NotificationSettings state={notifications}/>
+            <HelpLinks onWhatsNew={vi.fn()}/>
+            <AccountActions/>
+            <VersionLine/>
+        </>
+    )
+}
+
+async function renderSections(tab: 'season' | 'settings' = 'season') {
     let result!: ReturnType<typeof render>
     await act(async () => {
-        result = render(
-            <ProfileSheet open={props.open ?? true} onClose={props.onClose ?? vi.fn()} />,
-            { wrapper: makeWrapper() }
-        )
+        result = render(<Sections tab={tab}/>, { wrapper: makeWrapper() })
     })
-    if ((props.open ?? true) && props.tab === 'settings') {
-        fireEvent.click(screen.getByText('profile.tab.settings'))
-    }
     return result
 }
 
@@ -191,64 +213,7 @@ async function setupApiMocks() {
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 
-describe('ProfileSheet — rendering when closed', () => {
-    beforeEach(() => vi.clearAllMocks())
-
-    it('renders nothing when open=false', async () => {
-        await setupApiMocks()
-        await renderProfileSheet({ open: false })
-        // ProfileSheet is a full-screen overlay, when closed nothing should be visible
-        expect(screen.queryByText('profile.title')).not.toBeInTheDocument()
-    })
-})
-
-describe('ProfileSheet — tab switching', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        await setupAsMember()
-    })
-
-    it('shows Meine Saison tab content by default', async () => {
-        await setupApiMocks()
-        await renderProfileSheet()
-        await waitFor(() => {
-            expect(screen.getByText('profile.myBalance')).toBeInTheDocument()
-        })
-        expect(screen.queryByText('profile.displayName')).not.toBeInTheDocument()
-    })
-
-    it('switches to Einstellungen tab and hides season content', async () => {
-        await setupApiMocks()
-        await renderProfileSheet()
-        await waitFor(() => {
-            expect(screen.getByText('profile.myBalance')).toBeInTheDocument()
-        })
-        fireEvent.click(screen.getByText('profile.tab.settings'))
-        expect(screen.getByText('profile.displayName')).toBeInTheDocument()
-        expect(screen.queryByText('profile.myBalance')).not.toBeInTheDocument()
-    })
-
-    it('does not show a save button on the season tab', async () => {
-        await setupApiMocks()
-        await renderProfileSheet()
-        await waitFor(() => {
-            expect(screen.getByText('profile.myBalance')).toBeInTheDocument()
-        })
-        expect(screen.queryByText('action.save')).not.toBeInTheDocument()
-    })
-
-    it('switching back to season tab preserves data without refetch errors', async () => {
-        await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
-        expect(screen.getByText('profile.displayName')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('profile.tab.season'))
-        await waitFor(() => {
-            expect(screen.getByText('profile.myBalance')).toBeInTheDocument()
-        })
-    })
-})
-
-describe('ProfileSheet — basic display', () => {
+describe('Profile — basic display', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
@@ -260,75 +225,44 @@ describe('ProfileSheet — basic display', () => {
 
     it('shows displayName field label', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('profile.displayName')).toBeInTheDocument()
     })
 
-    it('links to the component book and closes the sheet', async () => {
+    it('links to the component book', async () => {
         const {router} = await import('@/router')
         const nav = vi.spyOn(router, 'navigate').mockResolvedValue(undefined as never)
         await setupApiMocks()
-        const onClose = vi.fn()
-        await renderProfileSheet({ tab: 'settings', onClose })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.book'))
-        expect(onClose).toHaveBeenCalled()
         expect(nav).toHaveBeenCalledWith({to: '/book'})
         nav.mockRestore()
     })
 
-    it('leads the operator to their own page', async () => {
-        const {router} = await import('@/router')
-        const nav = vi.spyOn(router, 'navigate').mockResolvedValue(undefined as never)
-        const {useAppStore} = await import('@/store/app.ts')
-        const before = vi.mocked(useAppStore).getMockImplementation()
-        vi.mocked(useAppStore).mockImplementation((() => ({
-            user: {id: 1, role: 'superadmin', name: 'Betreiber', email: 'b@test.de', ui_design: 'classic'}, setUser: vi.fn(), regularMembers: [],
-        })) as any)
-        try {
-            await setupApiMocks()
-            const onClose = vi.fn()
-            await renderProfileSheet({ tab: 'settings', onClose })
-            fireEvent.click(screen.getByText('operator.title'))
-            expect(onClose).toHaveBeenCalled()
-            expect(nav).toHaveBeenCalledWith({to: '/operator'})
-        } finally {
-            vi.mocked(useAppStore).mockImplementation(before!)
-            nav.mockRestore()
-        }
-    })
-
-    it('shows nobody else the operator entry', async () => {
-        await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
-        expect(screen.queryByText('operator.title')).not.toBeInTheDocument()
-    })
-
-    it('links to the roadmap and closes the sheet', async () => {
+    it('links to the roadmap', async () => {
         const {router} = await import('@/router')
         const nav = vi.spyOn(router, 'navigate').mockResolvedValue(undefined as never)
         await setupApiMocks()
-        const onClose = vi.fn()
-        await renderProfileSheet({ tab: 'settings', onClose })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.roadmap'))
-        expect(onClose).toHaveBeenCalled()
         expect(nav).toHaveBeenCalledWith({to: '/roadmap'})
         nav.mockRestore()
     })
 
     it('shows logout button', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('auth.logout')).toBeInTheDocument()
     })
 
     it('shows language settings section', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('settings.language')).toBeInTheDocument()
     })
 })
 
-describe('ProfileSheet — theme toggle', () => {
+describe('Profile — theme toggle', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         mockSetTheme.mockClear()
@@ -338,7 +272,7 @@ describe('ProfileSheet — theme toggle', () => {
 
     it('shows the theme settings section with dark/light/system options', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('settings.theme.title')).toBeInTheDocument()
         expect(screen.getByText('settings.theme.dark')).toBeInTheDocument()
         expect(screen.getByText('settings.theme.light')).toBeInTheDocument()
@@ -347,14 +281,14 @@ describe('ProfileSheet — theme toggle', () => {
 
     it('clicking "light" calls setTheme("light")', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('settings.theme.light'))
         expect(mockSetTheme).toHaveBeenCalledWith('light')
     })
 
     it('clicking "system" calls setTheme("system")', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('settings.theme.system'))
         expect(mockSetTheme).toHaveBeenCalledWith('system')
     })
@@ -362,13 +296,13 @@ describe('ProfileSheet — theme toggle', () => {
     it('highlights the currently active theme option', async () => {
         mockTheme = 'light'
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('settings.theme.light').className).toContain('bg-accent')
         expect(screen.getByText('settings.theme.dark').className).not.toContain('bg-accent')
     })
 })
 
-describe('ProfileSheet — celebration effects toggle', () => {
+describe('Profile — celebration effects toggle', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         mockSetEffectsEnabled.mockClear()
@@ -376,53 +310,50 @@ describe('ProfileSheet — celebration effects toggle', () => {
         await setupAsMember()
     })
 
-    it('shows the effects settings section with on/off options', async () => {
+    it('shows the effects settings section as a switch', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('settings.effects.title')).toBeInTheDocument()
-        expect(screen.getByText('settings.effects.on')).toBeInTheDocument()
-        expect(screen.getByText('settings.effects.off')).toBeInTheDocument()
     })
 
-    it('clicking "off" calls setEffectsEnabled(false)', async () => {
+    it('switching off calls setEffectsEnabled(false)', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
-        fireEvent.click(screen.getByText('settings.effects.off'))
+        await renderSections('settings')
+        fireEvent.click(screen.getByRole('switch', {name: 'settings.effects.title'}))
         expect(mockSetEffectsEnabled).toHaveBeenCalledWith(false)
     })
 
-    it('clicking "on" calls setEffectsEnabled(true)', async () => {
+    it('switching on calls setEffectsEnabled(true)', async () => {
         mockEffectsEnabled = false
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
-        fireEvent.click(screen.getByText('settings.effects.on'))
+        await renderSections('settings')
+        fireEvent.click(screen.getByRole('switch', {name: 'settings.effects.title'}))
         expect(mockSetEffectsEnabled).toHaveBeenCalledWith(true)
     })
 
-    it('highlights the currently active option', async () => {
+    it('shows the current state', async () => {
         mockEffectsEnabled = false
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
-        expect(screen.getByText('settings.effects.off').className).toContain('bg-accent')
-        expect(screen.getByText('settings.effects.on').className).not.toContain('bg-accent')
+        await renderSections('settings')
+        expect(screen.getByRole('switch', {name: 'settings.effects.title'})).toHaveAttribute('aria-checked', 'false')
     })
 
     it('toggles idle live island visibility on and off', async () => {
         const { useIdleIslandStore } = await import('@/store/idleIsland')
         useIdleIslandStore.getState().awaken()
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
 
         expect(screen.getByText('settings.idleIsland.title')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('settings.idleIsland.off'))
+        fireEvent.click(screen.getByRole('switch', {name: 'settings.idleIsland.title'}))
         expect(useIdleIslandStore.getState().dismissed).toBe(true)
 
-        fireEvent.click(screen.getByText('settings.idleIsland.on'))
+        fireEvent.click(screen.getByRole('switch', {name: 'settings.idleIsland.title'}))
         expect(useIdleIslandStore.getState().dismissed).toBe(false)
     })
 })
 
-describe('ProfileSheet — admin user', () => {
+describe('Profile — admin user', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsAdmin()
@@ -430,26 +361,26 @@ describe('ProfileSheet — admin user', () => {
 
     it('shows admin user name', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByDisplayValue('Admin User')).toBeInTheDocument()
     })
 
     it('shows profile form with pre-filled email', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByDisplayValue('admin@test.de')).toBeInTheDocument()
     })
 
     it('shows reminder_payments toggle for admin', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('profile.displayName')).toBeInTheDocument()
         })
     })
 })
 
-describe('ProfileSheet — member user', () => {
+describe('Profile — member user', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -457,13 +388,13 @@ describe('ProfileSheet — member user', () => {
 
     it('shows member user name in input', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByDisplayValue('Hans Schmidt')).toBeInTheDocument()
     })
 
     it('shows yearly stats section after loading', async () => {
         await setupApiMocks()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.evenings')).toBeInTheDocument()
         })
@@ -471,12 +402,12 @@ describe('ProfileSheet — member user', () => {
 
     it('shows logout button', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('auth.logout')).toBeInTheDocument()
     })
 })
 
-describe('ProfileSheet — language selector', () => {
+describe('Profile — language selector', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -484,19 +415,19 @@ describe('ProfileSheet — language selector', () => {
 
     it('shows language settings label', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('settings.language')).toBeInTheDocument()
     })
 
     it('shows version number in footer', async () => {
         await setupApiMocks()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         // Footer shows version
         expect(screen.getByText(/0\.0\.0-test/)).toBeInTheDocument()
     })
 })
 
-describe('ProfileSheet — stats display', () => {
+describe('Profile — stats display', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -504,7 +435,7 @@ describe('ProfileSheet — stats display', () => {
 
     it('shows profile.penalties stat after myStats loads', async () => {
         await setupApiMocks()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.penalties')).toBeInTheDocument()
         })
@@ -512,7 +443,7 @@ describe('ProfileSheet — stats display', () => {
 
     it('shows profile.wins stat after myStats loads', async () => {
         await setupApiMocks()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.wins')).toBeInTheDocument()
         })
@@ -520,7 +451,7 @@ describe('ProfileSheet — stats display', () => {
 
     it('shows profile.beerRounds stat after myStats loads', async () => {
         await setupApiMocks()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.beerRounds')).toBeInTheDocument()
         })
@@ -528,14 +459,14 @@ describe('ProfileSheet — stats display', () => {
 
     it('shows profile.myStats section header', async () => {
         await setupApiMocks()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText(/profile\.myStats/)).toBeInTheDocument()
         })
     })
 })
 
-describe('ProfileSheet — balance display', () => {
+describe('Profile — balance display', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -550,7 +481,7 @@ describe('ProfileSheet — balance display', () => {
         vi.mocked(api.getPushPreferences).mockResolvedValue({ kegeln: true, penalties: true, debt: true, comments: true } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.myBalance')).toBeInTheDocument()
         })
@@ -565,7 +496,7 @@ describe('ProfileSheet — balance display', () => {
         vi.mocked(api.getPushPreferences).mockResolvedValue({ kegeln: true, penalties: true, debt: true, comments: true } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.balance')).toBeInTheDocument()
         })
@@ -580,7 +511,7 @@ describe('ProfileSheet — balance display', () => {
         vi.mocked(api.getPushPreferences).mockResolvedValue({ kegeln: true, penalties: true, debt: true, comments: true } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.payNow')).toBeInTheDocument()
         })
@@ -593,7 +524,7 @@ describe('ProfileSheet — balance display', () => {
             settings: { bank_iban: 'DE89370400440532013000', bank_account_holder: 'Kegelclub' } } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await screen.findByText('profile.balance')
         await waitFor(() => expect(!!screen.queryByText('giro.pay')).toBe(offered))
         expect(screen.queryByText('profile.payNow')).not.toBeInTheDocument()
@@ -610,7 +541,7 @@ describe('ProfileSheet — balance display', () => {
             { id: 1, amount: 5.00, status: 'pending', created_at: '2026-01-15T10:00:00Z' }
         ] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.paymentRequests')).toBeInTheDocument()
         })
@@ -627,7 +558,7 @@ describe('ProfileSheet — balance display', () => {
             { id: 1, amount: 5.00, status: 'confirmed', created_at: '2026-01-15T10:00:00Z' }
         ] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByText('profile.paymentRequests')).toBeInTheDocument()
         })
@@ -635,13 +566,13 @@ describe('ProfileSheet — balance display', () => {
     })
 })
 
-describe('ProfileSheet — push preferences', () => {
+describe('Profile — push preferences', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
     })
 
-    it('shows push.preferences section when pushPrefs loaded', async () => {
+    it('shows push.events section when pushPrefs loaded', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMyStats).mockResolvedValue(MY_STATS as any)
         vi.mocked(api.getMyBalance).mockResolvedValue({ balance: 0, penalty_total: 0, payments_total: 0 } as any)
@@ -654,9 +585,9 @@ describe('ProfileSheet — push preferences', () => {
         } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
-            expect(screen.getByText('push.preferences')).toBeInTheDocument()
+            expect(screen.getByText('push.events')).toBeInTheDocument()
         })
     })
 
@@ -673,7 +604,7 @@ describe('ProfileSheet — push preferences', () => {
         } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.penalties')).toBeInTheDocument()
         })
@@ -692,7 +623,7 @@ describe('ProfileSheet — push preferences', () => {
         } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.penalties')).toBeInTheDocument()
         })
@@ -713,7 +644,7 @@ describe('ProfileSheet — push preferences', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.updatePushPreferences).mockResolvedValue({} as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.penalties')).toBeInTheDocument()
         })
@@ -741,7 +672,7 @@ describe('ProfileSheet — push preferences', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.updatePushPreferences).mockResolvedValue({} as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.penalties')).toBeInTheDocument()
         })
@@ -767,14 +698,13 @@ describe('ProfileSheet — push preferences', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.updatePushPreferences).mockResolvedValue({} as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.penalties')).toBeInTheDocument()
         })
 
         // Click the pressed channel toggle in the 'penalties' row
-        const row = screen.getByText('push.pref.penalties').closest('div')!
-        fireEvent.click(row.querySelector('button[aria-pressed="true"]')!)
+        fireEvent.click(screen.getByRole('switch', { name: 'push.pref.penalties' }))
         await waitFor(() => {
             expect(api.updatePushPreferences).toHaveBeenCalled()
         })
@@ -793,7 +723,7 @@ describe('ProfileSheet — push preferences', () => {
         } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.reminders')).toBeInTheDocument()
         })
@@ -818,14 +748,14 @@ describe('ProfileSheet — push preferences', () => {
         } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_payments')).toBeInTheDocument()
         })
     })
 })
 
-describe('ProfileSheet — telegram', () => {
+describe('Profile — telegram', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -843,7 +773,7 @@ describe('ProfileSheet — telegram', () => {
         vi.mocked(api.getPushStatus).mockResolvedValue({
             configured: false, email_configured: false, telegram_configured: false, telegram_linked: false,
         } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByText('push.pref.penalties')).toBeInTheDocument())
         expect(screen.queryByText('telegram.title')).not.toBeInTheDocument()
     })
@@ -853,7 +783,7 @@ describe('ProfileSheet — telegram', () => {
         vi.mocked(api.getPushStatus).mockResolvedValue({
             configured: false, email_configured: false, telegram_configured: true, telegram_linked: false,
         } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByText('telegram.title')).toBeInTheDocument())
         expect(screen.getByText('telegram.connect')).toBeInTheDocument()
         expect(screen.queryByLabelText('push.channel.telegram')).not.toBeInTheDocument()
@@ -877,7 +807,7 @@ describe('ProfileSheet — telegram', () => {
             vi.mocked(api.startTelegramLink).mockResolvedValue({ deep_link: 'https://t.me/mybot?start=abc', expires_in: 600 } as any)
             const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-            await renderProfileSheet({ tab: 'settings' })
+            await renderSections('settings')
             await waitFor(() => expect(screen.getByText('telegram.connect')).toBeInTheDocument())
             fireEvent.click(screen.getByText('telegram.connect'))
             await waitFor(() => expect(api.startTelegramLink).toHaveBeenCalled())
@@ -899,7 +829,7 @@ describe('ProfileSheet — telegram', () => {
             configured: false, email_configured: false, telegram_configured: true, telegram_linked: true,
         } as any)
         vi.mocked(api.unlinkTelegram).mockResolvedValue(undefined as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByText('telegram.connected')).toBeInTheDocument())
         fireEvent.click(screen.getByText('telegram.disconnect'))
         await waitFor(() => expect(api.unlinkTelegram).toHaveBeenCalled())
@@ -911,14 +841,14 @@ describe('ProfileSheet — telegram', () => {
         vi.mocked(api.getPushStatus).mockResolvedValue({
             configured: false, email_configured: false, telegram_configured: true, telegram_linked: true,
         } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByText('push.pref.penalties')).toBeInTheDocument())
         const row = screen.getByText('push.pref.penalties').closest('div')!
         expect(row.querySelector('button[aria-label="push.channel.telegram"]')).toBeInTheDocument()
     })
 })
 
-describe('ProfileSheet — save profile', () => {
+describe('Profile — save profile', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -934,7 +864,7 @@ describe('ProfileSheet — save profile', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.updateProfile).mockResolvedValue({ ...MEMBER_USER, name: 'New Name' } as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const nameInput = screen.getByDisplayValue('Hans Schmidt')
         fireEvent.change(nameInput, { target: { value: 'New Name' } })
         fireEvent.click(screen.getByText('action.save'))
@@ -943,7 +873,7 @@ describe('ProfileSheet — save profile', () => {
         })
     })
 
-    it('closes after save when nothing substantive changed', async () => {
+    it('saves nothing when nothing changed', async () => {
         // Uses internal email so email field is empty → no payload changes → no API call
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
@@ -961,17 +891,13 @@ describe('ProfileSheet — save profile', () => {
         vi.mocked(api.getPushPreferences).mockResolvedValue({} as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        const onClose = vi.fn()
-        await renderProfileSheet({ onClose, tab: 'settings' })
-        fireEvent.click(screen.getByText('action.save'))
-        await waitFor(() => {
-            expect(onClose).toHaveBeenCalled()
-        })
+        await renderSections('settings')
+        await act(async () => { fireEvent.click(screen.getByText('action.save')) })
         expect(api.updateProfile).not.toHaveBeenCalled()
     })
 })
 
-describe('ProfileSheet — logout and account delete', () => {
+describe('Profile — logout and account delete', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -980,20 +906,20 @@ describe('ProfileSheet — logout and account delete', () => {
 
     it('calls api.logout on logout', async () => {
         const { api } = await import('@/api/client.ts')
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('auth.logout'))
         expect(api.logout).toHaveBeenCalled()
     })
 
     it('shows deleteConfirm UI after clicking deleteAccount', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.deleteAccount'))
         expect(screen.getByText('profile.deleteConfirm')).toBeInTheDocument()
         expect(screen.getByText('action.confirmDelete')).toBeInTheDocument()
     })
 
     it('hides confirm UI when cancel clicked', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.deleteAccount'))
         expect(screen.getByText('profile.deleteConfirm')).toBeInTheDocument()
         // click the cancel button in the confirm box
@@ -1005,7 +931,7 @@ describe('ProfileSheet — logout and account delete', () => {
     it('calls api.deleteAccount when confirmDelete clicked', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deleteAccount).mockResolvedValue(undefined as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.deleteAccount'))
         fireEvent.click(screen.getByText('action.confirmDelete'))
         await waitFor(() => {
@@ -1014,7 +940,7 @@ describe('ProfileSheet — logout and account delete', () => {
     })
 })
 
-describe('ProfileSheet — payment form interaction', () => {
+describe('Profile — payment form interaction', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1029,7 +955,7 @@ describe('ProfileSheet — payment form interaction', () => {
         vi.mocked(api.getPushPreferences).mockResolvedValue({} as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getAllByText('profile.reportPayment').length).toBeGreaterThan(0)
         })
@@ -1052,7 +978,7 @@ describe('ProfileSheet — payment form interaction', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.createPaymentRequest).mockResolvedValue({ id: 1, amount: 10, status: 'pending' } as any)
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getAllByText('profile.reportPayment').length).toBeGreaterThan(0)
         })
@@ -1082,7 +1008,7 @@ describe('ProfileSheet — payment form interaction', () => {
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
         vi.mocked(api.createPaymentRequest).mockRejectedValue(new Error('payment failed'))
 
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getAllByText('profile.reportPayment').length).toBeGreaterThan(0)
         })
@@ -1102,7 +1028,7 @@ describe('ProfileSheet — payment form interaction', () => {
     })
 })
 
-describe('ProfileSheet — language toggle', () => {
+describe('Profile — language toggle', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1113,7 +1039,7 @@ describe('ProfileSheet — language toggle', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateLocale).mockResolvedValue(undefined as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         // Click the EN language button
         const enBtn = screen.getByText('EN')
         fireEvent.click(enBtn)
@@ -1127,7 +1053,7 @@ describe('ProfileSheet — language toggle', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateLocale).mockResolvedValue(undefined as any)
 
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const deBtn = screen.getByText('DE')
         fireEvent.click(deBtn)
         await waitFor(() => {
@@ -1136,79 +1062,7 @@ describe('ProfileSheet — language toggle', () => {
     })
 })
 
-describe('ProfileSheet — design choice', () => {
-    const setUser = vi.fn()
-
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        await setupAsMember()
-        await setupApiMocks()
-        const { useAppStore } = await import('@/store/app.ts')
-        vi.mocked(useAppStore).mockImplementation(((sel?: (s: unknown) => unknown) => {
-            const state = { user: MEMBER_USER, setUser, regularMembers: [] }
-            return sel ? sel(state) : state
-        }) as any)
-    })
-
-    async function choose(label: string) {
-        await renderProfileSheet({ tab: 'settings' })
-        await act(async () => { fireEvent.click(screen.getByText(label)) })
-    }
-
-    it('shows classic as active when user explicitly chose classic', async () => {
-        await renderProfileSheet({ tab: 'settings' })
-        expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'false')
-    })
-
-    it('defaults to new for a member who never chose', async () => {
-        const { useAppStore } = await import('@/store/app.ts')
-        const unchosen = { ...MEMBER_USER, ui_design: undefined }
-        vi.mocked(useAppStore).mockImplementation(((sel?: (s: unknown) => unknown) => {
-            const state = { user: unchosen, setUser, regularMembers: [] }
-            return sel ? sel(state) : state
-        }) as any)
-        await renderProfileSheet({ tab: 'settings' })
-        expect(screen.getByText('settings.design.new')).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByText('settings.design.classic')).toHaveAttribute('aria-pressed', 'false')
-    })
-
-    it('switches at once, saves the choice and takes over what the server says', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateDesign).mockResolvedValue({ ok: true })
-        vi.mocked(api.me).mockResolvedValue({ ...MEMBER_USER, ui_design: 'new' } as any)
-        await choose('settings.design.new')
-        expect(api.updateDesign).toHaveBeenCalledWith('new')
-        expect(setUser).toHaveBeenNthCalledWith(1, { ...MEMBER_USER, ui_design: 'new' })
-        expect(setUser).toHaveBeenLastCalledWith({ ...MEMBER_USER, ui_design: 'new' })
-        expect(api.me).toHaveBeenCalled()
-    })
-
-    it('keeps the choice without asking the server again while offline', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.updateDesign).mockResolvedValue(null)
-        await choose('settings.design.new')
-        expect(setUser).toHaveBeenCalledExactlyOnceWith({ ...MEMBER_USER, ui_design: 'new' })
-        expect(api.me).not.toHaveBeenCalled()
-    })
-
-    it('goes back when saving fails', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.updateDesign).mockRejectedValue(new Error('nope'))
-        await choose('settings.design.new')
-        expect(setUser).toHaveBeenLastCalledWith(MEMBER_USER)
-        expect(toastError).toHaveBeenCalled()
-    })
-
-    it('does nothing when the current design is picked again', async () => {
-        const { api } = await import('@/api/client.ts')
-        await choose('settings.design.classic')
-        expect(api.updateDesign).not.toHaveBeenCalled()
-    })
-})
-
-describe('ProfileSheet — reminder toggles', () => {
+describe('Profile — reminder toggles', () => {
     async function setupWithReminders(extraPrefs = {}) {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMyStats).mockResolvedValue(MY_STATS as any)
@@ -1233,7 +1087,7 @@ describe('ProfileSheet — reminder toggles', () => {
 
     it('shows push.pref.reminder_debt toggle', async () => {
         await setupWithReminders()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_debt')).toBeInTheDocument()
         })
@@ -1242,15 +1096,12 @@ describe('ProfileSheet — reminder toggles', () => {
     it('calls updatePushPreferences when reminder_debt toggle clicked', async () => {
         const { api } = await import('@/api/client.ts')
         await setupWithReminders({ reminder_debt: [] })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_debt')).toBeInTheDocument()
         })
         // Pick the 'push' channel segment in the reminder_debt row
-        const debtLabel = screen.getByText('push.pref.reminder_debt')
-        const row = debtLabel.closest('div')!
-        const toggle = row.querySelector('button[aria-label="push.channel.push"]') as HTMLButtonElement
-        fireEvent.click(toggle)
+        fireEvent.click(screen.getByRole('switch', { name: 'push.pref.reminder_debt' }))
         await waitFor(() => {
             expect(api.updatePushPreferences).toHaveBeenCalledWith(expect.objectContaining({ reminder_debt: ['push'] }))
         })
@@ -1258,7 +1109,7 @@ describe('ProfileSheet — reminder toggles', () => {
 
     it('shows push.pref.reminder_schedule toggle', async () => {
         await setupWithReminders()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_schedule')).toBeInTheDocument()
         })
@@ -1267,14 +1118,11 @@ describe('ProfileSheet — reminder toggles', () => {
     it('calls updatePushPreferences when reminder_schedule toggle clicked', async () => {
         const { api } = await import('@/api/client.ts')
         await setupWithReminders({ reminder_schedule: [] })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_schedule')).toBeInTheDocument()
         })
-        const schedLabel = screen.getByText('push.pref.reminder_schedule')
-        const row = schedLabel.closest('div')!
-        const toggle = row.querySelector('button[aria-label="push.channel.push"]') as HTMLButtonElement
-        fireEvent.click(toggle)
+        fireEvent.click(screen.getByRole('switch', { name: 'push.pref.reminder_schedule' }))
         await waitFor(() => {
             expect(api.updatePushPreferences).toHaveBeenCalledWith(expect.objectContaining({ reminder_schedule: ['push'] }))
         })
@@ -1282,7 +1130,7 @@ describe('ProfileSheet — reminder toggles', () => {
 
     it('shows reminder_schedule_days input when reminder_schedule is true', async () => {
         await setupWithReminders({ reminder_schedule: ['push'], reminder_schedule_days: 5 })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.reminder_schedule_days')).toBeInTheDocument()
         })
@@ -1293,7 +1141,7 @@ describe('ProfileSheet — reminder toggles', () => {
     it('calls updatePushPreferences when reminder_schedule_days input changed', async () => {
         const { api } = await import('@/api/client.ts')
         await setupWithReminders({ reminder_schedule: ['push'], reminder_schedule_days: 5 })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByDisplayValue('5')).toBeInTheDocument()
         })
@@ -1307,7 +1155,7 @@ describe('ProfileSheet — reminder toggles', () => {
     it('does not call updatePushPreferences for invalid days input (0 or NaN)', async () => {
         const { api } = await import('@/api/client.ts')
         await setupWithReminders({ reminder_schedule: ['push'], reminder_schedule_days: 5 })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByDisplayValue('5')).toBeInTheDocument()
         })
@@ -1320,7 +1168,7 @@ describe('ProfileSheet — reminder toggles', () => {
 
     it('shows test push button when pushPrefs loaded', async () => {
         await setupWithReminders()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.testLabel')).toBeInTheDocument()
         })
@@ -1332,7 +1180,7 @@ describe('ProfileSheet — reminder toggles', () => {
         const { showToast } = await import('@/components/ui/Toast.tsx')
         vi.mocked(api.testPush).mockResolvedValue(undefined as any)
         await setupWithReminders()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('Test')).toBeInTheDocument()
         })
@@ -1348,7 +1196,7 @@ describe('ProfileSheet — reminder toggles', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.testPush).mockRejectedValue(new Error('push failed'))
         await setupWithReminders()
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('Test')).toBeInTheDocument()
         })
@@ -1366,7 +1214,7 @@ describe('ProfileSheet — reminder toggles', () => {
             user: ADMIN_USER, setUser: vi.fn(), regularMembers: [],
         } as any)
         await setupWithReminders({ reminder_payments: [] })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_payments')).toBeInTheDocument()
         })
@@ -1381,14 +1229,11 @@ describe('ProfileSheet — reminder toggles', () => {
             user: ADMIN_USER, setUser: vi.fn(), regularMembers: [],
         } as any)
         await setupWithReminders({ reminder_payments: [] })
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_payments')).toBeInTheDocument()
         })
-        const paymentsLabel = screen.getByText('push.pref.reminder_payments')
-        const row = paymentsLabel.closest('div')!
-        const toggle = row.querySelector('button[aria-label="push.channel.push"]') as HTMLButtonElement
-        fireEvent.click(toggle)
+        fireEvent.click(screen.getByRole('switch', { name: 'push.pref.reminder_payments' }))
         await waitFor(() => {
             expect(api.updatePushPreferences).toHaveBeenCalledWith(expect.objectContaining({ reminder_payments: ['push'] }))
         })
@@ -1401,7 +1246,7 @@ describe('ProfileSheet — reminder toggles', () => {
         await setupWithReminders({ reminder_schedule: ['push'], reminder_schedule_days: 5 })
         // Re-mock getPushPreferences to ensure prefs after the failed update are reverted
         vi.mocked(api.updatePushPreferences).mockRejectedValue(new Error('server error'))
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByDisplayValue('5')).toBeInTheDocument()
         })
@@ -1413,7 +1258,7 @@ describe('ProfileSheet — reminder toggles', () => {
     })
 })
 
-describe('ProfileSheet — payment form cancel and amount input', () => {
+describe('Profile — payment form cancel and amount input', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1431,7 +1276,7 @@ describe('ProfileSheet — payment form cancel and amount input', () => {
 
     it('cancels payment form when cancel button clicked in payment form', async () => {
         await setupPaymentForm()
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getAllByText('profile.reportPayment').length).toBeGreaterThan(0)
         })
@@ -1452,7 +1297,7 @@ describe('ProfileSheet — payment form cancel and amount input', () => {
         await setupPaymentForm()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.createPaymentRequest).mockResolvedValue({ id: 1, amount: 7.5, status: 'pending' } as any)
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getAllByText('profile.reportPayment').length).toBeGreaterThan(0)
         })
@@ -1476,7 +1321,7 @@ describe('ProfileSheet — payment form cancel and amount input', () => {
 
 // ── Additional input onChange coverage ────────────────────────────────────────
 
-describe('ProfileSheet — input onChange handlers', () => {
+describe('Profile — input onChange handlers', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1484,21 +1329,21 @@ describe('ProfileSheet — input onChange handlers', () => {
     })
 
     it('updates username input when changed', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const usernameInput = screen.getByDisplayValue('hans') as HTMLInputElement
         fireEvent.change(usernameInput, { target: { value: 'newhans' } })
         expect(usernameInput.value).toBe('newhans')
     })
 
     it('updates email input when changed', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const emailInput = screen.getByDisplayValue('member@test.de') as HTMLInputElement
         fireEvent.change(emailInput, { target: { value: 'new@test.de' } })
         expect(emailInput.value).toBe('new@test.de')
     })
 
     it('updates currentPassword input when changed', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const pwInputs = document.querySelectorAll('input[type="password"]')
         const currentPwInput = pwInputs[0] as HTMLInputElement
         fireEvent.change(currentPwInput, { target: { value: 'oldpass123' } })
@@ -1506,7 +1351,7 @@ describe('ProfileSheet — input onChange handlers', () => {
     })
 
     it('updates newPassword input when changed', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const pwInputs = document.querySelectorAll('input[type="password"]')
         const newPwInput = pwInputs[1] as HTMLInputElement
         fireEvent.change(newPwInput, { target: { value: 'newpass456' } })
@@ -1517,7 +1362,7 @@ describe('ProfileSheet — input onChange handlers', () => {
         const { api } = await import('@/api/client.ts')
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.updateProfile).mockRejectedValueOnce(new Error('save failed'))
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const nameInput = screen.getByDisplayValue('Hans Schmidt')
         fireEvent.change(nameInput, { target: { value: 'Different Name' } })
         fireEvent.click(screen.getByText('action.save'))
@@ -1529,7 +1374,7 @@ describe('ProfileSheet — input onChange handlers', () => {
     it('includes new_password in save payload when newPw set', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateProfile).mockResolvedValueOnce(MEMBER_USER as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         const pwInputs = document.querySelectorAll('input[type="password"]')
         fireEvent.change(pwInputs[0], { target: { value: 'currentpass' } })
         fireEvent.change(pwInputs[1], { target: { value: 'newpass456' } })
@@ -1543,7 +1388,7 @@ describe('ProfileSheet — input onChange handlers', () => {
     })
 })
 
-describe('ProfileSheet — togglePushPref error reverts state', () => {
+describe('Profile — togglePushPref error reverts state', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsAdmin()
@@ -1559,15 +1404,14 @@ describe('ProfileSheet — togglePushPref error reverts state', () => {
             games: ['push'], members: ['push'], comments: ['push'],
             reminder_debt: [], reminder_schedule: [], reminder_payments: [],
         } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => screen.getByText('push.pref.penalties'))
-        const row = screen.getByText('push.pref.penalties').closest('div')!
-        fireEvent.click(row.querySelector('button[aria-pressed="true"]')!)
+        fireEvent.click(screen.getByRole('switch', { name: 'push.pref.penalties' }))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 })
 
-describe('ProfileSheet — push toggle button', () => {
+describe('Profile — push toggle button', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1577,6 +1421,7 @@ describe('ProfileSheet — push toggle button', () => {
     it('calls unsubscribeFromPush when already subscribed and toggle clicked', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.unsubscribeFromPush).mockResolvedValue(undefined as any)
+        vi.mocked(api.getPushStatus).mockResolvedValue({ configured: true } as any)
         // Mock serviceWorker with a subscription
         const mockSub = { endpoint: 'https://push.test', unsubscribe: vi.fn().mockResolvedValue(true) }
         const mockReg = {
@@ -1590,16 +1435,17 @@ describe('ProfileSheet — push toggle button', () => {
             configurable: true,
         })
         Object.defineProperty(window, 'PushManager', { value: class {}, configurable: true })
-        // Render with pushSubscribed=true by mocking the initial subscription check result
-        await renderProfileSheet()
-        // The push toggle button should be visible; click it to unsubscribe
-        await waitFor(() => {
-            const btn = document.querySelector('[data-push-toggle]') || screen.queryByText(/push\.(un)?subscribe/)
-            // If button is rendered, test passes; the push toggle is complex browser API
-        })
+        await renderSections('settings')
+        const toggle = await screen.findByRole('switch', { name: 'push.thisDevice' })
+        await waitFor(() => expect(toggle).toBeChecked())
+        fireEvent.click(toggle)
+        await waitFor(() => expect(api.unsubscribeFromPush).toHaveBeenCalledWith('https://push.test'))
+        expect(mockSub.unsubscribe).toHaveBeenCalled()
     })
 
     it('calls toastError when handlePushToggle throws', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getPushStatus).mockResolvedValue({ configured: true } as any)
         const { toastError } = await import('@/utils/error.ts')
         // Make serviceWorker.ready reject
         Object.defineProperty(navigator, 'serviceWorker', {
@@ -1607,17 +1453,13 @@ describe('ProfileSheet — push toggle button', () => {
             configurable: true,
         })
         Object.defineProperty(window, 'PushManager', { value: class {}, configurable: true })
-        await renderProfileSheet()
-        // Push toggle button - click if visible (requires PushManager support)
-        const pushBtns = screen.queryAllByText(/push\.subscribe|push\.unsubscribe/)
-        if (pushBtns.length > 0) {
-            fireEvent.click(pushBtns[0])
-            await waitFor(() => expect(toastError).toHaveBeenCalled())
-        }
+        await renderSections('settings')
+        fireEvent.click(await screen.findByRole('switch', { name: 'push.thisDevice' }))
+        await waitFor(() => expect(toastError).toHaveBeenCalled())
     })
 })
 
-describe('ProfileSheet — avatar remove button', () => {
+describe('Profile — avatar remove button', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
@@ -1631,14 +1473,14 @@ describe('ProfileSheet — avatar remove button', () => {
     })
 
     it('shows remove avatar button when user has avatar', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         expect(screen.getByText('profile.removeAvatar')).toBeInTheDocument()
     })
 
     it('calls api.updateAvatar(null) when remove avatar clicked', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updateAvatar).mockResolvedValueOnce({ ...MEMBER_USER, avatar: null } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         fireEvent.click(screen.getByText('profile.removeAvatar'))
         await waitFor(() => {
             expect(api.updateAvatar).toHaveBeenCalledWith(null)
@@ -1646,7 +1488,7 @@ describe('ProfileSheet — avatar remove button', () => {
     })
 })
 
-describe('ProfileSheet — email digest', () => {
+describe('Profile — email digest', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1654,7 +1496,7 @@ describe('ProfileSheet — email digest', () => {
     })
 
     it('renders the digest frequency selector on the settings tab', async () => {
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => {
             expect(screen.getByTestId('digest-card')).toBeInTheDocument()
         })
@@ -1665,7 +1507,7 @@ describe('ProfileSheet — email digest', () => {
     it('persists the chosen frequency via updatePushPreferences', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.updatePushPreferences).mockResolvedValueOnce({} as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByTestId('digest-card')).toBeInTheDocument())
         fireEvent.click(screen.getByText('digest.freq.weekly'))
         await waitFor(() => {
@@ -1676,7 +1518,7 @@ describe('ProfileSheet — email digest', () => {
     it('shows the no-email hint when email is not configured', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getPushStatus).mockResolvedValue({ configured: false, email_configured: false } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByTestId('digest-card')).toBeInTheDocument())
         expect(screen.getByText('digest.noEmail')).toBeInTheDocument()
     })
@@ -1686,7 +1528,7 @@ describe('ProfileSheet — email digest', () => {
         vi.mocked(api.getPushStatus).mockResolvedValue({ configured: false, email_configured: true } as any)
         vi.mocked(api.getPushPreferences).mockResolvedValue({ digest_frequency: 'weekly' } as any)
         vi.mocked(api.sendDigestNow).mockResolvedValueOnce({ ok: true } as any)
-        await renderProfileSheet({ tab: 'settings' })
+        await renderSections('settings')
         await waitFor(() => expect(screen.getByTestId('digest-send-btn')).toBeInTheDocument())
         fireEvent.click(screen.getByTestId('digest-send-btn'))
         await waitFor(() => {
@@ -1695,7 +1537,7 @@ describe('ProfileSheet — email digest', () => {
     })
 })
 
-describe('ProfileSheet — bowling leaderboard (Easter egg)', () => {
+describe('Profile — bowling leaderboard (Easter egg)', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         await setupAsMember()
@@ -1705,7 +1547,7 @@ describe('ProfileSheet — bowling leaderboard (Easter egg)', () => {
     it('hides the leaderboard until the Easter egg is discovered', async () => {
         const { useBowlingStore } = await import('@/store/bowling')
         useBowlingStore.setState({ discovered: false, personalBest: 0 })
-        await renderProfileSheet()
+        await renderSections()
         expect(screen.queryByTestId('bowling-leaderboard')).not.toBeInTheDocument()
     })
 
@@ -1717,7 +1559,7 @@ describe('ProfileSheet — bowling leaderboard (Easter egg)', () => {
             { rank: 1, player_name: 'Willi', score: 21, date: null, is_me: false },
             { rank: 2, player_name: 'Hans', score: 14, date: null, is_me: true },
         ] as any)
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByTestId('bowling-leaderboard')).toBeInTheDocument()
         })
@@ -1732,76 +1574,12 @@ describe('ProfileSheet — bowling leaderboard (Easter egg)', () => {
         vi.mocked(api.getBowlingLeaderboard).mockResolvedValue([
             { rank: 1, player_name: 'Hans', score: 14, date: null, is_me: true },
         ] as any)
-        await renderProfileSheet()
+        await renderSections()
         await waitFor(() => {
             expect(screen.getByTestId('bowling-leaderboard')).toBeInTheDocument()
         })
         // The name text node must not have the badge concatenated onto it (e.g. "Hanscommon.me").
         expect(screen.getByText('Hans')).toBeInTheDocument()
         expect(screen.getByText('common.me')).toBeInTheDocument()
-    })
-})
-
-describe('ProfileSheet — tab persistence and initialTab', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        await setupApiMocks()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
-    })
-
-    it('keeps the selected tab across close and reopen for the same user, and resets on user change', async () => {
-        const { ProfileSheet } = await import('../ProfileSheet')
-        const { useAppStore } = await import('@/store/app.ts')
-        const prevImpl = vi.mocked(useAppStore).getMockImplementation()
-        let curUser: any = { ...MEMBER_USER }
-        vi.mocked(useAppStore).mockImplementation((() => ({
-            user: curUser, setUser: vi.fn(), regularMembers: [],
-        })) as any)
-        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        try {
-            const { rerender } = render(
-                <QueryClientProvider client={qc}>
-                    <ProfileSheet open onClose={vi.fn()} />
-                </QueryClientProvider>,
-            )
-            fireEvent.click(screen.getByText('profile.tab.settings'))
-            expect(screen.getByText('profile.displayName')).toBeInTheDocument()
-
-            rerender(
-                <QueryClientProvider client={qc}>
-                    <ProfileSheet open={false} onClose={vi.fn()} />
-                </QueryClientProvider>,
-            )
-            rerender(
-                <QueryClientProvider client={qc}>
-                    <ProfileSheet open onClose={vi.fn()} />
-                </QueryClientProvider>,
-            )
-            expect(screen.getByText('profile.displayName')).toBeInTheDocument()
-
-            curUser = { ...MEMBER_USER, id: 99, name: 'Other User' }
-            rerender(
-                <QueryClientProvider client={qc}>
-                    <ProfileSheet open onClose={vi.fn()} />
-                </QueryClientProvider>,
-            )
-            expect(screen.queryByText('profile.displayName')).not.toBeInTheDocument()
-        } finally {
-            if (prevImpl) vi.mocked(useAppStore).mockImplementation(prevImpl)
-        }
-    })
-
-    it('does not flash season queries when opened directly with initialTab="settings"', async () => {
-        const { ProfileSheet } = await import('../ProfileSheet')
-        const { api } = await import('@/api/client.ts')
-        const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        render(
-            <QueryClientProvider client={qc}>
-                <ProfileSheet open initialTab="settings" onClose={vi.fn()} />
-            </QueryClientProvider>,
-        )
-        expect(screen.getByText('profile.displayName')).toBeInTheDocument()
-        expect(api.getMyStats).not.toHaveBeenCalled()
     })
 })

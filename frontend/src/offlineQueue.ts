@@ -185,7 +185,7 @@ export function isQueuableMutation(method: string, path: string): boolean {
         // Mark push notifications read
         /^\/push\/notifications\/read$/.test(path) ||
         // Light user preferences
-        /^\/auth\/(locale|design)$/.test(path) ||
+        /^\/auth\/locale$/.test(path) ||
         /^\/push\/preferences$/.test(path)
     )
 }

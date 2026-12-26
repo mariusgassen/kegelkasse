@@ -4,11 +4,9 @@ import {LogOut, Monitor, Smartphone, Tablet} from 'lucide-react'
 import {api} from '@/api/client'
 import {useI18n, useT} from '@/i18n'
 import {formatShortDate} from '@/lib/datetime'
-import {useUiDesign} from '@/lib/design'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {Button} from '@/components/ui/Button.tsx'
-import {Caption} from '@/components/ui/Caption.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import type {ActiveSession} from '@/types'
@@ -23,7 +21,6 @@ function DeviceIcon({type}: { type: ActiveSession['device_type'] }) {
 export function ActiveSessions() {
     const t = useT()
     const {locale} = useI18n()
-    const isNew = useUiDesign() === 'new'
     const qc = useQueryClient()
 
     const {data: sessions = [], isLoading, isError} = useQuery({
@@ -143,19 +140,10 @@ export function ActiveSessions() {
         </>
     )
 
-    if (isNew) {
-        return (
-            <section className="flex flex-col gap-2">
-                <LedgerHeading title={t('profile.sessions.title')}/>
-                {content}
-            </section>
-        )
-    }
-
     return (
-        <div className="kce-card p-4 flex flex-col gap-2.5">
-            <Caption>{t('profile.sessions.title')}</Caption>
+        <section className="flex flex-col gap-2">
+            <LedgerHeading title={t('profile.sessions.title')}/>
             {content}
-        </div>
+        </section>
     )
 }

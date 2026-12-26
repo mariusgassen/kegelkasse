@@ -24,7 +24,6 @@ export type UserRole =
     | 'member'
 
 /** Which look a member has chosen for themselves. */
-export type UiDesign = 'classic' | 'new'
 
 export interface User {
     id: number
@@ -35,7 +34,6 @@ export interface User {
     roles?: UserRole[]
     club_id: number | null
     preferred_locale: string
-    ui_design?: UiDesign
     avatar: string | null
     regular_member_id: number | null
     birth_date?: string | null

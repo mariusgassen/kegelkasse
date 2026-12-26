@@ -57,8 +57,8 @@ Diese Strafen:
 
 Falls ein Stammspieler fehlt, können Abwesenheitsstrafen berechnet werden:
 
-1. Tippe auf **Strafen** → **Abwesenheitsstrafen berechnen**
-2. Wähle die fehlenden Stammspieler
+1. Öffne im Abend ⚙️ **Verwalten**
+2. Tippe auf **Abwesenheitsstrafen berechnen**
 3. Die konfigurierten Abwesenheitsstrafen werden eingetragen
 
 Während der Berechnung zeigt der Knopf einen Ladezustand; danach meldet ein **Hinweis in der Island**,
@@ -72,25 +72,17 @@ Eingetragener Betrag, Push-Nachricht und Hinweis zeigen immer denselben Wert.
 
 ## Schnellerfassung am Tablet ⚡
 
-:::tip Klassische Ansicht
-Im Standard-Design ([neues Design](./neues-design)) erfasst du Person und Strafen in beliebiger
-Reihenfolge, mehrere Strafen nacheinander und kannst direkt **Rückgängig** tippen. Der folgende
-Abschnitt beschreibt die klassische Legacy-Ansicht.
-:::
+Du erfasst Person und Strafen in beliebiger Reihenfolge und mehrere Strafen nacheinander, jeder Tipp
+auf eine Strafe speichert sofort. Wie Auswahl, Sammlung und **Mehrere** funktionieren, steht unter
+[Strafen erfassen](./neues-design#strafen-erfassen-schnellerfassung-und-handy).
 
-Die Schnellerfassung zeigt beim Buchen sofort, was passiert ist:
-
-- **Klare Strafen-Knöpfe ohne Zahlen-Ballast**: Die Knöpfe zeigen nur Icon, Name und Einzelbetrag; wie oft eine Strafenart heute insgesamt vergeben wurde (`×3`), steht übersichtlich im **🔴 Live**-Reiter
-- **Auswahl**: Mit dem Tipp auf eine Strafe ist die Auswahl aufgehoben, du kannst sofort die nächste Person
-  antippen, auch bei langsamem Netz. Schlägt das Speichern fehl, nennt die Meldung Strafe und Personen; wähle
-  sie dann neu
-- **Aufleuchten**: Die Zeile des Spielers in der Übersicht (rechts) leuchtet kurz auf und zeigt den
-  gebuchten Betrag, z. B. **+0,50 €** (bei Getränken **+🍺** / **+🥃**). So fällt eine Buchung beim
-  falschen Spieler sofort auf
-- **Balken pro Spieler**: Unter jedem Betrag zeigt ein Balken, wie viel der Spieler im Vergleich zum
-  Spitzenreiter des Abends hat (voller Balken = höchste Summe)
-- **Summe zählt hoch**: Die Gesamtsumme unten zählt bei jeder neuen Strafe zum neuen Wert hoch
-- **Letzte Einträge löschen & abbrechen**: Unten in der Leiste „Letzte Einträge“ fragt ein erster Tipp auf einen Eintrag nach (`✕ löschen?`), ein zweiter Tipp löscht ihn; ein Tipp irgendwo anders bricht den Löschvorgang wieder ab
+- **Sofort sichtbar**: An der Person erscheint kurz, was gerade gebucht wurde. So fällt eine Buchung
+  bei der falschen Person gleich auf
+- **Rückgängig**: Nach einer kurzen Pause zeigt die Live-Insel die **Summe** der letzten Buchungen und
+  nimmt sie auf Wunsch zurück
+- **Letzte Einträge**: Ein Tipp löscht einen Eintrag der letzten Minute, ältere fragen erst **Löschen?**
+- **Häufigkeiten**: Wie oft eine Strafenart heute insgesamt vergeben wurde (`×3`), steht im
+  **🔴 Live**-Reiter
 
 Die Animationen folgen der Systemeinstellung „Bewegung reduzieren“; Zahl und Betrag sind immer sichtbar.
 

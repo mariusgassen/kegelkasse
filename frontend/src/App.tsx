@@ -3,7 +3,7 @@
  * Once authenticated it mounts the TanStack Router (#64); the shell (header, nav, overlays)
  * lives in RootLayout, and each page is a code-split route.
  */
-import {useEffect, useLayoutEffect, useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {RouterProvider} from '@tanstack/react-router'
 import {useAppStore} from './store/app'
@@ -23,7 +23,6 @@ import {WifiOff} from 'lucide-react'
 import {hexToHsl, hslToHex} from './lib/color'
 import {DEFAULT_DARK_BG, deriveTokens} from './lib/tokens'
 import {applyAppIcon} from './lib/appIcon'
-import {applyUiDesign, getUiDesign} from './lib/design'
 import {Button} from '@/components/ui/Button.tsx'
 
 export {hexToHsl, hslToHex}
@@ -266,11 +265,6 @@ export default function App() {
             setLocale(user.preferred_locale as Locale)
         }
     }, [user?.preferred_locale])
-
-    // The member's chosen look; styles under `html[data-design="new"]` apply only to it
-    useLayoutEffect(() => {
-        applyUiDesign(getUiDesign(user))
-    }, [user])
 
     // Resets the on-device bowling Easter-egg state (#80) when a different user takes over a
     // shared device, so a member never inherits another member's "discovered" flag/high score.

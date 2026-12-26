@@ -23,7 +23,7 @@ function Line({name, value}: {name: ReactNode; value: ReactNode}) {
     )
 }
 
-/** What happened on a past evening, unfolded below its row in the new design. */
+/** What happened on a past evening, unfolded below its row. */
 export function HistoryDetailNew({detail, title, actions, sharing, onShare, timeline}: {
     detail: Evening
     title: string

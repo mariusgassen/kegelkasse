@@ -12,65 +12,66 @@ Navigiere zu **Kasse** (💰) in der Navigation.
 
 ## Tabs
 
-Die Kasse ist in vier Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei Kernfragen, sonst nichts), **Analyse** die Auswertungs-Ebene, die man bewusst betritt:
+Die Kasse ist in vier Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei Kernfragen, sonst nichts), unter **Mehr** liegen die Auswertungen, die man bewusst betritt:
 
 | Tab | Inhalt |
 |-----|--------|
-| **📊 Übersicht** | Mein Konto, Kassenstand, wer schuldet noch |
-| **🔬 Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
-| **📈 Insights** | Wasserfall, Schulden-Treemap, Strafen pro Abend, Geldfluss-Sankey, Bezahlt-gegen-offen-Donut |
-| **👤 Konten** | Mitgliedssalden — wer hat noch Schulden? |
-| **📒 Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
+| **Übersicht** | Mein Konto, Kassenstand, wer schuldet noch |
+| **Konten** | Mitgliedssalden — wer hat noch Schulden? |
+| **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
+| **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
+| **Mehr → Insights** | Wasserfall, Schulden-Treemap, Strafen pro Abend, Geldfluss-Sankey, Bezahlt-gegen-offen-Donut |
+| **Mehr → Prüfung** | Kassenprüfung |
 
 ---
 
 ## Übersicht
 
-Die Übersicht beantwortet auf einen Blick drei Fragen — je eine Karte pro Frage: *Was schulde ich?*, *Was ist in der Kasse?* und *Wer schuldet noch?* Alles, was diese Zahlen auswertet, sitzt im Reiter **🔬 Analyse**, damit die Übersicht kurz bleibt.
+Die Übersicht beantwortet auf einen Blick drei Fragen: *Was schulde ich?*, *Was ist in der Kasse?* und *Wer schuldet noch?* Alles, was diese Zahlen auswertet, sitzt im Reiter **Mehr → Analyse**, damit die Übersicht kurz bleibt.
 
 Die Übersicht zeigt dabei **immer die echten Vereinszahlen** — der Spieler-Filter der Analyse wirkt sich nie auf sie aus.
 
-Im [neuen Design](./neues-design#kasse) gibt es vier Reiter (die Auswertungen liegen unter **Mehr**)
-und die Übersicht ist anders aufgebaut: Für Mitglieder steht **dein Konto** mit Kontostand, Zahlungsaktion und aufklappbarer Historie ganz vorn; danach folgen Zahlungsanfragen, Kassenstand und wer noch schuldet. Kassenwarte sehen denselben Aufbau, bei ihnen steht das eigene Konto etwas weiter unten.
+Oben stehen für Kassenwarte offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann Kassenstand und wer noch schuldet; bei Kassenwarten steht das eigene Konto unter dem Kassenstand.
 
 ### Mein Konto
 
-Ganz oben steht dein eigenes Konto:
+Die Zeile **Mein Konto** zeigt deinen Kontostand (rot = offen, grün = Guthaben) mit den Summen
+**Strafen** und **Bezahlt**. Ein Tipp klappt sie auf:
 
-- **Noch zu zahlen** (rot), **Guthaben** (grün) oder **✓ Alles bezahlt**
-- Daneben deine Gesamtsummen: **Strafen** und **Bezahlt**
 - Ein **Fortschrittsbalken** zeigt, welcher Anteil deiner Strafen bereits bezahlt ist
 - Eine kleine **Verlaufslinie** zeigt, wie sich dein Kontostand entwickelt hat (Einzahlungen nach oben, Strafen nach unten). Sie erscheint, sobald es ein paar Buchungen gibt
-- Bei offenem Betrag (und hinterlegtem PayPal-Handle oder Bankkonto): direkt per PayPal oder [GiroCode](#überweisen-mit-girocode) bezahlen und die **Zahlung melden**
+- Darunter liegt deine **Buchungshistorie**
+
+Bei offenem Betrag (und hinterlegtem PayPal-Handle oder Bankkonto) kannst du direkt per PayPal oder [GiroCode](#überweisen-mit-girocode) bezahlen und die Zahlung melden
 
 ### Kassenstand mit Geldfluss
 
-Die Kassenstand-Karte zeigt nicht nur die große Zahl, sondern auch, wie sie zustande kommt:
+Der Kassenstand zeigt nicht nur die große Zahl, sondern auch, wie sie zustande kommt:
 
 | Zeile | Bedeutung |
 |-------|-----------|
-| ⬆ **Eingezahlt (Mitglieder + Gäste)** | Alles, was je real eingezahlt wurde |
-| 🪙 **Mitgliederguthaben** | Nur sichtbar, wenn vorhanden — Vorauszahlungen auf Mitgliedskonten (gehören noch den Mitgliedern) |
-| ⬇ **Ausgaben** | Echte Vereinsausgaben (Bahnmiete, Vereinsfahrt, …) |
-| ⬆ **Sonstige Einnahmen** | Nur sichtbar, wenn vorhanden — Einnahmen, die über das Ausgaben-Konto verbucht wurden (z. B. Sponsoring, Zuschuss), statt als Mitgliedseinzahlung |
-| 🔴 **Offen** | Offene Schulden (Mitglieder + Gäste) — gehören bereits zum Kassenstand |
-| 💰 **Kassenstand** | Eingezahlt minus Mitgliederguthaben minus Ausgaben plus Sonstige plus Offen — aufgeteilt in Barbestand und offene Schulden |
+| **Eingezahlt (Mitglieder + Gäste)** | Alles, was je real eingezahlt wurde |
+| **Mitgliederguthaben** | Nur sichtbar, wenn vorhanden — Vorauszahlungen auf Mitgliedskonten (gehören noch den Mitgliedern) |
+| **Ausgaben** | Echte Vereinsausgaben (Bahnmiete, Vereinsfahrt, …) |
+| **Sonstige Einnahmen** | Nur sichtbar, wenn vorhanden — Einnahmen, die über das Ausgaben-Konto verbucht wurden (z. B. Sponsoring, Zuschuss), statt als Mitgliedseinzahlung |
+| **Offen** | Offene Schulden (Mitglieder + Gäste) — gehören bereits zum Kassenstand |
+| **Kassenstand** | Eingezahlt minus Mitgliederguthaben minus Ausgaben plus Sonstige plus Offen — aufgeteilt in Barbestand und offene Schulden |
 
-Unter den Zeilen fasst ein **Balken** das Ganze zusammen: wie viel vom eingezahlten Geld ausgegeben wurde (rot), wie viel noch in der Kasse liegt (grün) und was noch offen ist (blass rot). Antippen öffnet die Analyse.
+Unter der großen Zahl fasst ein **Balken** das Ganze zusammen: was ausgegeben wurde, was in der Kasse liegt und was noch offen ist. Antippen öffnet die Analyse.
 
-Die Zeilen nennen hier nur die Beträge. Wer wie viel eingezahlt hat und welche einzelnen Posten die Summen ergeben, steht im Reiter **🔬 Analyse**.
+Die Zeilen nennen hier nur die Beträge. Wer wie viel eingezahlt hat und welche einzelnen Posten die Summen ergeben, steht unter **Mehr → Analyse**.
 
-### Wer schuldet noch?
+### Offen, Guthaben und Gäste
 
-Darunter folgen unter der Überschrift **Wer schuldet noch?** zwei Kennzahl-Karten (Summe offener Beträge / Summe Guthaben) und ein Balken, der die Mitglieder aufteilt: wie viele schulden, wie viele ausgeglichen sind und wie viele Guthaben haben. Darunter folgen die Listen der Mitglieder mit offenen Beträgen bzw. Guthaben. Jede Zeile zeigt **Strafen**, **Bezahlt** und einen Balken mit dem bezahlten (grün) und offenen (rot) Teil der Strafen. Alle Balken einer Liste nutzen denselben Maßstab: ein längerer Balken heißt mehr Strafen, so ist sofort greifbar, wer am meisten zur offenen Summe beiträgt.
+Darunter stehen drei Listen mit Anzahl und Summe in der Überschrift: **Offen**, **Guthaben** und **Gäste**. Jede Zeile zeigt **Strafen**, **Bezahlt** und den Saldo. Kassenwarte begleichen ein offenes Konto mit einem Tipp auf die Zeile und erinnern alle auf einmal; bei Gästen stehen **Begleichen** und **Übertragen** im ⋮-Menü.
 
-Mitglieder mit exakt ausgeglichenem Saldo (weder Schuld noch Guthaben) erscheinen nicht als eigene Zeile, sondern als **„+ N ausgeglichen"**-Zeile darunter. Antippen klappt eine Pille-Liste der betroffenen Mitglieder auf (eigenes Konto zuerst, **Ich**-Badge) — vorher war diese Zahl nicht aufklappbar und man musste in den **Konten**-Tab wechseln, um zu sehen, wer damit gemeint ist.
+Mitglieder mit exakt ausgeglichenem Saldo stehen gesammelt hinter der Zeile **„+ N ausgeglichen"**, die sich aufklappen lässt.
 
 ---
 
 ## Analyse
 
-Der Reiter **🔬 Analyse** ist die Auswertungs-Ebene der Kasse. Er ändert nichts an den Daten und wirkt sich nicht auf die Übersicht aus — was hier gefiltert oder simuliert wird, bleibt hier.
+**Analyse** (unter **Mehr**) ist die Auswertungs-Ebene der Kasse. Er ändert nichts an den Daten und wirkt sich nicht auf die Übersicht aus — was hier gefiltert oder simuliert wird, bleibt hier.
 
 ### Nach Spielern filtern
 
@@ -95,9 +96,9 @@ Darunter steht derselbe Geldfluss wie auf der Übersicht — hier aber **aufklap
 
 ---
 
-## Insights (📈)
+## Insights
 
-Der Reiter **Insights** zeigt die Kasse als Bilder. Jedes Diagramm lässt sich antippen und zeigt dann den genauen Betrag.
+**Insights** (unter **Mehr**) zeigt die Kasse als Bilder. Jedes Diagramm lässt sich antippen und zeigt dann den genauen Betrag.
 
 - **Kassenstand-Wasserfall:** Eingezahlt abzüglich Mitgliederguthaben und Ausgaben zuzüglich offener Schulden ergibt den Kassenstand. Darüber ein kleiner Verlauf des Kassenstands.
 - **Wer schuldet wie viel?** Eine Treemap: je größer die Kachel, desto höher die offene Schuld. Dein eigenes Konto ist umrandet.
@@ -148,7 +149,7 @@ Im **Kassenbuch** trennt eine Zeile pro Monat die Buchungen und zeigt Eingezahlt
 
 ## Verlauf (Saldo-Graph)
 
-Im Reiter **🔬 Analyse** zeigt der Abschnitt **📈 Verlauf** den Saldo-Verlauf als Linien-Diagramm:
+Unter **Mehr → Analyse** zeigt der Abschnitt **📈 Verlauf** den Saldo-Verlauf als Linien-Diagramm:
 
 - **🏛️ Kasse / 👤 Mitglied** — Umschalter zwischen dem gesamten Vereinssaldo und dem persönlichen Konto eines beliebigen Mitglieds. Bei „Mitglied" erscheint eine Pille-Liste aller Mitglieder (eigenes Konto ganz oben, mit **Ich**-Badge).
 - **Monat / Jahr / Alle** — drei Zeit-Ansichten. Bei Monat/Jahr blättern Pfeile (‹ ›) zum vorherigen/nächsten Zeitraum (deaktiviert am Rand der verfügbaren Daten). Bei „Alle" ist das Diagramm horizontal scrollbar, die Y-Achse bleibt fixiert. Bei Monat/Jahr zeigt die Y-Achse jetzt ebenfalls €-Beschriftungen (vorher nur bei „Alle" sichtbar).
@@ -187,7 +188,7 @@ Der **Konten**-Tab zeigt den aktuellen Saldo jedes Mitglieds.
 
 Admins können hier Zahlungen erfassen — siehe [Admin → Mitgliedskonten & Zahlungen](/rollen/admin#mitgliedskonten--zahlungen).
 
-Auch in der Karte **👤 Mein Konto** der Übersicht lässt sich die eigene Buchungshistorie aufklappen, ohne in den Konten-Tab zu wechseln.
+Auch unter **Mein Konto** in der Übersicht lässt sich die eigene Buchungshistorie aufklappen, ohne in den Konten-Tab zu wechseln.
 
 ### Buchungshistorie eines Kontos
 

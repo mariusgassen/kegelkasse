@@ -1,13 +1,11 @@
 /**
  * Quick Entry overlay — fullscreen panel for fast penalty logging.
  * The header holds the island band and `GameBar` (game, whose turn, the throw ribbon); starting a
- * game, finishing it and correcting a throw happen in sheets. The new design replaces the body below with
- * `components/capture/CaptureBoard`; the classic body is three columns: players (selection) | penalties + drinks | per-player overview.
- * Drink rounds live as 🍺/🥃 buttons in the middle panel and reuse the same
- * player multi-selection as penalties (no separate sheet / hidden CTA).
+ * game, finishing it and correcting a throw happen in sheets. The body is
+ * `components/capture/CaptureBoard`.
  * Fully respects iOS safe-area insets (notch, home indicator, rounded corners).
  */
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useIslandFullscreenStore} from '@/store/idleIsland.ts'
@@ -17,39 +15,25 @@ import {api} from '@/api/client.ts'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast'
 import {celebrate} from '@/lib/celebrate'
-import {playSound} from '@/lib/soundboard'
 import {sortPenaltyTypes} from '@/lib/penaltyTypes'
 import {
     hasOpenerGame, manualPenaltyPayload, manualPenaltyRefs, penaltiesWithoutGame, scoreLeader, shouldCelebrateKing,
 } from '@/lib/liveEvening.ts'
-import {PenaltyPickButton} from '@/components/evening/PenaltyPickButton'
-import {useThrowTracking, useAudioCallouts} from '@/hooks/useClub.ts'
+import {useThrowTracking} from '@/hooks/useClub.ts'
 import {buildTurnOrder} from '@/lib/turnOrder.ts'
 import type {EveningPlayer, Game, GameTemplate, PenaltyLogEntry, PenaltyType} from '@/types.ts'
-import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
-import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
-import {CountUp} from '@/components/ui/CountUp.tsx'
-import {drinkTimeline} from '@/lib/quickEntryVisuals.ts'
 import {announceQuickEntryEvent, QUICK_ENTRY_GAME_ACTION_EVENT} from '@/lib/quickEntryEvents.ts'
-import {useUiDesign} from '@/lib/design'
 import {useCaptureController} from '@/hooks/useCaptureController.ts'
 import {CaptureBoard} from '@/components/capture/CaptureBoard.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {GameBar} from '@/components/capture/GameBar.tsx'
-import {QuickSelectStrip, buildTeamChips} from '@/components/capture/QuickSelectStrip.tsx'
 import {ThrowRibbon} from '@/components/capture/ThrowRibbon.tsx'
 import {ThrowSheet} from '@/components/capture/ThrowSheet.tsx'
 import {PinHeatmap} from '@/components/capture/PinHeatmap.tsx'
 import {FinishGameSheet} from '@/components/capture/FinishGameSheet.tsx'
 import {GameHonorToggles} from '@/components/evening/GameHonorToggles.tsx'
-import {CustomPenaltySheet} from '@/components/capture/CustomPenaltySheet.tsx'
-import {
-    formatCustomPenaltyReceipt,
-    saveCustomPenaltyTemplate,
-    type CustomPenaltyPayload,
-} from '@/lib/customPenalty.ts'
 import {Play, Plus, X} from 'lucide-react'
 
 function fe(v: number) {
@@ -59,7 +43,6 @@ function fe(v: number) {
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
 }
-
 
 interface Props {
     eveningId: number
@@ -89,10 +72,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     const gameTemplates: GameTemplate[] = useAppStore(s => s.gameTemplates) ?? []
     const user = useAppStore(s => s.user)
     const throwTracking = useThrowTracking()
-    const audioCallouts = useAudioCallouts()
 
-    // Mobile phone pane switcher ('book' = players + drinks/penalties, 'overview' = standings)
-    const [mobilePane, setMobilePane] = useState<'book' | 'overview'>('book')
     const [cockpitCollapsed, setCockpitCollapsed] = useState<boolean>(() => {
         try {
             return localStorage.getItem('kegelkasse-qe-cockpit-collapsed') === 'true'
@@ -108,73 +88,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         } catch {
             // Ignore unavailable localStorage.
         }
-    }
-
-    // Penalty / drink state
-    const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([])
-    function toggleTeam(ids: number[]) {
-        if (!ids.length) return
-        setSelectedPlayerIds(prev => {
-            const allSelected = ids.every(id => prev.includes(id))
-            if (allSelected) return prev.filter(id => !ids.includes(id))
-            const added = ids.filter(id => !prev.includes(id))
-            return [...prev, ...added]
-        })
-    }
-    const [customOpen, setCustomOpen] = useState(false)
-    const [flashingPenaltyId, setFlashingPenaltyId] = useState<number | null>(null)
-    const [flashingDrink, setFlashingDrink] = useState<'beer' | 'shots' | null>(null)
-    const [confirmingKey, setConfirmingKey] = useState<string | null>(null)
-    const [deletingKey, setDeletingKey] = useState<string | null>(null)
-
-    // Tap/click anywhere outside the recent event buttons (or press Escape) cancels delete confirmation.
-    // Relying on onBlur alone fails on touch devices (iOS/iPadOS Safari does not focus buttons on tap,
-    // and tapping a non-focusable area does not blur).
-    useEffect(() => {
-        if (!confirmingKey) return
-        function cancelConfirm(e: Event) {
-            const el = e.target instanceof Element
-                ? e.target
-                : e.target instanceof Node ? e.target.parentElement : null
-            if (el?.closest('[data-recent-event]')) return
-            setConfirmingKey(null)
-        }
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') setConfirmingKey(null)
-        }
-        document.addEventListener('pointerdown', cancelConfirm, true)
-        document.addEventListener('click', cancelConfirm, true)
-        document.addEventListener('keydown', onKeyDown)
-        return () => {
-            document.removeEventListener('pointerdown', cancelConfirm, true)
-            document.removeEventListener('click', cancelConfirm, true)
-            document.removeEventListener('keydown', onKeyDown)
-        }
-    }, [confirmingKey])
-
-    // Rows that just received a booking light up with a "+0,50 €" chip, so a mistap shows at once.
-    const [booked, setBooked] = useState<{ids: number[]; label: string; key: number} | null>(null)
-    const bookedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const flashingPenaltyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-    const flashingDrinkTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-    function flashBooked(ids: number[], label: string) {
-        if (bookedTimer.current) clearTimeout(bookedTimer.current)
-        setBooked({ids, label, key: Date.now()})
-        bookedTimer.current = setTimeout(() => setBooked(null), 1800)
-    }
-    useEffect(() => () => {
-        if (bookedTimer.current) clearTimeout(bookedTimer.current)
-        if (flashingPenaltyTimer.current) clearTimeout(flashingPenaltyTimer.current)
-        if (flashingDrinkTimer.current) clearTimeout(flashingDrinkTimer.current)
-    }, [])
-
-    function playerNamesLabel(ids: number[]): string {
-        const names = ids
-            .map(id => players.find(p => p.id === id))
-            .filter((p): p is EveningPlayer => Boolean(p))
-            .map(p => dn(p))
-        if (names.length <= 2) return names.join(', ')
-        return `${names.slice(0, 2).join(', ')} +${names.length - 2}`
     }
 
     // Turn order state (mode comes from the game's turn_mode field)
@@ -219,8 +132,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
     // Pin heatmap sheet
     const [showHeatmap, setShowHeatmap] = useState(false)
 
-    // The new design captures through its own model (see lib/capture.ts); the classic one is above
-    const design = useUiDesign()
+    // What is being captured (see lib/capture.ts)
     const capture = useCaptureController({
         eveningId, evening, invalidate, cancelPendingItem, players, penaltyTypes, displayName: dn, money: fe,
     })
@@ -259,37 +171,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         const pt = penaltyTypes.find(pt => pt.name === l.penalty_type_name)
         return pt ? l.amount * pt.default_amount : 0
     }
-
-    // Last 8 events mixed (manual penalties + drinks), newest first.
-    // Exclude absence entries (player_id === null) and auto-created game loser penalties (game_id !== null).
-    const recentEvents = useMemo(() => {
-        if (!evening) return []
-        type Event = {key: string; icon: string; label: string; time: number; id: number; type: 'penalty' | 'drink'}
-        const events: Event[] = []
-        for (const p of evening.penalty_log.filter(p => p.player_id !== null && p.game_id === null)) {
-            const count = p.amount > 1 ? ` ×${p.amount}` : ''
-            events.push({
-                key: `p-${p.id}`,
-                icon: p.icon,
-                label: `${dn(players.find(pl => pl.id === p.player_id)) || p.player_name}${count}`,
-                time: p.client_timestamp,
-                id: p.id,
-                type: 'penalty',
-            })
-        }
-        for (const d of evening.drink_rounds) {
-            const icon = d.drink_type === 'beer' ? '🍺' : '🥃'
-            events.push({
-                key: `d-${d.id}`,
-                icon,
-                label: `${d.participant_ids.length}×`,
-                time: d.client_timestamp,
-                id: d.id,
-                type: 'drink',
-            })
-        }
-        return events.sort((a, b) => b.time - a.time).slice(0, 30)
-    }, [evening, players, regularMembers])
 
     // Active game for the strip: show for any open or running game (turn order is useful pre-start too)
     const activeGame: Game | undefined = useMemo(() =>
@@ -355,48 +236,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         return s / n
     }, [playerOverview])
 
-    // Shared scale for the per-player bars: the evening's highest total is a full bar.
-    const overviewMaxEuro = useMemo(() => {
-        let m = 0
-        for (const v of playerOverview.values()) m = Math.max(m, v.penaltyEuro)
-        return m
-    }, [playerOverview])
-
-    // Drink rounds on a time axis (first round → now) instead of only a total.
-    const drinksTimeline = useMemo(() => drinkTimeline(evening?.drink_rounds ?? [], Date.now()), [evening])
-
-    // Overview column: sort by penalty € descending, alphabetical tiebreak.
-    const overviewSortedPlayers = useMemo(() =>
-        [...players].sort((a, b) => {
-            const pa = playerOverview.get(a.id)?.penaltyEuro ?? 0
-            const pb = playerOverview.get(b.id)?.penaltyEuro ?? 0
-            if (pb !== pa) return pb - pa
-            return a.name.localeCompare(b.name)
-        }), [players, playerOverview])
-
-    // FLIP animation refs for the overview column.
-    const overviewRowRefs = useRef<Map<number, HTMLDivElement>>(new Map())
-    const overviewPrevTopRef = useRef<Map<number, number>>(new Map())
-    useLayoutEffect(() => {
-        const prev = overviewPrevTopRef.current
-        const next = new Map<number, number>()
-        overviewRowRefs.current.forEach((el, id) => {
-            next.set(id, el.getBoundingClientRect().top)
-        })
-        next.forEach((top, id) => {
-            const old = prev.get(id)
-            if (old != null && old !== top) {
-                const el = overviewRowRefs.current.get(id)
-                if (el) {
-                    el.animate(
-                        [{transform: `translateY(${old - top}px)`}, {transform: 'translateY(0)'}],
-                        {duration: 350, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'},
-                    )
-                }
-            }
-        })
-        overviewPrevTopRef.current = next
-    }, [overviewSortedPlayers])
     // Keep `runningGame` as alias for the finish-game actions (only valid when actually running)
     const runningGame = activeGame?.status === 'running' ? activeGame : undefined
 
@@ -610,176 +449,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
-    function togglePlayer(id: number) {
-        setSelectedPlayerIds(prev =>
-            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-        )
-    }
-
-    async function deleteRecentEvent(key: string, id: number, type: 'penalty' | 'drink') {
-        const ev = recentEvents.find(e => e.key === key)
-        // Pending item (id < 0) — cancel the queued operation directly (no server call)
-        if (id < 0) {
-            try {
-                await cancelPendingItem(id, type)
-            } catch (e: unknown) {
-                toastError(e)
-                return
-            }
-            announceQuickEntryEvent({
-                kind: 'undo',
-                icon: '↩️',
-                title: ev?.label ?? t('action.delete'),
-                subtitle: t('action.delete'),
-                badge: '✕',
-            })
-            return
-        }
-        if (deletingKey !== null) return
-        if (confirmingKey !== key) {
-            setConfirmingKey(key)
-            return
-        }
-        setDeletingKey(key)
-        setConfirmingKey(null)
-        try {
-            if (type === 'penalty') {
-                await api.deletePenalty(eveningId, id)
-            } else {
-                await api.deleteDrinkRound(eveningId, id)
-            }
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            announceQuickEntryEvent({
-                kind: 'undo',
-                icon: '↩️',
-                title: ev?.label ?? t('action.delete'),
-                subtitle: t('action.delete'),
-                badge: '✕',
-            })
-        } catch (e: unknown) {
-            toastError(e)
-        } finally {
-            setDeletingKey(null)
-        }
-    }
-
-    /**
-     * A booking that failed is named, with its players. It is not selected again: it can fail long
-     * after it was tapped, and would then ride along with whoever is being booked by that time.
-     */
-    function reportNotBooked(what: string, bookedIds: number[], e: unknown) {
-        // A gateway timeout/error may still have been applied by the server — never claim "Not booked"
-        const status = e instanceof Error && 'status' in e ? (e as {status?: unknown}).status : undefined
-        if (status === 502 || status === 504) {
-            toastError(new Error(`${t('sync.unanswered')} (${what} – ${playerNamesLabel(bookedIds)})`))
-            return
-        }
-        // Signing in again and queued requests have messages of their own
-        const own = !(e instanceof Error) || ['UnauthorizedError', 'OfflineQueuedError'].includes(e.name)
-        toastError(own ? e : new Error(`${t('capture.lost')}: ${what} – ${playerNamesLabel(bookedIds)} (${(e as Error).message})`))
-    }
-
-    async function logPenalty(pt: PenaltyType) {
-        if (selectedPlayerIds.length === 0) return
-        const bookedIds = [...selectedPlayerIds]
-        // Released as the booking leaves, not when it arrives: whoever is tapped next starts a new
-        // selection, however slow the network is
-        setSelectedPlayerIds([])
-        try {
-            await api.addPenalty(eveningId, {
-                player_ids: bookedIds,
-                penalty_type_name: pt.name,
-                icon: pt.icon,
-                amount: 1,
-                mode: 'count',
-                unit_amount: pt.default_amount,
-                client_timestamp: Date.now(),
-            })
-            if (audioCallouts) playSound(pt.sound_key)
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            flashBooked(bookedIds, `+${fe(pt.default_amount)}`)
-            announceQuickEntryEvent({
-                kind: 'penalty',
-                icon: pt.icon,
-                title: pt.name,
-                subtitle: playerNamesLabel(bookedIds),
-                badge: `+${fe(pt.default_amount * bookedIds.length)}`,
-            })
-            setFlashingPenaltyId(pt.id)
-            if (flashingPenaltyTimer.current) clearTimeout(flashingPenaltyTimer.current)
-            flashingPenaltyTimer.current = setTimeout(() => setFlashingPenaltyId(null), 800)
-        } catch (e: unknown) {
-            reportNotBooked(pt.name, bookedIds, e)
-        }
-    }
-
-    async function handleCustomPenalty(payload: CustomPenaltyPayload) {
-        try {
-            await api.addPenalty(eveningId, {
-                player_ids: payload.playerIds,
-                penalty_type_name: payload.name,
-                icon: payload.icon,
-                amount: payload.amount,
-                mode: payload.mode,
-                unit_amount: payload.unitAmount,
-                client_timestamp: Date.now(),
-            })
-        } catch (e: unknown) {
-            toastError(e)
-            throw e
-        }
-        if (payload.saveAsTemplate) {
-            void saveCustomPenaltyTemplate(payload, qc)
-        }
-        invalidate()
-        qc.invalidateQueries({queryKey: ['member-balances']})
-        qc.invalidateQueries({queryKey: ['guest-balances']})
-        const {title, badge, perPersonLabel} = formatCustomPenaltyReceipt(payload, fe)
-        setSelectedPlayerIds([])
-        flashBooked(payload.playerIds, perPersonLabel)
-        announceQuickEntryEvent({
-            kind: 'penalty',
-            icon: payload.icon,
-            title,
-            subtitle: playerNamesLabel(payload.playerIds),
-            badge,
-        })
-    }
-
-    // Log a drink round for the currently selected players — same selection flow as penalties.
-    async function logDrink(type: 'beer' | 'shots') {
-        if (selectedPlayerIds.length === 0) return
-        const bookedIds = [...selectedPlayerIds]
-        setSelectedPlayerIds([])
-        try {
-            await api.addDrinkRound(eveningId, {
-                drink_type: type,
-                participant_ids: bookedIds,
-                client_timestamp: Date.now(),
-            })
-            invalidate()
-            qc.invalidateQueries({queryKey: ['member-balances']})
-            qc.invalidateQueries({queryKey: ['guest-balances']})
-            flashBooked(bookedIds, `+${type === 'beer' ? '🍺' : '🥃'}`)
-            announceQuickEntryEvent({
-                kind: 'drink',
-                icon: type === 'beer' ? '🍺' : '🥃',
-                title: type === 'beer' ? t('drinks.beer') : t('drinks.shots'),
-                subtitle: playerNamesLabel(bookedIds),
-                badge: `${bookedIds.length}×`,
-            })
-            setFlashingDrink(type)
-            if (flashingDrinkTimer.current) clearTimeout(flashingDrinkTimer.current)
-            flashingDrinkTimer.current = setTimeout(() => setFlashingDrink(null), 800)
-        } catch (e: unknown) {
-            reportNotBooked(type === 'beer' ? t('drinks.beer') : t('drinks.shots'), bookedIds, e)
-        }
-    }
-
     // Both rethrow after the toast, so the throw sheet stays open on a failure
     async function handleVoidThrow(throwId: number) {
         if (!activeGame) return
@@ -863,21 +532,11 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
         }
     }
 
-    const noSelection = selectedPlayerIds.length === 0
     const lastThrow = liveThrows.length > 0 ? liveThrows[liveThrows.length - 1] : null
     const pickedThrow = liveThrows.find(th => th.id === pickedThrowId) ?? null
     const throwerName = (playerId: number | null) => {
         const p = playerId != null ? players.find(pl => pl.id === playerId) : null
         return p ? dn(p) : null
-    }
-
-    // Shared button style helpers
-    function penaltyBtnStyle(isFlashing: boolean) {
-        return {
-            background: isFlashing ? 'var(--positive-tint)' : 'var(--surface-2)',
-            borderColor: isFlashing ? 'var(--positive)' : 'var(--line)',
-            color: isFlashing ? 'var(--positive-fg)' : 'var(--ink)',
-        }
     }
 
     return (
@@ -909,19 +568,16 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                             className="!h-11 !w-11 !p-0 justify-center" aria-label={t('action.close')}>
                         <X size={18} strokeWidth={2} aria-hidden="true"/>
                     </Button>
-                    {design === 'new' && (
-                        // Right of the island; the classic design shows these under its overview column
-                        <dl className="hidden md:flex gap-5 text-right">
-                            <div>
-                                <dt className="text-xs text-muted">{t('quickEntry.totalPenalty')}</dt>
-                                <dd className="font-display text-lg font-bold" data-testid="capture-total">{fe(overviewTotalEuro)}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-xs text-muted">{t('quickEntry.averagePenalty')}</dt>
-                                <dd className="font-display text-lg font-bold">{fe(overviewAvgEuro)}</dd>
-                            </div>
-                        </dl>
-                    )}
+                    <dl className="hidden md:flex gap-5 text-right">
+                        <div>
+                            <dt className="text-xs text-muted">{t('quickEntry.totalPenalty')}</dt>
+                            <dd className="font-display text-lg font-bold" data-testid="capture-total">{fe(overviewTotalEuro)}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs text-muted">{t('quickEntry.averagePenalty')}</dt>
+                            <dd className="font-display text-lg font-bold">{fe(overviewAvgEuro)}</dd>
+                        </div>
+                    </dl>
                 </div>
 
                 <GameBar
@@ -952,49 +608,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                 ? () => setShowHeatmap(true) : undefined}/>
                     ) : undefined}
                 />
-
-                {/* Mobile phone mode switcher (< lg, classic design): segmented control inside the header */}
-                <div
-                    className={`lg:hidden mt-2 p-0.5 rounded-xl border border-line items-center gap-1 ${design === 'new' ? 'hidden' : 'flex'}`}
-                    style={{background: 'var(--surface-2)'}}
-                >
-                    <button
-                        type="button"
-                        data-testid="quick-entry-tab-book"
-                        aria-pressed={mobilePane === 'book'}
-                        onClick={() => setMobilePane('book')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border"
-                        style={{
-                            background: mobilePane === 'book' ? 'var(--accent-tint)' : 'transparent',
-                            borderColor: mobilePane === 'book' ? 'var(--accent)' : 'transparent',
-                            color: mobilePane === 'book' ? 'var(--accent-fg)' : 'var(--muted)',
-                        }}
-                    >
-                        <span>{t('quickEntry.mobileBook')}</span>
-                        {selectedPlayerIds.length > 0 && (
-                            <span
-                                className="px-1.5 rounded-full text-xs font-extrabold"
-                                style={{background: 'var(--accent)', color: 'var(--on-accent)'}}
-                            >
-                                {selectedPlayerIds.length}
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        data-testid="quick-entry-tab-overview"
-                        aria-pressed={mobilePane === 'overview'}
-                        onClick={() => setMobilePane('overview')}
-                        className="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 border"
-                        style={{
-                            background: mobilePane === 'overview' ? 'var(--accent-tint)' : 'transparent',
-                            borderColor: mobilePane === 'overview' ? 'var(--accent)' : 'transparent',
-                            color: mobilePane === 'overview' ? 'var(--accent-fg)' : 'var(--muted)',
-                        }}
-                    >
-                        <span>{t('quickEntry.mobileOverview')}</span>
-                    </button>
-                </div>
             </header>
 
             {runningGame && evening && (
@@ -1081,7 +694,7 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                 <PinHeatmap throws={liveThrows}/>
             </Sheet>
 
-            {design === 'new' && evening && (
+            {evening && (
                 <CaptureBoard capture={capture} evening={evening} players={sortedPlayers}
                               penaltyGroups={penaltyGroups} penaltyTypes={penaltyTypes} overview={playerOverview}
                               currentPlayerId={throwTracking ? currentPlayer?.id ?? null : null}
@@ -1096,341 +709,6 @@ export function TabletQuickEntryPage({eveningId, players, onClose}: Props) {
                                   capture.discard()
                                   onClose()
                               }}/>
-            )}
-            <CustomPenaltySheet
-                open={design === 'classic' && customOpen}
-                onClose={() => setCustomOpen(false)}
-                players={sortedPlayers}
-                initialPlayerIds={selectedPlayerIds}
-                displayName={dn}
-                isMe={p => user?.regular_member_id != null && p.regular_member_id === user.regular_member_id}
-                onSubmit={handleCustomPenalty}
-            />
-
-            {/* ── Three-column body on wide landscape tablets (`lg`), dedicated mobile phone layout below `lg` — respects side safe areas ── */}
-            {design === 'classic' && <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden" style={{
-                paddingLeft: 'env(safe-area-inset-left)',
-                paddingRight: 'env(safe-area-inset-right)',
-            }}>
-
-                {/* Column 1: Players — FIRST on mobile (`order-1`) in a 2-col thumb grid so you pick players before tapping penalties */}
-                <div
-                    className={`${mobilePane === 'overview' ? 'hidden lg:flex' : 'flex'} flex-col flex-shrink-0 min-h-0 w-full lg:w-[22%] border-b lg:border-b-0 lg:border-r border-line max-h-[32vh] lg:max-h-none order-1 lg:order-none`}
-                >
-                    {/* Header row: label + selection status + All/None */}
-                    <div className="flex items-center gap-1 px-2.5 pt-2 pb-1.5 flex-shrink-0">
-                        <span className="field-label">{t('penalty.who')}</span>
-                        <span className="flex-1 text-xs text-muted text-center font-medium">
-                            {noSelection
-                                ? t('quickEntry.selectPlayer')
-                                : `${selectedPlayerIds.length} ${t('quickEntry.selected')}`}
-                        </span>
-                        <Button
-                            type="button"
-                            variant="secondary" size="xs"
-                            onClick={() => setSelectedPlayerIds(sortedPlayers.map(p => p.id))}
-                        >
-                            {t('action.all')}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="secondary" size="xs"
-                            onClick={() => setSelectedPlayerIds([])}
-                        >
-                            {t('action.none')}
-                        </Button>
-                    </div>
-
-                    {/* Team & active-thrower one-tap quick select */}
-                    <QuickSelectStrip
-                        compact
-                        className="px-2.5 pb-1.5 flex-shrink-0"
-                        teams={buildTeamChips(teams, sortedPlayers)}
-                        currentPlayer={throwTracking && currentPlayer ? {id: currentPlayer.id, name: dn(currentPlayer)} : null}
-                        selectedIds={selectedPlayerIds}
-                        onTapCurrent={() => { if (currentPlayer) togglePlayer(currentPlayer.id) }}
-                        onTapTeam={toggleTeam}
-                    />
-
-                    {/* ── Player list: 2-col grid on phones, 3-col on small tablets, 1-col vertical stack on lg tablets ── */}
-                    <div className="flex-1 overflow-y-auto px-2.5 pb-2 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-1.5 content-start">
-                        {sortedPlayers.map(p => {
-                            const isMe = user?.regular_member_id !== null &&
-                                p.regular_member_id === user?.regular_member_id
-                            const isSelected = selectedPlayerIds.includes(p.id)
-                            const isCurrent = throwTracking && currentPlayer?.id === p.id
-                            return (
-                                <button
-                                    key={p.id}
-                                    type="button"
-                                    className={`w-full text-left px-2.5 py-2 rounded-xl border font-bold text-xs
-                                        transition active:scale-95 flex items-center gap-1
-                                        ${isSelected
-                                            ? 'border-accent text-accent-fg'
-                                            : isCurrent
-                                                ? 'border-accent text-accent'
-                                                : 'border-line text-ink'}
-                                    `}
-                                    style={{
-                                        background: isSelected
-                                            ? 'var(--accent-tint)'
-                                            : isCurrent
-                                                ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-                                                : 'var(--surface-2)',
-                                    }}
-                                    onClick={() => togglePlayer(p.id)}
-                                >
-                                    {isCurrent && <span className="text-xs">🎳</span>}
-                                    {p.is_king && <span className="text-sm">👑</span>}
-                                    <span className="flex-1 truncate">{dn(p)}</span>
-                                    {isMe && (
-                                        <MeBadge/>
-                                    )}
-                                </button>
-                            )
-                        })}
-                    </div>
-                </div>
-
-                {/* Column 2: Drinks + Penalties — SECOND on mobile (`order-2`), directly below the player grid */}
-                <div className={`${mobilePane === 'overview' ? 'hidden lg:block' : 'block'} flex-1 min-h-0 overflow-y-auto p-3 border-b lg:border-b-0 lg:border-r border-line order-2 lg:order-none`}>
-                    {/* Drinks — same multi-select flow as penalties (no separate sheet) */}
-                    <div className="mb-4">
-                        <div className="field-label mb-2">{t('drinks.title')}</div>
-                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-                            {(['beer', 'shots'] as const).map(dt => {
-                                const isFlashing = flashingDrink === dt
-                                return (
-                                    <button
-                                        key={dt}
-                                        type="button"
-                                        disabled={noSelection}
-                                        className={`px-4 py-3 rounded-xl border font-bold text-sm
-                                            transition active:scale-95
-                                            disabled:opacity-40 disabled:cursor-not-allowed
-                                        `}
-                                        style={penaltyBtnStyle(isFlashing)}
-                                        onClick={() => logDrink(dt)}
-                                    >
-                                        {isFlashing ? '✓ ' : ''}{dt === 'beer' ? '🍺' : '🥃'} {dt === 'beer' ? t('drinks.beer') : t('drinks.shots')}
-                                    </button>
-                                )
-                            })}
-                        </div>
-                        {drinksTimeline && (
-                            <div className="mt-2" data-testid="drink-timeline">
-                                <div
-                                    role="img"
-                                    aria-label={t('quickEntry.drinkTimeline')
-                                        .replace('{beer}', String(drinksTimeline.points.filter(p => p.type === 'beer').length))
-                                        .replace('{shots}', String(drinksTimeline.points.filter(p => p.type === 'shots').length))}
-                                    className="relative rounded-md"
-                                    style={{height: 28, background: 'var(--surface-2)', border: '1px solid var(--line)'}}
-                                >
-                                    {drinksTimeline.points.map(pt => (
-                                        <span
-                                            key={pt.id}
-                                            data-drink={pt.type}
-                                            className="absolute bottom-0.5 rounded-sm"
-                                            style={{
-                                                left: `clamp(2px, calc(${pt.left}% - 2px), calc(100% - 6px))`,
-                                                width: 4,
-                                                height: `${Math.max(25, (pt.size / drinksTimeline.maxSize) * 85)}%`,
-                                                background: pt.type === 'beer' ? 'var(--accent)' : 'var(--accent-2)',
-                                            }}
-                                        />
-                                    ))}
-                                </div>
-                                <div className="flex justify-between text-xs text-muted mt-0.5">
-                                    <span>{fTime(drinksTimeline.start)}</span>
-                                    <span className="flex gap-2">
-                                        <span className="flex items-center gap-1"><span aria-hidden className="inline-block w-2 h-2 rounded-full" style={{background: 'var(--accent)'}}/>{t('drinks.beer')}</span>
-                                        <span className="flex items-center gap-1"><span aria-hidden className="inline-block w-2 h-2 rounded-full" style={{background: 'var(--accent-2)'}}/>{t('drinks.shots')}</span>
-                                    </span>
-                                    <span>{fTime(drinksTimeline.end)}</span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                    {penaltyGroups.map(([amount, types]) => (
-                        <div key={amount} className="mb-4">
-                            <div className="field-label mb-2">{fe(amount)}</div>
-                            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-                                {types.map(pt => {
-                                    const isFlashing = flashingPenaltyId === pt.id
-                                    return (
-                                        <PenaltyPickButton
-                                            key={pt.id}
-                                            type={pt}
-                                            disabled={noSelection}
-                                            className={`px-4 py-3 rounded-xl border font-bold text-sm
-                                                transition active:scale-95
-                                                disabled:opacity-40 disabled:cursor-not-allowed
-                                            `}
-                                            style={penaltyBtnStyle(isFlashing)}
-                                            onSelect={() => logPenalty(pt)}
-                                        >
-                                            {isFlashing ? '✓ ' : ''}{pt.icon} {pt.name}
-                                        </PenaltyPickButton>
-                                    )
-                                })}
-                            </div>
-                        </div>
-                    ))}
-                    <button
-                        type="button"
-                        onClick={() => setCustomOpen(true)}
-                        className="w-full sm:w-auto px-4 py-3 rounded-xl border-2 border-dashed border-line font-bold text-sm text-muted flex items-center justify-center gap-1.5 transition active:scale-95"
-                    >
-                        <Plus size={18} strokeWidth={2} aria-hidden="true"/>
-                        <span>{t('capture.custom')}</span>
-                    </button>
-                </div>
-
-                {/* Column 3: Per-player overview — full-height when `Stand` tab is active on mobile, right column on `lg` tablets */}
-                <div
-                    className={`${mobilePane === 'overview' ? 'flex flex-1' : 'hidden lg:flex'} flex-col flex-shrink-0 min-h-0 p-2.5 w-full lg:w-[22%] lg:max-h-none order-3 lg:order-none`}
-                >
-                    <div className="field-label mb-1.5 flex-shrink-0">{t('quickEntry.overview')}</div>
-                    <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto">
-                        {overviewSortedPlayers.map(p => {
-                            const ov = playerOverview.get(p.id) ?? {penaltyEuro: 0, gameScore: null, beerCount: 0, shotsCount: 0}
-                            const isMe = user?.regular_member_id !== null &&
-                                p.regular_member_id === user?.regular_member_id
-                            const justBooked = booked?.ids.includes(p.id) ?? false
-                            return (
-                                <div
-                                    key={p.id}
-                                    data-testid={`overview-row-${p.id}`}
-                                    data-booked={justBooked || undefined}
-                                    className={justBooked ? 'kce-booked-flash' : undefined}
-                                    ref={el => {
-                                        if (el) overviewRowRefs.current.set(p.id, el)
-                                        else overviewRowRefs.current.delete(p.id)
-                                    }}
-                                    style={{
-                                        position: 'relative',
-                                        background: 'var(--surface-2)',
-                                        border: `1px solid ${justBooked ? 'var(--accent)' : 'var(--line)'}`,
-                                        borderRadius: 10,
-                                        padding: '6px 8px',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: 2,
-                                    }}
-                                >
-                                    <div className="flex items-center gap-1 min-w-0">
-                                        {p.is_king && <span className="text-xs">👑</span>}
-                                        <span className="text-xs font-bold text-ink flex-1 truncate">{dn(p)}</span>
-                                        {isMe && (
-                                            <MeBadge/>
-                                        )}
-                                        {justBooked && booked && (
-                                            <span
-                                                key={booked.key}
-                                                className="kce-booked-chip text-xs font-bold px-1.5 rounded-full whitespace-nowrap"
-                                                style={{background: 'var(--accent)', color: 'var(--on-accent)'}}
-                                            >
-                                                {booked.label}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-1.5 text-xs font-mono text-muted">
-                                        <span
-                                            className="font-bold"
-                                            style={{color: ov.penaltyEuro > 0 ? 'var(--accent)' : 'var(--muted)'}}
-                                        >
-                                            <CountUp value={ov.penaltyEuro} format={fe}/>
-                                        </span>
-                                        {ov.gameScore != null && (
-                                            <span role="img" aria-label={t('quickEntry.gameScore')}>
-                                                🎳 {ov.gameScore}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <ProportionBar
-                                        segments={[{key: 'penalty', value: ov.penaltyEuro, color: 'var(--accent)'}]}
-                                        total={overviewMaxEuro}
-                                        height={4}
-                                        ariaLabel=""
-                                        data-testid={`overview-bar-${p.id}`}
-                                    />
-                                    {(ov.beerCount > 0 || ov.shotsCount > 0) && (
-                                        <div className="flex gap-1.5 text-xs text-muted">
-                                            {ov.beerCount > 0 && <span>🍺 {ov.beerCount}</span>}
-                                            {ov.shotsCount > 0 && <span>🥃 {ov.shotsCount}</span>}
-                                        </div>
-                                    )}
-                                </div>
-                            )
-                        })}
-                    </div>
-                    {/* Footer: grand total + average per player (pinned, never overlaps list) */}
-                    <div className="mt-2 pt-2 border-t border-line text-xs text-muted flex flex-col gap-1 flex-shrink-0">
-                        <div className="flex justify-between items-center">
-                            <span>{t('quickEntry.totalPenalty')}</span>
-                            <span className="font-mono font-bold text-accent">
-                                <CountUp value={overviewTotalEuro} format={fe} data-testid="overview-total"/>
-                            </span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span>{t('quickEntry.averagePenalty')}</span>
-                            <span className="font-mono font-bold text-ink">
-                                {fe(overviewAvgEuro)}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>}
-
-            {/* ── Recent entries bar — respects bottom + side safe areas ── */}
-            {design === 'classic' && recentEvents.length > 0 && (
-                <div
-                    className="flex-shrink-0 px-3 pt-2"
-                    style={{
-                        borderTop: '1px solid var(--line)',
-                        background: 'var(--surface)',
-                        paddingBottom: 'max(env(safe-area-inset-bottom), 8px)',
-                        paddingLeft: 'max(env(safe-area-inset-left), 12px)',
-                        paddingRight: 'max(env(safe-area-inset-right), 12px)',
-                    }}
-                >
-                    <div className="field-label mb-1">{t('quickEntry.recent')}</div>
-                    <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                        {recentEvents.map(ev => {
-                            const isPendingItem = ev.id < 0
-                            const isConfirming = !isPendingItem && confirmingKey === ev.key
-                            const isDeleting = deletingKey === ev.key
-                            return (
-                                <button
-                                    key={ev.key}
-                                    type="button"
-                                    data-recent-event={ev.key}
-                                    disabled={isDeleting}
-                                    className="flex-shrink-0 flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-lg transition active:scale-95 disabled:opacity-40"
-                                    style={{
-                                        background: isConfirming ? 'var(--danger-tint)' : 'var(--surface-2)',
-                                        border: `1px solid ${isConfirming ? 'var(--danger)' : isPendingItem ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--line)'}`,
-                                    }}
-                                    onClick={() => deleteRecentEvent(ev.key, ev.id, ev.type)}
-                                    onBlur={() => { if (confirmingKey === ev.key) setConfirmingKey(null) }}
-                                >
-                                    <span className="text-sm leading-none">{isConfirming ? '🗑' : ev.icon}</span>
-                                    <span className={`text-xs font-bold whitespace-nowrap ${isConfirming ? 'text-danger-fg' : 'text-ink'}`}>
-                                        {isConfirming ? '✕ löschen?' : ev.label}
-                                    </span>
-                                    <span className="text-xs text-muted">{fTime(ev.time)}</span>
-                                    {isPendingItem && !isConfirming && (
-                                        <span className="text-xs px-1 py-0.5 rounded font-bold"
-                                              style={{background: 'var(--accent-tint)', color: 'var(--accent)'}}>
-                                            ⏳ {t('sync.pendingBadge')}
-                                        </span>
-                                    )}
-                                </button>
-                            )
-                        })}
-                    </div>
-                </div>
             )}
         </div>
     )

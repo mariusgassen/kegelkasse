@@ -31,7 +31,7 @@ const MAX_LENGTH = 7  // "Hausnummer" scores run to several digits
 const showScore = (value: string) => (value || '0').replace('.', ',')
 
 /**
- * Game results with a number pad of their own (new design): no system keyboard covering half the
+ * Game results with a number pad of their own: no system keyboard covering half the
  * tablet, and one key moves on to the next value. A physical keyboard works too.
  */
 export function ScoreEntry({rows, values, onChange, label, format, extra}: ScoreEntryProps) {

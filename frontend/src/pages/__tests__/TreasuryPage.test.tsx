@@ -16,7 +16,7 @@ vi.mock('@/store/app.ts', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/store/app.ts')>()
     return {
         ...actual,
-        useAppStore: vi.fn((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] })),
+        useAppStore: vi.fn((sel: any) => sel({ user: { }, regularMembers: [] })),
         isAdmin: vi.fn(() => false),
     }
 })
@@ -81,12 +81,12 @@ vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1 as const,
 }
 
 const MEMBER_USER = {
     id: 2, role: 'member', email: 'member@test.de', name: 'Hans',
-    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5, ui_design: 'classic' as const,
+    username: null, club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 5 as const,
 }
 
 const BALANCES = [
@@ -172,7 +172,7 @@ async function setupAsMember() {
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 async function clickMenuAction(label: string, index = 0) {
-    fireEvent.click(screen.getAllByLabelText('action.more')[index])
+    fireEvent.click(screen.getAllByLabelText(/^action\.more/)[index])
     await waitFor(() => screen.getByText(label))
     fireEvent.click(screen.getByText(label))
 }
@@ -184,23 +184,15 @@ describe('TreasuryPage — overview tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
-    it('renders treasury heading', async () => {
-        await setupDefaultMocks()
-        await renderTreasuryPage()
-        await waitFor(() => {
-            expect(screen.getByText(/nav\.treasury/)).toBeInTheDocument()
-        })
-    })
-
-    it('shows tab strip with overview, analysis, accounts, bookings', async () => {
+    it('shows the overview, accounts, bookings and more tabs', async () => {
         await setupDefaultMocks()
         await renderTreasuryPage()
         await waitFor(() => {
             expect(screen.getByText('treasury.tab.overview')).toBeInTheDocument()
-            expect(screen.getByText('treasury.tab.analysis')).toBeInTheDocument()
+            expect(screen.getByText('treasury.tab.more')).toBeInTheDocument()
             expect(screen.getByText('treasury.tab.accounts')).toBeInTheDocument()
             expect(screen.getByText('treasury.tab.bookings')).toBeInTheDocument()
         })
@@ -259,7 +251,7 @@ describe('TreasuryPage — balance-history chart x-axis labels', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('renders only one date label even when two bookings share the same calendar day', async () => {
@@ -299,7 +291,7 @@ describe('TreasuryPage — accounts tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['accounts', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('shows member accounts search input', async () => {
@@ -376,7 +368,7 @@ describe('TreasuryPage — bookings tab', () => {
         vi.mocked(useHashTab).mockReturnValue(['bookings', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('shows bookings search input', async () => {
@@ -426,22 +418,22 @@ describe('TreasuryPage — bookings tab', () => {
         await setupWithData()
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText('Einzahlung')).toBeInTheDocument()
+            expect(screen.getByText(/· Einzahlung/)).toBeInTheDocument()
         })
     })
 
     it('clear (✕) button resets a search left over from a deep link (e.g. Global Search)', async () => {
         await setupWithData()
         await renderTreasuryPage()
-        await waitFor(() => expect(screen.getByText('Einzahlung')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText(/· Einzahlung/)).toBeInTheDocument())
         const searchInput = screen.getByPlaceholderText('treasury.bookings.search') as HTMLInputElement
         fireEvent.change(searchInput, { target: { value: 'Getränke' } })
-        await waitFor(() => expect(screen.queryByText('Einzahlung')).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.queryByText(/· Einzahlung/)).not.toBeInTheDocument())
 
         fireEvent.click(screen.getByLabelText('action.clear'))
 
         expect(searchInput.value).toBe('')
-        await waitFor(() => expect(screen.getByText('Einzahlung')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText(/· Einzahlung/)).toBeInTheDocument())
     })
 
     it('admin sees add booking button', async () => {
@@ -467,7 +459,7 @@ describe('TreasuryPage — bookings deep-link (?q=)', () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('switches to the bookings tab and pre-fills the search from ?q= (used by GlobalSearch)', async () => {
@@ -508,7 +500,7 @@ describe('TreasuryPage — my balance section', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('shows Ich badge for current user in debtors list', async () => {
@@ -549,7 +541,8 @@ describe('TreasuryPage — my balance section', () => {
         vi.mocked(api.getMemberPenalties).mockResolvedValue([] as any)
         await setupAsMember()
         await renderTreasuryPage()
-        const header = await screen.findByText('treasury.my.history')
+        fireEvent.click(await screen.findByRole('button', { name: /treasury\.my\.title/ }))
+        const header = screen.getByText('treasury.my.history')
         fireEvent.click(header)
         expect(await screen.findByTestId('statement-month-sep')).toBeInTheDocument()
         expect(screen.getByText('Einzahlung')).toBeInTheDocument()
@@ -563,7 +556,7 @@ describe('TreasuryPage — overview clarity sections', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('shows money-flow breakdown rows under the cash hero', async () => {
@@ -592,8 +585,7 @@ describe('TreasuryPage — overview clarity sections', () => {
         await renderTreasuryPage()
         await waitFor(() => {
             // Hansi (regular_member_id=5) has −5.50 → owes
-            expect(screen.getByText(/treasury\.my\.title/)).toBeInTheDocument()
-            expect(screen.getByText(/treasury\.my\.owe/)).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: /treasury\.my\.title/ })).toHaveTextContent('−5,50 €')
         })
     })
 
@@ -612,7 +604,7 @@ describe('TreasuryPage — overview clarity sections', () => {
         await setupAsMember()
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText(/treasury\.my\.credit$/)).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: /treasury\.my\.title/ })).toHaveTextContent('+7,00 €')
         })
     })
 
@@ -727,7 +719,7 @@ describe('TreasuryPage — payment requests', () => {
         vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText('paymentRequest.pendingTitle')).toBeInTheDocument()
+            expect(screen.getByText('paymentRequest.reports')).toBeInTheDocument()
         })
     })
 
@@ -743,7 +735,7 @@ describe('TreasuryPage — payment requests', () => {
         vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText('paymentRequest.confirm')).toBeInTheDocument()
+            expect(screen.getByText('paymentRequest.confirmPayment')).toBeInTheDocument()
         })
     })
 
@@ -759,8 +751,8 @@ describe('TreasuryPage — payment requests', () => {
         vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
         vi.mocked(api.confirmPaymentRequest).mockResolvedValueOnce(undefined as any)
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText('paymentRequest.confirm'))
-        fireEvent.click(screen.getByText('paymentRequest.confirm'))
+        await waitFor(() => screen.getByText('paymentRequest.confirmPayment'))
+        fireEvent.click(screen.getByText('paymentRequest.confirmPayment'))
         await waitFor(() => {
             expect(api.confirmPaymentRequest).toHaveBeenCalledWith(1)
         })
@@ -845,7 +837,7 @@ describe('TreasuryPage — bookings delete', () => {
             expect(screen.getByText(/Getränke/)).toBeInTheDocument()
         })
         // Row actions live in the ⋮ menu for admin
-        expect(screen.getAllByLabelText('action.more').length).toBeGreaterThan(0)
+        expect(screen.getAllByLabelText(/^action\.more/).length).toBeGreaterThan(0)
     })
 
     it('calls api.deleteExpense when expense ✕ clicked and confirmed', async () => {
@@ -853,7 +845,7 @@ describe('TreasuryPage — bookings delete', () => {
         vi.mocked(api.deleteExpense).mockResolvedValueOnce(undefined as any)
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
-                // Merged order: payment(2026-01-12), expense(2026-01-10), payment(2026-01-05)
+        // Merged order: payment(2026-01-12), expense(2026-01-10), payment(2026-01-05)
         // So expense is at index 1
         await clickMenuAction('action.delete', 1)
         await waitFor(() => screen.getByTestId('sheet'))
@@ -868,7 +860,7 @@ describe('TreasuryPage — bookings delete', () => {
         vi.mocked(api.deleteExpense).mockResolvedValueOnce(undefined as any)
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
-                await clickMenuAction('action.delete', 1)
+        await clickMenuAction('action.delete', 1)
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.change(screen.getByPlaceholderText('treasury.expense.deleteReasonPlaceholder'), {
             target: {value: 'Doppelt erfasst'},
@@ -893,14 +885,14 @@ describe('TreasuryPage — bookings edit', () => {
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
         // Merged order: payment(2026-01-12), expense(2026-01-10), payment(2026-01-05)
-        expect(screen.getAllByLabelText('action.more').length).toBe(3)
+        expect(screen.getAllByLabelText(/^action\.more/).length).toBe(3)
     })
 
     it('non-admin does not see edit buttons', async () => {
         await setupAsMember()
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
-        expect(screen.queryByLabelText('action.more')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText(/^action\.more/)).not.toBeInTheDocument()
     })
 
     it('opens prefilled edit sheet for an expense and calls api.updateExpense on submit', async () => {
@@ -961,7 +953,7 @@ describe('TreasuryPage — bookings edit', () => {
         await clickMenuAction('action.edit', 0)
         await waitFor(() => screen.getByTestId('sheet'))
         // Flip direction to withdrawal via the mocked ModeToggle option button
-        fireEvent.click(screen.getByText('⬇ treasury.payment.withdrawal'))
+        fireEvent.click(screen.getByText('treasury.payment.withdrawal'))
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.updateMemberPayment).toHaveBeenCalledWith(10, { amount: -15, note: 'Einzahlung', date: '2026-01-12', as_club_expense: false, trip_id: undefined })
@@ -1167,10 +1159,10 @@ describe('TreasuryPage — accounts tab totals & share chart', () => {
         })
     })
 
-    it('notes that credit is owed back by the till instead of counting as free cash', async () => {
+    it('shows how much of what was paid is credit', async () => {
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText(/treasury\.accounts\.creditOwed/)).toBeInTheDocument()
+            expect(screen.getByText(/treasury\.creditLabel.*10,00/)).toBeInTheDocument()
         })
     })
 
@@ -1224,7 +1216,7 @@ describe('TreasuryPage — glance vs. analysis split', () => {
     it('keeps the glance figures unfiltered — the debtor list shows the whole club', async () => {
         await renderTreasuryPage()
         await waitFor(() => {
-            expect(screen.getByText(/treasury\.whoOwes/)).toBeInTheDocument()
+            expect(screen.getByText('treasury.openLabel')).toBeInTheDocument()
             expect(screen.getByText('−5,50 €')).toBeInTheDocument()
         })
     })
@@ -1417,7 +1409,7 @@ describe('TreasuryPage — balance-history chart point clustering', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     async function setupSameDayPayments() {
@@ -1469,7 +1461,7 @@ describe('TreasuryPage — balance-history chart debt points & scroll', () => {
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     async function setupDebtTimeline(checkpoints: { ts: string; total_debt: number }[]) {
@@ -1557,7 +1549,7 @@ describe('TreasuryPage — balance-history chart member three-line view', () => 
         vi.mocked(useHashTab).mockReturnValue(['analysis', vi.fn()] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     it('draws a third penalties line with its own legend in the member scope', async () => {
@@ -1581,8 +1573,8 @@ describe('TreasuryPage — balance-history chart member three-line view', () => 
         const { getByText, getAllByText } = await renderTreasuryPage()
 
         // Switch the graph scope from Kasse (club) to Mitglied (member).
-        await waitFor(() => expect(getByText('👤 treasury.history.scopeMember')).toBeInTheDocument())
-        fireEvent.click(getByText('👤 treasury.history.scopeMember'))
+        await waitFor(() => expect(getByText('treasury.history.scopeMember')).toBeInTheDocument())
+        fireEvent.click(getByText('treasury.history.scopeMember'))
 
         // The member view carries three legend entries: paid in, penalties, balance.
         await waitFor(() => {
@@ -2064,8 +2056,8 @@ describe('TreasuryPage — confirmPaymentRequest error', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.confirmPaymentRequest).mockRejectedValueOnce(new Error('confirm failed'))
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText('paymentRequest.confirm'))
-        fireEvent.click(screen.getByText('paymentRequest.confirm'))
+        await waitFor(() => screen.getByText('paymentRequest.confirmPayment'))
+        fireEvent.click(screen.getByText('paymentRequest.confirmPayment'))
         await waitFor(() => {
             expect(toastError).toHaveBeenCalled()
         })
@@ -2112,7 +2104,7 @@ describe('TreasuryPage — deletePayment error', () => {
         await waitFor(() => screen.getByText('Admin'))
         fireEvent.click(screen.getByText('Admin'))
         await waitFor(() => screen.getByText('Test Payment'))
-                await clickMenuAction('action.delete', 0)
+        await clickMenuAction('action.delete', 0)
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('action.delete'))
         await waitFor(() => {
@@ -2214,8 +2206,8 @@ describe('TreasuryPage — delete payment in bookings tab', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deleteMemberPayment).mockResolvedValueOnce(undefined as any)
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText('Einzahlung'))
-                // Sorted by date desc: payment(2026-01-12), expense(2026-01-10), payment(2026-01-05)
+        await waitFor(() => screen.getByText(/· Einzahlung/))
+        // Sorted by date desc: payment(2026-01-12), expense(2026-01-10), payment(2026-01-05)
         // deleteBtns[0] is payment id=10
         await clickMenuAction('action.delete', 0)
         await waitFor(() => screen.getByTestId('sheet'))
@@ -2229,8 +2221,8 @@ describe('TreasuryPage — delete payment in bookings tab', () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.deleteMemberPayment).mockResolvedValueOnce(undefined as any)
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText('Einzahlung'))
-                await clickMenuAction('action.delete', 0)
+        await waitFor(() => screen.getByText(/· Einzahlung/))
+        await clickMenuAction('action.delete', 0)
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.change(screen.getByPlaceholderText('treasury.payment.deleteReasonPlaceholder'), {
             target: {value: 'Tippfehler'},
@@ -2264,7 +2256,7 @@ describe('TreasuryPage — guest accounts settle button', () => {
     it('opens payment sheet when guest settle button clicked', async () => {
         await renderTreasuryPage()
         await waitFor(() => screen.getByText('Gast Peter'))
-        fireEvent.click(screen.getByText('treasury.payment.settle'))
+        await clickMenuAction('treasury.payment.settle')
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -2273,7 +2265,7 @@ describe('TreasuryPage — guest accounts settle button', () => {
     it('closes payment sheet when onClose clicked', async () => {
         await renderTreasuryPage()
         await waitFor(() => screen.getByText('Gast Peter'))
-        fireEvent.click(screen.getByText('treasury.payment.settle'))
+        await clickMenuAction('treasury.payment.settle')
         await waitFor(() => screen.getByTestId('sheet'))
         fireEvent.click(screen.getByText('close-sheet'))
         await waitFor(() => {
@@ -2295,7 +2287,7 @@ describe('TreasuryPage — delete confirmation sheets', () => {
         const { api } = await import('@/api/client.ts')
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
-                await clickMenuAction('action.delete', 1)
+        await clickMenuAction('action.delete', 1)
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -2305,8 +2297,8 @@ describe('TreasuryPage — delete confirmation sheets', () => {
     it('clicking payment ✕ opens the confirm sheet without calling deleteMemberPayment', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText('Einzahlung'))
-                await clickMenuAction('action.delete', 0)
+        await waitFor(() => screen.getByText(/· Einzahlung/))
+        await clickMenuAction('action.delete', 0)
         await waitFor(() => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
@@ -2321,7 +2313,7 @@ describe('TreasuryPage — delete confirmation sheets', () => {
         )
         await renderTreasuryPage()
         await waitFor(() => screen.getByText(/Getränke/))
-                await clickMenuAction('action.delete', 1)
+        await clickMenuAction('action.delete', 1)
         await waitFor(() => screen.getByTestId('sheet'))
         const confirmBtn = screen.getByText('action.delete') as HTMLButtonElement
         fireEvent.click(confirmBtn)
@@ -2338,7 +2330,7 @@ describe('TreasuryPage — bars next to the numbers', () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { }, regularMembers: [] }))
     })
 
     async function onTab(tab: string) {
@@ -2346,13 +2338,11 @@ describe('TreasuryPage — bars next to the numbers', () => {
         vi.mocked(useHashTab).mockReturnValue([tab, vi.fn()] as any)
     }
 
-    it('shows the cash flow and member split under the overview numbers', async () => {
+    it('shows the cash flow under the overview numbers', async () => {
         await onTab('overview')
         await setupWithData()
         await renderTreasuryPage()
         expect(await screen.findByTestId('cash-flow-bar')).toBeInTheDocument()
-        expect(screen.getByRole('img', { name: 'treasury.bar.membersAria' })).toBeInTheDocument()
-        expect(screen.getAllByTestId('penalty-bar').length).toBeGreaterThan(0)
     })
 
     it('shows a paid-vs-open bar under the account totals', async () => {
@@ -2381,6 +2371,7 @@ describe('TreasuryPage — bars next to the numbers', () => {
             { id: 1, amount: 4, icon: '🍺', penalty_type_name: 'Pudel', evening_id: 7, evening_date: '2026-01-05T20:00:00', is_absence: false, created_at: '2026-01-05T20:30:00' },
         ] as any)
         await renderTreasuryPage()
+        fireEvent.click(await screen.findByRole('button', { name: /treasury\.my\.title/ }))
         expect(await screen.findByTestId('my-balance-sparkline')).toBeInTheDocument()
     })
 
@@ -2401,19 +2392,19 @@ describe('TreasuryPage — bars next to the numbers', () => {
     })
 })
 
-describe('TreasuryPage — new design', () => {
+describe('TreasuryPage — layout and actions', () => {
     const REQUEST = {id: 3, regular_member_id: 5, member_name: 'Hans', amount: 10, note: 'PayPal', status: 'pending', created_at: '2026-01-12T09:00:00', resolved_at: null}
     const GUEST = {regular_member_id: 9, name: 'Gunda', nickname: null, balance: -2, payments_total: 0, penalty_total: 2}
     const setTab = vi.fn()
 
-    async function open({design = 'new', tab = 'overview', admin = true, data = (_api: any) => {}} = {}) {
+    async function open({tab = 'overview', admin = true, data = (_api: any) => {}} = {}) {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue([tab, setTab] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ...(admin ? ADMIN_USER : MEMBER_USER), ui_design: design }, regularMembers: REGULAR_MEMBERS,
+            user: admin ? ADMIN_USER : MEMBER_USER, regularMembers: REGULAR_MEMBERS,
         }))
         await setupWithData()
         const { api } = await import('@/api/client.ts')
@@ -2525,7 +2516,7 @@ describe('TreasuryPage — new design', () => {
         vi.mocked(useHashTab).mockReturnValue(['overview', setTab] as any)
         const { useAppStore } = await import('@/store/app.ts')
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { ...ADMIN_USER, ui_design: 'new' }, regularMembers: REGULAR_MEMBERS,
+            user: ADMIN_USER, regularMembers: REGULAR_MEMBERS,
         }))
         await setupWithData()
         const { api } = await import('@/api/client.ts')
@@ -2533,21 +2524,6 @@ describe('TreasuryPage — new design', () => {
         await renderTreasuryPage()
         expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
         expect(screen.queryByTestId('cash-flow-bar')).not.toBeInTheDocument()
-    })
-
-    it('keeps tabs, header and request placement in the classic design', async () => {
-        vi.clearAllMocks()
-        const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', setTab] as any)
-        await setupAsAdmin()
-        await setupWithData()
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.getPaymentRequests).mockResolvedValue([REQUEST] as any)
-        await renderTreasuryPage()
-        await waitFor(() => expect(api.getPaymentRequests).toHaveBeenCalled())
-        expect(screen.getByText('treasury.tab.audit')).toBeInTheDocument()
-        expect(screen.queryByText('treasury.tab.more')).not.toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'paymentRequest.confirm' })).not.toBeInTheDocument()
     })
 
     const HISTORY = {
@@ -2639,8 +2615,8 @@ describe('TreasuryPage — new design', () => {
         expect(screen.queryByText('treasury.noData')).not.toBeInTheDocument()
     })
 
-    it.each(['classic', 'new'])('says a cash book search found nothing instead of "no bookings" (%s)', async design => {
-        await open({tab: 'bookings', design})
+    it('says a cash book search found nothing instead of "no bookings"', async () => {
+        await open({tab: 'bookings'})
         await screen.findByText('Getränke')
         fireEvent.change(screen.getByPlaceholderText('treasury.bookings.search'), {target: {value: 'zzz'}})
         expect(screen.getByText('search.noResults')).toBeInTheDocument()
@@ -2653,13 +2629,6 @@ describe('TreasuryPage — new design', () => {
             api.getAllPayments.mockResolvedValue([])
         }})
         expect(await screen.findByText('treasury.payment.noHistory')).toBeInTheDocument()
-    })
-
-    it('says an account search found nothing in the classic design too', async () => {
-        await open({tab: 'accounts', design: 'classic'})
-        await screen.findByText('Hansi')
-        fireEvent.change(screen.getByPlaceholderText('treasury.accounts.search'), {target: {value: 'zzz'}})
-        expect(screen.getByText('search.noResults')).toBeInTheDocument()
     })
 
     const twoMonths = (api: any) => api.getAllPayments.mockResolvedValue([

@@ -1,5 +1,5 @@
 /**
- * The capture model of the new design (tablet quick entry and phone sheet). Two directions, no
+ * The capture model (tablet quick entry and phone sheet). Two directions, no
  * required confirm step:
  *
  *  - **person first** — with someone selected, every penalty tap books at once. The selection stays

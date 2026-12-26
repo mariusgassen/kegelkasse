@@ -30,7 +30,6 @@ import {
     type LucideIcon,
 } from 'lucide-react'
 import {useT} from '@/i18n'
-import {useUiDesign} from '@/lib/design'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 
 /** A single action in a row/card action menu. */
@@ -78,19 +77,16 @@ const LUCIDE_BY_EMOJI: Record<string, LucideIcon> = {
  * behave the same everywhere (Members roster, Neuigkeiten, …).
  */
 export function ActionItem({icon, label, onClick, danger, disabled}: SheetAction) {
-    const isNew = useUiDesign() === 'new'
-    const Lucide = isNew && typeof icon === 'string' ? LUCIDE_BY_EMOJI[icon] : undefined
+    const Lucide = typeof icon === 'string' ? LUCIDE_BY_EMOJI[icon] : undefined
     return (
         <button type="button" disabled={disabled}
-                className={isNew
-                    ? `flex !min-h-14 w-full items-center gap-3 border-b border-line/70 py-2 text-left active:opacity-70 disabled:opacity-40 ${danger ? 'text-danger-fg' : 'text-ink'}`
-                    : `kce-card p-3 flex items-center gap-3 text-left active:opacity-70 disabled:opacity-40 ${danger ? 'text-danger-fg' : ''}`}
+                className={`flex !min-h-14 w-full items-center gap-3 border-b border-line/70 py-2 text-left active:opacity-70 disabled:opacity-40 ${danger ? 'text-danger-fg' : 'text-ink'}`}
                 onClick={onClick}>
-            <span className={`flex-shrink-0 w-6 flex items-center justify-center text-lg ${isNew ? (danger ? 'text-danger-fg' : 'text-muted') : ''}`}
+            <span className={`flex-shrink-0 w-6 flex items-center justify-center text-lg ${danger ? 'text-danger-fg' : 'text-muted'}`}
                   aria-hidden="true">
                 {Lucide ? <Lucide size={18} strokeWidth={2}/> : icon}
             </span>
-            <span className={isNew ? 'text-base font-bold flex-1' : 'text-sm font-bold flex-1'}>{label}</span>
+            <span className="text-base font-bold flex-1">{label}</span>
         </button>
     )
 }
@@ -125,13 +121,12 @@ export function CardActionMenu({title, actions, label}: {
     label?: string
 }) {
     const [open, setOpen] = useState(false)
-    const isNew = useUiDesign() === 'new'
     if (actions.length === 0) return null
     return (
         <>
             <MoreButton label={label} onClick={() => setOpen(true)}/>
             <Sheet open={open} onClose={() => setOpen(false)} title={title}>
-                <div className={isNew ? 'flex flex-col' : 'flex flex-col gap-2'}>
+                <div className="flex flex-col">
                     {actions.map((a, i) => (
                         <ActionItem key={i} {...a} onClick={() => { setOpen(false); a.onClick() }}/>
                     ))}

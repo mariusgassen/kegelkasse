@@ -8,10 +8,6 @@ vi.mock('@/i18n', () => ({
     useI18n: () => ({locale: 'de', setLocale: vi.fn()}),
 }))
 
-let design: 'new' | 'classic' = 'new'
-vi.mock('@/lib/design', () => ({
-    useUiDesign: () => design,
-}))
 
 vi.mock('@/utils/error', () => ({toastError: vi.fn()}))
 vi.mock('@/components/ui/Toast', () => ({showToast: vi.fn()}))
@@ -40,7 +36,6 @@ function wrap(node: React.ReactNode) {
 
 beforeEach(async () => {
     vi.clearAllMocks()
-    design = 'new'
     const enc = (s: string) => new TextEncoder().encode(s).buffer
     vi.stubGlobal('PublicKeyCredential', function () {})
     Object.defineProperty(navigator, 'credentials', {
@@ -205,7 +200,6 @@ describe('ActiveSessions', () => {
         vi.mocked(api.revokeSession).mockResolvedValue({ok: true, revoked: 1})
         vi.mocked(api.revokeOtherSessions).mockResolvedValue({ok: true, revoked: 1})
 
-        design = 'classic'
         const {ActiveSessions} = await import('../ActiveSessions')
         wrap(<ActiveSessions/>)
 

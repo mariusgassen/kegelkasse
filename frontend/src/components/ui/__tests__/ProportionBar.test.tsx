@@ -1,6 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {render, screen} from '@testing-library/react'
-import {BarLegend, ProportionBar} from '@/components/ui/ProportionBar'
+import {ProportionBar} from '@/components/ui/ProportionBar'
 
 vi.mock('@/lib/motion', () => ({flourishEnabled: () => false}))
 
@@ -36,13 +36,5 @@ describe('ProportionBar', () => {
         const {container} = render(<ProportionBar ariaLabel="" segments={[{key: 'a', value: 1, color: 'var(--positive)'}]}/>)
         expect((container.firstChild as HTMLElement).getAttribute('aria-hidden')).toBe('true')
         expect(screen.queryByRole('img')).toBeNull()
-    })
-})
-
-describe('BarLegend', () => {
-    it('lists labels with optional values', () => {
-        render(<BarLegend items={[{key: 'a', color: 'var(--positive)', label: 'Paid', value: '3'}]}/>)
-        expect(screen.getByText('Paid')).toBeInTheDocument()
-        expect(screen.getByText('3')).toBeInTheDocument()
     })
 })

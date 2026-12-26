@@ -11,12 +11,6 @@ beim Laden schon ihre Umrisse, eine angetippte Zeile wächst zu ihrem Detailfens
 gibt bei bestätigten Aktionen ein kurzes Vibrationssignal. Diese Seite erklärt, was du wo siehst —
 und wie du es abschalten kannst, wenn dir das zu viel ist.
 
-## Design: Neu (Standard) oder Klassisch
-
-Unter **Profil → Konto und Darstellung → Design** nutzt du standardmäßig das
-[neue Design](./neues-design) und kannst bei Bedarf zur klassischen Ansicht (**Klassisch**)
-wechseln. Die Wahl gilt nur für dich, auf all deinen Geräten.
-
 ## Ladezustände: Umrisse statt „Lade…"
 
 Listen, Konten und Diagramme zeigen beim Nachladen **Platzhalter in der Form des kommenden
@@ -89,7 +83,7 @@ Die App fragt diese Einstellung **live** ab — du musst sie nicht neu starten.
 
 ### 2. „🎉 Feier-Effekte" im Profil
 
-Unter **Profil → Einstellungen → 🎉 Feier-Effekte** schaltest du die Zugaben ab:
+Unter **Profil → Konto und Darstellung → 🎉 Feier-Effekte** schaltest du die Zugaben ab:
 
 - Konfetti und Ton bei **König** und **Alle Neune**
 - **Vibration**

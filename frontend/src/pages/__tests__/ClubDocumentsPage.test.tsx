@@ -362,24 +362,6 @@ describe('ClubDocumentsPage', () => {
         expect(screen.getByTestId('document-review-card').className).toContain('border-l-accent')
     })
 
-    it('highlights the linked request with border-accent in classic design', async () => {
-        mockHashParams.value = 'item=7'
-        apiMock.listMyDocumentReviewRequests.mockResolvedValue({requests: [REQUEST]})
-        const {useAppStore} = await import('@/store/app.ts')
-        const prev = vi.mocked(useAppStore).getMockImplementation()
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = {user: {id: 1, role: 'member', ui_design: 'classic'}}
-            return sel ? sel(store) : store
-        })
-        try {
-            renderPage()
-            await screen.findByTestId('document-review-card')
-            expect(screen.getByTestId('document-review-card').className).toContain('border-accent')
-        } finally {
-            if (prev) vi.mocked(useAppStore).mockImplementation(prev)
-        }
-    })
-
     it('lets an admin remind, close and delete a review request', async () => {
         vi.mocked(isAdmin).mockReturnValue(true)
         apiMock.listDocumentReviewRequests.mockResolvedValue({requests: [REQUEST]})
@@ -393,11 +375,11 @@ describe('ClubDocumentsPage', () => {
         await waitFor(() => expect(api.cancelDocumentReviewRequest).toHaveBeenCalledWith(11))
     })
 
-    it('renders flat rows and secondary download buttons in the new design', async () => {
+    it('renders flat rows and secondary download buttons', async () => {
         const {useAppStore} = await import('@/store/app.ts')
         const prevImpl = vi.mocked(useAppStore).getMockImplementation()
         vi.mocked(useAppStore).mockImplementation(((sel?: any) => {
-            const store = {user: {id: 1, role: 'member', ui_design: 'new'}}
+            const store = {user: {id: 1, role: 'member'}}
             return sel ? sel(store) : store
         }) as any)
         try {
