@@ -7,7 +7,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_member
-from api.v1.evenings import require_penalty_access
+from api.v1.evenings import absence_fees_follow, require_penalty_access
 from core.database import get_db
 from models.drink import DrinkRound, DrinkType
 from models.evening import Evening, EveningPlayer
@@ -62,7 +62,8 @@ def _apply_add_penalty(data: Any, user: User, db: Session) -> None:
             client_timestamp=float(data.get("client_timestamp", time.time())),
             created_by=user.id,
         )
-        db.add(log)
+        with absence_fees_follow(e, user, db):
+            db.add(log)
         db.flush()
         record_audit(
             db,
@@ -87,7 +88,8 @@ def _apply_delete_penalty(data: Any, user: User, db: Session) -> None:
     ).first()
     if log and not log.is_deleted:
         before_pen = snapshot_penalty(log)
-        log.is_deleted = True
+        with absence_fees_follow(e, user, db):
+            log.is_deleted = True
         record_audit(
             db,
             club_id=e.club_id,

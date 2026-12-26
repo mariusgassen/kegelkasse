@@ -76,8 +76,8 @@ nachgetragene Strafe mit Eurobetrag und über eine stornierte Strafe.
 
 :::note Gut zu wissen
 - Ist die **Saison abgeschlossen**, sind die Strafen ihrer Abende gesperrt
-- **Abwesenheitsstrafen** werden nicht neu berechnet, auch wenn sich der Durchschnitt des Abends ändert. Ändere
-  sie bei Bedarf einzeln
+- Ändert sich dadurch der **Durchschnitt** des Abends, passen sich die **Abwesenheitsstrafen** automatisch an.
+  Von Hand geänderte oder gelöschte Abwesenheitsstrafen bleiben, wie sie sind
 - Eine geänderte **Spielstrafe** gilt, bis das Spiel selbst neu gewertet wird
 - Zum Korrigieren brauchst du eine Internetverbindung
 :::

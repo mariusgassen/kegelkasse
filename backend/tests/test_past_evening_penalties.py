@@ -183,6 +183,51 @@ def test_absence_fee_moved_to_a_player_leaves_the_absent_member(client, db, even
     assert (fee.player_name, fee.regular_member_id) == ("Hans", None)
 
 
+def test_absence_fees_follow_the_average(client, db, club, evening, players, entry, admin_headers):
+    def fee(name, amount, **over):
+        member = _add(db, RegularMember(club_id=club.id, name=name))
+        return _add(db, PenaltyLog(
+            evening_id=evening.id, regular_member_id=member.id, player_name=name, penalty_type_name="Abwesenheit",
+            icon="🏠", amount=amount, mode="euro", client_timestamp=IN_EVENING_MS, **over))
+
+    # Average so far: 1.50 € / 2 players
+    cancelled, no_show, by_hand, waived = (
+        fee("Rita", 0.75), fee("Gerd", 5.75), fee("Uschi", 0.75), fee("Karl", 0.75, is_deleted=True))
+    url = f"/api/v1/evening/{evening.id}/penalties"
+
+    def amounts():
+        db.expire_all()
+        return [f.amount for f in (cancelled, no_show, by_hand, waived)]
+
+    assert client.patch(f"{url}/{by_hand.id}", headers=admin_headers, json={"amount": 3}).status_code == 200
+    assert amounts() == [0.75, 5.75, 3, 0.75]
+    client.post(url, headers=admin_headers, json=_booking(players[1]))
+    assert amounts() == [1.75, 6.75, 3, 0.75]
+    # Sent again, it changes nothing
+    client.post(url, headers=admin_headers, json=_booking(players[1]))
+    assert amounts() == [1.75, 6.75, 3, 0.75]
+    client.patch(f"{url}/{entry.id}", headers=admin_headers, json={"amount": 1})
+    assert amounts() == [1.25, 6.25, 3, 0.75]
+    client.delete(f"{url}/{entry.id}", headers=admin_headers)
+    assert amounts() == [1.0, 6.0, 3, 0.75]
+    assert _balance(client, admin_headers, cancelled.regular_member_id) == 1.0
+
+    log = db.query(AuditLog).filter(AuditLog.club_id == club.id, AuditLog.action == "penalty.absence").all()
+    assert log[0].summary == "Abwesenheitsstrafen angepasst (2 Abwesende, Ø 0,75 € → 1,75 €)"
+    assert len(log) == 3
+
+
+def test_absence_fees_wait_for_the_end_of_a_running_evening(client, db, evening, players, entry, auth_headers):
+    evening.is_closed = False
+    db.commit()
+    fee = _add(db, PenaltyLog(
+        evening_id=evening.id, regular_member_id=players[1].regular_member_id, player_name="Klaus",
+        penalty_type_name="Abwesenheit", icon="🏠", amount=4, mode="euro", client_timestamp=IN_EVENING_MS))
+    client.post(f"/api/v1/evening/{evening.id}/penalties", headers=auth_headers, json=_booking(players[0]))
+    db.refresh(fee)
+    assert fee.amount == 4
+
+
 def test_game_penalty_stays_with_its_game(client, db, evening, players, entry, admin_headers):
     game = _add(db, Game(evening_id=evening.id, name="Abräumen", status="finished", client_timestamp=IN_EVENING_MS))
     entry.game_id = game.id

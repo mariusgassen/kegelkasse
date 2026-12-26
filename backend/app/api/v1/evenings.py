@@ -1,6 +1,7 @@
 """Evening management — CRUD for evenings, players, teams, penalties, games, drinks."""
 import asyncio
 import logging
+from contextlib import contextmanager
 from datetime import datetime, UTC
 from typing import Optional, List
 
@@ -18,6 +19,7 @@ from core.security import decode_token
 from core.database import get_db, AsyncSessionLocal
 from sqlalchemy import select, cast, Date as SQLDate
 from models.drink import DrinkRound, DrinkType
+from models.audit import AuditLog
 from models.club import ClubPin, ClubSettings
 from models.evening import Evening, EveningPlayer, Team, ClubTeam, RegularMember, EveningHighlight
 from models.game import Game, WinnerType, GameThrowLog
@@ -61,6 +63,69 @@ def require_penalty_access(e: Evening, user: User, db: Session) -> None:
         raise HTTPException(403, "Admin or treasurer required to change penalties of a closed evening")
     if _season_closed(db, e.club_id, e.date.year):
         raise HTTPException(400, f"Season {e.date.year} is closed. Reopen the season first.")
+
+
+def _average_penalty(e: Evening, db: Session):
+    """What a present player paid on average: the base of the fee for being absent, in whole cents."""
+    player_ids = [pid for (pid,) in db.query(EveningPlayer.id).filter(EveningPlayer.evening_id == e.id)]
+    if not player_ids:
+        return ZERO
+    penalties = db.query(PenaltyLog).filter(
+        PenaltyLog.evening_id == e.id,
+        PenaltyLog.is_deleted == False,
+        PenaltyLog.player_id.in_(player_ids),
+    ).all()
+    total = sum((penalty_euro_decimal(pl) for pl in penalties), ZERO)
+    # Round once to whole cents so the stored fee, the push text and the returned avg match.
+    return (total / len(player_ids)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+@contextmanager
+def absence_fees_follow(e: Evening, user: User, db: Session):
+    """Correcting a penalty of a closed evening changes the average, and with it the absence fees.
+
+    The existing fees move by the difference instead of being calculated anew: who was a member, who had
+    cancelled and what the surcharge was are settled as of the evening. An amount set by hand stays.
+    """
+    if not e.is_closed:
+        yield
+        return
+    # Corrections wait for each other, or two at once would both start from the same average
+    _one_booking_at_a_time(e, db)
+    before = _average_penalty(e, db)
+    yield
+    db.flush()
+    after = _average_penalty(e, db)
+    if after == before:
+        return
+    fees = db.query(PenaltyLog).filter(
+        PenaltyLog.evening_id == e.id,
+        PenaltyLog.penalty_type_name == "Abwesenheit",
+        PenaltyLog.player_id.is_(None),
+        PenaltyLog.is_deleted == False,
+    ).all()
+    edits = db.query(AuditLog).filter(
+        AuditLog.club_id == e.club_id, AuditLog.action == "penalty.update",
+        AuditLog.entity_id.in_([fee.id for fee in fees])).all()
+    set_by_hand = {a.entity_id for a in edits
+                   if (a.before_data or {}).get("amount") != (a.after_data or {}).get("amount")}
+    moved = [fee for fee in fees if fee.id not in set_by_hand]
+    if not moved:
+        return
+    for fee in moved:
+        fee.amount = float(max(ZERO, to_decimal(fee.amount) + after - before))
+    record_audit(
+        db,
+        club_id=e.club_id,
+        user=user,
+        category="penalty",
+        action="penalty.absence",
+        entity_type="evening",
+        entity_id=e.id,
+        summary=f"Abwesenheitsstrafen angepasst ({len(moved)} Abwesende, Ø {eur(before)} → {eur(after)})",
+        before={"avg": before},
+        after={"avg": after, "absent_count": len(moved)},
+    )
 
 
 def _penalty_link(e: Evening, open_link: str) -> str:
@@ -542,9 +607,10 @@ def add_penalty(eid: int, data: PenaltyCreate, background_tasks: BackgroundTasks
             unit_amount=data.unit_amount,
             client_timestamp=data.client_timestamp, created_by=user.id
         )
-        db.add(log)
         booked.append(log)
         created.append(log)
+    with absence_fees_follow(e, user, db):
+        db.add_all(created)
     db.flush()
     actor_name = actor_display_name(db, user)
     for log in created:
@@ -614,7 +680,8 @@ def update_penalty(eid: int, lid: int, data: PenaltyUpdate, db: Session = Depend
             l.client_timestamp = dt.timestamp() * 1000
         except Exception:
             raise HTTPException(400, "Invalid date format")
-    for k, v in updates.items(): setattr(l, k, v)
+    with absence_fees_follow(e, user, db):
+        for k, v in updates.items(): setattr(l, k, v)
     db.flush()
     before_val = eur(before_pen["amount"]) if before_pen["mode"] == PenaltyMode.euro.value else f"{int(before_pen['amount'])}×"
     after_pen = snapshot_penalty(l)
@@ -675,7 +742,8 @@ def delete_penalty(eid: int,
             player = db.query(EveningPlayer).filter(EveningPlayer.id == l.player_id).first()
             if player:
                 notify_member_id = player.regular_member_id
-    l.is_deleted = True
+    with absence_fees_follow(e, user, db):
+        l.is_deleted = True
     if not before_pen["is_deleted"]:
         record_audit(
             db,
@@ -726,19 +794,7 @@ def _do_calculate_absence_penalties(
     no_cancel_fee = to_decimal(((settings.extra or {}).get("no_cancel_fee") or 0) if settings else 0).quantize(
         CENT, rounding=ROUND_HALF_UP)
 
-    # Base fee = average of present players' penalties
-    if present_players:
-        present_player_ids = [p.id for p in present_players]
-        penalties = db.query(PenaltyLog).filter(
-            PenaltyLog.evening_id == e.id,
-            PenaltyLog.is_deleted == False,
-            PenaltyLog.player_id.in_(present_player_ids),
-        ).all()
-        total = sum((penalty_euro_decimal(pl) for pl in penalties), ZERO)
-        # Round once to whole cents so the stored fee, the push text and the returned avg match.
-        base_fee = (total / len(present_players)).quantize(CENT, rounding=ROUND_HALF_UP)
-    else:
-        base_fee = ZERO
+    base_fee = _average_penalty(e, db)
 
     # Find ScheduledEvening for RSVP lookup — prefer direct FK, fall back to date match
     scheduled = None
