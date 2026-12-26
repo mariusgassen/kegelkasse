@@ -1,8 +1,9 @@
 /**
- * Reverse geocoding for the sticker form: turns a map position into "City, Country" so the place
- * name can be pre-filled from a photo's GPS. Uses the public OpenStreetMap Nominatim service (the
- * same provider as the map tiles); one request per photo is well within its usage policy.
- * Never throws — offline or a failed lookup just means the member types the place themselves.
+ * Geocoding for the sticker form. Reverse: turns a map position into "City, Country" so the place
+ * name can be pre-filled from a photo's GPS. Forward: finds the position for a typed place. Uses the
+ * public OpenStreetMap Nominatim service (the same provider as the map tiles); its usage policy
+ * forbids search-as-you-type, so places are only searched on an explicit tap.
+ * Never throws — offline or a failed lookup just means the member fills in the place themselves.
  */
 interface NominatimAddress {
     city?: string; town?: string; village?: string; municipality?: string; hamlet?: string
@@ -50,6 +51,48 @@ export async function reverseGeocode(
             const label = placeLabel(data.address)
             if (label) cache.set(key, label)
             return label
+        } catch {
+            return null
+        }
+    })
+    queue = job.then(() => undefined, () => undefined)
+    return job
+}
+
+export interface PlaceHit {
+    /** "City, Country", like the reverse lookup. */
+    label: string
+    /** Full address, to tell places with the same name apart. */
+    detail: string
+    latitude: number
+    longitude: number
+}
+
+interface NominatimResult {
+    lat: string; lon: string; name?: string; display_name: string; address?: NominatimAddress
+}
+
+/** Places matching a typed text, best first; `[]` when nothing matches, `null` when the lookup failed. */
+export async function searchPlaces(query: string, locale: string): Promise<PlaceHit[] | null> {
+    const job = queue.then(async () => {
+        try {
+            const qs = new URLSearchParams({
+                format: 'jsonv2', addressdetails: '1', limit: '5', q: query.trim(),
+                'accept-language': locale === 'en' ? 'en' : 'de',
+            })
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?${qs}`, {
+                signal: AbortSignal.timeout(6000),
+            })
+            if (!res.ok) return null
+            const seen = new Set<string>()
+            return (await res.json() as NominatimResult[]).flatMap(r => {
+                if (seen.has(r.display_name)) return []
+                seen.add(r.display_name)
+                let label = placeLabel(r.address) ?? r.name ?? r.display_name
+                // Some places (e.g. islands) carry no settlement: keep their own name before the country.
+                if (r.name && label === r.address?.country && r.name !== label) label = `${r.name}, ${label}`
+                return [{label, detail: r.display_name, latitude: Number(r.lat), longitude: Number(r.lon)}]
+            })
         } catch {
             return null
         }
