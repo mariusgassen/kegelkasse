@@ -189,7 +189,7 @@ async function renderClubAdminPage(section?: 'operations' | 'integrations') {
 }
 
 function openAreas() {
-    fireEvent.click(screen.getByRole('button', { name: /^club\.title/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^club\.pick/ }))
 }
 
 const AI_SETTINGS = {
@@ -278,9 +278,9 @@ describe('ClubAdminPage — tab navigation', () => {
         })
     })
 
-    it('shows club.title heading', async () => {
+    it('labels the choice of the area without repeating the page name', async () => {
         await renderClubAdminPage()
-        expect(screen.getByText('club.title')).toBeInTheDocument()
+        expect(screen.getByText('club.pick')).toBeInTheDocument()
     })
 
     it('shows settings tab button', async () => {
@@ -1966,7 +1966,7 @@ describe('ClubAdminPage — area picker', () => {
     it('picks the area from a sheet instead of a second tab strip', async () => {
         await renderClubAdminPage()
         expect(screen.queryByText('club.tab.penalties')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ }))
+        fireEvent.click(screen.getByRole('button', { name: /club\.pick.*club\.tab\.settings/ }))
         const current = screen.getByRole('button', { name: /^club\.tab\.settings$/ })
         expect(current).toHaveAttribute('aria-current', 'page')
         fireEvent.click(screen.getByRole('button', { name: /club\.tab\.penalties/ }))
@@ -1976,7 +1976,7 @@ describe('ClubAdminPage — area picker', () => {
 
     it('gives the focus back to the picker after choosing', async () => {
         await renderClubAdminPage()
-        const picker = screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ })
+        const picker = screen.getByRole('button', { name: /club\.pick.*club\.tab\.settings/ })
         picker.focus()
         fireEvent.click(picker)
         expect(picker).toHaveAttribute('aria-expanded', 'true')
@@ -1989,7 +1989,7 @@ describe('ClubAdminPage — area picker', () => {
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue(['backups', setTab] as any)
         await renderClubAdminPage()
-        expect(screen.getByRole('button', { name: /club\.title.*club\.tab\.settings/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /club\.pick.*club\.tab\.settings/ })).toBeInTheDocument()
         expect(await screen.findByRole('button', { name: 'club.settingsSection.general' })).toBeInTheDocument()
     })
 

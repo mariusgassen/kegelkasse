@@ -111,10 +111,10 @@ export function ClubAdminPage() {
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
-            {/* No second tab strip under the section navigation */}
+            {/* One line instead of a tab strip; the page's name is in the navigation above or beside it */}
             <div className="flex-shrink-0 px-3 pt-3 pb-0">
                 <div className="mb-2 border-b border-line/70 pb-1">
-                    <AreaPicker label={t('club.title')} items={TABS} value={shownTab} onChange={setTab as (id: string) => void}/>
+                    <AreaPicker label={t('club.pick')} items={TABS} value={shownTab} onChange={setTab as (id: string) => void}/>
                 </div>
             </div>
 
