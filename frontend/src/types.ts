@@ -1215,6 +1215,7 @@ export interface InventoryMovement {
 }
 
 export type RoadmapStatus = 'idea' | 'planned' | 'in_progress' | 'completed' | 'rejected' | 'duplicate'
+export type RoadmapSort = 'default' | 'votes' | 'newest' | 'completed_at'
 export type RoadmapCategory = 'feature' | 'improvement' | 'design' | 'evening' | 'kasse' | 'admin' | string
 
 export interface RoadmapItem {
@@ -1239,6 +1240,7 @@ export interface RoadmapItem {
     vote_count: number
     has_voted: boolean
     comment_count?: number
+    completed_at?: string | null
     created_at: string | null
     updated_at: string | null
 }

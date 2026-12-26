@@ -20,9 +20,10 @@ import {
     XCircle,
     ListFilter,
     X,
+    ArrowUpDown,
 } from 'lucide-react'
 import {api} from '@/api/client'
-import {useT} from '@/i18n'
+import {useI18n, useT} from '@/i18n'
 import {canManageRoadmap, isSuperadmin, useAppStore} from '@/store/app'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
@@ -35,14 +36,19 @@ import {Button} from '@/components/ui/Button.tsx'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {haptic} from '@/lib/haptics'
+import {formatShortDate} from '@/lib/datetime'
+import {
+    availableSortsForTab,
+    defaultSortForTab,
+    sortRoadmapItems,
+    type RoadmapFilterTab,
+} from '@/lib/roadmapSort'
 import {CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet'
 import {CommentThread} from '@/components/ui/CommentThread'
 import {Markdown} from '@/components/ui/Markdown'
 import {MarkdownField} from '@/components/ui/MarkdownField'
 import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
-import type {RoadmapItem, RoadmapStatus} from '@/types'
-
-type FilterTab = 'all' | 'planned' | 'in_progress' | 'idea' | 'completed' | 'duplicate'
+import type {RoadmapItem, RoadmapSort, RoadmapStatus} from '@/types'
 
 const CATEGORY_PRESETS = [
     'feature',
@@ -55,12 +61,14 @@ const CATEGORY_PRESETS = [
 
 export function RoadmapPage() {
     const t = useT()
+    const locale = useI18n(s => s.locale)
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const canManage = canManageRoadmap(user)
     const isSuper = isSuperadmin(user)
 
-    const [activeTab, setActiveTab] = useHashTab<FilterTab>('all', ['all', 'planned', 'in_progress', 'idea', 'completed', 'duplicate'])
+    const [activeTab, setActiveTab] = useHashTab<RoadmapFilterTab>('all', ['all', 'planned', 'in_progress', 'idea', 'completed', 'rejected', 'duplicate'])
+    const [sortOverride, setSortOverride] = useState<RoadmapSort | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedCategory, setSelectedCategory] = useState<string>('all')
     const [selectedTag, setSelectedTag] = useState<string | null>(null)
@@ -118,13 +126,25 @@ export function RoadmapPage() {
     }, [items, hashVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const tabs = useMemo(() => [
-        {id: 'all' as FilterTab, label: t('roadmap.tab.all')},
-        {id: 'planned' as FilterTab, label: t('roadmap.tab.planned')},
-        {id: 'in_progress' as FilterTab, label: t('roadmap.tab.in_progress')},
-        {id: 'idea' as FilterTab, label: t('roadmap.tab.idea')},
-        {id: 'completed' as FilterTab, label: t('roadmap.tab.completed')},
-        {id: 'duplicate' as FilterTab, label: t('roadmap.status.duplicate')},
+        {id: 'all' as RoadmapFilterTab, label: t('roadmap.tab.all')},
+        {id: 'planned' as RoadmapFilterTab, label: t('roadmap.tab.planned')},
+        {id: 'in_progress' as RoadmapFilterTab, label: t('roadmap.tab.in_progress')},
+        {id: 'idea' as RoadmapFilterTab, label: t('roadmap.tab.idea')},
+        {id: 'completed' as RoadmapFilterTab, label: t('roadmap.tab.completed')},
+        {id: 'rejected' as RoadmapFilterTab, label: t('roadmap.tab.rejected')},
+        {id: 'duplicate' as RoadmapFilterTab, label: t('roadmap.status.duplicate')},
     ], [t])
+
+    const availableSorts = useMemo(() => availableSortsForTab(activeTab), [activeTab])
+    const defaultSort = defaultSortForTab(activeTab)
+    const effectiveSort: RoadmapSort = sortOverride && availableSorts.includes(sortOverride)
+        ? sortOverride
+        : defaultSort
+
+    const handleTabChange = (tab: RoadmapFilterTab) => {
+        setActiveTab(tab)
+        setSortOverride(null)
+    }
 
     const availableTags = useMemo(() => {
         const set = new Set<string>()
@@ -160,7 +180,7 @@ export function RoadmapPage() {
     }, [items])
 
     const filteredItems = useMemo(() => {
-        return items.filter(it => {
+        const filtered = items.filter(it => {
             if (activeTab !== 'all' && it.status !== activeTab) return false
             if (selectedCategory !== 'all' && it.category !== selectedCategory) return false
             if (selectedVersion && it.target_version !== selectedVersion) return false
@@ -174,11 +194,13 @@ export function RoadmapPage() {
                 const matchAuthor = it.author_name ? it.author_name.toLowerCase().includes(q) : false
                 const matchTags = it.tags.some(t => t.toLowerCase().includes(q))
                 const matchCategory = it.category ? it.category.toLowerCase().includes(q) : false
-                if (!matchNumber && !matchTitle && !matchDesc && !matchAuthor && !matchTags && !matchCategory) return false
+                const matchNotes = it.admin_notes ? it.admin_notes.toLowerCase().includes(q) : false
+                if (!matchNumber && !matchTitle && !matchDesc && !matchAuthor && !matchTags && !matchCategory && !matchNotes) return false
             }
             return true
         })
-    }, [items, activeTab, selectedCategory, selectedTag, selectedVersion, searchQuery])
+        return sortRoadmapItems(filtered, activeTab, effectiveSort)
+    }, [items, activeTab, effectiveSort, selectedCategory, selectedTag, selectedVersion, searchQuery])
 
     useEffect(() => {
         if (!deepLinkItemId) return
@@ -271,9 +293,13 @@ export function RoadmapPage() {
         }
     }
 
+    const isRejecting = editStatus === 'rejected'
+    const requiresRejectionReason = canManage && isRejecting && editingItem?.status !== 'rejected'
+    const missingRejectionReason = requiresRejectionReason && !editAdminNotes.trim()
+
     const handleSaveEdit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!editingItem || !editTitle.trim()) return
+        if (!editingItem || !editTitle.trim() || missingRejectionReason) return
 
         setEditSaving(true)
         try {
@@ -349,7 +375,7 @@ export function RoadmapPage() {
                 )
             case 'rejected':
                 return (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted border border-line">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-danger-tint text-danger-tint-fg border border-danger/30">
                         <XCircle className="w-3 h-3" />
                         {t('roadmap.status.rejected')}
                     </span>
@@ -372,15 +398,41 @@ export function RoadmapPage() {
         return translated !== key ? translated : cat
     }
 
-    const isFiltered = selectedCategory !== 'all' || selectedTag !== null || selectedVersion !== null
+    const isFiltered = selectedCategory !== 'all' || selectedTag !== null || selectedVersion !== null || sortOverride !== null
     const clearFilters = () => {
         setSelectedCategory('all')
         setSelectedTag(null)
         setSelectedVersion(null)
+        setSortOverride(null)
     }
-    // Category, tag and version pills, shown in a sheet
+    // Sort, category, tag and version pills, shown in a sheet
     const filters = (
         <>
+        {/* Sort selector */}
+        <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink mb-1.5">
+                <ArrowUpDown className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+                <span>{t('roadmap.sort.label')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs flex-wrap" role="group" aria-label={t('roadmap.sort.label')}>
+                {availableSorts.map(opt => (
+                    <button
+                        key={opt}
+                        type="button"
+                        aria-pressed={effectiveSort === opt}
+                        onClick={() => setSortOverride(opt === defaultSort ? null : opt)}
+                        className={`px-2.5 py-1 rounded-lg font-bold border transition flex-shrink-0 ${
+                            effectiveSort === opt
+                                ? 'bg-accent text-on-accent border-accent'
+                                : 'bg-surface-2 text-muted border-line hover:text-ink'
+                        }`}
+                    >
+                        {t(`roadmap.sort.${opt}`)}
+                    </button>
+                ))}
+            </div>
+        </div>
+
         {/* Category & Tag pills */}
         <div className="flex items-center gap-1.5 text-xs flex-wrap">
             <button
@@ -504,7 +556,7 @@ export function RoadmapPage() {
                 </div>
 
                 {/* One button instead of two rows of pills above the status tabs */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     <Button variant="secondary" onClick={() => setFilterOpen(true)}>
                         <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
                     </Button>
@@ -513,6 +565,10 @@ export function RoadmapPage() {
                             <X size={16} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.clearFilter')}
                         </Button>
                     )}
+                    <span className="ml-auto text-xs text-muted inline-flex items-center gap-1">
+                        <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t(`roadmap.sort.${effectiveSort}`)}</span>
+                    </span>
                 </div>
                 <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title={t('protocol.filter')}>
                     <div className="space-y-3">
@@ -522,7 +578,7 @@ export function RoadmapPage() {
                 </Sheet>
 
                 {/* Status Tabs */}
-                <Tabs items={tabs} value={activeTab} onChange={setActiveTab} />
+                <Tabs items={tabs} value={activeTab} onChange={handleTabChange} />
             </div>
 
             {/* List */}
@@ -561,6 +617,14 @@ export function RoadmapPage() {
                                 label: t('roadmap.action.markDuplicate'),
                                 onClick: () => openEditSheet(item, 'duplicate'),
                             })
+
+                            if (item.status !== 'rejected') {
+                                actions.push({
+                                    icon: '⛔',
+                                    label: t('roadmap.action.reject'),
+                                    onClick: () => openEditSheet(item, 'rejected'),
+                                })
+                            }
                         }
 
                         if (canDelete) {
@@ -663,21 +727,40 @@ export function RoadmapPage() {
                                     </div>
                                 )}
 
-                                {/* Admin notes banner */}
-                                {item.admin_notes && (
+                                {/* Rejection reason or Admin notes banner */}
+                                {item.status === 'rejected' ? (
+                                    item.admin_notes ? (
+                                        <div className="mt-2.5 px-3 py-2 rounded-xl bg-danger-tint/60 border border-danger/30 text-xs text-ink flex items-start gap-2">
+                                            <XCircle className="w-3.5 h-3.5 text-danger-tint-fg flex-shrink-0 mt-0.5" aria-hidden="true" />
+                                            <div className="min-w-0 flex-1">
+                                                <span className="font-bold text-danger-tint-fg">{t('roadmap.rejectionReason')}:</span>
+                                                <Markdown text={item.admin_notes} className="mt-0.5"/>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="mt-2.5 text-xs text-muted italic">
+                                            {t('roadmap.rejectionReason.missing')}
+                                        </p>
+                                    )
+                                ) : item.admin_notes ? (
                                     <div className="mt-2.5 px-3 py-2 rounded-xl bg-surface-2 border border-line/60 text-xs text-muted flex items-start gap-2">
-                                        <Sparkles className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" />
+                                        <Sparkles className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" aria-hidden="true" />
                                         <div className="min-w-0 flex-1">
                                             <span className="font-bold text-ink">{t('roadmap.edit.adminNotes')}:</span>
                                             <Markdown text={item.admin_notes} className="mt-0.5"/>
                                         </div>
                                     </div>
-                                )}
+                                ) : null}
 
-                                {/* Bottom Row: Author + Voting + Comments next to each other */}
-                                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-line/60 text-[11px] text-muted">
+                                {/* Bottom Row: Author + Date + Voting + Comments next to each other */}
+                                <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-line/60 text-xs text-muted">
                                     <span className="truncate">
                                         {item.author_name ? `von ${item.author_name}` : ''}
+                                        {item.status === 'completed' && item.completed_at
+                                            ? `${item.author_name ? ' · ' : ''}${t('roadmap.completedOn')} ${formatShortDate(item.completed_at, locale)}`
+                                            : item.created_at
+                                                ? `${item.author_name ? ' · ' : ''}${formatShortDate(item.created_at, locale)}`
+                                                : ''}
                                     </span>
 
                                     <div className="flex items-center gap-2">
@@ -868,6 +951,20 @@ export function RoadmapPage() {
                             </div>
                         )}
 
+                        {canManage && isRejecting && (
+                            <MarkdownField
+                                id="roadmap-edit-admin-notes"
+                                label={requiresRejectionReason
+                                    ? `${t('roadmap.edit.rejectionReason')} *`
+                                    : t('roadmap.edit.rejectionReason')}
+                                value={editAdminNotes}
+                                onChange={setEditAdminNotes}
+                                rows={2}
+                                placeholder={t('roadmap.edit.rejectionReason.placeholder')}
+                                hint={missingRejectionReason ? t('roadmap.edit.rejectionReason.required') : undefined}
+                            />
+                        )}
+
                         {canManage && editStatus === 'duplicate' && (
                             <div>
                                 <label htmlFor="roadmap-edit-dup" className="block text-xs font-bold text-ink mb-1">
@@ -937,14 +1034,16 @@ export function RoadmapPage() {
                                         placeholder={t('roadmap.edit.version.placeholder')}
                                     />
                                 </div>
-                                <MarkdownField
-                                    id="roadmap-edit-admin-notes"
-                                    label={t('roadmap.edit.adminNotes')}
-                                    value={editAdminNotes}
-                                    onChange={setEditAdminNotes}
-                                    rows={2}
-                                    placeholder={t('roadmap.edit.adminNotes.placeholder')}
-                                />
+                                {!isRejecting && (
+                                    <MarkdownField
+                                        id="roadmap-edit-admin-notes"
+                                        label={t('roadmap.edit.adminNotes')}
+                                        value={editAdminNotes}
+                                        onChange={setEditAdminNotes}
+                                        rows={2}
+                                        placeholder={t('roadmap.edit.adminNotes.placeholder')}
+                                    />
+                                )}
                             </div>
                         )}
 
@@ -966,7 +1065,7 @@ export function RoadmapPage() {
                             </button>
                             <button
                                 type="submit"
-                                disabled={editSaving || !editTitle.trim()}
+                                disabled={editSaving || !editTitle.trim() || missingRejectionReason}
                                 className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-accent text-on-accent disabled:opacity-50 active:scale-95 transition shadow-sm"
                             >
                                 {editSaving ? t('action.loading') : t('action.save')}

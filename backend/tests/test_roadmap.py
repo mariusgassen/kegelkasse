@@ -747,3 +747,236 @@ def test_migration_095_backfills_roadmap_numbers_in_id_order():
         indexes = {idx["name"]: idx for idx in inspect(conn).get_indexes("roadmap_item")}
         assert indexes["ix_roadmap_item_number"]["unique"] in (1, True)
 
+
+def test_completed_at_lifecycle(client, admin, db):
+    h = _headers(admin)
+    # New idea has no completed_at
+    r_create = client.post("/api/v1/roadmap/items", json={"title": "Noch offen"}, headers=h)
+    assert r_create.status_code == 201
+    item_id = r_create.json()["id"]
+    assert r_create.json()["completed_at"] is None
+
+    # Moving to completed stamps completed_at
+    r_done = client.patch(f"/api/v1/roadmap/items/{item_id}", json={"status": "completed"}, headers=h)
+    assert r_done.status_code == 200
+    first_completed_at = r_done.json()["completed_at"]
+    assert first_completed_at is not None
+
+    # Editing an already-completed item preserves completed_at
+    r_edit = client.patch(
+        f"/api/v1/roadmap/items/{item_id}",
+        json={"admin_notes": "Nachtrag zur Auslieferung"},
+        headers=h,
+    )
+    assert r_edit.status_code == 200
+    assert r_edit.json()["completed_at"] == first_completed_at
+
+    # Moving out of completed clears completed_at
+    r_reopen = client.patch(f"/api/v1/roadmap/items/{item_id}", json={"status": "in_progress"}, headers=h)
+    assert r_reopen.status_code == 200
+    assert r_reopen.json()["completed_at"] is None
+
+    # Creating directly as completed sets completed_at immediately
+    r_direct = client.post(
+        "/api/v1/roadmap/items",
+        json={"title": "Direkt fertig", "status": "completed"},
+        headers=h,
+    )
+    assert r_direct.status_code == 201
+    assert r_direct.json()["completed_at"] is not None
+
+
+def test_rejection_requires_reason_and_keeps_legacy_working(client, admin, db):
+    h = _headers(admin)
+
+    # Creating as rejected without admin_notes fails
+    r_create_bad = client.post(
+        "/api/v1/roadmap/items",
+        json={"title": "Abgelehnt ohne Grund", "status": "rejected"},
+        headers=h,
+    )
+    assert r_create_bad.status_code == 400
+
+    # Creating as rejected with admin_notes succeeds
+    r_create_ok = client.post(
+        "/api/v1/roadmap/items",
+        json={"title": "Abgelehnt mit Grund", "status": "rejected", "admin_notes": "Passt nicht ins Konzept"},
+        headers=h,
+    )
+    assert r_create_ok.status_code == 201
+    assert r_create_ok.json()["admin_notes"] == "Passt nicht ins Konzept"
+
+    # Moving an idea to rejected without admin_notes fails
+    idea = _item(db, title="Offene Idee", status="idea", club_id=admin.club_id)
+    r_reject_bad = client.patch(
+        f"/api/v1/roadmap/items/{idea.id}",
+        json={"status": "rejected"},
+        headers=h,
+    )
+    assert r_reject_bad.status_code == 400
+
+    # Moving an idea to rejected with admin_notes succeeds
+    r_reject_ok = client.patch(
+        f"/api/v1/roadmap/items/{idea.id}",
+        json={"status": "rejected", "admin_notes": "Zu hoher Pflegeaufwand"},
+        headers=h,
+    )
+    assert r_reject_ok.status_code == 200
+    assert r_reject_ok.json()["status"] == "rejected"
+    assert r_reject_ok.json()["admin_notes"] == "Zu hoher Pflegeaufwand"
+
+    # Existing admin_notes on an item also satisfy the requirement
+    idea_with_note = _item(
+        db, title="Idee mit Notiz", status="idea", club_id=admin.club_id, admin_notes="Bereits begründet"
+    )
+    r_reject_existing = client.patch(
+        f"/api/v1/roadmap/items/{idea_with_note.id}",
+        json={"status": "rejected"},
+        headers=h,
+    )
+    assert r_reject_existing.status_code == 200
+
+    # Legacy rejected item without admin_notes can still be listed and edited (e.g. pinned)
+    legacy = _item(db, title="Altbestand abgelehnt", status="rejected", club_id=admin.club_id, admin_notes=None)
+    r_list = client.get("/api/v1/roadmap?status=rejected", headers=h)
+    assert r_list.status_code == 200
+    assert any(x["id"] == legacy.id and x["admin_notes"] is None for x in r_list.json())
+    r_pin = client.patch(f"/api/v1/roadmap/items/{legacy.id}", json={"is_pinned": True}, headers=h)
+    assert r_pin.status_code == 200
+    assert r_pin.json()["is_pinned"] is True
+
+
+def test_roadmap_sorting_per_status_and_overrides(client, user, second_user, admin, auth_headers, db):
+    from datetime import datetime, timedelta, timezone
+
+    base = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+
+    # Ideas: test pinned first, then votes desc, tie-breaker newer created_at desc
+    _item(db, title="Idea Pinned", status="idea", club_id=user.club_id, is_pinned=True, created_at=base)
+    idea_top = _item(db, title="Idea Top", status="idea", club_id=user.club_id, created_at=base + timedelta(days=1))
+    idea_tie_old = _item(db, title="Idea Tie Old", status="idea", club_id=user.club_id, created_at=base + timedelta(days=2))
+    idea_tie_new = _item(db, title="Idea Tie New", status="idea", club_id=user.club_id, created_at=base + timedelta(days=5))
+
+    db.add_all([
+        RoadmapVote(item_id=idea_top.id, user_id=user.id),
+        RoadmapVote(item_id=idea_top.id, user_id=second_user.id),
+        RoadmapVote(item_id=idea_tie_old.id, user_id=user.id),
+        RoadmapVote(item_id=idea_tie_new.id, user_id=user.id),
+    ])
+
+    # Completed: default sorts by completed_at desc (not votes, not updated_at), pinned first
+    comp_old = _item(
+        db,
+        title="Comp Old",
+        status="completed",
+        club_id=user.club_id,
+        created_at=base,
+        completed_at=base + timedelta(days=1),
+        updated_at=base + timedelta(days=30),
+    )
+    _item(
+        db,
+        title="Comp New",
+        status="completed",
+        club_id=user.club_id,
+        created_at=base,
+        completed_at=base + timedelta(days=10),
+        updated_at=base + timedelta(days=10),
+    )
+    db.add_all([
+        RoadmapVote(item_id=comp_old.id, user_id=user.id),
+        RoadmapVote(item_id=comp_old.id, user_id=second_user.id),
+    ])
+
+    # Rejected: default sorts by created_at desc
+    rej_old = _item(
+        db, title="Rej Old", status="rejected", club_id=user.club_id, admin_notes="Alt", created_at=base + timedelta(days=1)
+    )
+    _item(
+        db, title="Rej New", status="rejected", club_id=user.club_id, admin_notes="Neu", created_at=base + timedelta(days=8)
+    )
+    db.add_all([
+        RoadmapVote(item_id=rej_old.id, user_id=user.id),
+        RoadmapVote(item_id=rej_old.id, user_id=second_user.id),
+    ])
+    db.commit()
+
+    # Default sort for idea
+    ideas = [x["title"] for x in client.get("/api/v1/roadmap?status=idea", headers=auth_headers).json()]
+    assert ideas == ["Idea Pinned", "Idea Top", "Idea Tie New", "Idea Tie Old"]
+
+    # Override sort for idea to newest
+    ideas_newest = [x["title"] for x in client.get("/api/v1/roadmap?status=idea&sort=newest", headers=auth_headers).json()]
+    assert ideas_newest == ["Idea Pinned", "Idea Tie New", "Idea Tie Old", "Idea Top"]
+
+    # Default sort for completed -> completed_at desc
+    completed = [x["title"] for x in client.get("/api/v1/roadmap?status=completed", headers=auth_headers).json()]
+    assert completed == ["Comp New", "Comp Old"]
+
+    # Override sort for completed -> votes desc
+    completed_votes = [x["title"] for x in client.get("/api/v1/roadmap?status=completed&sort=votes", headers=auth_headers).json()]
+    assert completed_votes == ["Comp Old", "Comp New"]
+
+    # Default sort for rejected -> newest created_at desc
+    rejected = [x["title"] for x in client.get("/api/v1/roadmap?status=rejected", headers=auth_headers).json()]
+    assert rejected == ["Rej New", "Rej Old"]
+
+    # Default sort for all -> pinned first, then active (idea) -> completed -> rejected
+    all_titles = [x["title"] for x in client.get("/api/v1/roadmap", headers=auth_headers).json()]
+    assert all_titles[0] == "Idea Pinned"
+    assert all_titles.index("Idea Top") < all_titles.index("Comp New") < all_titles.index("Rej New")
+
+    # Invalid sort returns 400
+    assert client.get("/api/v1/roadmap?sort=invalid", headers=auth_headers).status_code == 400
+
+
+def test_migration_098_backfills_completed_at_from_updated_at():
+    import importlib.util
+    from pathlib import Path
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    path = Path(__file__).resolve().parent.parent / "alembic" / "versions" / "098_roadmap_completed_at.py"
+    spec = importlib.util.spec_from_file_location("migration_098", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE TABLE roadmap_item ("
+            "id INTEGER PRIMARY KEY, "
+            "title VARCHAR(200) NOT NULL, "
+            "status VARCHAR(20) NOT NULL DEFAULT 'idea', "
+            "created_at DATETIME, "
+            "updated_at DATETIME"
+            ")"
+        ))
+        conn.execute(text(
+            "INSERT INTO roadmap_item (id, title, status, created_at, updated_at) VALUES "
+            "(1, 'Done Updated', 'completed', '2026-01-01 10:00:00', '2026-02-15 18:30:00'), "
+            "(2, 'Done Fallback', 'completed', '2026-01-05 09:00:00', NULL), "
+            "(3, 'Still Idea', 'idea', '2026-01-10 12:00:00', '2026-01-12 12:00:00')"
+        ))
+
+        ctx = MigrationContext.configure(conn)
+        with Operations.context(ctx):
+            migration.upgrade()
+
+        rows = dict(
+            conn.execute(text("SELECT id, completed_at FROM roadmap_item ORDER BY id ASC")).fetchall()
+        )
+        assert rows[1] == "2026-02-15 18:30:00"
+        assert rows[2] == "2026-01-05 09:00:00"
+        assert rows[3] is None
+
+        indexes = {idx["name"] for idx in inspect(conn).get_indexes("roadmap_item")}
+        assert "ix_roadmap_item_completed_at" in indexes
+
+        with Operations.context(ctx):
+            migration.downgrade()
+
+        cols = {c["name"] for c in inspect(conn).get_columns("roadmap_item")}
+        assert "completed_at" not in cols
+

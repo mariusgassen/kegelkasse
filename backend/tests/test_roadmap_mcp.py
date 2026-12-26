@@ -316,7 +316,48 @@ def test_mcp_full_roadmap_lifecycle(client, user, superadmin, monkeypatch):
     assert any(p["number"] == item_number for p in summary["pinned_items"])
     assert any(o["number"] == item_number for o in summary["top_voted_open"])
 
-    # 8. Delete duplicate item
+    # 8. Rejecting via move_roadmap_status requires admin_notes; completing stamps completed_at
+    err_reject = _call_tool(
+        client,
+        super_headers,
+        "move_roadmap_status",
+        {"item_id": dup_id, "status": "rejected"},
+    )
+    assert err_reject["isError"] is True
+    assert "400" in err_reject["content"][0]["text"]
+
+    rejected = _parse_tool_json(
+        _call_tool(
+            client,
+            super_headers,
+            "move_roadmap_status",
+            {"item_id": dup_id, "status": "rejected", "admin_notes": "Passt nicht in die App"},
+        )
+    )
+    assert rejected["status"] == "rejected"
+    assert rejected["admin_notes"] == "Passt nicht in die App"
+
+    completed = _parse_tool_json(
+        _call_tool(
+            client,
+            super_headers,
+            "move_roadmap_status",
+            {"item_id": item_id, "status": "completed"},
+        )
+    )
+    assert completed["status"] == "completed"
+    assert completed["completed_at"] is not None
+
+    sorted_list = _parse_tool_json(
+        _call_tool(client, super_headers, "list_roadmap_items", {"status": "completed", "sort": "completed_at"})
+    )
+    assert sorted_list["count"] >= 1
+
+    bad_sort = _call_tool(client, super_headers, "list_roadmap_items", {"sort": "bogus"})
+    assert bad_sort["isError"] is True
+    assert "400" in bad_sort["content"][0]["text"]
+
+    # 9. Delete duplicate item
     deleted = _parse_tool_json(_call_tool(client, super_headers, "delete_roadmap_item", {"item_id": dup_id}))
     assert deleted == {"ok": True, "id": dup_id}
 

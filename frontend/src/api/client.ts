@@ -81,6 +81,7 @@ import {
     RoadmapItem,
     RoadmapItemCreate,
     RoadmapItemUpdate,
+    RoadmapSort,
     RoadmapVoteResponse,
 } from '@/types';
 
@@ -1386,7 +1387,7 @@ export const api = {
     },
 
     // Roadmap (Community-driven roadmap & voting)
-    listRoadmap: (params?: { status?: string; category?: string; tag?: string; number?: number } | string) => {
+    listRoadmap: (params?: { status?: string; category?: string; tag?: string; number?: number; sort?: RoadmapSort } | string) => {
         if (typeof params === 'string') {
             return request<RoadmapItem[]>('GET', `/roadmap?status=${encodeURIComponent(params)}`)
         }
@@ -1395,6 +1396,7 @@ export const api = {
         if (params?.category) query.set('category', params.category)
         if (params?.tag) query.set('tag', params.tag)
         if (params?.number !== undefined) query.set('number', String(params.number))
+        if (params?.sort) query.set('sort', params.sort)
         const qs = query.toString()
         return request<RoadmapItem[]>('GET', qs ? `/roadmap?${qs}` : '/roadmap')
     },

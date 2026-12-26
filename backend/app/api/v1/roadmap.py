@@ -1,4 +1,5 @@
 """Community-driven roadmap — propose, discuss and vote on Kegelkasse features."""
+from datetime import datetime, timezone
 from typing import List, Optional
 
 import logging
@@ -23,8 +24,18 @@ router = APIRouter(prefix="/roadmap", tags=["roadmap"])
 logger = logging.getLogger(__name__)
 
 ALLOWED_STATUSES = {"idea", "planned", "in_progress", "completed", "rejected", "duplicate"}
+ALLOWED_SORTS = {"default", "votes", "newest", "completed_at"}
 # Members can still vote on / edit an idea only while it is a plain idea or on the plan.
 VOTE_CLOSED_STATUSES = {"rejected", "duplicate"}
+
+_STATUS_SORT_RANK = {
+    "in_progress": 0,
+    "planned": 1,
+    "idea": 2,
+    "completed": 3,
+    "rejected": 4,
+    "duplicate": 5,
+}
 
 MAX_TITLE = 200
 MAX_DESCRIPTION = 4000
@@ -167,6 +178,62 @@ def _notify_author(db: Session, item: RoadmapItem, actor: User, title: str, body
         logger.exception("Roadmap notification failed for item %s", item.id)
 
 
+def _desc_timestamp(iso_str: Optional[str]) -> float:
+    """Negated UTC epoch seconds for descending sorts; missing values sort last."""
+    if not iso_str:
+        return float("inf")
+    try:
+        dt = datetime.fromisoformat(iso_str)
+    except ValueError:
+        return float("inf")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return -dt.timestamp()
+
+
+def _resolve_sort_mode(sort: Optional[str], status_filter: Optional[str]) -> str:
+    if sort and sort != "default":
+        return sort
+    if status_filter == "completed":
+        return "completed_at"
+    if status_filter in ("idea", "planned", "in_progress"):
+        return "votes"
+    if status_filter in ("rejected", "duplicate"):
+        return "newest"
+    return "default"
+
+
+def _roadmap_sort_key(item: dict, sort_mode: str) -> tuple:
+    pinned = not item["is_pinned"]
+    item_id = -item["id"]
+    if sort_mode == "votes":
+        return (pinned, -item["vote_count"], _desc_timestamp(item["created_at"]), item_id)
+    if sort_mode == "newest":
+        return (pinned, _desc_timestamp(item["created_at"]), item_id)
+    if sort_mode == "completed_at":
+        return (
+            pinned,
+            item["completed_at"] is None,
+            _desc_timestamp(item["completed_at"]),
+            _desc_timestamp(item["created_at"]),
+            item_id,
+        )
+    # Default sort for "all": active work first by votes, then completed by completion date,
+    # then rejected & duplicate by creation date; pinned items stay on top.
+    status_val = item["status"]
+    rank = _STATUS_SORT_RANK.get(status_val, 99)
+    if status_val in ("in_progress", "planned", "idea"):
+        primary = float(-item["vote_count"])
+        secondary = _desc_timestamp(item["created_at"])
+    elif status_val == "completed":
+        primary = _desc_timestamp(item["completed_at"] or item["updated_at"])
+        secondary = _desc_timestamp(item["created_at"])
+    else:
+        primary = _desc_timestamp(item["created_at"])
+        secondary = 0.0
+    return (pinned, rank, primary, secondary, item_id)
+
+
 def _serialize_item(
     item: RoadmapItem,
     vote_count: int,
@@ -197,6 +264,7 @@ def _serialize_item(
         "vote_count": vote_count,
         "has_voted": has_voted,
         "comment_count": comment_count,
+        "completed_at": item.completed_at.isoformat() if item.completed_at else None,
         "created_at": item.created_at.isoformat() if item.created_at else None,
         "updated_at": item.updated_at.isoformat() if item.updated_at else None,
     }
@@ -214,10 +282,13 @@ def query_roadmap_items(
     is_pinned: Optional[bool] = None,
     target_version: Optional[str] = None,
     number: Optional[int] = None,
+    sort: Optional[str] = None,
     limit: int = DEFAULT_PAGE,
     offset: int = 0,
 ) -> List[dict]:
-    """Query and serialize roadmap items with optional filters."""
+    """Query and serialize roadmap items with optional filters and sorting."""
+    if sort is not None and sort not in ALLOWED_SORTS:
+        raise _bad(f"Invalid sort: {sort}")
     query = db.query(RoadmapItem)
 
     if status_filter:
@@ -302,8 +373,8 @@ def query_roadmap_items(
         for it in items
     ]
 
-    # Sort: pinned first, then official, then vote_count descending, then id descending
-    result.sort(key=lambda x: (not x["is_pinned"], not x["is_official"], -x["vote_count"], -x["id"]))
+    sort_mode = _resolve_sort_mode(sort, status_filter)
+    result.sort(key=lambda x: _roadmap_sort_key(x, sort_mode))
     return result[offset:offset + limit]
 
 
@@ -317,6 +388,7 @@ def list_roadmap(
     is_pinned: Optional[bool] = Query(None),
     target_version: Optional[str] = Query(None),
     number: Optional[int] = Query(None, ge=1),
+    sort: Optional[str] = Query(None),
     limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -334,6 +406,7 @@ def list_roadmap(
         is_pinned=is_pinned,
         target_version=target_version,
         number=number,
+        sort=sort,
         limit=limit,
         offset=offset,
     )
@@ -418,11 +491,17 @@ def create_roadmap_item(
     if uses_manager_fields and not (user.is_superadmin or _is_admin(user)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only admins and the operator can set roadmap moderation fields")
 
+    if item_status == "rejected" and not admin_notes:
+        raise _bad("Rejection requires a reason in admin_notes")
+
     if not user.is_superadmin and _create_limiter.hit(f"user:{user.id}", CREATE_LIMIT_PER_HOUR):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many ideas, try again later")
 
-    if item_status == "completed" and target_version is None:
-        target_version = _deployed_version()
+    completed_at = None
+    if item_status == "completed":
+        completed_at = datetime.now(timezone.utc)
+        if target_version is None:
+            target_version = _deployed_version()
 
     if wants_official:
         club_id = None
@@ -444,6 +523,7 @@ def create_roadmap_item(
         is_official=wants_official,
         admin_notes=admin_notes,
         target_version=target_version,
+        completed_at=completed_at,
     )
     db.add(item)
     db.flush()
@@ -572,6 +652,13 @@ def update_roadmap_item(
         if _would_loop(db, item.id, target.id):
             raise _bad("Duplicate chain would form a loop")
 
+    target_status = payload.status if payload.status is not None else old_status
+    if payload.duplicate_of_id is not None and payload.duplicate_of_id > 0:
+        target_status = "duplicate"
+    effective_notes = new_notes if payload.admin_notes is not None else item.admin_notes
+    if target_status == "rejected" and old_status != "rejected" and not effective_notes:
+        raise _bad("Rejection requires a reason in admin_notes")
+
     if payload.status is not None:
         item.status = payload.status
         if payload.status != "duplicate" and payload.duplicate_of_id is None:
@@ -595,10 +682,14 @@ def update_roadmap_item(
         item.admin_notes = new_notes
     if payload.target_version is not None:
         item.target_version = new_version
-    if payload.status == "completed" and old_status != "completed" and item.target_version == old_version:
-        # Shipped: pin the version that is actually deployed instead of a planned guess,
-        # unless the manager explicitly typed a different one.
-        item.target_version = _deployed_version()
+    if item.status == "completed" and old_status != "completed":
+        item.completed_at = datetime.now(timezone.utc)
+        if item.target_version == old_version:
+            # Shipped: pin the version that is actually deployed instead of a planned guess,
+            # unless the manager explicitly typed a different one.
+            item.target_version = _deployed_version()
+    elif item.status != "completed" and old_status == "completed":
+        item.completed_at = None
     if new_category is not None:
         item.category = new_category
     if payload.tags is not None:
