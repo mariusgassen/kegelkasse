@@ -1915,8 +1915,11 @@ describe('api: evening series, date polls and year review preparation', () => {
         ['adoptIntoSeries', [7, [1, 2]], 'POST', '/api/v1/schedule/series/7/adopt'],
         ['endEveningSeries', [7], 'DELETE', '/api/v1/schedule/series/7'],
         ['getWrappedPrep', [2026], 'GET', '/api/v1/wrapped-prep/2026'],
-        ['saveWrappedPrep', [2026, 'Text'], 'PUT', '/api/v1/wrapped-prep/2026'],
-        ['askWrappedPrep', [2026, { message: 'Hallo', text: '', history: [] }], 'POST', '/api/v1/wrapped-prep/2026/ask'],
+        ['createWrappedDraft', [2026, { title: 'A' }], 'POST', '/api/v1/wrapped-prep/2026/drafts'],
+        ['updateWrappedDraft', [3, { text: 'T' }], 'PATCH', '/api/v1/wrapped-prep/drafts/3'],
+        ['deleteWrappedDraft', [3], 'DELETE', '/api/v1/wrapped-prep/drafts/3'],
+        ['askWrappedDraft', [3, 'Hallo'], 'POST', '/api/v1/wrapped-prep/drafts/3/ask'],
+        ['suggestForWrappedDraft', [3, []], 'POST', '/api/v1/wrapped-prep/drafts/3/suggestions'],
         ['adoptPollOption', [1, 2, { target: 'evening' }], 'POST', '/api/v1/committee/polls/1/options/2/adopt'],
     ] as const)('%s calls its endpoint', async (name, args, method, path) => {
         mockFetch.mockResolvedValueOnce(jsonOk({}))

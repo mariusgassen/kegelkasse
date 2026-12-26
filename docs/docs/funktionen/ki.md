@@ -120,7 +120,10 @@ nicht überschrieben. Klappt das Auslesen nicht, füllst du das Formular von Han
 An Claude geht nur, was die jeweilige Funktion braucht:
 
 - Mitglieder erscheinen mit **Kegelname**, sonst nur mit **Vorname**; Gäste nur mit Vorname. Beim Abendrückblick geht bei Mitgliedern mit Kegelname zusätzlich der **Vorname** mit, damit die KI richtig gendern kann (z. B. Königin); sie nennt ihn nicht im Text.
-- Keine E-Mail-Adressen, keine Kontostände.
+- Keine E-Mail-Adressen, keine Kontostände einzelner Personen.
+- Beim Vorbereiten des Jahresrückblicks gehen die Rohdaten des Jahres raus: Teilnehmer, Strafen und
+  Getränke je Abend, Spiele, Königstipps, Umfrageergebnisse, Ein- und Austritte sowie die Vereinskasse mit
+  Summen und den größten Ausgaben samt Beschreibung.
 - Bei der KI-Suche gehen nur Daten raus, die das fragende Mitglied selbst sehen kann, und keine
   Geldbeträge einzelner Personen.
 - Beim Buchungs-Check gehen **nur die auffälligen Buchungen** raus (Kegelname/Beschreibung, Betrag,

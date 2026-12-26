@@ -202,15 +202,23 @@ Wer den Rückblick beim ersten Kegeln des neuen Jahres vorstellt, kann ihn ab de
 vorbereiten. Kassenwart und Betreiber (ohne ernannten Kassenwart auch Admins) finden unter **Statistiken →
 Jahr** dann schon den Vereinsrückblick und die Karte **Rückblick vorbereiten**:
 
-- **Zahlen im Detail:** der Verein im Vergleich zum Vorjahr, jedes Mitglied mit allen Werten und
-  Kegler-Typ sowie alle Abende mit König, höchster Strafe und Highlights.
-- **Manuskript:** der Text zum Vortragen. Er wird für den Verein gespeichert und ist auf jedem Gerät
-  wieder da. Du kannst ihn selbst schreiben, bearbeiten und kopieren und, sobald der Rückblick für
-  alle da ist, mit **In Neuigkeiten posten** veröffentlichen.
-- **Fun Facts und Ideen mit KI** (optional): Lass dir aus den Rohdaten Fun Facts und Auffälligkeiten
-  heraussuchen, stell Fragen zu den Zahlen („Wer war der größte Pechvogel?“) oder lass das Manuskript schreiben und ändern. Nach jeder Antwort schlägt die KI passende nächste Fragen vor. Eine
-  Änderung der KI nimmst du mit **Rückgängig** zurück. Das Gespräch selbst wird nicht gespeichert.
-  Braucht die eingeschalteten [KI-Rückblicke](ki).
+Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reitern:
+
+- **Ideen** (optional, braucht die eingeschalteten [KI-Rückblicke](ki)): Lass dir aus den Zahlen Fun
+  Facts und Auffälligkeiten heraussuchen oder stell Fragen („Wer war der größte Pechvogel?“). Über dem
+  Eingabefeld stehen passende Vorschläge, **Mehr Vorschläge** holt weitere. Unter jeder Antwort landet
+  der Text mit **Ins Manuskript übernehmen** im Manuskript, **Rückgängig** nimmt ihn wieder heraus. Von
+  selbst ändert die KI am Manuskript nichts.
+- **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Vortragen** zum Ablesen in
+  großer Schrift. Sobald der Rückblick für alle da ist, veröffentlichst du ihn mit **In Neuigkeiten
+  posten**.
+- **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
+  davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
+  Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
+
+Alles speichert sich von selbst. Oben tippst du auf den Namen des Entwurfs, um weitere **Entwürfe**
+anzulegen, zu wechseln, umzubenennen, zu duplizieren oder zu löschen. Jeder Entwurf hat sein eigenes
+Gespräch. Wer die Vorbereitung sehen darf, sieht alle Entwürfe und wer sie angelegt hat.
 
 Alle anderen sehen davon nichts. Ihr persönlicher Rückblick und der des Vereins erscheinen, sobald der
 erste Abend abgeschlossen ist.

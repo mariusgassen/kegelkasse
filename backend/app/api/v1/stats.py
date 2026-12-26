@@ -584,11 +584,11 @@ def _wrapped_trip(db: Session, club_id: int, member_id: int, year: int) -> dict:
 
 
 def _year_penalty_by_member(evenings: list) -> dict:
-    """penalty € total per regular_member_id across the given evenings."""
+    """penalty € total per member across the given evenings. Guests are not ranked."""
     totals: dict = defaultdict(float)
     for e in evenings:
         for p in e.players:
-            if p.regular_member_id is None:
+            if _is_guest_player(p):
                 continue
             for log in e.penalty_log:
                 if log.player_id == p.id and not log.is_deleted:

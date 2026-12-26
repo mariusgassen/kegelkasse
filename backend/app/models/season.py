@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, Text, DateTime, JSON, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, Numeric, Text, DateTime, JSON, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.sql import func
 
 from core.database import Base
@@ -24,13 +24,17 @@ class SeasonSnapshot(Base):
 
 
 class WrappedDraft(Base):
-    """The Kassenwart's manuscript for presenting a year's review, one per club and year."""
+    """A manuscript for presenting a year's review, with the conversation it came from."""
     __tablename__ = "wrapped_draft"
 
     id = Column(Integer, primary_key=True)
     club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False)
     year = Column(Integer, nullable=False)
+    title = Column(String(80), nullable=False, server_default="Entwurf 1")
     text = Column(Text, nullable=False)
+    # [{role: "user", text}, {role: "assistant", text, passage, replaces, suggestions}, ...]
+    messages = Column(JSON, nullable=False, default=list, server_default="[]")
+    created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    __table_args__ = (UniqueConstraint("club_id", "year", name="uq_wrapped_draft_club_year"),)
+    __table_args__ = (Index("ix_wrapped_draft_club_year", "club_id", "year"),)

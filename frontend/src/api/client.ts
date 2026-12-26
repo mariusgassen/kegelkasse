@@ -1229,9 +1229,15 @@ export const api = {
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
     getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
-    saveWrappedPrep: (year: number, text: string) => request<{ text: string }>('PUT', `/wrapped-prep/${year}`, {text}),
-    askWrappedPrep: (year: number, d: { message: string; text: string; history: import('../types').WrappedPrepTurn[] }) =>
-        request<{ reply: string; text: string | null; suggestions: string[] }>('POST', `/wrapped-prep/${year}/ask`, d),
+    createWrappedDraft: (year: number, d: { title: string; text?: string }) =>
+        request<import('../types').WrappedDraft>('POST', `/wrapped-prep/${year}/drafts`, d),
+    updateWrappedDraft: (id: number, d: { title?: string; text?: string }) =>
+        request<import('../types').WrappedDraft>('PATCH', `/wrapped-prep/drafts/${id}`, d),
+    deleteWrappedDraft: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}`),
+    askWrappedDraft: (id: number, message: string) =>
+        request<{ messages: import('../types').WrappedMessage[] }>('POST', `/wrapped-prep/drafts/${id}/ask`, {message}),
+    suggestForWrappedDraft: (id: number, shown: string[]) =>
+        request<{ suggestions: string[] }>('POST', `/wrapped-prep/drafts/${id}/suggestions`, {shown}),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),
     getKingPredictionLeaderboard: (year: number) =>
