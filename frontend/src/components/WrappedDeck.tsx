@@ -3,8 +3,15 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import type {WrappedStats} from '@/types'
 import {buildWrappedCards, type WrappedAccent} from '@/lib/wrapped'
-import {useThrowTracking} from '@/hooks/useClub.ts'
+import {useClub, useThrowTracking} from '@/hooks/useClub.ts'
 import {euro as fe} from '@/lib/format.ts'
+import {recapTheme, shareOrDownloadRecapImage} from '@/lib/recapCard'
+import {renderWrappedCardImage} from '@/lib/wrappedCard'
+import {useAppStore} from '@/store/app'
+import {Button} from '@/components/ui/Button'
+import {showToast} from '@/components/ui/Toast'
+import {toastError} from '@/utils/error'
+import {Share2} from 'lucide-react'
 
 const ACCENT_CLASS: Record<WrappedAccent, string> = {
     primary: 'text-accent-fg',
@@ -23,6 +30,9 @@ interface WrappedDeckProps {
 export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
     const t = useT()
     const throwTracking = useThrowTracking()
+    const {data: club} = useClub()
+    const {user, regularMembers} = useAppStore()
+    const [sharing, setSharing] = useState(false)
     const cards = useMemo(() => buildWrappedCards(stats, fe, throwTracking), [stats, throwTracking])
     const [idx, setIdx] = useState(0)
     const touchStartX = useRef<number | null>(null)
@@ -67,6 +77,25 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         if (dx < -40) next()
         else if (dx > 40) prev()
         touchStartX.current = null
+    }
+
+    async function share() {
+        const member = regularMembers.find(m => m.id === stats.regular_member_id)
+        const clubName = club?.name ?? 'Kegelkasse'
+        const title = `${t('wrapped.title')} ${stats.year}`
+        const name = member ? member.nickname || member.name : user?.name ?? ''
+        setSharing(true)
+        try {
+            const blob = await renderWrappedCardImage(cards, recapTheme(club?.settings),
+                {clubName, logoUrl: club?.settings?.logo_url ?? null}, {title, name}, key => t(key as never))
+            const result = await shareOrDownloadRecapImage(blob, `jahresrueckblick-${stats.year}.png`, title, title)
+            showToast(t(result === 'shared' ? 'recap.shared' : 'recap.downloaded'))
+        } catch (e) {
+            // Closing the system share dialog is not a failure
+            if ((e as Error)?.name !== 'AbortError') toastError(e)
+        } finally {
+            setSharing(false)
+        }
     }
 
     // Tap left third → prev, otherwise → next (Instagram-story style).
@@ -164,8 +193,15 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                 )}
             </div>
 
-            <div className="flex items-center justify-center gap-2 pb-6 text-sm text-muted">
+            <div className="flex items-center justify-center gap-2 pb-4 text-sm text-muted">
                 {idx < cards.length - 1 ? `${t('wrapped.tapNext')} →` : `${t('wrapped.tapDone')} ✓`}
+            </div>
+            <div className="px-4 pb-4">
+                <Button type="button" block disabled={sharing} onClick={() => void share()}
+                        className="flex items-center justify-center gap-2">
+                    <Share2 size={16} aria-hidden="true"/>
+                    {t('wrapped.share')}
+                </Button>
             </div>
         </div>
     )

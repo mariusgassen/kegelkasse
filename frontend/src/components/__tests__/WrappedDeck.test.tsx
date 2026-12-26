@@ -1,11 +1,24 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {render, screen, fireEvent} from '@testing-library/react'
+import {render, screen, fireEvent, waitFor} from '@testing-library/react'
 import type {WrappedStats} from '@/types.ts'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 // The deck gates its throws card on the club's throw-tracking flag; default it on.
 const throwTrackingMock = vi.fn(() => true)
-vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => throwTrackingMock()}))
+vi.mock('@/hooks/useClub.ts', () => ({
+    useThrowTracking: () => throwTrackingMock(),
+    useClub: () => ({data: {name: 'KC Test', settings: {}}}),
+}))
+vi.mock('@/store/app', () => ({
+    useAppStore: () => ({user: {name: 'Account'}, regularMembers: [{id: 1, name: 'Hans', nickname: 'Hansi'}]}),
+}))
+const {renderImage, shareImage, showToast, toastError} = vi.hoisted(() => ({
+    renderImage: vi.fn(), shareImage: vi.fn(), showToast: vi.fn(), toastError: vi.fn(),
+}))
+vi.mock('@/lib/wrappedCard', () => ({renderWrappedCardImage: renderImage}))
+vi.mock('@/lib/recapCard', () => ({recapTheme: () => ({}), shareOrDownloadRecapImage: shareImage}))
+vi.mock('@/components/ui/Toast', () => ({showToast}))
+vi.mock('@/utils/error', () => ({toastError}))
 
 import {WrappedDeck} from '../WrappedDeck'
 
@@ -40,6 +53,9 @@ let onClose: ReturnType<typeof vi.fn<() => void>>
 beforeEach(() => {
     onClose = vi.fn<() => void>()
     throwTrackingMock.mockReturnValue(true)
+    vi.clearAllMocks()
+    renderImage.mockResolvedValue(new Blob(['png']))
+    shareImage.mockResolvedValue('shared')
 })
 
 /** Body renders only the *current* card's headline as visible text. */
@@ -98,5 +114,45 @@ describe('WrappedDeck', () => {
     it('renders the king prediction card when prediction_hits > 0', () => {
         render(<WrappedDeck open onClose={onClose} stats={stats({prediction_tips: 5, prediction_hits: 3, prediction_points: 9})}/>)
         expect(screen.getByRole('button', {name: 'wrapped.card.prediction'})).toBeTruthy()
+    })
+
+    describe('sharing', () => {
+        const share = () => {
+            render(<WrappedDeck open onClose={onClose} stats={stats({king_count: 1})}/>)
+            fireEvent.click(screen.getByRole('button', {name: 'wrapped.share'}))
+        }
+
+        it('shares one image of all cards under the display name and keeps the deck open', async () => {
+            share()
+            await waitFor(() => expect(showToast).toHaveBeenCalledWith('recap.shared'))
+            const [cards, , branding, labels] = renderImage.mock.calls[0]
+            expect(cards.map((c: {id: string}) => c.id)).toEqual(['intro', 'king', 'finale'])
+            expect(branding).toEqual({clubName: 'KC Test', logoUrl: null})
+            expect(labels).toEqual({title: 'wrapped.title 2025', name: 'Hansi'})
+            expect(shareImage.mock.calls[0][1]).toBe('jahresrueckblick-2025.png')
+            expect(onClose).not.toHaveBeenCalled()
+        })
+
+        it('says so when the image was downloaded instead', async () => {
+            shareImage.mockResolvedValue('downloaded')
+            share()
+            await waitFor(() => expect(showToast).toHaveBeenCalledWith('recap.downloaded'))
+        })
+
+        it('stays silent when the share dialog is dismissed', async () => {
+            shareImage.mockRejectedValue(new DOMException('dismissed', 'AbortError'))
+            share()
+            await waitFor(() => expect(shareImage).toHaveBeenCalled())
+            await waitFor(() => expect(screen.getByRole('button', {name: 'wrapped.share'})).not.toBeDisabled())
+            expect(toastError).not.toHaveBeenCalled()
+            expect(showToast).not.toHaveBeenCalled()
+        })
+
+        it('reports a failed render', async () => {
+            const error = new Error('no canvas')
+            renderImage.mockRejectedValue(error)
+            share()
+            await waitFor(() => expect(toastError).toHaveBeenCalledWith(error))
+        })
     })
 })

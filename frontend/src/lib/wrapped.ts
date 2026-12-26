@@ -7,6 +7,8 @@ export interface WrappedCard {
     emoji: string
     /** i18n key for the card headline. */
     headlineKey: string
+    /** Headline on the shared image, where the `headlineKey` addresses the member ("Your …"). */
+    shareHeadlineKey?: string
     /** Pre-formatted big value (numbers/€ already formatted). */
     value: string
     /** Optional i18n key rendered below the value. */
@@ -72,6 +74,7 @@ export function buildWrappedCards(
             id: 'biggest',
             emoji: '💥',
             headlineKey: 'wrapped.card.biggest',
+            shareHeadlineKey: 'recap.topPenalty',
             value: fe(s.biggest_penalty.amount),
             subtextValue: `${s.biggest_penalty.icon} ${s.biggest_penalty.name}`,
             accent: 'red',
@@ -83,6 +86,7 @@ export function buildWrappedCards(
             id: 'favorite',
             emoji: s.top_penalty_type.icon,
             headlineKey: 'wrapped.card.favorite',
+            shareHeadlineKey: 'wrapped.share.favorite',
             value: `${s.top_penalty_type.count}×`,
             subtextValue: s.top_penalty_type.name,
             accent: 'amber',
@@ -151,6 +155,7 @@ export function buildWrappedCards(
             id: 'rank',
             emoji: '🏅',
             headlineKey: 'wrapped.card.rank',
+            shareHeadlineKey: 'wrapped.share.rank',
             value: `#${s.penalty_rank}`,
             subtextKey: 'wrapped.card.rank.sub',
             subtextValue: String(s.ranked_members),

@@ -178,6 +178,11 @@ Highlights des Jahres:
 Die Story wird per Tippen (rechte Seite = weiter, linke Seite = zurück) oder
 Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
 
+Mit **Rückblick teilen** am unteren Rand wird aus allen Karten ein einzelnes Bild mit
+deinem Namen, deinem Kegler-Typ und deinen Zahlen. Auf dem Handy öffnet sich der
+System-Teilen-Dialog (z. B. direkt in die WhatsApp-Gruppe); wo das nicht möglich ist,
+wird das Bild heruntergeladen. Das Bild enthält auch deine Strafen und Getränkerunden.
+
 ## Datengrundlage
 
 Die Statistiken basieren auf:

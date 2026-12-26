@@ -20,8 +20,7 @@ import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {type SheetAction} from '@/components/ui/ActionSheet.tsx'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {penaltyTotals} from '@/lib/historyTotals.ts'
-import {computeEveningRecap, renderRecapCardImage, shareOrDownloadRecapImage} from '@/lib/recapCard'
-import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
+import {computeEveningRecap, recapTheme, renderRecapCardImage, shareOrDownloadRecapImage} from '@/lib/recapCard'
 import {useClub} from '@/hooks/useClub.ts'
 import {useMediaQuery, WIDE_SCREEN} from '@/hooks/useMediaQuery.ts'
 import {GuestRequestsSection} from '@/components/schedule/GuestRequestsSection.tsx'
@@ -859,11 +858,6 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
         const recap = {...computed, totalPenaltyEuro: penaltyTotals(detail, guestRules).sum}
         setSharingId(ev.id)
         try {
-            const tokens = deriveTokens({
-                primary: club?.settings?.primary_color,
-                secondary: club?.settings?.secondary_color,
-                bg: DEFAULT_DARK_BG,
-            })
             const labels = {
                 title: t('recap.title'),
                 // `detail.date` is a full ISO datetime (backend serializes it via `.isoformat()`),
@@ -877,10 +871,7 @@ function HistorySection({onNavigate, defaultVenue = ''}: { onNavigate?: () => vo
                 games: t('recap.games'),
                 footer: club?.name ?? 'Kegelkasse',
             }
-            const blob = await renderRecapCardImage(recap, {
-                canvas: tokens['--canvas'], ink: tokens['--ink'], muted: tokens['--muted'],
-                accent: tokens['--accent'], onAccent: tokens['--on-accent'], line: tokens['--line'],
-            }, {clubName: club?.name ?? 'Kegelkasse', logoUrl: club?.settings?.logo_url ?? null}, labels)
+            const blob = await renderRecapCardImage(recap, recapTheme(club?.settings), {clubName: club?.name ?? 'Kegelkasse', logoUrl: club?.settings?.logo_url ?? null}, labels)
             const result = await shareOrDownloadRecapImage(blob, `kegelabend-${detail.date.slice(0, 10)}.png`, labels.title, labels.dateLine)
             showToast(t(result === 'shared' ? 'recap.shared' : 'recap.downloaded'))
         } catch (e: unknown) {
