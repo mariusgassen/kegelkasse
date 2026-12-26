@@ -1,6 +1,6 @@
 """Tests for api/v1/wrapped_prep.py: figures, manuscript and the conversation with Claude."""
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 import core.ai as core_ai
 from api.v1 import ai as ai_api
 from api.v1 import wrapped_prep
+from api.v1.wrapped_slides import tv_channel
 from core.config import settings
+from core.events import event_bus
 from core.security import create_access_token, get_password_hash
 from models.club import Club, ClubSettings
 from models.committee import ClubAnnouncement, ClubPoll, ClubTrip, PollOption, TripRsvp
@@ -23,6 +25,8 @@ from models.user import User, UserRole
 from services import announcements
 
 URL = "/api/v1/wrapped-prep/2026"
+SECTION = {"heading": "Strafen", "position": 1}
+TV_VIEW = {"slide": 1, "kind": "ranking", "title": "Teuerste Kegler", "rows": [{"name": None}, {"name": "Tina", "value": "2 €"}]}
 
 
 @pytest.fixture(autouse=True)
@@ -124,6 +128,9 @@ class TestAccess:
             assert client.delete(draft, headers=headers).status_code == 403
             assert client.post(f"{draft}/ask", headers=headers, json={"message": "x"}).status_code == 403
             assert client.post(f"{draft}/suggestions", headers=headers, json={}).status_code == 403
+            assert client.post(f"{draft}/slides/suggest", headers=headers, json={"sections": [SECTION]}).status_code == 403
+            assert client.put(f"{draft}/tv", headers=headers, json=TV_VIEW).status_code == 403
+            assert client.delete(f"{draft}/tv", headers=headers).status_code == 403
         assert claude.calls == []
 
     def test_operator_may(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
@@ -470,3 +477,84 @@ class TestPost:
             "title": "x", "publish_at": "2099-01-05T20:00"}).status_code == 422
         client.patch(draft, headers=treasurer, json={"text": ""})
         assert client.put(f"{draft}/post", headers=treasurer, json={"title": "x"}).status_code == 400
+
+
+def _slide(**kw) -> dict:
+    return {**SECTION, "kind": "number", "title": "Pudel", "value": "90", **kw}
+
+
+class TestSlides:
+    def test_saves_and_copies(self, client: TestClient, treasurer, year_2026, draft):
+        saved = client.patch(draft, headers=treasurer, json={"slides": [_slide()]}).json()["slides"]
+        assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False}]
+        assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).json()["slides"] == saved
+        copy = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Kopie", "slides": saved}).json()
+        assert copy["slides"] == saved
+
+    @pytest.mark.parametrize("wrong, status", [
+        ({"kind": "video"}, 422), ({"rows": [{"name": "x"}] * 9}, 422),
+        ({"media_url": "https://example.com/x.jpg"}, 400), ({"media_url": "/uploads/media/media_999999_ab.jpg"}, 400),
+    ])
+    def test_validates(self, client: TestClient, treasurer, draft, wrong, status):
+        assert client.patch(draft, headers=treasurer, json={"slides": [_slide(**wrong)]}).status_code == status
+
+    def test_photos_to_choose_from(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        url = f"/uploads/media/media_{club.id}_ab.jpg"
+        e = db.query(Evening).first()
+        db.add_all([EveningHighlight(evening_id=e.id, text="Pokal", media_url=url),
+                    EveningHighlight(evening_id=e.id, media_url="https://example.com/x.jpg")])
+        db.commit()
+        assert client.get(URL, headers=treasurer).json()["photos"] == [
+            {"url": url, "caption": "Pokal", "date": "2026-03-10"}]
+
+    def test_claude_suggests_without_saving(self, client: TestClient, treasurer, year_2026, draft, claude):
+        def raw(section, kind, **kw):
+            return {"section": section, "kind": kind, "title": "T", "value": "", "caption": "", "rows": [], "photo": None, **kw}
+        claude.payload = {"slides": [
+            raw(1, "question", value="Tina"), raw(1, "number", value="7"),  # one per section
+            raw(0, "ranking", rows=[{"name": "Tina", "value": "2 €"}]),
+            raw(2, "photo", photo=4), raw(3, "number"), raw(9, "number", value="1"),  # no such photo, no figure, no such section
+        ]}
+        sections = [{"heading": h, "position": i} for i, h in enumerate(["", "Strafen", "Fahrt", "Ende"])]
+        r = client.post(f"{draft}/slides/suggest", headers=treasurer, json={"sections": sections})
+        assert [(s["heading"], s["kind"], s["suggested"]) for s in r.json()["slides"]] == [
+            ("", "ranking", True), ("Strafen", "question", True)]
+        assert "Strafen" in json.dumps(claude.calls[0]["messages"], ensure_ascii=False)
+        drafts = client.get(URL, headers=treasurer).json()["drafts"]
+        assert drafts[0]["slides"] == []
+
+
+class TestTv:
+    @pytest.fixture()
+    def board(self, client: TestClient, db: Session, club: Club):
+        db.add(ClubSettings(club_id=club.id, extra={"scoreboard_token": "tv-prep"}))
+        db.commit()
+        yield lambda: client.get("/api/v1/scoreboard/tv-prep").json()["presentation"]
+        db.query(ClubSettings).filter(ClubSettings.club_id == club.id).delete(synchronize_session=False)
+        db.commit()
+
+    def test_shows_what_the_presenter_uncovers(self, client: TestClient, treasurer, draft, board):
+        assert board() is None
+        assert client.put(f"{draft}/tv", headers=treasurer, json=TV_VIEW).status_code == 204
+        assert board()["rows"] == [{"name": None, "value": None}, {"name": "Tina", "value": "2 €"}]
+        assert client.delete(f"{draft}/tv", headers=treasurer).status_code == 204
+        assert board() is None
+
+    def test_returns_to_the_evening_when_the_phone_falls_silent(self, client: TestClient, db: Session, treasurer,
+                                                                draft, board):
+        client.put(f"{draft}/tv", headers=treasurer, json=TV_VIEW)
+        db.query(WrappedDraft).update({WrappedDraft.on_tv_at: datetime.now(timezone.utc) - timedelta(minutes=6)})
+        db.commit()
+        assert board() is None
+
+    def test_only_photos_of_the_club(self, client: TestClient, treasurer, draft):
+        view = {**TV_VIEW, "media_url": "https://example.com/x.jpg"}
+        assert client.put(f"{draft}/tv", headers=treasurer, json=view).status_code == 400
+
+    def test_tells_the_board_only_about_changes(self, client: TestClient, club: Club, treasurer, draft):
+        q = event_bus.subscribe(tv_channel(club.id), 4711)
+        for _ in range(2):
+            client.put(f"{draft}/tv", headers=treasurer, json=TV_VIEW)
+        assert q.qsize() == 1
+        for channel in (tv_channel(club.id), 4711):
+            event_bus.unsubscribe(channel, q)

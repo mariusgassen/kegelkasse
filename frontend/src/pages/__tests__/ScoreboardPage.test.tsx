@@ -4,7 +4,7 @@ import {render, screen, waitFor, act} from '@testing-library/react'
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 
 const celebrateMock = vi.fn()
-vi.mock('@/lib/celebrate', () => ({celebrate: (...a: unknown[]) => celebrateMock(...a)}))
+vi.mock('@/lib/celebrate', () => ({celebrate: (...a: unknown[]) => celebrateMock(...a), burstConfetti: vi.fn()}))
 
 vi.mock('@/api/client', () => ({api: {getScoreboard: vi.fn()}}))
 
@@ -84,6 +84,17 @@ describe('ScoreboardPage', () => {
     it('shows the idle screen when no evening is running', async () => {
         await renderPage(payload(null))
         expect(screen.getByText('scoreboard.idle')).toBeInTheDocument()
+    })
+
+    it('shows the slide being presented in place of the evening', async () => {
+        await renderPage(payload(evening({game: game()}), {presentation: {
+            slide: 2, kind: 'ranking', title: 'Teuerste Kegler', value: null, caption: null, media_url: null, celebrate: false,
+            rows: [{name: null, value: null}, {name: 'Udo', value: '50 €'}],
+        }}))
+        expect(screen.getByText('Teuerste Kegler')).toBeInTheDocument()
+        expect(screen.getByText('Udo')).toBeInTheDocument()
+        expect(screen.getByRole('img', {name: 'presentation.covered'})).toBeInTheDocument()
+        expect(screen.queryByTestId('scoreboard-active')).not.toBeInTheDocument()
     })
 
     it('shows whose turn it is and who is next', async () => {

@@ -9,7 +9,12 @@ import {PrepPublish} from '@/components/wrapped/PrepPublish.tsx'
 const TEXT_MAX = 20000
 
 /** The text for presenting: written here, read from here on the evening. */
-export function PrepManuscript({year, drafts, ai}: {year: number; drafts: WrappedDrafts; ai: boolean}) {
+export function PrepManuscript({year, drafts, ai, onPresent}: {
+    year: number
+    drafts: WrappedDrafts
+    ai: boolean
+    onPresent: () => void
+}) {
     const t = useT()
     const {text} = drafts.current
     const [mode, setMode] = useState(text ? 'read' : 'write')
@@ -45,7 +50,10 @@ export function PrepManuscript({year, drafts, ai}: {year: number; drafts: Wrappe
                 {drafts.merging ? t('wrapped.prep.taking') : note?.text}
             </div>
             {text && (
-                <Button type="button" block onClick={() => void copy()}>{t('ai.copy')}</Button>
+                <div className="flex gap-2">
+                    <Button type="button" className="flex-1 justify-center" onClick={() => void copy()}>{t('ai.copy')}</Button>
+                    <Button type="button" className="flex-1 justify-center" disabled={drafts.merging || !text.trim()} onClick={onPresent}>{t('presentation.open')}</Button>
+                </div>
             )}
             {(text || drafts.current.post) && <PrepPublish year={year} drafts={drafts}/>}
         </div>

@@ -3,7 +3,7 @@
 Members see a year's review only after the first evening of the next year. Whoever presents it
 there (Kassenwart, Betreiber) gets the figures from December on, in more detail than the review
 shows, and writes a manuscript from them, optionally in a conversation with Claude. There can be
-several drafts, each with its own conversation. One of them goes out as a post in the news.
+several drafts, each with its own conversation and slides. One of them goes out as a post in the news.
 """
 from datetime import UTC, date, datetime
 from typing import Optional
@@ -17,8 +17,21 @@ from api.v1.ai import SYSTEM_PROMPT, _require_ai, _run
 from api.v1.audit import _user_names
 from api.v1.comments import _as_utc
 from api.v1.wrapped_facts import prep_facts
+from api.v1.wrapped_slides import (
+    HEADING_MAX,
+    SECTIONS_MAX,
+    SLIDES_SCHEMA,
+    SLIDES_TASK,
+    Slide,
+    TvView,
+    check_photo,
+    photos_of_year,
+    read_suggestions,
+    tv_channel,
+)
 from core.clubtime import wall_now
 from core.database import get_db
+from core.events import event_bus
 from core.schemas import TrimmedModel
 from models.committee import ClubAnnouncement
 from models.season import WrappedDraft
@@ -65,6 +78,7 @@ def _serialize(db: Session, draft: WrappedDraft) -> dict:
         },
         "created_by_name": _user_names(db, {draft.created_by}).get(draft.created_by),
         "id": draft.id, "title": draft.title, "text": draft.text, "messages": draft.messages,
+        "slides": draft.slides,
         "updated_at": draft.updated_at.isoformat() if draft.updated_at else None,
     }
 
@@ -89,12 +103,14 @@ def get_prep(year: int, db: Session = Depends(get_db), user: User = Depends(requ
     drafts = db.query(WrappedDraft).filter(
         WrappedDraft.club_id == user.club_id, WrappedDraft.year == year,
     ).order_by(WrappedDraft.updated_at.desc(), WrappedDraft.id.desc()).all()
-    return {"facts": facts, "drafts": [_serialize(db, d) for d in drafts]}
+    return {"facts": facts, "drafts": [_serialize(db, d) for d in drafts],
+            "photos": photos_of_year(db, user.club_id, year)}
 
 
 class DraftCreate(TrimmedModel):
     title: str = Field(min_length=1, max_length=TITLE_MAX)
     text: str = Field("", max_length=TEXT_MAX)
+    slides: list[Slide] = Field([], max_length=SECTIONS_MAX)
 
 
 class TakenMark(TrimmedModel):
@@ -106,6 +122,13 @@ class DraftUpdate(TrimmedModel):
     title: Optional[str] = Field(None, min_length=1, max_length=TITLE_MAX)
     text: Optional[str] = Field(None, max_length=TEXT_MAX)
     taken: Optional[TakenMark] = None  # an answer that went into the manuscript, or was taken out again
+    slides: Optional[list[Slide]] = Field(None, max_length=SECTIONS_MAX)
+
+
+def _checked(slides: list[Slide], club_id: int) -> list[dict]:
+    for s in slides:
+        check_photo(s.media_url, club_id)
+    return [s.model_dump() for s in slides]
 
 
 @router.post("/{year}/drafts")
@@ -113,7 +136,7 @@ def create_draft(year: int, data: DraftCreate, db: Session = Depends(get_db),
                  user: User = Depends(require_treasurer)):
     _check_year(year)
     draft = WrappedDraft(club_id=user.club_id, year=year, title=data.title, text=data.text, messages=[],
-                         created_by=user.id)
+                         slides=_checked(data.slides, user.club_id), created_by=user.id)
     db.add(draft)
     db.commit()
     return _serialize(db, draft)
@@ -131,6 +154,8 @@ def update_draft(draft_id: int, data: DraftUpdate, db: Session = Depends(get_db)
         post = _post(db, draft)
         if post and post.publish_at is not None:
             post.text = data.text
+    if data.slides is not None:
+        draft.slides = _checked(data.slides, user.club_id)
     if data.taken is not None:
         draft.messages = [
             {**m, "taken": data.taken.taken}
@@ -370,3 +395,55 @@ def more_suggestions(draft_id: int, data: SuggestRequest, db: Session = Depends(
         model=cfg["search_model"], max_tokens=4000,
     )
     return {"suggestions": result["suggestions"][:4]}
+
+
+class SectionRef(TrimmedModel):
+    heading: str = Field(max_length=HEADING_MAX)
+    position: int = Field(ge=0)
+
+
+class SlidesRequest(TrimmedModel):
+    sections: list[SectionRef] = Field(min_length=1, max_length=SECTIONS_MAX)
+
+
+@router.post("/drafts/{draft_id}/slides/suggest")
+def suggest_slides(draft_id: int, data: SlidesRequest, db: Session = Depends(get_db),
+                   user: User = Depends(require_treasurer)):
+    """Slides Claude would show with these sections. Nothing is saved: the presenter accepts each one."""
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    facts = _facts_or_404(db, user.club_id, draft.year)
+    cfg = _require_ai(db, user, "recaps")
+    photos = photos_of_year(db, user.club_id, draft.year)
+    sections = [s.model_dump() for s in data.sections]
+    result = _run(
+        SYSTEM_PROMPT,
+        {"facts": facts, "manuscript": draft.text,
+         "sections": [{"nr": i, "heading": s["heading"] or "(Anfang ohne Überschrift)"} for i, s in enumerate(sections)],
+         "photos": [{"nr": i, "caption": p["caption"], "date": p["date"]} for i, p in enumerate(photos)]},
+        SLIDES_SCHEMA, task=_CONTEXT + SLIDES_TASK, model=cfg["model"], max_tokens=12000,
+    )
+    return {"slides": read_suggestions(result["slides"], sections, photos)}
+
+
+@router.put("/drafts/{draft_id}/tv", status_code=204)
+def show_on_tv(draft_id: int, view: TvView, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+               user: User = Depends(require_treasurer)):
+    """Put a view on the club's TV board, in place of the evening. Sent again every minute to stay there."""
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    check_photo(view.media_url, user.club_id)
+    shown = view.model_dump()
+    changed = draft.on_tv != shown
+    draft.on_tv, draft.on_tv_at = shown, datetime.now(UTC)
+    db.commit()
+    if changed:
+        background_tasks.add_task(event_bus.publish, tv_channel(user.club_id))
+
+
+@router.delete("/drafts/{draft_id}/tv", status_code=204)
+def leave_tv(draft_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+             user: User = Depends(require_treasurer)):
+    """The board returns to the evening."""
+    draft = _draft_or_404(db, user.club_id, draft_id)
+    draft.on_tv = draft.on_tv_at = None
+    db.commit()
+    background_tasks.add_task(event_bus.publish, tv_channel(user.club_id))

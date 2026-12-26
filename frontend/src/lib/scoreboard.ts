@@ -7,6 +7,8 @@
  * panel is on screen — are unit-testable.
  */
 
+import type {TvView} from '@/types.ts'
+
 export interface ScoreboardThrow {
     id: number
     throw_num: number
@@ -51,6 +53,8 @@ export interface ScoreboardData {
     club: {name: string; logo_url: string | null; primary_color: string; secondary_color: string}
     throw_tracking: boolean
     evening: ScoreboardEvening | null
+    /** The slide somebody is presenting right now, in place of the evening. */
+    presentation?: TvView | null
 }
 
 // ── Entry point ──────────────────────────────────────────────────────────────

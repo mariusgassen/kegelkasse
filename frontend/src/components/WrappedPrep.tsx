@@ -14,8 +14,10 @@ import {PrepChat} from '@/components/wrapped/PrepChat.tsx'
 import {PrepDrafts} from '@/components/wrapped/PrepDrafts.tsx'
 import {PrepFigures} from '@/components/wrapped/PrepFigures.tsx'
 import {PrepManuscript} from '@/components/wrapped/PrepManuscript.tsx'
+import {Presenter} from '@/components/wrapped/Presenter.tsx'
+import {PrepSlides} from '@/components/wrapped/PrepSlides.tsx'
 
-type Tab = 'chat' | 'manuscript' | 'figures'
+type Tab = 'chat' | 'manuscript' | 'slides' | 'figures'
 
 const SAVE_LABEL: Record<SaveState, TranslationKey> = {
     saved: 'wrapped.prep.saved', saving: 'wrapped.prep.saving', failed: 'wrapped.prep.saveFailed',
@@ -106,8 +108,10 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
     const [picked, setPicked] = useState<Tab | null>(null)
     const [busy, setBusy] = useState(false)
     const [draftsOpen, setDraftsOpen] = useState(false)
+    const [presenting, setPresenting] = useState(false)
+    const present = () => setPresenting(true)
     const tab = picked ?? (ai ? 'chat' : 'manuscript')
-    const tabs: Tab[] = ai ? ['chat', 'manuscript', 'figures'] : ['manuscript', 'figures']
+    const tabs: Tab[] = ai ? ['chat', 'manuscript', 'slides', 'figures'] : ['manuscript', 'slides', 'figures']
 
     return (
         <>
@@ -143,7 +147,8 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                     <PrepChat key={drafts.current.id} year={year} drafts={drafts} onBusy={setBusy}/>
                 </div>
             )}
-            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai}/>}
+            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={present}/>}
+            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} onPresent={present}/>}
             {tab === 'figures' && (
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
                     <p className="text-sm text-muted">{t('wrapped.prep.hint')}</p>
@@ -151,6 +156,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                 </div>
             )}
 
+            {presenting && <Presenter draft={drafts.current} year={year} onClose={() => setPresenting(false)}/>}
             {draftsOpen && <PrepDrafts drafts={drafts} onClose={() => setDraftsOpen(false)}/>}
         </>
     )

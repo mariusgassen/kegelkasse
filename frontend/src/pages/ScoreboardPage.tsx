@@ -17,10 +17,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client'
-import {celebrate} from '@/lib/celebrate'
+import {burstConfetti, celebrate} from '@/lib/celebrate'
+import {flourishEnabled} from '@/lib/motion'
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {AppLogoAnimated} from '@/components/Logo'
 import {Markdown} from '@/components/ui/Markdown.tsx'
+import {SlideView} from '@/components/wrapped/SlideView.tsx'
 import {
     availablePanels,
     initialWatch,
@@ -134,6 +136,12 @@ export function ScoreboardPage({token}: {token: string}) {
         return () => clearTimeout(id)
     }, [celebration])
 
+    // ── Presentation of the year review ──
+    const presentation = data?.presentation
+    useEffect(() => {
+        if (presentation?.celebrate && flourishEnabled()) burstConfetti()
+    }, [presentation?.celebrate, presentation?.slide])
+
     const shell: React.CSSProperties = {
         position: 'fixed', inset: 0, zIndex: 100,
         background: 'var(--canvas)', color: 'var(--ink)',
@@ -174,7 +182,9 @@ export function ScoreboardPage({token}: {token: string}) {
         <div className="kce-kiosk" style={shell} data-testid="scoreboard">
             <Header data={data}/>
 
-            {!evening ? (
+            {presentation ? (
+                <div data-testid="scoreboard-presentation" style={{flex: 1, minHeight: 0}}><SlideView view={presentation}/></div>
+            ) : !evening ? (
                 <Idle/>
             ) : (
                 <div style={{flex: 1, minHeight: 0, display: 'flex', gap: '2vw', marginTop: '2vh'}}>

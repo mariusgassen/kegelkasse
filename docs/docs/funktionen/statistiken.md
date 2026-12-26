@@ -210,8 +210,8 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
   **Ins Manuskript einarbeiten**: Die KI baut den Text an der passenden Stelle ein, gleicht den Ton an und
   lässt den Rest stehen. **Rückgängig** stellt den Stand davor wieder her. Von selbst ändert die KI am
   Manuskript nichts.
-- **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Vortragen** zum Ablesen in
-  großer Schrift. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
+- **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Lesen** zum Durchlesen. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
+- **Folien:** was die anderen beim Vortrag sehen, siehe [Vortragen](#vortragen).
 - **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
   Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
@@ -233,6 +233,29 @@ Mit **Veröffentlichen…** erscheint der Entwurf in den Neuigkeiten, sofort ode
 wählst, z. B. nach dem ersten Kegeln. Ein vorgemerkter Entwurf lässt sich bis dahin weiter bearbeiten, die
 Änderungen kommen mit. Du kannst den Zeitpunkt ändern oder mit **Doch nicht** alles zurücknehmen. Pro Jahr
 ist nur ein Entwurf vorgemerkt: Merkst du einen anderen vor, ersetzt er den bisherigen.
+
+#### Vortragen
+
+Jede Überschrift im Manuskript wird ein Abschnitt des Vortrags. Unter **Folien** bekommt jeder Abschnitt auf
+Wunsch eine Folie:
+
+| Art | Was die anderen sehen |
+|-----|-----------------------|
+| Zahl | Eine Zahl, groß in der Mitte |
+| Rangliste | Alle Plätze verdeckt, dann vom letzten bis zum Sieger aufgedeckt, mit Konfetti |
+| Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti |
+| Foto | Ein Foto aus Highlights oder Stickern des Jahres oder ein eigenes |
+
+Ohne Folie erscheint die Überschrift. **Claude Folien vorschlagen lassen** macht Vorschläge für alle
+Abschnitte ohne Folie. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
+
+**Vortragen** zeigt dir Abschnitt für Abschnitt deinen Text in großer Schrift, darunter die Folie, wie die
+anderen sie gerade sehen, und was als Nächstes kommt. Weiter geht es mit dem Knopf, durch Wischen, mit den
+Pfeiltasten oder mit einem Presenter. Oben läuft die Zeit mit, und der Bildschirm bleibt an. Ist der Vortrag
+einmal geöffnet, geht er auch ohne Netz weiter.
+
+Mit **Am TV zeigen** folgt das [TV-Scoreboard](tv-scoreboard.md#jahresrückblick-vortragen) deinem Handy. Der
+Schalter ist am Anfang immer aus, damit beim Üben niemand mitliest.
 
 Alle anderen sehen davon nichts. Ihr persönlicher Rückblick und der des Vereins erscheinen, sobald der
 erste Abend abgeschlossen ist.

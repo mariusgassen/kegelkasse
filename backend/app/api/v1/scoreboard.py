@@ -10,6 +10,8 @@ Because the link is unauthenticated, the payload is a purpose-built projection r
 `Evening` serialization: display names, the running game, its throws, the evening's penalty tally,
 drink counters, the latest highlight and the king. No balances, no e-mail addresses, no member
 records — nothing that isn't already written on the board in the club room.
+
+While somebody presents the year review, ``presentation`` holds the slide they are showing.
 """
 import asyncio
 import json
@@ -20,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from api.v1.wrapped_slides import on_tv, tv_channel
 from core.database import get_db
 from core.events import event_bus
 from models.club import Club, ClubSettings
@@ -232,12 +235,13 @@ def get_scoreboard(token: str, db: Session = Depends(get_db)):
         },
         "throw_tracking": throw_tracking,
         "evening": _serialize_evening(evening, throw_tracking) if evening else None,
+        "presentation": on_tv(db, club.id),
     }
 
 
 @router.get("/{token}/events", include_in_schema=False)
 async def stream_scoreboard_events(token: str, db: Session = Depends(get_db)):
-    """SSE stream for the TV — pushes 'updated' whenever the running evening changes.
+    """SSE stream for the TV — pushes 'updated' whenever the running evening or the shown slide changes.
 
     Reuses the same in-memory `event_bus` the authenticated evening stream publishes to. The
     subscription is bound to the evening that is open *right now*: an evening starting or ending is
@@ -249,20 +253,14 @@ async def stream_scoreboard_events(token: str, db: Session = Depends(get_db)):
     """
     club = _resolve_club(token, db)
     evening = _active_evening(club, db)
-    evening_id = evening.id if evening else None
+    channels = [tv_channel(club.id), *([evening.id] if evening else [])]
     db.close()
 
     async def event_stream():
-        q = event_bus.subscribe(evening_id) if evening_id is not None else None
+        q = event_bus.subscribe(*channels)
         try:
             yield "data: connected\n\n"
             while True:
-                if q is None:
-                    # No evening to subscribe to — keep the connection alive so the client's
-                    # reconnect logic stays quiet; its polling picks up the next evening start.
-                    await asyncio.sleep(25)
-                    yield ": heartbeat\n\n"
-                    continue
                 try:
                     msg = await asyncio.wait_for(q.get(), timeout=25)
                     yield f"data: {msg}\n\n"
@@ -271,8 +269,8 @@ async def stream_scoreboard_events(token: str, db: Session = Depends(get_db)):
         except asyncio.CancelledError:
             pass
         finally:
-            if q is not None:
-                event_bus.unsubscribe(evening_id, q)
+            for channel in channels:
+                event_bus.unsubscribe(channel, q)
 
     return StreamingResponse(
         event_stream(),
