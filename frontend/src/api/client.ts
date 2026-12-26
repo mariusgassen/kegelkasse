@@ -1267,6 +1267,12 @@ export const api = {
     createTrip: (d: { date: string; end_date?: string; destination: string; note?: string }) => request<ClubTrip>('POST', '/committee/trips', d),
     updateTrip: (id: number, d: { date?: string; end_date?: string; destination?: string; note?: string }) => request<ClubTrip>('PATCH', `/committee/trips/${id}`, d),
     deleteTrip: (id: number) => request<void>('DELETE', `/committee/trips/${id}`),
+    listTripRsvps: (tid: number) => request<RsvpEntry[]>('GET', `/committee/trips/${tid}/rsvps`),
+    /** Both resolve to null when the answer was only queued (offline). */
+    setTripRsvp: (tid: number, status: RsvpStatus) =>
+        request<{ status: RsvpStatus } | null>('POST', `/committee/trips/${tid}/rsvp`, {status}),
+    setTripRsvpForMember: (tid: number, mid: number, status: RsvpStatus) =>
+        request<{ status: RsvpStatus } | null>('POST', `/committee/trips/${tid}/rsvp/member/${mid}`, {status}),
     setCommitteeMember: (memberId: number, isCommittee: boolean) =>
         request<{ id: number; is_committee: boolean }>('PATCH', `/club/members/${memberId}/committee`, {is_committee: isCommittee}),
     listPolls: () => request<ClubPoll[]>('GET', '/committee/polls'),

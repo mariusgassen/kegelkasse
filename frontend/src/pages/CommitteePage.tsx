@@ -26,6 +26,7 @@ import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
 import {AdoptDateSheet, adoptableOptions} from '@/components/committee/AdoptDateSheet.tsx'
 import {DatePollFields, EMPTY_DATE_ROW, dateRowsValid, toDateOptions} from '@/components/committee/DatePollFields.tsx'
 import {TripExpenses} from '@/components/committee/TripExpenses.tsx'
+import {TripRsvps} from '@/components/committee/TripRsvps.tsx'
 import {router} from '@/router'
 import type {ClubAnnouncement, ClubDocument, ClubPoll, ClubTrip} from '@/types.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
@@ -498,6 +499,7 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
                     />
                 )}
             </div>
+            <TripRsvps trip={trip} canManage={canWrite}/>
             <TripExpenses trip={trip} canWrite={canWrite}/>
             <ItemReactionBar
                 parentType="trip" parentId={trip.id}

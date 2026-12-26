@@ -15,6 +15,8 @@ Der Vergnügungsausschuss kümmert sich um Ausflüge und Ankündigungen im Club.
 | Eigene Ankündigung / Abstimmung löschen bzw. schließen | ✅ | ✅ | ✅ |
 | Fremde Ankündigung / Abstimmung löschen bzw. schließen | ❌ | ✅ | ✅ |
 | Kegelfahrt eintragen, bearbeiten, löschen | ❌ | ✅ | ✅ |
+| Für eine Kegelfahrt zu- oder absagen | ✅ | ✅ | ✅ |
+| Zu- oder Absage für andere eintragen | ❌ | ✅ | ✅ |
 | VGA-Mitglieder verwalten | ❌ | ❌ | ✅ |
 
 ## Ein gemeinsamer Feed
@@ -50,6 +52,17 @@ Um einen Termin zu finden, wähle beim Anlegen einer Abstimmung unter **Art der 
 - Beim Eintragen einer Fahrt erhalten alle Clubmitglieder eine **Push-Notification**
 - Vergangene Fahrten werden im Feed abgedunkelt dargestellt
 - Bestehende Fahrten können bearbeitet und gelöscht werden
+
+## Wer fährt mit?
+
+Direkt an der Kegelfahrt antwortest du mit **Dabei** oder **Absagen**. Darunter steht, wie viele **dabei** sind, **abgesagt** haben und noch **offen** sind. Antippen zeigt die Namen.
+
+- Anders als beim Kegelabend zählt bei einer Fahrt **nur eine ausdrückliche Zusage**. Wer noch nicht geantwortet hat, steht unter **Noch nicht geantwortet** und gilt nicht als Mitfahrer
+- Du kannst deine Antwort jederzeit ändern, aber nicht wieder auf „keine Antwort" zurücksetzen
+- VGA-Mitglieder und Admins tragen über das **⋮**-Menü neben einem Namen eine Zu- oder Absage für andere ein
+- Bis einschließlich zum letzten Tag der Fahrt kannst du antworten. Danach sind die Antworten gesperrt, die Liste bleibt sichtbar
+- Ohne Internet wird deine Antwort gespeichert und gesendet, sobald du wieder online bist
+- In deinem persönlichen Kalender-Abo steht deine Antwort an der Fahrt; sagst du ab, wird sie dort wie ein abgesagter Termin ausgeblendet (siehe [Termine](termine.md))
 
 ## Ausgaben der Fahrt (💶)
 

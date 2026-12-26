@@ -1,7 +1,11 @@
 """Tests for superadmin club management endpoints."""
+from datetime import UTC, datetime
+
 import pytest
 from core.security import create_access_token, get_password_hash
 from models.club import Club, ClubSettings
+from models.committee import ClubTrip, TripRsvp
+from models.evening import RegularMember
 from models.user import User, UserRole
 
 
@@ -190,6 +194,21 @@ class TestDeleteClub:
         resp = client.delete(f"/api/v1/superadmin/clubs/{club_id}", headers=superadmin_headers)
         assert resp.status_code == 204
         assert db.query(Club).filter(Club.id == club_id).first() is None
+
+    def test_deletes_trips_with_their_answers(self, client, superadmin_headers, db):
+        c = Club(name="Travelling", slug="travelling-club")
+        db.add(c)
+        db.flush()
+        member = RegularMember(club_id=c.id, name="Anna", is_active=True)
+        trip = ClubTrip(club_id=c.id, date=datetime(2030, 5, 1, tzinfo=UTC), destination="Prag")
+        db.add_all([member, trip])
+        db.flush()
+        db.add(TripRsvp(trip_id=trip.id, regular_member_id=member.id, status="attending"))
+        db.commit()
+        trip_id = trip.id
+
+        assert client.delete(f"/api/v1/superadmin/clubs/{c.id}", headers=superadmin_headers).status_code == 204
+        assert db.query(TripRsvp).filter(TripRsvp.trip_id == trip_id).count() == 0
 
     def test_cannot_delete_active_club(self, client, superadmin_headers, club):
         resp = client.delete(f"/api/v1/superadmin/clubs/{club.id}", headers=superadmin_headers)

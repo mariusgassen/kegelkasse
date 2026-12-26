@@ -1767,6 +1767,21 @@ describe('api.deleteTrip', () => {
     })
 })
 
+describe('answers to a trip', () => {
+    it('GETs the list and POSTs own and other answers', async () => {
+        mockFetch.mockResolvedValueOnce(jsonOk([])).mockResolvedValueOnce(jsonOk({})).mockResolvedValueOnce(jsonOk({}))
+        const { api } = await import('../client')
+        await api.listTripRsvps(2)
+        await api.setTripRsvp(2, 'attending')
+        await api.setTripRsvpForMember(2, 9, 'absent')
+        expect(mockFetch.mock.calls.map(c => [c[1].method, c[0], c[1].body])).toEqual([
+            ['GET', '/api/v1/committee/trips/2/rsvps', undefined],
+            ['POST', '/api/v1/committee/trips/2/rsvp', JSON.stringify({status: 'attending'})],
+            ['POST', '/api/v1/committee/trips/2/rsvp/member/9', JSON.stringify({status: 'absent'})],
+        ])
+    })
+})
+
 describe('api.setCommitteeMember', () => {
     it('PATCHes /club/members/{memberId}/committee', async () => {
         mockFetch.mockResolvedValueOnce(jsonOk({ id: 1, is_committee: true }))
