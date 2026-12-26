@@ -82,6 +82,8 @@ export interface ClubSettings {
     // Unauthenticated read-only schedule at /api/v1/public/clubs/<slug>/schedule (e.g. for the
     // club's website). Opt-in — defaults to false.
     public_schedule_enabled?: boolean
+    // Day of the year (MM-DD) from which the news offer the members their year review.
+    wrapped_from?: string
     // Club-branded PWA icon (#102). URLs are null unless an admin switched it on.
     app_icon?: AppIconLinks
 }
@@ -682,6 +684,7 @@ export interface ClubConfigSettings {
     throw_tracking_enabled: boolean | null
     audio_callouts_enabled: boolean | null
     capture_hold_seconds?: number | null
+    wrapped_from?: string | null
 }
 
 export interface ClubConfigPenaltyType {
@@ -883,6 +886,26 @@ export interface WrappedStats {
     ranked_members: number
     title_key: string
     title_icon: string
+}
+
+/** The whole club's year review; it names nobody, because it is made for posting in public. */
+export interface ClubWrappedStats {
+    year: number
+    evening_count: number
+    avg_players: number
+    guest_count: number
+    penalty_total: number
+    penalty_count: number
+    top_penalty_type: { name: string; icon: string; count: number } | null
+    game_count: number
+    king_count: number
+    total_beers: number
+    total_shots: number
+    total_pins: number
+    throw_count: number
+    sticker_count: number
+    sticker_places: string[]
+    trip_destination: string | null
 }
 
 export interface Game {

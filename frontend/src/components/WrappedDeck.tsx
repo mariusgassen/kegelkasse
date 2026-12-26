@@ -1,13 +1,13 @@
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useMemo, useRef, useState} from 'react'
+import {createPortal} from 'react-dom'
 import {useT} from '@/i18n'
-import type {WrappedStats} from '@/types'
-import {buildWrappedCards, type WrappedAccent, type WrappedCard} from '@/lib/wrapped'
-import {useClub, useThrowTracking} from '@/hooks/useClub.ts'
-import {euro as fe} from '@/lib/format.ts'
-import {recapTheme, shareOrDownloadRecapImage} from '@/lib/recapCard'
-import {renderWrappedCardImage} from '@/lib/wrappedCard'
+import type {ClubWrappedStats, WrappedStats} from '@/types'
 import {useAppStore} from '@/store/app'
+import {buildClubWrappedCards, buildWrappedCards, type WrappedAccent, type WrappedCard} from '@/lib/wrapped'
+import {useThrowTracking} from '@/hooks/useClub.ts'
+import {euro as fe} from '@/lib/format.ts'
+import {WrappedShare} from '@/components/WrappedShare'
 import {Button} from '@/components/ui/Button'
 import {CountUp} from '@/components/ui/CountUp'
 import {burstConfetti} from '@/lib/celebrate'
@@ -47,21 +47,50 @@ function CardValue({card}: {card: WrappedCard}) {
     return <CountUp value={target} format={card.count.format} duration={DURATION.slow * 2} className="tabular-nums"/>
 }
 
-interface WrappedDeckProps {
+interface WrappedStoryProps {
     open: boolean
     onClose: () => void
-    stats: WrappedStats
+    /** What is being reviewed, e.g. "Year in Review 2026". */
+    title: string
+    year: number
+    cards: WrappedCard[]
+    /** Whose year it is, as written on the shared images. */
+    name: string
+    /** Start of the shared images' file names. */
+    fileName: string
 }
 
-export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
+interface DeckProps<T> {
+    open: boolean
+    onClose: () => void
+    stats: T
+}
+
+/** A member's own year review. */
+export function WrappedDeck({open, onClose, stats}: DeckProps<WrappedStats>) {
     const t = useT()
     const throwTracking = useThrowTracking()
-    const {data: club} = useClub()
     const {user, regularMembers} = useAppStore()
-    const [sharing, setSharing] = useState(false)
-    // Shown in the deck itself: it covers the island that renders toasts
-    const [shareNote, setShareNote] = useState<{text: string; failed?: boolean} | null>(null)
     const cards = useMemo(() => buildWrappedCards(stats, fe, throwTracking), [stats, throwTracking])
+    const member = regularMembers.find(m => m.id === stats.regular_member_id)
+    return <WrappedStory open={open} onClose={onClose} cards={cards} year={stats.year}
+                         title={`${t('wrapped.title')} ${stats.year}`} fileName={`jahresrueckblick-${stats.year}`}
+                         name={member ? member.nickname || member.name : user?.name ?? ''}/>
+}
+
+/** The whole club's year review. */
+export function ClubWrappedDeck({open, onClose, stats}: DeckProps<ClubWrappedStats>) {
+    const t = useT()
+    const throwTracking = useThrowTracking()
+    const cards = useMemo(() => buildClubWrappedCards(stats, fe, throwTracking), [stats, throwTracking])
+    return <WrappedStory open={open} onClose={onClose} cards={cards} year={stats.year}
+                         title={`${t('wrapped.club.title')} ${stats.year}`} fileName={`vereinsrueckblick-${stats.year}`}
+                         name={t('wrapped.club.card.intro')}/>
+}
+
+function WrappedStory({open, onClose, title, year, cards, name, fileName}: WrappedStoryProps) {
+    const t = useT()
+    const [sharing, setSharing] = useState(false)
     const [idx, setIdx] = useState(0)
     // The side a card comes in from
     const [back, setBack] = useState(false)
@@ -72,6 +101,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         if (!open) return
         setIdx(0)
         setBack(false)
+        setSharing(false)
     }, [open])
 
     useEffect(() => {
@@ -81,7 +111,9 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
     useEffect(() => {
         if (!open) return
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
+            if (sharing) {
+                if (e.key === 'Escape') setSharing(false)
+            } else if (e.key === 'Escape') onClose()
             else if (e.key === 'ArrowRight') {
                 setBack(false)
                 setIdx(i => Math.min(cards.length - 1, i + 1))
@@ -96,7 +128,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
             document.removeEventListener('keydown', onKey)
             document.body.style.overflow = ''
         }
-    }, [open, onClose, cards.length])
+    }, [open, onClose, cards.length, sharing])
 
     if (!open) return null
 
@@ -125,26 +157,6 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         touchStartX.current = null
     }
 
-    async function share() {
-        const member = regularMembers.find(m => m.id === stats.regular_member_id)
-        const clubName = club?.name ?? 'Kegelkasse'
-        const title = `${t('wrapped.title')} ${stats.year}`
-        const name = member ? member.nickname || member.name : user?.name ?? ''
-        setSharing(true)
-        setShareNote(null)
-        try {
-            const blob = await renderWrappedCardImage(cards, recapTheme(club?.settings),
-                {clubName, logoUrl: club?.settings?.logo_url ?? null}, {title, name}, key => t(key as never))
-            const result = await shareOrDownloadRecapImage(blob, `jahresrueckblick-${stats.year}.png`, title, title)
-            setShareNote({text: t(result === 'shared' ? 'recap.shared' : 'recap.downloaded')})
-        } catch (e) {
-            // Closing the system share dialog is not a failure
-            if ((e as Error)?.name !== 'AbortError') setShareNote({text: t('error.generic'), failed: true})
-        } finally {
-            setSharing(false)
-        }
-    }
-
     // Tap left third → prev, otherwise → next (Instagram-story style).
     const onTap = (e: React.MouseEvent) => {
         const {left, width} = e.currentTarget.getBoundingClientRect()
@@ -153,8 +165,10 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
         else next()
     }
 
-    return (
+    // At the body: opened from a page it would otherwise lie below navigation and header
+    return createPortal(
         <div
+            data-no-ptr
             className="fixed inset-0 z-[60] isolate flex flex-col"
             style={{
                 background: 'radial-gradient(circle at 50% 20%, var(--surface-2), var(--canvas) 70%)',
@@ -163,7 +177,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
             }}
             role="dialog"
             aria-modal="true"
-            aria-label={t('wrapped.title')}
+            aria-label={title}
         >
             {/* Backdrop of the current card */}
             <div key={`backdrop-${card.id}`} aria-hidden="true"
@@ -178,6 +192,9 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                 ))}
             </div>
 
+            {sharing ? (
+                <WrappedShare title={title} year={year} name={name} fileName={fileName} cards={cards} initialId={card.id} onBack={() => setSharing(false)}/>
+            ) : <>
             {/* Progress segments — tappable to jump to any card (incl. back). */}
             <div className="flex gap-1 px-3 pt-3 pb-1">
                 {cards.map((c, i) => (
@@ -200,7 +217,7 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
 
             <div className="flex items-center justify-between px-4 pb-2">
                 <Caption>
-                    <span aria-hidden="true">🎁</span> {t('wrapped.title')} {stats.year}
+                    <span aria-hidden="true">🎁</span> {title}
                 </Caption>
                 <button
                     onClick={onClose}
@@ -256,15 +273,14 @@ export function WrappedDeck({open, onClose, stats}: WrappedDeckProps) {
                 {idx < cards.length - 1 ? `${t('wrapped.tapNext')} →` : `${t('wrapped.tapDone')} ✓`}
             </div>
             <div className="px-4 pb-4">
-                <div role="status" className={`text-sm text-center ${shareNote?.failed ? 'text-danger-fg' : 'text-positive-fg'}`}>
-                    {shareNote && <p className="pb-2">{shareNote.text}</p>}
-                </div>
-                <Button type="button" variant={isFinale ? 'primary' : 'secondary'} block disabled={sharing} onClick={() => void share()}
+                <Button type="button" variant={isFinale ? 'primary' : 'secondary'} block onClick={() => setSharing(true)}
                         className="flex items-center justify-center gap-2">
                     <Share2 size={16} aria-hidden="true"/>
                     {t('wrapped.share')}
                 </Button>
             </div>
-        </div>
+            </>}
+        </div>,
+        document.body,
     )
 }

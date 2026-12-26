@@ -115,6 +115,10 @@ vi.mock('@/api/client.ts', () => ({
     },
 }))
 
+vi.mock('@/components/WrappedDeck.tsx', () => ({
+    WrappedDeck: ({stats}: {stats: {year: number}}) => <div>deck {stats.year}</div>,
+    ClubWrappedDeck: () => null,
+}))
 vi.mock('@/utils/error.ts', () => ({ toastError: vi.fn() }))
 vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
 
@@ -148,13 +152,11 @@ function makeWrapper() {
     }
 }
 
-const onWrapped = vi.fn()
-
 /** The profile page's sections, without its area picker: the season, or everything else at once. */
 function Sections({tab}: {tab: 'season' | 'settings'}) {
     const form = useAccountForm()
     const notifications = useNotificationSettings(tab === 'settings')
-    if (tab === 'season') return <SeasonSection onWrapped={onWrapped}/>
+    if (tab === 'season') return <SeasonSection/>
     return (
         <>
             <AvatarEditor/>
@@ -1606,15 +1608,30 @@ describe('SeasonSection — year reviews', () => {
     it('opens the newest review, even when it is not from the current year', async () => {
         await withYears([2020])
         fireEvent.click(await screen.findByText('wrapped.title 2020'))
-        await waitFor(() => expect(onWrapped).toHaveBeenCalledWith({ year: 2020 }))
+        expect(await screen.findByText('deck 2020')).toBeInTheDocument()
         expect(screen.queryByText('wrapped.earlier')).toBeNull()
+    })
+
+    it('keeps the running year back until the club\'s day', async () => {
+        const { api } = await import('@/api/client.ts')
+        const now = new Date()
+        const today = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { wrapped_from: '99-99' } } as any)
+        const year = now.getFullYear()
+        await withYears([year, 2020])
+        expect(await screen.findByText('wrapped.title 2020')).toBeInTheDocument()
+        expect(screen.queryByText(`wrapped.title ${year}`)).toBeNull()
+
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { wrapped_from: today } } as any)
+        await withYears([year, 2020])
+        expect(await screen.findByText(`wrapped.title ${year}`)).toBeInTheDocument()
     })
 
     it('opens an earlier review from the sheet', async () => {
         await withYears([2021, 2020, 2019])
         fireEvent.click(await screen.findByRole('button', { name: 'wrapped.earlier' }))
         fireEvent.click(await screen.findByRole('button', { name: '2019' }))
-        await waitFor(() => expect(onWrapped).toHaveBeenCalledWith({ year: 2019 }))
+        expect(await screen.findByText('deck 2019')).toBeInTheDocument()
     })
 
     it('reports a review that fails to load', async () => {
@@ -1625,7 +1642,7 @@ describe('SeasonSection — year reviews', () => {
         await withYears([2020])
         fireEvent.click(await screen.findByText('wrapped.title 2020'))
         await waitFor(() => expect(toastError).toHaveBeenCalledWith(error))
-        expect(onWrapped).not.toHaveBeenCalled()
+        expect(screen.queryByText(/^deck/)).toBeNull()
     })
 
     it('shows nothing without any review', async () => {

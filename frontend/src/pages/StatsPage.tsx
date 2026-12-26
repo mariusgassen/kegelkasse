@@ -1,3 +1,5 @@
+import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
+import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {useEffect, useMemo, useState} from 'react'
 import {AiRecapButton} from '@/components/ai/AiRecapButton.tsx'
@@ -1274,6 +1276,7 @@ export function StatsPage() {
     const t = useT()
     const user = useAppStore(s => s.user)
     const activeEveningId = useAppStore(s => s.activeEveningId)
+    const wrappedReleased = useWrappedReleased()
     const currentYear = new Date().getFullYear()
     // Decided once per visit: an evening that starts or ends meanwhile must not switch the tab
     const [defaultTab] = useState(() => activeEveningId ? 'evening' as const : 'year' as const)
@@ -1587,6 +1590,7 @@ export function StatsPage() {
                         <StatTile size="lg" value={fe(yearStats.total_penalties)} label={t('member.totalPenalties')}/>
                         <StatTile size="lg" value={`🍺 ${yearStats.total_beers}`} label={t('drinks.beer')}/>
                     </div>
+                    {wrappedReleased(year) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
                     <AiRecapButton target={{kind: 'season', year}} className="btn-secondary btn-sm w-full mb-4"/>
 
                     <YearEveningsBarChart evenings={yearStats.evenings ?? []} t={t}/>

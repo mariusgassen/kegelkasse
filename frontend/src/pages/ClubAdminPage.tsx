@@ -2,6 +2,7 @@
  * Club admin page — settings, members, penalty types, game templates, invites.
  * Write operations guarded by AdminGuard (admin/superadmin only).
  */
+import {DEFAULT_WRAPPED_FROM, WRAPPED_EARLIEST} from '@/lib/wrapped'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {PenaltySuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {useEffect, useRef, useState} from 'react'
@@ -221,6 +222,8 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [noRsvpExtra, setNoRsvpExtra] = useState(club?.settings?.no_cancel_fee != null ? String(club.settings.no_cancel_fee) : '')
     const [pinPenalty, setPinPenalty] = useState(club?.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
     const [defaultEveningTime, setDefaultEveningTime] = useState(club?.settings?.default_evening_time || '20:00')
+    // Repeats every year; the year is only there because a date field needs one
+    const [wrappedFrom, setWrappedFrom] = useState(club?.settings?.wrapped_from ?? DEFAULT_WRAPPED_FROM)
     const [throwTracking, setThrowTracking] = useState(club?.settings?.throw_tracking_enabled !== false)
     const [audioCallouts, setAudioCallouts] = useState(club?.settings?.audio_callouts_enabled !== false)
     const [captureHoldSeconds, setCaptureHoldSeconds] = useState(
@@ -263,6 +266,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         setNoRsvpExtra(club.settings?.no_cancel_fee != null ? String(club.settings.no_cancel_fee) : '')
         setPinPenalty(club.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
         setDefaultEveningTime(club.settings?.default_evening_time || '20:00')
+        setWrappedFrom(club.settings?.wrapped_from ?? DEFAULT_WRAPPED_FROM)
         setThrowTracking(club.settings?.throw_tracking_enabled !== false)
         setAudioCallouts(club.settings?.audio_callouts_enabled !== false)
         setCaptureHoldSeconds(String(Math.round(captureHoldMs(club.settings) / 1000)))
@@ -324,6 +328,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         }
     }
 
+    const thisYear = new Date().getFullYear()
     const ibanInvalid = !!bankIban.trim() && !isValidIban(bankIban)
 
     async function handleSave() {
@@ -334,6 +339,10 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         const holdSec = Number(trimmedHold)
         if (!trimmedHold || !Number.isInteger(holdSec) || holdSec < MIN_HOLD_SECONDS || holdSec > MAX_HOLD_SECONDS) {
             showToast(t('club.captureHold.invalid'), 'error')
+            return
+        }
+        if (wrappedFrom < WRAPPED_EARLIEST) {
+            showToast(t('club.wrappedFrom.invalid'), 'error')
             return
         }
         if (ibanInvalid || !bankIban.trim() !== !bankHolder.trim()) {
@@ -355,6 +364,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                 no_cancel_fee: noRsvp,
                 pin_penalty: pinP,
                 default_evening_time: defaultEveningTime || undefined,
+                wrapped_from: wrappedFrom,
                 throw_tracking_enabled: throwTracking,
                 audio_callouts_enabled: audioCallouts,
                 capture_hold_seconds: holdSec,
@@ -396,6 +406,13 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                     <input type="time" className="kce-input" style={{width: 'auto'}} value={defaultEveningTime}
                            onChange={e => setDefaultEveningTime(e.target.value)}/>
                     <p className="text-xs text-muted mt-1">{t('schedule.defaultTimeHint')}</p>
+                </Field>
+                <Field label={t('club.wrappedFrom')} className="mt-3">
+                    <input type="date" className="kce-input" style={{width: 'auto'}}
+                           min={`${thisYear}-${WRAPPED_EARLIEST}`} max={`${thisYear}-12-31`}
+                           value={`${thisYear}-${wrappedFrom}`}
+                           onChange={e => { if (e.target.value) setWrappedFrom(e.target.value.slice(5)) }}/>
+                    <p className="text-xs text-muted mt-1">{t('club.wrappedFrom.hint')}</p>
                 </Field>
             </div>
 

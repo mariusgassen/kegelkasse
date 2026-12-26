@@ -154,26 +154,26 @@ interface StatRow {
     sub?: string
 }
 
-/**
- * Creates the card canvas with background, accent band, club logo, club name and title. Falls back
- * to a plain initial badge when the club has no logo or the logo fails to load (self-hosted upload
- * that 404s, offline, etc.) — a broken image must never abort the whole card.
- */
-export async function createRecapCanvas(theme: RecapTheme, branding: RecapBranding, title: string, bandHeight = 220) {
+/** An empty card, filled with the background. */
+export function newCardCanvas(background: string, height = CARD_HEIGHT) {
     const canvas = document.createElement('canvas')
     canvas.width = CARD_WIDTH
-    canvas.height = CARD_HEIGHT
+    canvas.height = height
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('recap card: 2D canvas context unavailable')
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, CARD_WIDTH, height)
+    return {canvas, ctx}
+}
 
-    ctx.fillStyle = theme.canvas
-    ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT)
-
-    // ── Header band ──
-    ctx.fillStyle = theme.accent
-    ctx.fillRect(0, 0, CARD_WIDTH, bandHeight)
-
-    const logoX = 60, logoY = 60, logoSize = 100
+/**
+ * Club logo, club name and title at the top of a card. Falls back to a plain initial badge when
+ * the club has no logo or the logo fails to load (self-hosted upload that 404s, offline, etc.) —
+ * a broken image must never abort the whole card.
+ */
+export async function drawCardHeader(ctx: CanvasRenderingContext2D, branding: RecapBranding, title: string,
+                                     colors: { text: string; badge: string; onBadge: string }, top = 60, family = 'sans-serif') {
+    const logoX = 60, logoY = top, logoSize = 100
     let logoDrawn = false
     if (branding.logoUrl) {
         try {
@@ -191,12 +191,12 @@ export async function createRecapCanvas(theme: RecapTheme, branding: RecapBrandi
         }
     }
     if (!logoDrawn) {
-        ctx.fillStyle = theme.onAccent
+        ctx.fillStyle = colors.badge
         ctx.beginPath()
         ctx.arc(logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2)
         ctx.fill()
-        ctx.fillStyle = theme.accent
-        ctx.font = 'bold 48px sans-serif'
+        ctx.fillStyle = colors.onBadge
+        ctx.font = `bold 48px ${family}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText((branding.clubName || '?').charAt(0).toUpperCase(), logoX + logoSize / 2, logoY + logoSize / 2 + 4)
@@ -204,13 +204,11 @@ export async function createRecapCanvas(theme: RecapTheme, branding: RecapBrandi
 
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = theme.onAccent
-    ctx.font = 'bold 40px sans-serif'
+    ctx.fillStyle = colors.text
+    ctx.font = `bold 40px ${family}`
     ctx.fillText(branding.clubName, logoX + logoSize + 30, logoY + 45)
-    ctx.font = '28px sans-serif'
+    ctx.font = `28px ${family}`
     ctx.fillText(title, logoX + logoSize + 30, logoY + 85)
-
-    return {canvas, ctx}
 }
 
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -224,7 +222,12 @@ export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
 
 /** Draws the recap card to an offscreen canvas and resolves a PNG blob. */
 export async function renderRecapCardImage(recap: EveningRecap, theme: RecapTheme, branding: RecapBranding, labels: RecapLabels): Promise<Blob> {
-    const {canvas, ctx} = await createRecapCanvas(theme, branding, labels.title)
+    const {canvas, ctx} = newCardCanvas(theme.canvas)
+
+    // ── Header band ──
+    ctx.fillStyle = theme.accent
+    ctx.fillRect(0, 0, CARD_WIDTH, 220)
+    await drawCardHeader(ctx, branding, labels.title, {text: theme.onAccent, badge: theme.onAccent, onBadge: theme.accent})
 
     // ── Date / venue line ──
     ctx.fillStyle = theme.ink

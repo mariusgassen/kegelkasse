@@ -723,6 +723,7 @@ export const api = {
         no_cancel_fee?: number | null;
         pin_penalty?: number | null;
         default_evening_time?: string | null;
+        wrapped_from?: string;
     }) => request<void>('PATCH', '/club/settings', d),
     getMembers: (includeInactive = false) =>
         request<{
@@ -1226,6 +1227,7 @@ export const api = {
     /** Years the member has a review for, newest first. */
     getMyWrappedYears: () => request<number[]>('GET', '/stats/me/wrapped'),
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
+    getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
     getMemberWrapped: (memberId: number, year: number) =>
         request<import('../types').WrappedStats>('GET', `/stats/members/${memberId}/wrapped/${year}`),
     getKingPredictionLeaderboard: (year: number) =>

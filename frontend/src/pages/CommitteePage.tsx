@@ -36,6 +36,8 @@ import {Button} from '@/components/ui/Button.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
+import {useWrappedNewsYear} from '@/hooks/useWrapped.tsx'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 
 function fDateTime(isoStr: string) {
@@ -992,6 +994,8 @@ export function CommitteePage() {
 
     const loading = l1 || l2 || l3 || l4
     const sq = search.trim().toLowerCase()
+    const wrappedYear = useWrappedNewsYear(!!user?.regular_member_id)
+    const showWrapped = wrappedYear != null && tab === 'all' && !sq
     const match = (...fields: (string | null)[]) => !sq || fields.some(f => (f ?? '').toLowerCase().includes(sq))
     const filteredDocs = documents.filter(d => match(d.title, d.summary, d.change_summary))
     const empty =
@@ -1024,8 +1028,9 @@ export function CommitteePage() {
 
             <div className="page-scroll px-4 pb-24">
                 {loading && <SkeletonRows rows={4}/>}
-                {!loading && empty && <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>}
+                {!loading && empty && !showWrapped && <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>}
                 <div className="kce-feed flex flex-col gap-3">
+                    {showWrapped && <WrappedLauncher year={wrappedYear} news style={{order: -1}}/>}
                     <AnnouncementsTab {...common} visible={shown('announcements')}
                         addOpen={adding === 'announcement'} setAddOpen={v => setAdding(v ? 'announcement' : null)}
                         deepLink={deepLink?.kind === 'announcement' ? deepLink : null}
