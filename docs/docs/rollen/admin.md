@@ -84,15 +84,16 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 2. Wähle **Rollen verwalten**
 3. Aktiviere oder deaktiviere die gewünschten Vereinsrollen (**Admin**, **IT-Admin**, **Kassenwart**, **Kassenprüfer**, **Vergnügungsausschuss**, **Zeugwart**)
 
-### Mitglied deaktivieren / reaktivieren
+### App-Zugang sperren, Austritt und Rückkehr
 
-- **Deaktivieren**: Mitglied scheidet ab dem angegebenen Tag aus dem aktiven Spielbetrieb aus; Kontostand und historische Statistiken bleiben erhalten
-- **Aus Verein entfernen**: Mitglied tritt endgültig aus und wird zum Gast. Dabei wird Guthaben ausgezahlt und Offenes abgeschrieben
-- **App-Zugang deaktivieren**: sperrt nur die Anmeldung, die Person bleibt Mitglied
-- **Reaktivieren**: Zugang wird wiederhergestellt
+- **App-Zugang sperren**: sperrt nur die Anmeldung und entzieht die Vereinsrollen. Die Person bleibt Mitglied, Strafen laufen weiter. Gesperrte Konten blendest du über das Menü neben der Suche ein und gibst sie dort mit **Entsperren** wieder frei
+- **Austritt …**: beendet die Mitgliedschaft ab dem angegebenen Tag, auch rückwirkend. Statistiken bleiben erhalten. Ist das Konto nicht ausgeglichen, wählst du:
+  - **Später abrechnen**: Strafen und Kontostand bleiben sichtbar. In der Liste steht „Ausgetreten seit …, noch nicht abgerechnet“, und im Menü der Person findest du **Konto abrechnen** und **Austritt zurücknehmen**
+  - **Jetzt abrechnen**: Guthaben wird ausgezahlt, Offenes abgeschrieben. Die Person steht danach unter **Bekannte Gäste**
+- Ist das Konto beim Austritt schon ausgeglichen, entfällt die Frage und die Person steht gleich unter **Bekannte Gäste**
 - **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibst du den Tag des Wiedereintritts an: Die früheren Mitgliedsabende bleiben ungedeckelt, die Abende dazwischen zählen als Gastabende.
-- **Mitgliedszeiten**: Eine Mitgliedszeit beginnt mit **Zu Mitglied machen** oder **Wieder eingetreten** und endet mit **Deaktivieren** oder **Aus Verein entfernen**, jeweils mit Datum, auch rückwirkend. Beim Bearbeiten korrigierst du die eingetragenen Tage oder löschst eine falsche Zeit. **„Mitglied seit“** darf leer bleiben, wenn die Person schon vor der App Mitglied war. Ehemalige Mitglieder stehen unter **Bekannte Gäste** mit ihren Zeiten. Änderungen wirken auf Gästedeckel und Abwesenheitsstrafen, also auch auf den Kontostand
-- **Frühere Pause nachtragen**: Mitglied zum damaligen Austrittstag **deaktivieren**, danach **Wieder eingetreten** mit dem Tag der Rückkehr wählen und den Eintrittsbeitrag leeren. Vereinsrollen musst du danach neu vergeben
+- **Mitgliedszeiten**: Eine Mitgliedszeit beginnt mit **Zu Mitglied machen** oder **Wieder eingetreten** und endet mit **Austritt …**, jeweils mit Datum, auch rückwirkend. Beim Bearbeiten korrigierst du die eingetragenen Tage oder löschst eine falsche Zeit. **„Mitglied seit“** darf leer bleiben, wenn die Person schon vor der App Mitglied war. Ehemalige Mitglieder stehen unter **Bekannte Gäste** mit ihren Zeiten. Änderungen wirken auf Gästedeckel und Abwesenheitsstrafen, also auch auf den Kontostand
+- **Frühere Pause nachtragen**: Über **Austritt …** den damaligen Austrittstag eintragen, danach **Wieder eingetreten** mit dem Tag der Rückkehr wählen und den Eintrittsbeitrag leeren. Vereinsrollen musst du danach neu vergeben
 
 ---
 
@@ -104,7 +105,7 @@ Unter **Verein → Audit-Log** (nur für **Vereins-Admins** sichtbar) protokolli
   - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge sowie Saisonabschlüsse und Wiedereröffnungen.
   - **Strafen:** Angelegte, geänderte und stornierte Strafen (inkl. Spielstrafen, Abwesenheitsstrafen, Bereinigung seit Deaktivierung und Offline-Sync) sowie Änderungen/Löschungen an Abenden.
   - **Einstellungen:** Vereinseinstellungen, Strafentypen, Spielvorlagen, Vereinsteams, Vereinsnadeln, Erinnerungs-, E-Mail- und Telegram-Einstellungen, Token-Rotationen sowie Konfigurations-Importe *(Passwörter, Bot-Tokens, SMTP-Zugangsdaten und geheime Links werden dabei niemals im Klartext protokolliert)*.
-  - **Mitglieder:** Rollenänderungen (inkl. Kassenprüfer), Einladungslinks, Anlegen/Bearbeiten, Deaktivieren/Reaktivieren, Austritt und Zusammenführen von Mitgliedern.
+  - **Mitglieder:** Rollenänderungen (inkl. Kassenprüfer), Einladungslinks, Anlegen/Bearbeiten, Sperren/Entsperren des App-Zugangs, Austritt und Zusammenführen von Mitgliedern.
 - **Vorher-/Nachher-Snapshot:** Jeder Eintrag speichert den handelnden Akteur, den Zeitstempel sowie die geänderten Felder im Vorher-/Nachher-Vergleich.
 - **Filter & CSV-Export:** Einträge lassen sich nach Kategorie, Akteur, Zeitraum oder Suchbegriff filtern und als CSV-Datei exportieren.
 

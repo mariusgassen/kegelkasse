@@ -1,5 +1,5 @@
 /**
- * Club admin page — settings, members, penalty types, game templates, invites.
+ * Club admin page — settings, penalty types, game templates, invites.
  * Write operations guarded by AdminGuard (admin/superadmin only).
  */
 import {Caption} from '@/components/ui/Caption.tsx'
@@ -32,7 +32,6 @@ import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {todayDateInput, toDateInput} from '@/lib/datetime.ts'
 import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
-import {MembersPage} from './MembersPage'
 import {SeasonTab} from './SeasonTab'
 import {AuditLogTab} from '@/components/club/AuditLogTab'
 import {Switch} from '@/components/ui/Switch'
@@ -85,7 +84,6 @@ export function ClubAdminPage() {
 
     const ALL_TABS = [
         {id: 'settings', label: t('club.tab.settings'), icon: '⚙️'},
-        {id: 'members', label: t('club.tab.members'), icon: '👥'},
         {id: 'penalties', label: t('club.tab.penalties'), icon: '⚠️'},
         {id: 'templates', label: t('club.tab.templates'), icon: '🏆'},
         {id: 'teams', label: t('club.tab.teams'), icon: '🤝'},
@@ -97,8 +95,7 @@ export function ClubAdminPage() {
     // Treasurers and IT admins see the areas they can use, not a row of locked ones
     const limited = !isAdmin(user) && (isTreasurer(user) || isItAdmin(user))
     const TABS = limited
-        ? ALL_TABS.filter(tb => tb.id === 'members'
-            || (tb.id === 'settings' && isItAdmin(user)) || (tb.id === 'season' && isTreasurer(user)))
+        ? ALL_TABS.filter(tb => (tb.id === 'settings' && isItAdmin(user)) || (tb.id === 'season' && isTreasurer(user)))
         : ALL_TABS
     // A link to an area this user does not have (the default one included) leads to their own
     const own = TABS.find(tb => tb.id === 'settings') ?? TABS.find(tb => tb.id === 'season') ?? TABS[0]
@@ -109,6 +106,10 @@ export function ClubAdminPage() {
     useEffect(() => {
         if (toOperator) router.navigate({to: '/operator', search: {tab}, replace: true}).catch(() => {})
     }, [toOperator, tab])
+    // The members have their own page beside the administration, old links lead there
+    useEffect(() => {
+        if (tab === 'members') router.navigate({to: '/members', replace: true}).catch(() => {})
+    }, [tab])
 
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
@@ -119,61 +120,51 @@ export function ClubAdminPage() {
                 </div>
             </div>
 
-            {/* Members tab: full-height mounted sub-page */}
-            {shownTab === 'members' && (
-                <div style={{flex: 1, overflow: 'hidden', position: 'relative'}}>
-                    <MembersPage/>
-                </div>
-            )}
-
-            {/* All other tabs: scrollable inline content */}
-            {shownTab !== 'members' && (
-                <div className="page-scroll px-3 pb-24">
-                    <OfflineNotice message={t('offline.noticeAdmin')}/>
-                    {shownTab === 'settings' && (
-                        <AdminGuard roles={['admin', 'it_admin']}>
-                            {clubLoading ? <SkeletonCard lines={5}/> : (
-                                <ClubSettingsTab club={club} onSaved={async () => {
-                                    await qc.invalidateQueries({queryKey: ['club']})
-                                    showToast(t('club.savedOk'))
-                                }}/>
-                            )}
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'penalties' && (
-                        <AdminGuard>
-                            {penaltyTypesLoading ? <SkeletonRows rows={5}/>
-                                : <PenaltyTypesTab penaltyTypes={penaltyTypes} onChanged={refetchPT}/>}
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'templates' && (
-                        <AdminGuard>
-                            {templatesLoading ? <SkeletonRows rows={5}/>
-                                : <GameTemplatesTab templates={gameTemplates} onChanged={refetchGT}/>}
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'teams' && (
-                        <AdminGuard>
-                            <ClubTeamsTab/>
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'pins' && (
-                        <AdminGuard>
-                            <PinsTab regularMembers={regularMembers}/>
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'season' && (
-                        <AdminGuard roles={['admin', 'treasurer']}>
-                            <SeasonTab/>
-                        </AdminGuard>
-                    )}
-                    {shownTab === 'audit' && (
-                        <AdminGuard>
-                            <AuditLogTab/>
-                        </AdminGuard>
-                    )}
-                </div>
-            )}
+            <div className="page-scroll px-3 pb-24">
+                <OfflineNotice message={t('offline.noticeAdmin')}/>
+                {shownTab === 'settings' && (
+                    <AdminGuard roles={['admin', 'it_admin']}>
+                        {clubLoading ? <SkeletonCard lines={5}/> : (
+                            <ClubSettingsTab club={club} onSaved={async () => {
+                                await qc.invalidateQueries({queryKey: ['club']})
+                                showToast(t('club.savedOk'))
+                            }}/>
+                        )}
+                    </AdminGuard>
+                )}
+                {shownTab === 'penalties' && (
+                    <AdminGuard>
+                        {penaltyTypesLoading ? <SkeletonRows rows={5}/>
+                            : <PenaltyTypesTab penaltyTypes={penaltyTypes} onChanged={refetchPT}/>}
+                    </AdminGuard>
+                )}
+                {shownTab === 'templates' && (
+                    <AdminGuard>
+                        {templatesLoading ? <SkeletonRows rows={5}/>
+                            : <GameTemplatesTab templates={gameTemplates} onChanged={refetchGT}/>}
+                    </AdminGuard>
+                )}
+                {shownTab === 'teams' && (
+                    <AdminGuard>
+                        <ClubTeamsTab/>
+                    </AdminGuard>
+                )}
+                {shownTab === 'pins' && (
+                    <AdminGuard>
+                        <PinsTab regularMembers={regularMembers}/>
+                    </AdminGuard>
+                )}
+                {shownTab === 'season' && (
+                    <AdminGuard roles={['admin', 'treasurer']}>
+                        <SeasonTab/>
+                    </AdminGuard>
+                )}
+                {shownTab === 'audit' && (
+                    <AdminGuard>
+                        <AuditLogTab/>
+                    </AdminGuard>
+                )}
+            </div>
         </div>
     )
 }
