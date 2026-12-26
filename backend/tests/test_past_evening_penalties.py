@@ -21,6 +21,9 @@ IN_EVENING_MS = datetime(2025, 6, 15, 21, 0, tzinfo=UTC).timestamp() * 1000
 
 @pytest.fixture(autouse=True)
 def cleanup(db: Session, club: Club):
+    # SQLite hands out ids again, so entries other tests left behind would count as this club's
+    db.query(AuditLog).delete(synchronize_session=False)
+    db.commit()
     yield
     evening_ids = [eid for (eid,) in db.query(Evening.id).filter(Evening.club_id == club.id)]
     db.query(PenaltyLog).filter(PenaltyLog.evening_id.in_(evening_ids)).delete(synchronize_session=False)
