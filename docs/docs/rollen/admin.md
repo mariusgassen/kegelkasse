@@ -86,10 +86,13 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 
 ### Mitglied deaktivieren / reaktivieren
 
-- **Deaktivieren**: Mitglied scheidet aus dem aktiven Spielbetrieb aus; historische Statistiken bleiben erhalten
+- **Deaktivieren**: Mitglied scheidet ab dem angegebenen Tag aus dem aktiven Spielbetrieb aus; Kontostand und historische Statistiken bleiben erhalten
+- **Aus Verein entfernen**: Mitglied tritt endgültig aus und wird zum Gast. Dabei wird Guthaben ausgezahlt und Offenes abgeschrieben
+- **App-Zugang deaktivieren**: sperrt nur die Anmeldung, die Person bleibt Mitglied
 - **Reaktivieren**: Zugang wird wiederhergestellt
 - **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibst du den Tag des Wiedereintritts an: Die früheren Mitgliedsabende bleiben ungedeckelt, die Abende dazwischen zählen als Gastabende.
-- **Mitgliedszeiten**: Beim Bearbeiten trägst du ein, von wann bis wann jemand Mitglied war, bei Wiedereintritt auch mehrfach, auch nachträglich bei ehemaligen Mitgliedern. Das erste „Von“ darf leer bleiben, wenn die Person schon vor der App Mitglied war; Austritt und Wiedereintritt brauchen immer ein Datum. Ehemalige Mitglieder stehen unter **Bekannte Gäste** mit ihren Zeiten. Änderungen wirken auf Gästedeckel und Abwesenheitsstrafen, also auch auf den Kontostand
+- **Mitgliedszeiten**: Eine Mitgliedszeit beginnt mit **Zu Mitglied machen** oder **Wieder eingetreten** und endet mit **Deaktivieren** oder **Aus Verein entfernen**, jeweils mit Datum, auch rückwirkend. Beim Bearbeiten korrigierst du die eingetragenen Tage oder löschst eine falsche Zeit. **„Mitglied seit“** darf leer bleiben, wenn die Person schon vor der App Mitglied war. Ehemalige Mitglieder stehen unter **Bekannte Gäste** mit ihren Zeiten. Änderungen wirken auf Gästedeckel und Abwesenheitsstrafen, also auch auf den Kontostand
+- **Frühere Pause nachtragen**: Mitglied zum damaligen Austrittstag **deaktivieren**, danach **Wieder eingetreten** mit dem Tag der Rückkehr wählen und den Eintrittsbeitrag leeren. Vereinsrollen musst du danach neu vergeben
 
 ---
 

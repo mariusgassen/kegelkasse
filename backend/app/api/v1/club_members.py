@@ -323,7 +323,7 @@ class RegularMemberCreate(TrimmedModel):
     # Admin-only here (members edit their own via /auth/profile); ISO date YYYY-MM-DD (empty = clear)
     birth_date: Optional[str] = None
     birthday_opt_out: Optional[bool] = None
-    # Admin-only, on update; all spells in order, replaces joined_at
+    # Admin-only, on update; all known spells in order, corrected; cannot add one
     memberships: Optional[list[MembershipSpell]] = Field(None, max_length=20)
 
 

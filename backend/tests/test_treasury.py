@@ -1533,7 +1533,9 @@ class TestMemberBalancesBeforeJoin:
         assert client.put(url, headers=auth_headers, json=whole).json()["memberships"] == spells
         assert client.put(url, headers=admin_headers, json=whole).json()["memberships"] == whole["memberships"]
         assert self._penalty_total(client, auth_headers, m.id) == 45.0
-        assert client.put(url, headers=admin_headers, json={"name": "Zurück", "memberships": []}).status_code == 400
+        for refused in ([], spells):  # a gap takes leaving and rejoining
+            r = client.put(url, headers=admin_headers, json={"name": "Zurück", "memberships": refused})
+            assert r.status_code == 400
 
     def test_promoted_guest_leaving_and_rejoining_keeps_original_membership(
         self, client: TestClient, db, club, admin_user, auth_headers, admin_headers,

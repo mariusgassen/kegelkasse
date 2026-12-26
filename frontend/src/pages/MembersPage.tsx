@@ -311,6 +311,7 @@ export function MembersPage() {
                 })
             }
             await Promise.all([refetchRoster(), refetchUsers()])
+            invalidateBalances()
             showToast(t('member.removedFromClub'))
             setRemoveConfirm(null)
         } catch (e: unknown) {
@@ -386,7 +387,8 @@ export function MembersPage() {
     async function deactivate(m: RegularMember) {
         try {
             await api.deactivateRegularMember(m.id, deactivateDate || undefined)
-            await refetchRoster()
+            await Promise.all([refetchRoster(), refetchUsers()])
+            invalidateBalances()
             showToast(t('member.deactivated'))
             setDeactivateConfirm(null)
         } catch (e: unknown) {
@@ -397,7 +399,8 @@ export function MembersPage() {
     async function undoDeactivate(m: RegularMember) {
         try {
             await api.reactivateRegularMember(m.id)
-            await refetchRoster()
+            await Promise.all([refetchRoster(), refetchUsers()])
+            invalidateBalances()
             showToast(t('member.reactivated'))
         } catch (e: unknown) {
             toastError(e)
@@ -481,6 +484,12 @@ export function MembersPage() {
             toastError(e)
         }
     }
+
+    /** Leaving the club, with or without app access. */
+    const leaveActions = (m: RegularMember): MemberAction[] => [
+        ...(m.deactivated_at ? [] : [{icon: '⏸️', label: t('member.action.deactivateRoster'), onClick: () => openDeactivateConfirm(m)}]),
+        {icon: '⬇️', label: t('member.removeFromClub'), danger: true, onClick: () => openRemoveConfirm(m)},
+    ]
 
     function formatEveningCount(count?: number) {
         if (!count) return t('member.eveningCountNone')
@@ -586,10 +595,13 @@ export function MembersPage() {
                             icon: '🛡️', label: t('member.action.manageRoles'),
                             onClick: () => setRolesUser(u),
                         })
-                        if (u.role !== 'superadmin' && u.id !== user?.id && !isLastAdminUser) actions.push({
-                            icon: '✕', label: t('member.action.deactivate'), danger: true,
-                            onClick: () => handleDeactivate(u.id),
-                        })
+                        if (u.role !== 'superadmin' && u.id !== user?.id && !isLastAdminUser) {
+                            actions.push({
+                                icon: '✕', label: t('member.action.deactivate'), danger: true,
+                                onClick: () => handleDeactivate(u.id),
+                            })
+                            if (linked && !linked.is_guest) actions.push(...leaveActions(linked))
+                        }
                     }
                     const hasActions = actions.length > 0
 
@@ -668,10 +680,8 @@ export function MembersPage() {
                             actions.push({icon: '↩️', label: t('member.action.undoDeactivate'), onClick: () => undoDeactivate(m)})
                             actions.push({icon: '⬆️', label: t('member.rejoin'), onClick: () => openPromoteConfirm(m)})
                             actions.push({icon: '🧹', label: t('member.action.purgePenalties'), onClick: () => setPurgeConfirm(m)})
-                        } else {
-                            actions.push({icon: '⏸️', label: t('member.action.deactivateRoster'), onClick: () => openDeactivateConfirm(m)})
                         }
-                        actions.push({icon: '⬇️', label: t('member.removeFromClub'), danger: true, onClick: () => openRemoveConfirm(m)})
+                        actions.push(...leaveActions(m))
                     }
                     const hasActions = actions.length > 0
 
@@ -717,7 +727,7 @@ export function MembersPage() {
                         icon: '⇄', label: t('member.action.merge'),
                         onClick: () => { setMergeDiscard(m); setMergeSheet(true) },
                     })
-                    if (admin) actions.push({icon: '⬆️', label: t('member.reactivateRoster'), onClick: () => openPromoteConfirm(m)})
+                    if (admin) actions.push({icon: '⬆️', label: t(m.deactivated_at ? 'member.rejoin' : 'member.reactivateRoster'), onClick: () => openPromoteConfirm(m)})
 
                     return (
                         <MemberRow
@@ -840,7 +850,7 @@ export function MembersPage() {
                         <Button variant="primary" size="sm" className="flex-1"
                                 disabled={!!promoteConfirm?.deactivated_at && promoteJoinDate < promoteConfirm.deactivated_at.slice(0, 10)}
                                 onClick={() => promoteConfirm && promote(promoteConfirm)}>
-                            {t('member.reactivateRoster')}
+                            {t(promoteConfirm?.deactivated_at ? 'member.rejoin' : 'member.reactivateRoster')}
                         </Button>
                     </div>
                 </div>
@@ -1033,7 +1043,7 @@ export function MembersPage() {
                                    placeholder="name@example.com"/>
                         </Field>
                     )}
-                    {admin && editing?.memberships && (
+                    {admin && !!editing?.memberships?.length && (
                         <MembershipFields value={spells} current={isCurrent(editing)} required={!editing.is_guest} onChange={setSpells}/>
                     )}
                     {admin && (!editing || !editing.is_guest) && (

@@ -281,7 +281,8 @@ class TestMemberships:
         assert [was_guest(m, datetime(*d, 20)) for d in days] == [True, False, True, True, False]
 
     def test_set_and_read_back(self):
-        m = self._member(is_guest=True, deactivated_at=datetime(2025, 5, 5, 13, 30))
+        m = self._member(is_guest=True, joined_at=datetime(2023, 1, 1), deactivated_at=datetime(2025, 5, 5, 13, 30),
+                         past_memberships=[{"from": None, "to": "2021-01-01"}])
         spells = [(None, date(2020, 1, 1)), (date(2024, 1, 1), date(2025, 5, 5))]
         set_memberships(m, spells)
         assert memberships(m) == [{"from": None, "to": "2020-01-01"}, {"from": "2024-01-01", "to": "2025-05-05"}]
@@ -299,6 +300,11 @@ class TestMemberships:
         ({"is_guest": True}, [(date(2024, 1, 1), date(2023, 1, 1))]),
         ({"is_guest": True}, [(date(2024, 1, 1), date(2099, 1, 1))]),
         ({"deactivated_at": datetime(2025, 1, 1)}, []),
+        # New spells take joining, leaving or rejoining
+        ({"is_guest": True}, [(date(2024, 1, 1), date(2025, 1, 1))]),
+        ({}, [(None, date(2024, 1, 1)), (date(2025, 1, 1), None)]),
+        ({"is_guest": True, "deactivated_at": datetime(2025, 1, 1)},
+         [(None, date(2023, 1, 1)), (date(2024, 1, 1), date(2025, 1, 1))]),
     ])
     def test_refuses_what_does_not_fit(self, member, spells):
         with pytest.raises(ValueError):
