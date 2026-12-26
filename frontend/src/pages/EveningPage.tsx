@@ -221,9 +221,11 @@ export function EveningPage() {
             </div>
 
             {/* Kept here, out of the way of the capture buttons on the protocol */}
-            <div className="mb-3">
-                <AbsencePenalties evening={evening} onDone={invalidate}/>
-            </div>
+            {evening.trip_id == null && (
+                <div className="mb-3">
+                    <AbsencePenalties evening={evening} onDone={invalidate}/>
+                </div>
+            )}
 
             {/* Close-confirm sheet */}
             {closeConfirm && (
