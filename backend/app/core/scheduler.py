@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +46,40 @@ def stop_scheduler() -> None:
     logger.info("Scheduler stopped")
 
 
+def claim_job_run(db: Session, job_id: str, now: datetime | None = None) -> bool:
+    """True for exactly one app instance per job and minute.
+
+    Two instances can overlap during a deploy, and each has its own scheduler. The row is locked
+    while compared, so only the first one runs a job that must not happen twice.
+    """
+    from models.app_state import AppState
+    key = f"job_run:{job_id}"
+    slot = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M")
+    row = db.query(AppState).filter(AppState.key == key).with_for_update().first()
+    if row is None:
+        db.add(AppState(key=key, value=slot))
+        try:
+            db.commit()
+        except IntegrityError:  # another instance has just claimed the first run
+            db.rollback()
+            return False
+        return True
+    if row.value >= slot:
+        db.rollback()
+        return False
+    row.value = slot
+    db.commit()
+    return True
+
+
 async def run_scheduled_backup() -> None:
     """Entry point for the scheduled pgbackrest full backup job."""
+    from core.database import SessionLocal
     from services.backup import run_backup
+    with SessionLocal() as db:
+        if not claim_job_run(db, "db_backup"):
+            logger.info("Scheduled backup already started by another instance")
+            return
     logger.info("Running scheduled pgbackrest full backup")
     try:
         await run_backup("full")
@@ -59,8 +92,11 @@ async def run_daily_reminders() -> None:
     """Entry point for the daily reminder job — runs all reminder checks."""
     from core.database import SessionLocal
     from core.reminders import send_all_reminders
-    logger.info("Running daily reminders")
     with SessionLocal() as db:
+        if not claim_job_run(db, "daily_reminders"):
+            logger.info("Daily reminders already sent by another instance")
+            return
+        logger.info("Running daily reminders")
         await send_all_reminders(db)
     logger.info("Daily reminders complete")
 
@@ -96,7 +132,10 @@ async def run_daily_digests() -> None:
     """Entry point for the daily digest job — sends due personalized digests."""
     from core.database import SessionLocal
     from core.digest import send_all_digests
-    logger.info("Running daily digests")
     with SessionLocal() as db:
+        if not claim_job_run(db, "daily_digests"):
+            logger.info("Daily digests already sent by another instance")
+            return
+        logger.info("Running daily digests")
         await send_all_digests(db)
     logger.info("Daily digests complete")
