@@ -42,6 +42,18 @@ class PenaltyType(Base):
     club = relationship("Club", back_populates="penalty_types")
 
 
+class CorrectionKind(str, enum.Enum):
+    """What a sum booked by hand stands for (migration 108)."""
+    opening = "opening"  # carried over from before the year: owed, but no penalty of the year
+    paper = "paper"  # an evening kept on paper: counts on that evening
+    correction = "correction"  # evens out app and paper: counts
+
+
+CORRECTION_LABELS_DE = {
+    "opening": "Übertrag (Anfangsstand)", "paper": "Papier-Nachtrag", "correction": "Korrektur",
+}
+
+
 class PenaltyLog(Base):
     """An individual penalty entry in an evening's log."""
     __tablename__ = "penalty_log"
@@ -57,6 +69,7 @@ class PenaltyLog(Base):
     unit_amount = Column(Numeric(10, 2, asdecimal=False), nullable=True)  # default_amount at log time (count mode only)
     regular_member_id = Column(Integer, ForeignKey("regular_member.id"), nullable=True)  # set for absence entries
     game_id = Column(Integer, ForeignKey("game.id", ondelete="SET NULL"), nullable=True)  # set for auto loser penalties
+    correction_kind = Column(String(16), nullable=True)  # a CorrectionKind; None = no correction, or not sorted yet
     is_deleted = Column(Boolean, default=False)  # soft delete
     created_by = Column(Integer, ForeignKey("user.id"))
     client_timestamp = Column(Float, nullable=False)  # for offline sync
@@ -73,6 +86,18 @@ class PenaltyLog(Base):
         penalty or as part of that evening it would beat every record. Entries only know the name of
         their type. "Nachtrag" typed in freely, without a type of that name, counts as one, too.
         """
+        if self.correction_kind:
+            return True
         name = self.penalty_type_name.strip().lower()
         types = [t for t in self.evening.club.penalty_types if t.name.strip().lower() == name]
         return any(t.is_correction for t in types) if types else name == "nachtrag"
+
+    @property
+    def is_opening(self) -> bool:
+        """Owed from before the year: counts in balances, but in no total, ranking or absence fee."""
+        return self.correction_kind == CorrectionKind.opening.value
+
+    @property
+    def type_label(self) -> str:
+        """The type as reports list it, with the kinds of corrections told apart."""
+        return CORRECTION_LABELS_DE.get(self.correction_kind) or self.penalty_type_name

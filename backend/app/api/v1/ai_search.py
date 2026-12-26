@@ -30,6 +30,7 @@ from api.deps import require_club_member
 from api.v1.ai import _alias, _require_ai, _run
 from api.v1.audit import _is_admin, _is_auditor
 from api.v1.stats import _penalty_euro
+from services.treasury import counted_logs
 from core.clubtime import wall_now
 from core.database import get_db
 from core.docs_index import doc_url, get_index
@@ -271,7 +272,7 @@ def club_snapshot(db: Session, user: User) -> tuple[dict, dict[str, set[int]]]:
         abende.append({
             "id": e.id, "datum": _wall(e.date), "ort": e.venue, "laeuft_gerade": not e.is_closed,
             "spieler_anzahl": len(players), "koenig": king, "spiele": games[:8],
-            "strafen_gesamt_euro": round(sum(_penalty_euro(l) for l in e.penalty_log if not l.is_deleted), 2),
+            "strafen_gesamt_euro": round(sum(_penalty_euro(l) for l in counted_logs(e)), 2),
         })
 
     penalty_types = db.query(PenaltyType).filter(

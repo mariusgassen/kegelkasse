@@ -1,4 +1,5 @@
 import {entryValue} from '@/components/capture/captureView.ts'
+import {countedEvening} from '@/lib/liveEvening.ts'
 import type {Evening, RegularMember} from '@/types.ts'
 
 type GuestStatus = Pick<RegularMember, 'id' | 'is_guest' | 'deactivated_at' | 'joined_at' | 'memberships'>
@@ -32,7 +33,7 @@ function wasGuest(member: GuestStatus, eveningDate: string): boolean {
 export function penaltyTotals(evening: Pick<Evening, 'date' | 'players' | 'penalty_log'>, guests?: GuestRules) {
     const memberOf = new Map(evening.players.map(p => [p.id, p.regular_member_id]))
     const totals = new Map<string, PlayerTotal & {present: boolean}>()
-    for (const l of evening.penalty_log) {
+    for (const l of countedEvening(evening).penalty_log) {
         const present = l.player_id != null
         const key = present ? `p${l.player_id}` : `n${l.player_name}`
         const total = totals.get(key) ?? {
@@ -68,7 +69,7 @@ export function myEvening(
     if (memberId == null) return null
     const mine = new Set(evening.players.filter(p => p.regular_member_id === memberId).map(p => p.id))
     if (mine.size === 0) return null
-    const log = evening.penalty_log.filter(l => l.player_id != null && mine.has(l.player_id))
+    const log = countedEvening(evening).penalty_log.filter(l => l.player_id != null && mine.has(l.player_id))
     const byType = new Map<string, MyPenalty>()
     for (const l of log) {
         const line = byType.get(l.penalty_type_name) ?? {icon: l.icon, name: l.penalty_type_name, count: 0, value: 0}

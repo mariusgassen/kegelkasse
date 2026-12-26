@@ -28,7 +28,7 @@ from core.events import event_bus
 from models.club import Club, ClubSettings
 from models.evening import Evening, EveningPlayer
 from models.game import Game
-from services.treasury import penalty_euro as _penalty_euro
+from services.treasury import counted_logs, penalty_euro as _penalty_euro
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/scoreboard", tags=["scoreboard"])
@@ -155,7 +155,7 @@ def _serialize_evening(evening: Evening, throw_tracking: bool) -> dict:
     running = next((g for g in games if g.status == "running"), None)
     finished = [g for g in games if g.status == "finished"]
 
-    penalties = [l for l in evening.penalty_log if not l.is_deleted]
+    penalties = counted_logs(evening)
     tally: dict[str, float] = {}
     for l in penalties:
         # Uncapped live tally: this is a scoreboard, not a bill (the guest cap is a treasury rule).

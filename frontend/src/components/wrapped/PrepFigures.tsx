@@ -10,18 +10,22 @@ import {StatTile} from '@/components/ui/StatTile.tsx'
 type Row = [label: string, value: string]
 
 const day = (iso: string) => iso.split('-').reverse().join('.')
+const usePenaltyRow = () => {
+    const t = useT()
+    return (p: WrappedPenaltyType): Row => [`${p.kind ? t(`corrections.kind.${p.kind}`) : p.name} (${p.count}×)`, fe(p.amount)]
+}
 /** A guest pays less than was booked once the cap applies. */
 const useGuestAmount = () => {
     const t = useT()
     return (booked: number, pays = booked) =>
         pays < booked ? `${fe(pays)} (${t('wrapped.prep.booked')} ${fe(booked)})` : fe(booked)
 }
-const penaltyRow = (p: WrappedPenaltyType): Row => [`${p.name} (${p.count}×)`, fe(p.amount)]
 
 /** The year in detail: everything Claude gets to see is here to look up as well. */
 export function PrepFigures({facts}: {facts: Prep['facts']}) {
     const t = useT()
     const paid = useGuestAmount()
+    const penaltyRow = usePenaltyRow()
     const {club, previous_year: before, treasury, guests, trips, polls} = facts
     const versus = (value: number | undefined, format: (v: number) => string = String) =>
         value === undefined ? '' : ` (${t('wrapped.prep.before')} ${format(value)})`
@@ -32,6 +36,7 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
         ...(club.guest_cap !== null ? [
             [t('wrapped.prep.guestCap'), fe(club.guest_cap)],
             [t('wrapped.prep.guestsWaived'), fe(club.guests_waived)],
+            [t('wrapped.prep.paysTotal'), fe(club.pays_total)],
             [t('wrapped.prep.absenceExtra'), fe(club.absence_extra)],
         ] as Row[] : []),
         [t('wrapped.prep.drinks'), `🍺 ${club.total_beers} · 🥃 ${club.total_shots}`],
@@ -133,6 +138,8 @@ function EveningFigures({e}: {e: WrappedPrepEvening}) {
     const paid = useGuestAmount()
     const lines = [
         [e.venue, e.trip && `🚌 ${e.trip}`, `${e.player_count} ${t('wrapped.prep.players')}`].filter(Boolean).join(' · '),
+        e.before_app && `⚠️ ${t('wrapped.prep.beforeApp')}`,
+        e.corrections.opening.amount !== 0 && `📄 ${t('corrections.kind.opening')}: ${fe(e.corrections.opening.amount)}`,
         e.correction_total !== 0 && `📄 ${t('wrapped.prep.corrections')} ${fe(e.correction_total)}`,
         e.players.map(p => `${p.name}${p.guest ? ` (${t('wrapped.prep.guest')})` : ''} ${paid(p.penalties, p.pays)}`).join(', '),
         e.absences.length > 0 && `🏠 ${e.absences.map(a => `${a.name} ${fe(a.amount)}`).join(', ')}`,
@@ -149,6 +156,7 @@ function EveningFigures({e}: {e: WrappedPrepEvening}) {
 
 function MemberFigures({m}: {m: WrappedPrepMember}) {
     const t = useT()
+    const penaltyRow = usePenaltyRow()
     const status = [
         m.status === 'former' && t('wrapped.prep.left'),
         formatMemberships(m.memberships, t('wrapped.prep.joined'), t('member.membershipUntil')),

@@ -223,7 +223,12 @@ Abwesenheitsbeitrag rechnet mit den vollen Strafen der Gäste; wie viel mehr die
 steht unter **Verein im Detail**.
 
 Strafarten, die als [Nachtrag oder Korrektur](strafen#nachtrag-oder-korrektur) markiert sind, stehen bei
-jedem Abend getrennt.
+jedem Abend getrennt. Über **Nachträge zuordnen** legst du fest, was davon Übertrag vom Anfangsstand,
+Papier-Nachtrag oder Korrektur ist. Ein Übertrag zählt in keiner Jahressumme.
+
+Dort steht auch der **App-Start**, also der Monat, in dem ihr mit der App angefangen habt (vorbelegt mit dem
+Monat des ersten Eintrags). Abende davor sind als unvollständig gekennzeichnet, auch für die KI. Passen die Summen
+von Verein, Personen, Abenden und Strafarten einmal nicht zusammen, steht über den Zahlen ein Hinweis.
 
 Alles speichert sich von selbst. Oben tippst du auf den Namen des Entwurfs, um weitere **Entwürfe**
 anzulegen, zu wechseln, umzubenennen, zu duplizieren oder zu löschen. Jeder Entwurf hat sein eigenes

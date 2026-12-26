@@ -1229,6 +1229,11 @@ export const api = {
     getMyWrappedYears: () => request<number[]>('GET', '/stats/me/wrapped'),
     getMyWrapped: (year: number) => request<import('../types').WrappedStats>('GET', `/stats/me/wrapped/${year}`),
     getClubWrapped: (year: number) => request<import('../types').ClubWrappedStats>('GET', `/stats/club/wrapped/${year}`),
+    getCorrections: (year: number) => request<import('../types').CorrectionReview>('GET', `/corrections/${year}`),
+    sortCorrection: (id: number, d: { kind: import('../types').CorrectionKind | null; evening_id?: number }) =>
+        request<{ ok: boolean }>('PATCH', `/corrections/entries/${id}`, d),
+    applyAbsenceFees: (eveningId: number) => request<{ ok: boolean }>('POST', `/corrections/fees/${eveningId}`),
+    setAppStart: (month: string) => request<{ app_start: string }>('PUT', '/corrections/app-start', {month}),
     getWrappedPrep: (year: number) => request<import('../types').WrappedPrep>('GET', `/wrapped-prep/${year}`),
     createWrappedDraft: (year: number, d: { title: string; text?: string; slides?: import('../types').WrappedSlide[] }) =>
         request<import('../types').WrappedDraft>('POST', `/wrapped-prep/${year}/drafts`, d),

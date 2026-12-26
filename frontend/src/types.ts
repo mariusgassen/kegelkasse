@@ -782,6 +782,44 @@ export interface PenaltyLogEntry {
     client_timestamp: number
     /** A sum carried over or corrected by hand: counts in totals, sets no records. */
     is_correction?: boolean
+    correction_kind?: CorrectionKind | null
+}
+
+/** Carried over from before the year (owed, but in no total), from an evening on paper, or evening things out. */
+export type CorrectionKind = 'opening' | 'paper' | 'correction'
+
+export type CorrectionSums = Record<CorrectionKind | 'unsorted', { count: number; amount: number }>
+
+/** What the treasurer sorts sums booked by hand with; see backend api/v1/corrections.py. */
+export interface CorrectionReview {
+    year: number
+    season_closed: boolean
+    /** Month (YYYY-MM) the club began to use the app. */
+    app_start: string | null
+    incomplete_months: string[]
+    sums: CorrectionSums
+    entries: {
+        id: number
+        evening_id: number
+        name: string
+        type_name: string
+        amount: number
+        kind: CorrectionKind | null
+        booked_at: string
+        /** Evenings of the year the person was at. */
+        evening_ids: number[]
+    }[]
+    evenings: { id: number; date: string; venue: string | null }[]
+    /** Absence fees that would change, evening by evening. */
+    fees: {
+        evening_id: number
+        date: string
+        average_before: number
+        average_after: number
+        people: { name: string; before: number; after: number }[]
+    }[]
+    /** Income that may be money from before the app. */
+    cash: { kind: 'payment' | 'expense'; date: string; label: string; note: string | null; amount: number }[]
 }
 
 export type GameStatus = 'open' | 'running' | 'finished'
@@ -936,6 +974,7 @@ export interface ClubWrappedStats {
 /** What the presenter of a year review works from; see backend api/v1/wrapped_prep.py. */
 export interface WrappedPenaltyType {
     name: string
+    kind?: CorrectionKind
     count: number
     amount: number
 }
@@ -961,8 +1000,11 @@ export interface WrappedPrepEvening {
     /** Without the absences and `correction_total`. */
     penalty_total: number
     absence_total: number
-    /** Sums carried over or corrected that were only entered on this evening. */
+    /** From before the club used the app, so there may be more to it. */
+    before_app: boolean
+    /** Sums from paper or corrected that were only entered on this evening; without what was carried over. */
     correction_total: number
+    corrections: CorrectionSums
     /** What the absent paid more together because guests' fines count in full towards the average. */
     absence_extra: number
     /** `pays`: what a guest has to pay of the `penalties`. */
@@ -976,7 +1018,14 @@ export interface WrappedPrepEvening {
 export interface WrappedPrep {
     facts: {
         year: number
+        app_start: string | null
+        incomplete_months: string[]
+        /** The same penalties added up in four ways: they have to agree. */
+        sums: Record<'club' | 'members_and_guests' | 'evenings' | 'types', number>
         club: ClubWrappedStats & {
+            /** `penalty_total` after the guest cap. */
+            pays_total: number
+            corrections: CorrectionSums
             president: string | null
             absence_total: number
             absence_count: number
@@ -1593,6 +1642,9 @@ export interface ReportData {
     generated_at: string
     summary: {
         total_penalties: number
+        /** Owed from before the period: in the balances, not in `total_penalties`. */
+        carried_over?: number
+        corrections?: CorrectionSums
         total_payments: number
         total_credit?: number
         total_outstanding?: number
@@ -1601,7 +1653,7 @@ export interface ReportData {
         evenings: number
         members: number
     }
-    accounts: { nickname: string; name: string; penalties: number; payments: number; balance: number; deactivated?: boolean; months?: { month: string; payments: number; penalties: number; balance: number }[] }[]
+    accounts: { nickname: string; name: string; penalties: number; payments: number; carried_over?: number; balance: number; deactivated?: boolean; months?: { month: string; payments: number; penalties: number; balance: number }[] }[]
     bookings: { date: string; type: string; description: string; amount: number; note: string; category?: string }[]
     expenses_by_category?: { key: string | null; label: string; count: number; total: number }[]
     other_income?: number

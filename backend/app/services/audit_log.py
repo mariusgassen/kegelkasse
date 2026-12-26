@@ -145,6 +145,7 @@ def snapshot_penalty(l: PenaltyLog) -> dict[str, Any]:
         "mode": l.mode.value if hasattr(l.mode, "value") else str(l.mode),
         "unit_amount": float(l.unit_amount) if l.unit_amount is not None else None,
         "game_id": l.game_id,
+        "correction_kind": l.correction_kind,
         "booked_at": datetime.fromtimestamp(l.client_timestamp / 1000, UTC).isoformat(),
         "is_deleted": bool(l.is_deleted),
     }

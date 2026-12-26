@@ -128,6 +128,9 @@ Admins können oben in der Kasse einen vollständigen Kassenbericht herunterlade
 | **Strafen nach Abend** | Jede Strafe mit Datum, Abend, Mitglied und Typ |
 | **Abende** | Pro Abend: Datum, Ort, Spielerzahl, Spiele, Strafen-Summe, König |
 
+Ein [Übertrag vom Anfangsstand](strafen#nachträge-zuordnen) steckt in den Salden, aber nicht in den Strafen. Die Übersicht
+weist Übertrag, Papier-Nachträge und Korrekturen getrennt aus.
+
 ### Bericht herunterladen
 
 1. Öffne die **Kasse** (💰)

@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, Integer, Numeric, String, Boolean, Date, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -51,6 +51,9 @@ class Evening(Base):
     scheduled_evening_id = Column(Integer, ForeignKey("scheduled_evening.id", ondelete="SET NULL"), nullable=True)
     # Kegelfahrt this evening was started for (migration 100); such an evening has no absence penalties.
     trip_id = Column(Integer, ForeignKey("club_trip.id", ondelete="SET NULL"), nullable=True, index=True)
+    # The average the absence fees still rest on after corrections were sorted, until the treasurer
+    # decides about the fees (migration 108). None: they follow the penalties of the evening.
+    absence_base = Column(Numeric(10, 2, asdecimal=False), nullable=True)
     created_by = Column(Integer, ForeignKey("user.id"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

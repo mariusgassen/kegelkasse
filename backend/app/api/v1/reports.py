@@ -24,8 +24,9 @@ from models.club import Club
 from models.evening import Evening, EveningPlayer, RegularMember
 from models.game import Game
 from models.payment import ClubExpense, MemberPayment
-from models.penalty import PenaltyLog
+from models.penalty import CORRECTION_LABELS_DE, PenaltyLog
 from models.user import User
+from services.corrections import correction_sums
 from services.receipts import CATEGORY_LABELS_DE, NO_CATEGORY_LABEL_DE
 from services.membership import was_guest
 from services.treasury import (
@@ -76,7 +77,7 @@ def _fmt_euro(v: float) -> str:
     return f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_credit', 'total_outstanding', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months', 'expenses_by_category', 'other_income'}
+_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_credit', 'total_outstanding', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months', 'expenses_by_category', 'other_income', 'member_balance', 'member_carried', 'carried_by_member', 'total_carried', 'corrections'}
 
 
 def _member_snapshot_before(
@@ -173,13 +174,16 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     ) if evening_ids else []
     player_by_id: dict[int, EveningPlayer] = {p.id: p for p in players_in_scope}
 
-    # PenaltyLog for these evenings (non-deleted)
-    penalty_logs = (
+    # PenaltyLog for these evenings (non-deleted). Sums carried over from before are owed, but they are
+    # no penalties of the period: they only go into the balances.
+    all_logs = (
         db.query(PenaltyLog)
         .filter(PenaltyLog.evening_id.in_(evening_ids), PenaltyLog.is_deleted == False)
         .order_by(PenaltyLog.evening_id, PenaltyLog.id)
         .all()
     ) if evening_ids else []
+    penalty_logs = [log for log in all_logs if not log.is_opening]
+    corrections = correction_sums(evenings)
 
     # Payments (optionally year-filtered)
     payment_q = db.query(MemberPayment).filter(MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False)
@@ -236,16 +240,17 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
 
     def _as_guest(mid: Optional[int], log: PenaltyLog) -> bool:
         ev = evening_by_id.get(log.evening_id)
-        m = member_by_id.get(mid) if mid is not None else None
+        if mid is None:
+            return log.player_id is not None  # there for one evening, without an account
+        m = member_by_id.get(mid)
         if ev is None or m is None:
             return mid in guest_ids
         return was_guest(m, ev.date)
 
-    guest_raw: dict[tuple[int, int], float] = defaultdict(float)
+    guest_raw: dict[int, float] = defaultdict(float)  # by player, that is by guest and evening
     for log in penalty_logs:
-        mid = _log_member_id(log)
-        if _as_guest(mid, log) and log.player_id is not None:
-            guest_raw[(mid, log.evening_id)] += _penalty_euro(log)
+        if log.player_id is not None and _as_guest(_log_member_id(log), log):
+            guest_raw[log.player_id] += _penalty_euro(log)
 
     def effective_euro(log: PenaltyLog) -> float:
         euro = _penalty_euro(log)
@@ -254,7 +259,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             return euro
         if log.player_id is None:
             return 0.0
-        raw = guest_raw[(mid, log.evening_id)]
+        raw = guest_raw[log.player_id]
         if guest_penalty_cap is not None and raw > guest_penalty_cap:
             return euro * guest_penalty_cap / raw
         return euro
@@ -282,9 +287,32 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
         total += penalty_by_member_absence.get(mid, 0.0)
         return round(total, 2)
 
+    # Carried over per member and month. A guest owes at most the cap for all of an evening's entries
+    carried_by_member: dict[int, dict[tuple[int, int], float]] = defaultdict(lambda: defaultdict(float))
+    guest_booked = defaultdict(float, guest_raw)
+    for log in all_logs:
+        mid = _log_member_id(log)
+        if not log.is_opening or mid is None:
+            continue
+        euro = _penalty_euro(log)
+        if guest_penalty_cap is not None and log.player_id is not None and _as_guest(mid, log):
+            before = guest_booked[log.player_id]
+            guest_booked[log.player_id] = before + euro
+            euro = min(before + euro, guest_penalty_cap) - min(before, guest_penalty_cap)
+        day = evening_by_id[log.evening_id].date
+        carried_by_member[mid][(day.year, day.month)] += euro
+
+    def member_carried(mid: int) -> float:
+        return round(sum(carried_by_member[mid].values()), 2) if mid in carried_by_member else 0.0
+
+    total_carried = round(sum(member_carried(mid) for mid in list(carried_by_member)), 2)
+
     payments_by_member: dict[int, float] = {}
     for p in payments:
         payments_by_member[p.regular_member_id] = payments_by_member.get(p.regular_member_id, 0.0) + p.amount
+
+    def member_balance(mid: int) -> float:
+        return round(payments_by_member.get(mid, 0.0) - member_penalty_total(mid) - member_carried(mid), 2)
 
     # king per evening: player that has is_king=True
     king_per_evening: dict[int, str] = {}
@@ -331,7 +359,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             sum(
                 bal
                 for m in regular_members
-                for bal in [round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)]
+                for bal in [member_balance(m.id)]
                 if bal > 0.01
             ),
             2,
@@ -340,7 +368,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             sum(
                 abs(bal)
                 for m in members
-                for bal in [round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)]
+                for bal in [member_balance(m.id)]
                 if bal < -0.01
             ),
             2,
@@ -377,7 +405,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             mid = log.regular_member_id
         if mid is None:
             continue
-        key = (mid, log.penalty_type_name or "Unbekannt")
+        key = (mid, log.type_label or "Unbekannt")
         cnt, tot = pen_by_member_type.get(key, (0, 0.0))
         pen_by_member_type[key] = (cnt + 1, round(tot + effective_euro(log), 2))
 
@@ -417,10 +445,12 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     account_months_set = set(all_months_set)
     for by_month in monthly_pay_by_member.values():
         account_months_set.update(by_month.keys())
+    for by_month in carried_by_member.values():
+        account_months_set.update(by_month.keys())
     account_months = sorted(account_months_set)
 
     # Guests with any penalty activity in scope
-    guest_members = [m for m in members if m.is_guest and m.id in monthly_pen_by_member]
+    guest_members = [m for m in members if m.is_guest and (m.id in monthly_pen_by_member or m.id in carried_by_member)]
 
 
     return SimpleNamespace(**{k: v for k, v in locals().items() if k in _REPORT_FIELDS})
@@ -456,11 +486,12 @@ def report_data(
         for ym in d.account_months:
             pay_m = round(d.monthly_pay_by_member[m.id].get(ym, 0.0), 2)
             pen_m = round(d.monthly_pen_by_member[m.id].get(ym, 0.0), 2)
-            run += pay_m - pen_m
+            run += pay_m - pen_m - d.carried_by_member[m.id].get(ym, 0.0)
             months_detail.append({"month": _acc_month_label(ym, d), "payments": pay_m,
                                   "penalties": pen_m, "balance": round(run, 2)})
         accounts.append({"nickname": _name(m), "name": m.name, "penalties": pen, "payments": pay,
-                         "balance": round(pay - pen, 2), "deactivated": m.deactivated_at is not None,
+                         "carried_over": d.member_carried(m.id),
+                         "balance": d.member_balance(m.id), "deactivated": m.deactivated_at is not None,
                          "months": months_detail})
 
     by_person = []
@@ -478,7 +509,7 @@ def report_data(
         return {
             "name": _name(m),
             "months": [round(d.monthly_pen_by_member[m.id].get(ym, 0.0), 2) for ym in d.sorted_months],
-            "penalties": pen, "payments": pay, "balance": round(pay - pen, 2),
+            "penalties": pen, "payments": pay, "balance": d.member_balance(m.id),
         }
 
     logger.info("PDF report data generated: club=%d user=%d year=%s", user.club_id, user.id, year)
@@ -488,6 +519,8 @@ def report_data(
         "generated_at": datetime.now().strftime("%d.%m.%Y %H:%M"),
         "summary": {
             "total_penalties": d.total_penalties,
+            "carried_over": d.total_carried,
+            "corrections": d.corrections,
             "total_payments": d.total_payments,
             "total_credit": d.total_credit,
             "total_outstanding": d.total_outstanding,
@@ -548,6 +581,8 @@ def export_report(
     kassenstand = d.kassenstand
     regular_members = d.regular_members
     member_penalty_total = d.member_penalty_total
+    member_balance = d.member_balance
+    carried_by_member = d.carried_by_member
     payments_by_member = d.payments_by_member
     booking_rows = d.booking_rows
     pen_by_member_type = d.pen_by_member_type
@@ -586,6 +621,7 @@ def export_report(
     outstanding_label = "Offene Schulden-Veränderung" if year is not None else "Offen"
     stats = [
         ("Strafen (gesamt)", _fmt_euro(total_penalties)),
+        *([("Übertrag (nicht in Strafen, aber in Salden)", _fmt_euro(d.total_carried))] if d.total_carried else []),
         ("Einzahlungen (gesamt)", _fmt_euro(total_payments)),
         (credit_label, _fmt_euro(total_credit)),
         (outstanding_label, _fmt_euro(total_outstanding)),
@@ -595,6 +631,10 @@ def export_report(
         ("Abende", str(len(evenings))),
         ("Mitglieder (aktiv)", str(sum(1 for m in regular_members if m.deactivated_at is None))),
     ]
+    if any(c["count"] for c in d.corrections.values()):
+        stats += [("", ""), *(
+            (f"Nachträge: {CORRECTION_LABELS_DE.get(kind, 'nicht zugeordnet')}", _fmt_euro(c["amount"]))
+            for kind, c in d.corrections.items())]
     for ri, (label, value) in enumerate(stats, start=6):
         ws1.cell(ri, 1, label).font = Font(bold=True)
         ws1.cell(ri, 2, value)
@@ -622,7 +662,8 @@ def export_report(
     def _running(mid: int) -> list[float]:
         bal, out = 0.0, []
         for ym in account_months:
-            bal += monthly_pay_by_member[mid].get(ym, 0.0) - monthly_pen_by_member[mid].get(ym, 0.0)
+            bal += (monthly_pay_by_member[mid].get(ym, 0.0) - monthly_pen_by_member[mid].get(ym, 0.0)
+                    - carried_by_member[mid].get(ym, 0.0))
             out.append(round(bal, 2))
         return out
 
@@ -630,7 +671,7 @@ def export_report(
         display = (m.nickname or m.name) + (" (deaktiviert)" if m.deactivated_at is not None else "")
         pen = member_penalty_total(m.id)
         pay = round(payments_by_member.get(m.id, 0.0), 2)
-        bal = round(pay - pen, 2)
+        bal = member_balance(m.id)
         row = [display, m.name, pen, pay, bal, round(-bal, 2) if bal < 0 else 0.0] + _running(m.id)
         for ci, val in enumerate(row, start=1):
             cell = ws2.cell(ri, ci, val)
@@ -644,9 +685,9 @@ def export_report(
     tr = len(regular_members) + 2
     tot_pen = round(sum(member_penalty_total(m.id) for m in regular_members), 2)
     tot_pay = round(sum(payments_by_member.get(m.id, 0.0) for m in regular_members), 2)
-    tot_open = round(sum(max(0.0, -round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)) for m in regular_members), 2)
+    tot_open = round(sum(max(0.0, -member_balance(m.id)) for m in regular_members), 2)
     running_all = [_running(m.id) for m in regular_members]
-    totals = [None, None, tot_pen, tot_pay, round(tot_pay - tot_pen, 2), tot_open] + [
+    totals = [None, None, tot_pen, tot_pay, round(sum(member_balance(m.id) for m in regular_members), 2), tot_open] + [
         round(sum(r[i] for r in running_all), 2) for i in range(len(account_months))
     ]
     ws2.cell(tr, 1, "GESAMT")
@@ -669,7 +710,7 @@ def export_report(
         for ym in account_months:
             pay_m = round(monthly_pay_by_member[m.id].get(ym, 0.0), 2)
             pen_m = round(monthly_pen_by_member[m.id].get(ym, 0.0), 2)
-            run += pay_m - pen_m
+            run += pay_m - pen_m - carried_by_member[m.id].get(ym, 0.0)
             pays.append(pay_m)
             pens.append(pen_m)
             bals.append(round(run, 2))
@@ -816,7 +857,7 @@ def export_report(
         ws5.cell(ri5, 1, _fmt_date(ev.date) if ev else "")
         ws5.cell(ri5, 2, ev.venue or "" if ev else "")
         ws5.cell(ri5, 3, member_name)
-        ws5.cell(ri5, 4, log.penalty_type_name or "")
+        ws5.cell(ri5, 4, log.type_label or "")
         ws5.cell(ri5, 5, log.mode or "")
         ws5.cell(ri5, 6, int(log.amount) if log.mode == "count" else "")
         ws5.cell(ri5, 7, round(_penalty_euro(log), 2)).number_format = '#,##0.00 "€"'
@@ -861,7 +902,7 @@ def export_report(
         pay = round(payments_by_member.get(m.id, 0.0), 2)
         ws.cell(ri, base + 2, pen).number_format = '#,##0.00 "€"'
         ws.cell(ri, base + 3, pay).number_format = '#,##0.00 "€"'
-        ws.cell(ri, base + 4, round(pay - pen, 2)).number_format = '#,##0.00 "€"'
+        ws.cell(ri, base + 4, member_balance(m.id)).number_format = '#,##0.00 "€"'
 
     ri7 = 2
     # Stammspieler section header
