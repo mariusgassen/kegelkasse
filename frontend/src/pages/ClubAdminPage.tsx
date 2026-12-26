@@ -7,6 +7,8 @@ import {PenaltySuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {useEffect, useRef, useState} from 'react'
 import type {ChangeEvent} from 'react'
 import {useHashTab} from '@/hooks/usePage.ts'
+import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
+import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/api/client.ts'
 import {router} from '@/router'
@@ -227,6 +229,24 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [publicSchedule, setPublicSchedule] = useState(club?.settings?.public_schedule_enabled === true)
     const [mapStyle, setMapStyle] = useState<MapStyle>(club?.settings?.map_style || 'voyager')
     const [section, setSection] = useState<'general' | 'operations' | 'integrations'>(canAdmin ? 'general' : 'integrations')
+    const hashVersion = useDeepLinkVersion()
+    const stopFlash = useRef<(() => void) | null>(null)
+    useEffect(() => () => stopFlash.current?.(), [])
+
+    useEffect(() => {
+        const params = getHashParams()
+        const sec = params.get('section')
+        const anchor = params.get('anchor')
+        if (!sec && !anchor) return
+        if (sec === 'integrations' || (canAdmin && (sec === 'general' || sec === 'operations'))) {
+            setSection(sec)
+        }
+        clearHashParams()
+        if (anchor) {
+            stopFlash.current?.()
+            stopFlash.current = flashDeepLinkTarget(anchor)
+        }
+    }, [hashVersion, canAdmin])
 
     useEffect(() => {
         if (!club) return
@@ -362,7 +382,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
 
             {canAdmin && section === 'general' && <>
             {/* ── Allgemein ── */}
-            <div className="kce-card p-4">
+            <div id="club-settings-general" className="kce-card p-4">
                 <div className="sec-heading kce-tab-title mb-3">{t('club.settings.general')}</div>
                 <Field label={t('club.name.label')} className="mb-3">
                     <input className="kce-input" value={clubName} onChange={e => setClubName(e.target.value)}
@@ -380,7 +400,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             </div>
 
             {/* ── Erscheinungsbild ── */}
-            <div className="kce-card p-4">
+            <div id="club-settings-appearance" className="kce-card p-4">
                 <div className="sec-heading mb-3">{t('club.settings.appearance')}</div>
 
                 {/* Logo */}
@@ -521,7 +541,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
 
             {canAdmin && section === 'operations' && <>
             {/* ── Sonderstrafen ── */}
-            <div className="kce-card p-4">
+            <div id="club-settings-penalties" className="kce-card p-4">
                 <div className="sec-heading mb-3">{t('club.settings.specialPenalties')}</div>
                 <Field label={t('club.penalty.guestCap')} className="mb-3">
                     <div className="flex items-center gap-2">
@@ -594,7 +614,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             <ScoreboardLinkCard token={club?.settings?.scoreboard_token ?? null} canRegenerate={canItAdmin}/>
 
             {/* ── Zahlungen ── */}
-            <div className="kce-card p-4">
+            <div id="club-settings-payments" className="kce-card p-4">
                 <div className="sec-heading mb-3">{t('club.settings.payments')}</div>
                 <Field label={t('club.paypalMe')}>
                     <div className="flex items-center gap-2">
@@ -669,7 +689,7 @@ function AppIconCard() {
     const enabled = data?.enabled ?? false
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-app-icon" className="kce-card p-4">
             <div className="sec-heading mb-3">{t('appIcon.title')}</div>
             <Switch checked={enabled} onChange={next => mutation.mutate({enabled: next})} label={t('appIcon.enable')} hint={t('appIcon.hint')} disabled={busy}/>
 
@@ -743,7 +763,7 @@ function ScoreboardLinkCard({token, canRegenerate = false}: {token: string | nul
     }
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-scoreboard" className="kce-card p-4">
             <div className="sec-heading mb-3">{t('scoreboard.title')}</div>
             <p className="text-xs text-muted mb-3">{t('scoreboard.hint')}</p>
             {url ? (
@@ -869,7 +889,7 @@ function ClubConfigCard() {
     }
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-config" className="kce-card p-4">
             <div className="sec-heading mb-3"><span>{t('club.config.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('club.config.hint')}</p>
             <div className="flex gap-2">
@@ -987,7 +1007,7 @@ function EmailSettingsCard() {
     if (isLoading) return <SkeletonCard lines={3}/>
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-email" className="kce-card p-4">
             <div className="sec-heading mb-2">{t('email.title')}</div>
             <p className="text-xs text-muted mb-3">{t('email.hint')}</p>
 
@@ -1117,7 +1137,7 @@ function TelegramSettingsCard() {
     if (isLoading) return <SkeletonCard lines={3}/>
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-telegram" className="kce-card p-4">
             <div className="sec-heading mb-2"><span>{t('telegram.title')}</span></div>
             <p className="text-xs text-muted mb-3">{t('telegram.hint')}</p>
 
@@ -1217,7 +1237,7 @@ function AiSettingsCard() {
     ]
 
     return (
-        <div className="kce-card p-4" data-testid="ai-settings">
+        <div id="club-settings-ai" className="kce-card p-4" data-testid="ai-settings">
             <div className="sec-heading mb-2">{t('ai.settings.title')}</div>
             <p className="text-xs text-muted mb-3">{t('ai.settings.hint')}</p>
             {!form.key_configured && (
@@ -1364,7 +1384,7 @@ function ReminderSettingsCard() {
     ]
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-reminders" className="kce-card p-4">
             <div className="sec-heading mb-4">{t('reminders.title')}</div>
 
             {/* debt_weekly */}
@@ -1536,7 +1556,7 @@ function BroadcastPushCard() {
     }
 
     return (
-        <div className="kce-card p-4">
+        <div id="club-settings-broadcast" className="kce-card p-4">
             <div className="sec-heading mb-3">{t('broadcast.title')}</div>
             <Field label={t('broadcast.label')} className="mb-3">
                 <input className="kce-input" value={bTitle} onChange={e => setBTitle(e.target.value)} placeholder={t('broadcast.label')}/>

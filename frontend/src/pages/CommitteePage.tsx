@@ -3,7 +3,7 @@
  * Every member can post announcements/polls (and manage their own); only committee members
  * (is_committee) and admins can create/edit/delete Kegelfahrten.
  */
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {ChevronRight, Plus} from 'lucide-react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useHashTab} from '@/hooks/usePage.ts'
@@ -513,11 +513,16 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
 
 // ── Polls Tab ─────────────────────────────────────────────────────────────────
 
-function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedProps) {
+function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSearch, deepLink, onDeepLinkHandled}: FeedProps & {
+    deepLink?: DeepLink | null
+    onDeepLinkHandled?: () => void
+}) {
     const t = useT()
     const qc = useQueryClient()
     const [delId, setDelId] = useState<number | null>(null)
     const [saving, setSaving] = useState(false)
+    const stopFlash = useRef<(() => void) | null>(null)
+    useEffect(() => () => stopFlash.current?.(), [])
 
     // Create form state
     const [newTitle, setNewTitle] = useState('')
@@ -533,6 +538,16 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
         queryKey: ['committee-polls'],
         queryFn: api.listPolls,
     })
+
+    useEffect(() => {
+        if (!deepLink || polls.length === 0) return
+        const target = (polls as ClubPoll[]).find(p => p.id === deepLink.itemId)
+        if (!target) return
+        setSearch(target.title)
+        onDeepLinkHandled?.()
+        stopFlash.current?.()
+        stopFlash.current = flashDeepLinkTarget(`item-poll-${target.id}`)
+    }, [deepLink, polls.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
     function resetForm() {
         setNewTitle('')
@@ -647,7 +662,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                     const maxCount = Math.max(...poll.options.map(o => o.vote_count), 1)
 
                     return (
-                        <div key={poll.id} style={{order: order[`poll-${poll.id}`]}}
+                        <div key={poll.id} id={`item-poll-${poll.id}`} style={{order: order[`poll-${poll.id}`]}}
                              className={`kce-card p-4 ${poll.is_closed ? 'opacity-75' : ''}`}>
                             {/* Header */}
                             <div className="flex items-start justify-between gap-2 mb-2">
@@ -960,7 +975,9 @@ export function CommitteePage() {
                         deepLink={deepLink?.kind === 'announcement' ? deepLink : null}
                         onDeepLinkHandled={() => setDeepLink(null)}/>
                     <PollsTab {...common} visible={shown('polls')}
-                        addOpen={adding === 'poll'} setAddOpen={v => setAdding(v ? 'poll' : null)}/>
+                        addOpen={adding === 'poll'} setAddOpen={v => setAdding(v ? 'poll' : null)}
+                        deepLink={deepLink?.kind === 'poll' ? deepLink : null}
+                        onDeepLinkHandled={() => setDeepLink(null)}/>
                     <TripsTab {...common} visible={shown('trips')}
                         addOpen={adding === 'trip'} setAddOpen={v => setAdding(v ? 'trip' : null)}
                         deepLink={deepLink?.kind === 'trip' ? deepLink : null}

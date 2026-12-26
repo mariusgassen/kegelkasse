@@ -6,6 +6,15 @@ import type {RoadmapItem} from '@/types'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 
+let __roadmapTab = 'all'
+vi.mock('@/hooks/usePage.ts', () => ({
+    useHashTab: (initial: string) => {
+        const [, force] = React.useReducer((x: number) => x + 1, 0)
+        if (__roadmapTab === undefined) __roadmapTab = initial
+        return [__roadmapTab, (t: string) => { __roadmapTab = t; force() }]
+    },
+}))
+
 const TEST_USER = {id: 10, role: 'member', club_id: 1}
 const storeState: any = {user: {...TEST_USER}}
 vi.mock('@/store/app.ts', () => ({
@@ -126,6 +135,7 @@ function renderPage() {
 
 beforeEach(() => {
     vi.clearAllMocks()
+    __roadmapTab = 'all'
     storeState.user = {...TEST_USER}
     vi.mocked(api.listRoadmap).mockResolvedValue(MOCK_ITEMS)
 })
@@ -322,5 +332,16 @@ describe('RoadmapPage', () => {
         await waitFor(() => expect(screen.getByText('Vorschau').tagName).toBe('STRONG'))
         expect(screen.getByText('Detail')).toBeInTheDocument()
         expect(screen.getByText('Q4').tagName).toBe('EM')
+    })
+
+    it('renders item anchor ids and resets tab/filters when deep-linking via ?item=', async () => {
+        __roadmapTab = 'planned'
+        const {router} = await import('@/router')
+        await router.navigate({to: '/roadmap', search: {item: 2}} as never)
+
+        renderPage()
+        await waitFor(() => expect(screen.getByText('Königs-Tippspiel')).toBeInTheDocument())
+        expect(__roadmapTab).toBe('all')
+        expect(document.getElementById('item-roadmap-2')).toBeInTheDocument()
     })
 })

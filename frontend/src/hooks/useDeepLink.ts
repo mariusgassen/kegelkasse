@@ -41,8 +41,8 @@ export function flashDeepLinkTarget(
  */
 export function useDeepLinkVersion(): string {
     return useSyncExternalStore(
-        (cb) => router.subscribe('onResolved', cb),
-        () => router.state.location.searchStr,
-        () => router.state.location.searchStr,
+        (cb) => (typeof router?.subscribe === 'function' ? router.subscribe('onResolved', cb) : () => {}),
+        () => router?.state?.location?.searchStr ?? '',
+        () => router?.state?.location?.searchStr ?? '',
     )
 }

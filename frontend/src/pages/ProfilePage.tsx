@@ -1,7 +1,9 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {isSuperadmin, useAppStore} from '@/store/app.ts'
 import {useHashTab} from '@/hooks/usePage.ts'
+import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
+import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {router} from '@/router'
 import {WhatsNewSheet} from '@/components/WhatsNewSheet'
 import {InstallHowToSheet} from '@/components/InstallPrompt'
@@ -36,6 +38,22 @@ export function ProfilePage() {
     const [gettingStartedOpen, setGettingStartedOpen] = useState(false)
     const [installHowToOpen, setInstallHowToOpen] = useState(false)
     const [wrapped, setWrapped] = useState<WrappedStats | null>(null)
+    const hashVersion = useDeepLinkVersion()
+    const stopFlash = useRef<(() => void) | null>(null)
+    useEffect(() => () => stopFlash.current?.(), [])
+    useEffect(() => {
+        const params = getHashParams()
+        const anchor = params.get('anchor')
+        const sheet = params.get('sheet')
+        if (!anchor && !sheet) return
+        clearHashParams()
+        if (sheet === 'getting-started') setGettingStartedOpen(true)
+        if (anchor) {
+            stopFlash.current?.()
+            stopFlash.current = flashDeepLinkTarget(anchor)
+        }
+    }, [hashVersion, area])
+
     // Legacy links & bookmarks sometimes still ask for `?tab=settings`; replace directly so Back doesn't loop
     const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
     useEffect(() => {
@@ -70,9 +88,9 @@ export function ProfilePage() {
                         </Button>
                     </form>
                     <LedgerHeading title={t('profile.tab.settings')}/>
-                    <AppearanceSettings/>
-                    <PasskeySettings/>
-                    <ActiveSessions/>
+                    <div id="profile-appearance"><AppearanceSettings/></div>
+                    <div id="profile-passkeys"><PasskeySettings/></div>
+                    <div id="profile-sessions"><ActiveSessions/></div>
                     <AccountActions/>
                 </>
             )}

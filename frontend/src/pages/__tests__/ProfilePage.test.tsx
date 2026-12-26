@@ -326,4 +326,17 @@ describe('ProfilePage', () => {
         await act(async () => { rejectFirst(new Error('stale fail')) })
         expect((screen.getByLabelText('push.reminder_schedule_days') as HTMLInputElement).value).toBe('10')
     })
+
+    it('opens GettingStartedSheet automatically when deep-linked with ?sheet=getting-started', async () => {
+        const routerMod = await import('@/router')
+        ;(routerMod.router as {state?: unknown}).state = {
+            location: {pathname: '/profile', search: {tab: 'app', sheet: 'getting-started'}},
+        }
+        try {
+            await open('app')
+            expect(await screen.findByText('gettingStarted.where')).toBeInTheDocument()
+        } finally {
+            delete (routerMod.router as {state?: unknown}).state
+        }
+    })
 })

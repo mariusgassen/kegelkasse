@@ -1519,3 +1519,23 @@ describe('CommitteePage — document previews', () => {
         expect(screen.queryByText(/\*\*|##/)).not.toBeInTheDocument()
     })
 })
+
+describe('CommitteePage — poll deep links', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('filters and anchors a deep-linked poll via ?tab=polls&item=', async () => {
+        await setupDefaultMocks()
+        const {useHashTab} = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['polls', vi.fn()] as any)
+        mockGetHashParams.mockReturnValueOnce(new URLSearchParams('item=50'))
+        const {api} = await import('@/api/client.ts')
+        vi.mocked(api.listPolls).mockResolvedValue([
+            {id: 50, title: 'Trikot-Wahl', text: null, mode: 'single', is_closed: false, created_by_name: 'Hasi', created_at: '2026-01-01T10:00:00', updated_at: null, can_edit: false, options: [{id: 1, text: 'Blau', vote_count: 1, voted_by_me: false}]} as any,
+            {id: 51, title: 'Anderes', text: null, mode: 'single', is_closed: false, created_by_name: 'Hasi', created_at: '2026-01-01T10:00:00', updated_at: null, can_edit: false, options: [{id: 2, text: 'Ja', vote_count: 0, voted_by_me: false}]} as any,
+        ])
+        await renderCommitteePage()
+        expect(await screen.findByText('Trikot-Wahl')).toBeInTheDocument()
+        expect(document.getElementById('item-poll-50')).toBeInTheDocument()
+        expect(screen.queryByText('Anderes')).not.toBeInTheDocument()
+    })
+})

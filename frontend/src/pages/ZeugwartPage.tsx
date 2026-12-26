@@ -1,9 +1,11 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {ChevronRight} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
+import {useDeepLinkVersion} from '@/hooks/useDeepLink.ts'
+import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
@@ -265,6 +267,16 @@ export function ZeugwartPage() {
         (b.missing > 0 ? 1 : 0) - (a.missing > 0 ? 1 : 0) || a.name.localeCompare(b.name, 'de'))
     const canEdit = !!data?.can_edit
     const selected = items.find(i => i.id === selectedId) ?? null
+    const hashVersion = useDeepLinkVersion()
+
+    useEffect(() => {
+        if (!data?.items) return
+        const itemParam = getHashParams().get('item')
+        if (!itemParam) return
+        const id = parseInt(itemParam, 10)
+        clearHashParams()
+        if (data.items.some(i => i.id === id)) setSelectedId(id)
+    }, [data, hashVersion])
 
     async function create(v: { name: string; icon: string; stock: number; target: number; note: string }) {
         setBusy(true)

@@ -60,16 +60,16 @@ export interface EveningSearch { tab?: 'live' | 'penalties' | 'games' | 'highlig
 export interface TreasurySearch { tab?: 'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'; member?: number; audit?: number; memberName?: string; rid?: number; q?: string }
 export interface ScheduleSearch { evening?: number; event?: number; rsvp?: number; requests?: number }
 export interface CommitteeSearch { tab?: 'announcements' | 'trips' | 'polls' | 'documents'; item?: number; comment?: number }
-export interface ClubSearch { tab?: 'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'members' | 'pins' | 'committee' | 'season' | 'backups' }
+export interface ClubSearch { tab?: 'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'members' | 'pins' | 'committee' | 'season' | 'backups'; section?: 'general' | 'operations' | 'integrations'; anchor?: string }
 export interface OperatorSearch { tab?: 'clubs' | 'roles' | 'backups' }
 export interface DocumentsSearch { item?: number }
 export interface ZeugwartSearch { item?: number }
 export interface MembersSearch { memberName?: string }
 export interface StickersSearch { tab?: 'feed' | 'map'; item?: number; comment?: number }
 export interface BookSearch { tab?: 'inventory' | 'guide' | 'components' }
-export interface RoadmapSearch { tab?: 'all' | 'planned' | 'in_progress' | 'idea' | 'completed'; item?: number }
+export interface RoadmapSearch { tab?: 'all' | 'planned' | 'in_progress' | 'idea' | 'completed' | 'duplicate'; item?: number }
 export interface StatsSearch { tab?: 'evening' | 'year' | 'lab' }
-export interface ProfileSearch { tab?: 'season' | 'account' | 'notifications' | 'app' }
+export interface ProfileSearch { tab?: 'season' | 'account' | 'notifications' | 'app'; anchor?: string; sheet?: 'getting-started' }
 
 const passThrough = <T,>(s: Record<string, unknown>): T => s as T
 

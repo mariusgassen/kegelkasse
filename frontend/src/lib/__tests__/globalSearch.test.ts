@@ -1,13 +1,19 @@
 import {describe, expect, it} from 'vitest'
 import {
+    searchNavigation,
+    searchSettings,
     searchMembers,
     searchAccounts,
+    searchScheduledEvenings,
     searchEvenings,
     searchAnnouncements,
+    searchPolls,
     searchTrips,
     searchStickers,
     searchDocuments,
     searchBookings,
+    searchInventory,
+    searchRoadmap,
     formatSearchDate,
 } from '../globalSearch'
 
@@ -324,5 +330,173 @@ describe('searchDocuments', () => {
     it('returns [] for an empty query or no match', () => {
         expect(searchDocuments('', docs)).toEqual([])
         expect(searchDocuments('xyz', docs)).toEqual([])
+    })
+})
+
+describe('searchScheduledEvenings', () => {
+    const schedules = [
+        {id: 40, scheduled_at: '2026-06-20T20:00:00', venue: 'Krone Saal', note: 'Sommerabend', evening_id: null},
+        {id: 41, scheduled_at: '2026-02-01T19:30:00', venue: 'Alte Bahn', note: null, evening_id: null},
+        {id: 42, scheduled_at: '2026-07-05T19:00:00', venue: null, note: 'Ohne Ort', evening_id: null},
+        {id: 43, scheduled_at: '2026-06-25T20:00:00', venue: 'Laufend', note: null, evening_id: 99},
+    ]
+
+    it('matches upcoming schedules by venue, note, and locale month and excludes past or already-closed evenings', () => {
+        const r = searchScheduledEvenings('krone', schedules, 'de', {today: '2026-06-01'})
+        expect(r).toHaveLength(1)
+        expect(r[0]).toMatchObject({
+            kind: 'schedule',
+            id: 40,
+            title: 'Krone Saal',
+            subtitle: '20. Juni 2026 · 20:00',
+            nav: {to: '/schedule', search: {event: 40}},
+        })
+
+        expect(searchScheduledEvenings('alte', schedules, 'de', {today: '2026-06-01'})).toEqual([])
+        expect(searchScheduledEvenings('sommerabend', schedules, 'de', {today: '2026-06-01'})).toHaveLength(1)
+        expect(searchScheduledEvenings('july', schedules, 'en', {today: '2026-06-01'})[0].id).toBe(42)
+        // Excluded unless linked to activeEveningId
+        expect(searchScheduledEvenings('laufend', schedules, 'de', {today: '2026-06-01', activeEveningId: null})).toEqual([])
+        expect(searchScheduledEvenings('laufend', schedules, 'de', {today: '2026-06-01', activeEveningId: 99})).toHaveLength(1)
+    })
+})
+
+describe('searchPolls', () => {
+    const polls = [
+        {id: 50, title: 'Neues Trikot', text: 'Welche Farbe?', created_by_name: 'Hasi', options: [{text: 'Blau'}, {text: 'Grün'}]},
+        {id: 51, title: 'Termin Herbst', text: null, created_by_name: null, options: [{text: 'Oktober'}]},
+    ]
+
+    it('matches poll title, text, creator, and options and deep-links to committee polls', () => {
+        expect(searchPolls('trikot', polls)[0]).toMatchObject({
+            kind: 'poll',
+            id: 50,
+            title: 'Neues Trikot',
+            nav: {to: '/committee', search: {tab: 'polls', item: 50}},
+        })
+        expect(searchPolls('farbe', polls)[0].id).toBe(50)
+        expect(searchPolls('grün', polls)[0].id).toBe(50)
+        expect(searchPolls('hasi', polls)[0].id).toBe(50)
+        expect(searchPolls('oktober', polls)[0].id).toBe(51)
+        expect(searchPolls('  ', polls)).toEqual([])
+    })
+})
+
+describe('searchInventory', () => {
+    const items = [
+        {id: 60, name: 'Vereinsnadeln', icon: '📌', stock: 12, target: 30, note: 'Im Schrank'},
+        {id: 61, name: 'Polo-Shirts', icon: null, stock: 20, target: 20, note: null},
+    ]
+
+    it('matches inventory name and note and deep-links to zeugwart item', () => {
+        expect(searchInventory('nadel', items)[0]).toMatchObject({
+            kind: 'inventory',
+            id: 60,
+            title: '📌 Vereinsnadeln',
+            subtitle: '12/30 · Im Schrank',
+            nav: {to: '/zeugwart', search: {item: 60}},
+        })
+        expect(searchInventory('schrank', items)[0].id).toBe(60)
+        expect(searchInventory('polo', items)[0]).toMatchObject({
+            title: 'Polo-Shirts',
+            subtitle: '20/20',
+        })
+        expect(searchInventory('', items)).toEqual([])
+    })
+})
+
+describe('searchRoadmap', () => {
+    const items = [
+        {id: 70, number: 12, title: 'Königs-Tippspiel', description: 'Vor jedem Abend tippen', status: 'idea', category: 'evening', tags: ['tippspiel', 'spass'], author_name: 'Hasi', target_version: null},
+        {id: 71, number: 13, title: 'Desktop-Ansicht', description: null, status: 'planned', category: 'design', tags: ['ui'], author_name: 'Team', target_version: '2.1'},
+    ]
+
+    it('matches title, number (#N, RN, N), description, tags, status and author', () => {
+        expect(searchRoadmap('tippspiel', items, 'de')[0]).toMatchObject({
+            kind: 'roadmap',
+            id: 70,
+            title: '#12 Königs-Tippspiel',
+            subtitle: 'Ideenpool',
+            nav: {to: '/roadmap', search: {item: 70}},
+        })
+        expect(searchRoadmap('#12', items, 'de')[0].id).toBe(70)
+        expect(searchRoadmap('r12', items, 'de')[0].id).toBe(70)
+        expect(searchRoadmap('12', items, 'de')[0].id).toBe(70)
+        expect(searchRoadmap('planned', items, 'en')[0]).toMatchObject({id: 71, subtitle: 'Planned · v2.1'})
+        expect(searchRoadmap('geplant', items, 'de')[0].id).toBe(71)
+        expect(searchRoadmap('2.1', items, 'de')[0].id).toBe(71)
+        expect(searchRoadmap('', items, 'de')).toEqual([])
+    })
+})
+
+describe('searchNavigation & searchSettings', () => {
+    const memberCtx = {locale: 'de' as const, user: {role: 'member'}, activeEveningId: null}
+    const adminCtx = {locale: 'de' as const, user: {role: 'admin'}, activeEveningId: 5}
+    const itAdminCtx = {locale: 'de' as const, user: {role: 'it_admin'}, activeEveningId: null}
+    const superCtx = {locale: 'de' as const, user: {role: 'superadmin'}, activeEveningId: null}
+
+    it('finds roadmap, stats, zeugwart, and treasury tabs in navigation', () => {
+        expect(searchNavigation('roadmap', memberCtx)[0]).toMatchObject({
+            kind: 'navigation',
+            title: 'Roadmap',
+            nav: {to: '/roadmap', search: {}},
+        })
+        expect(searchNavigation('kassenprüfung', memberCtx)[0].nav).toEqual({to: '/treasury', search: {tab: 'audit'}})
+        expect(searchNavigation('labor', memberCtx)[0].nav).toEqual({to: '/stats', search: {tab: 'lab'}})
+        expect(searchNavigation('zeugwart', memberCtx)[0].nav).toEqual({to: '/zeugwart', search: {}})
+    })
+
+    it('shows active evening navigation and quick capture entries only when an evening is active', () => {
+        expect(searchNavigation('strafen', memberCtx).some(r => r.nav.to === '/evening')).toBe(false)
+        expect(searchNavigation('einsprechen', memberCtx)).toEqual([])
+        expect(searchNavigation('strafen', adminCtx).some(r => r.nav.to === '/evening' && r.nav.search.tab === 'penalties')).toBe(true)
+        expect(searchNavigation('strafen eintragen', adminCtx)[0]).toMatchObject({
+            title: 'Strafen eintragen',
+            nav: {to: '/evening', search: {tab: 'penalties', capture: 'penalty'}},
+        })
+        expect(searchNavigation('spracheingabe', adminCtx)[0]).toMatchObject({
+            title: 'Strafen einsprechen',
+            nav: {to: '/evening', search: {tab: 'penalties', capture: 'voice'}},
+        })
+    })
+
+    it('finds getting started in navigation', () => {
+        expect(searchNavigation('erste schritte', memberCtx)[0]).toMatchObject({
+            title: 'Erste Schritte',
+            nav: {to: '/profile', search: {tab: 'app', sheet: 'getting-started'}},
+        })
+        expect(searchNavigation('onboarding', memberCtx)[0].title).toBe('Erste Schritte')
+    })
+
+    it('gates operator routes to superadmins', () => {
+        expect(searchNavigation('backups', memberCtx)).toEqual([])
+        expect(searchNavigation('backups', adminCtx)).toEqual([])
+        expect(searchNavigation('backups', superCtx)[0].nav).toEqual({to: '/operator', search: {tab: 'backups'}})
+    })
+
+    it('finds personal settings for members and hides admin settings from non-admins', () => {
+        expect(searchSettings('passkey', memberCtx)[0]).toMatchObject({
+            kind: 'setting',
+            nav: {to: '/profile', search: {tab: 'account', anchor: 'profile-passkeys'}},
+        })
+        expect(searchSettings('telegram', memberCtx).map(r => r.nav.to)).toEqual(['/profile'])
+        expect(searchSettings('strafenarten', memberCtx)).toEqual([])
+        expect(searchSettings('telegram', adminCtx).some(r => r.nav.to === '/club' && r.nav.search.anchor === 'club-settings-telegram')).toBe(true)
+    })
+
+    it('routes scoreboard to operations for admins and integrations for it_admins', () => {
+        expect(searchSettings('scoreboard', adminCtx)[0].nav).toEqual({
+            to: '/club',
+            search: {tab: 'settings', section: 'operations', anchor: 'club-settings-scoreboard'},
+        })
+        expect(searchSettings('scoreboard', itAdminCtx)[0].nav).toEqual({
+            to: '/club',
+            search: {tab: 'settings', section: 'integrations', anchor: 'club-settings-scoreboard'},
+        })
+    })
+
+    it('supports English titles and multi-word queries', () => {
+        const r = searchNavigation('world map', {locale: 'en', user: {role: 'member'}})
+        expect(r[0]).toMatchObject({title: 'Sticker world map', nav: {to: '/stickers', search: {tab: 'map'}}})
     })
 })

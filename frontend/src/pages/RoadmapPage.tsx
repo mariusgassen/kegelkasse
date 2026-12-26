@@ -2,7 +2,7 @@ import {TagInput} from '@/components/ui/TagInput.tsx'
 
 declare const __APP_VERSION__: string
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
-import {useState, useMemo} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {
     Sparkles,
@@ -24,6 +24,9 @@ import {
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
 import {canManageRoadmap, isSuperadmin, useAppStore} from '@/store/app'
+import {useHashTab} from '@/hooks/usePage.ts'
+import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
+import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {Sheet} from '@/components/ui/Sheet'
 import {Empty} from '@/components/ui/Empty'
@@ -57,13 +60,17 @@ export function RoadmapPage() {
     const canManage = canManageRoadmap(user)
     const isSuper = isSuperadmin(user)
 
-    const [activeTab, setActiveTab] = useState<FilterTab>('all')
+    const [activeTab, setActiveTab] = useHashTab<FilterTab>('all', ['all', 'planned', 'in_progress', 'idea', 'completed', 'duplicate'])
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedCategory, setSelectedCategory] = useState<string>('all')
     const [selectedTag, setSelectedTag] = useState<string | null>(null)
     const [selectedVersion, setSelectedVersion] = useState<string | null>(null)
     const [filterOpen, setFilterOpen] = useState(false)
     const [openCommentId, setOpenCommentId] = useState<number | null>(null)
+    const [deepLinkItemId, setDeepLinkItemId] = useState<number | null>(null)
+    const hashVersion = useDeepLinkVersion()
+    const stopFlash = useRef<(() => void) | null>(null)
+    useEffect(() => () => stopFlash.current?.(), [])
 
     // Modals
     const [proposeOpen, setProposeOpen] = useState(false)
@@ -93,6 +100,22 @@ export function RoadmapPage() {
         queryKey: ['roadmap'],
         queryFn: () => api.listRoadmap(),
     })
+
+    useEffect(() => {
+        if (items.length === 0) return
+        const itemParam = getHashParams().get('item')
+        if (!itemParam) return
+        const itemId = parseInt(itemParam, 10)
+        const target = items.find(i => i.id === itemId)
+        clearHashParams()
+        if (!target) return
+        if (activeTab !== 'all' && target.status !== activeTab) setActiveTab('all')
+        setSelectedCategory('all')
+        setSelectedTag(null)
+        setSelectedVersion(null)
+        setSearchQuery('')
+        setDeepLinkItemId(target.id)
+    }, [items, hashVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const tabs = useMemo(() => [
         {id: 'all' as FilterTab, label: t('roadmap.tab.all')},
@@ -156,6 +179,14 @@ export function RoadmapPage() {
             return true
         })
     }, [items, activeTab, selectedCategory, selectedTag, selectedVersion, searchQuery])
+
+    useEffect(() => {
+        if (!deepLinkItemId) return
+        if (!filteredItems.some(i => i.id === deepLinkItemId)) return
+        stopFlash.current?.()
+        stopFlash.current = flashDeepLinkTarget(`item-roadmap-${deepLinkItemId}`)
+        setDeepLinkItemId(null)
+    }, [deepLinkItemId, filteredItems])
 
     const handleVote = async (itemId: number) => {
         haptic('selection')
@@ -544,6 +575,7 @@ export function RoadmapPage() {
                         return (
                             <div
                                 key={item.id}
+                                id={`item-roadmap-${item.id}`}
                                 className={`kce-card p-4 border rounded-2xl transition ${
                                     item.is_pinned
                                         ? 'border-accent/40 bg-accent/5'
