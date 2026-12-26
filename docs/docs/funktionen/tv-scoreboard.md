@@ -21,7 +21,8 @@ wie beim [Kalender-Abo](./termine.md). Solange der Link geheim bleibt, kommt nie
 Anzeige.
 
 :::tip
-Am besten den Browser auf dem TV in den Vollbild-Modus schalten und den Bildschirmschoner
+Auch ein Tablet taugt als Anzeige. **Vollbild** unten rechts blendet den Browser aus; der Knopf erscheint, wenn du
+den Bildschirm antippst. Der Bildschirm bleibt an, soweit der Browser das zulässt, sonst den Bildschirmschoner
 deaktivieren. Die Seite aktualisiert sich selbst und muss nie neu geladen werden.
 :::
 
@@ -43,7 +44,7 @@ ein Kegelabend gestartet wird.
 ## Jahresrückblick vortragen
 
 Wer den [Jahresrückblick vorträgt](statistiken.md#vortragen), kann mit **Am TV zeigen** die Folien auf das
-Scoreboard bringen, auch wenn gerade kein Abend läuft. Es zeigt nur, was schon aufgedeckt ist, nie die Notizen.
+Scoreboard bringen. Ein Abend muss dafür nicht laufen, du kannst es also vorher in Ruhe ausprobieren. Es zeigt nur, was schon aufgedeckt ist, nie die Notizen.
 Nach dem Vortrag kehrt es zum Abend zurück. Hört es fünf Minuten nichts vom Handy, tut es das von selbst.
 
 ## Feier-Momente

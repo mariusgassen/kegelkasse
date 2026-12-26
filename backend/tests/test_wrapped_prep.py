@@ -363,6 +363,13 @@ class TestAsk:
         # Kegelname or first name only
         assert "Mustermann" not in sent and "Beispiel" not in sent and "Gans" not in sent
 
+    def test_whole_manuscripts_are_not_sent_again(self, client: TestClient, treasurer, year_2026, draft, claude):
+        claude.payload |= {"passage": "Ganzes Manuskript", "replaces": True}
+        for _ in range(2):
+            client.post(f"{draft}/ask", headers=treasurer, json={"message": "Kürzen"})
+        sent = json.dumps(claude.calls[1]["messages"], ensure_ascii=False)
+        assert "Fertig." in sent and "Ganzes Manuskript" not in sent
+
     def test_more_suggestions(self, client: TestClient, treasurer, year_2026, draft, claude):
         r = client.post(f"{draft}/suggestions", headers=treasurer, json={"shown": ["Schon gesehen"]})
         assert r.json() == {"suggestions": ["a", "b", "c", "d"]}
@@ -486,13 +493,15 @@ def _slide(**kw) -> dict:
 class TestSlides:
     def test_saves_and_copies(self, client: TestClient, treasurer, year_2026, draft):
         saved = client.patch(draft, headers=treasurer, json={"slides": [_slide()]}).json()["slides"]
-        assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False}]
+        assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False,
+                          "basis": "", "replaces": None}]
         assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).json()["slides"] == saved
         copy = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Kopie", "slides": saved}).json()
         assert copy["slides"] == saved
 
     @pytest.mark.parametrize("wrong, status", [
         ({"kind": "video"}, 422), ({"rows": [{"name": "x"}] * 9}, 422),
+        ({"replaces": {**SECTION, "kind": "photo", "title": "x", "media_url": "https://example.com/x.jpg"}}, 400),
         ({"media_url": "https://example.com/x.jpg"}, 400), ({"media_url": "/uploads/media/media_999999_ab.jpg"}, 400),
     ])
     def test_validates(self, client: TestClient, treasurer, draft, wrong, status):
@@ -511,7 +520,8 @@ class TestSlides:
         def raw(section, kind, **kw):
             return {"section": section, "kind": kind, "title": "T", "value": "", "caption": "", "rows": [], "photo": None, **kw}
         claude.payload = {"slides": [
-            raw(1, "question", value="Tina"), raw(1, "number", value="7"),  # one per section
+            raw(1, "question", value="Tina", rows=[{"name": "Wann?", "value": "Mai"}, {"name": "Wo?", "value": ""}]),
+            raw(1, "number", value="7"),  # one per section
             raw(0, "ranking", rows=[{"name": "Tina", "value": "2 €"}]),
             raw(2, "photo", photo=4), raw(3, "number"), raw(9, "number", value="1"),  # no such photo, no figure, no such section
         ]}
@@ -519,6 +529,7 @@ class TestSlides:
         r = client.post(f"{draft}/slides/suggest", headers=treasurer, json={"sections": sections})
         assert [(s["heading"], s["kind"], s["suggested"]) for s in r.json()["slides"]] == [
             ("", "ranking", True), ("Strafen", "question", True)]
+        assert r.json()["slides"][1]["rows"] == [{"name": "Wann?", "value": "Mai"}]  # the other has no answer
         assert "Strafen" in json.dumps(claude.calls[0]["messages"], ensure_ascii=False)
         drafts = client.get(URL, headers=treasurer).json()["drafts"]
         assert drafts[0]["slides"] == []
@@ -548,8 +559,9 @@ class TestTv:
         assert board() is None
 
     def test_only_photos_of_the_club(self, client: TestClient, treasurer, draft):
-        view = {**TV_VIEW, "media_url": "https://example.com/x.jpg"}
-        assert client.put(f"{draft}/tv", headers=treasurer, json=view).status_code == 400
+        for field in ("media_url", "next_photo"):
+            view = {**TV_VIEW, field: "https://example.com/x.jpg"}
+            assert client.put(f"{draft}/tv", headers=treasurer, json=view).status_code == 400
 
     def test_tells_the_board_only_about_changes(self, client: TestClient, club: Club, treasurer, draft):
         q = event_bus.subscribe(tv_channel(club.id), 4711)

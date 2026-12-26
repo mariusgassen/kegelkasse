@@ -1028,11 +1028,15 @@ export interface WrappedSlide {
     /** The figure, or the answer to the question. */
     value: string
     caption: string
-    /** Best first. */
+    /** Best first. Of a question: further ones with their answers. */
     rows: { name: string; value: string }[]
     media_url: string | null
+    /** Fingerprint of the section's text it was made for; empty if unknown. */
+    basis: string
     /** By Claude and not accepted yet: it is not presented. */
     suggested: boolean
+    /** The slide a suggestion would take the place of. */
+    replaces: WrappedSlide | null
 }
 
 /** What everybody may see of a slide at this moment. */
@@ -1045,6 +1049,8 @@ export interface TvView {
     /** Null: still covered. */
     rows: { name: string | null; value: string | null }[]
     media_url: string | null
+    /** For the TV board to load ahead, not to show. */
+    next_photo?: string | null
     celebrate: boolean
 }
 

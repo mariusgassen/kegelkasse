@@ -6,6 +6,7 @@ vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 const celebrateMock = vi.fn()
 vi.mock('@/lib/celebrate', () => ({celebrate: (...a: unknown[]) => celebrateMock(...a), burstConfetti: vi.fn()}))
 
+vi.mock('@/hooks/useBoardUpdate', () => ({useBoardUpdate: vi.fn()}))
 vi.mock('@/api/client', () => ({api: {getScoreboard: vi.fn()}}))
 
 import {api} from '@/api/client'
@@ -86,6 +87,14 @@ describe('ScoreboardPage', () => {
         expect(screen.getByText('scoreboard.idle')).toBeInTheDocument()
     })
 
+    it('shows a slide without an evening running', async () => {
+        await renderPage(payload(null, {presentation: {
+            slide: 0, kind: 'number', title: 'Pudel', value: '90', caption: null, media_url: null, celebrate: false, rows: [],
+        }}))
+        expect(screen.getByText('90')).toBeInTheDocument()
+        expect(screen.queryByText('scoreboard.idle')).not.toBeInTheDocument()
+    })
+
     it('shows the slide being presented in place of the evening', async () => {
         await renderPage(payload(evening({game: game()}), {presentation: {
             slide: 2, kind: 'ranking', title: 'Teuerste Kegler', value: null, caption: null, media_url: null, celebrate: false,
@@ -95,6 +104,23 @@ describe('ScoreboardPage', () => {
         expect(screen.getByText('Udo')).toBeInTheDocument()
         expect(screen.getByRole('img', {name: 'presentation.covered'})).toBeInTheDocument()
         expect(screen.queryByTestId('scoreboard-active')).not.toBeInTheDocument()
+    })
+
+    it('loads the next photo ahead and shows a small copy until the big one is there', async () => {
+        const requested: string[] = []
+        vi.stubGlobal('Image', class { set src(url: string) { requested.push(url) } })
+        try {
+            await renderPage(payload(null, {presentation: {
+                slide: 1, kind: 'photo', title: 'Kegelfahrt', value: null, caption: null, rows: [], celebrate: false,
+                media_url: '/uploads/media/media_1_a.jpg', next_photo: '/uploads/media/media_1_b.jpg',
+            }}))
+            expect(requested).toEqual(['/uploads/media/media_1_b.jpg?w=1600'])
+            const photo = screen.getByTestId('scoreboard-presentation').querySelector('img')!
+            expect(photo).toHaveAttribute('src', '/uploads/media/media_1_a.jpg?w=1600')
+            expect(photo.style.background).toContain('media_1_a.jpg?w=480')
+        } finally {
+            vi.unstubAllGlobals()
+        }
     })
 
     it('shows whose turn it is and who is next', async () => {

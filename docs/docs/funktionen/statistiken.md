@@ -208,8 +208,9 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
   Facts und Auffälligkeiten heraussuchen oder stell Fragen („Wer war der größte Pechvogel?“). Über dem
   Eingabefeld stehen passende Vorschläge, **Mehr Vorschläge** holt weitere. Unter jeder Antwort steht
   **Ins Manuskript einarbeiten**: Die KI baut den Text an der passenden Stelle ein, gleicht den Ton an und
-  lässt den Rest stehen. **Rückgängig** stellt den Stand davor wieder her. Von selbst ändert die KI am
-  Manuskript nichts.
+  lässt den Rest stehen. Bittest du um eine Änderung am Manuskript („Kürz den Schluss“), setzt sie sie sofort
+  um und sagt, was anders ist. **Rückgängig** stellt jeweils den Stand davor wieder her, solange du danach nichts
+  geändert hast.
 - **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Lesen** zum Durchlesen. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
 - **Folien:** was die anderen beim Vortrag sehen, siehe [Vortragen](#vortragen).
 - **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
@@ -243,19 +244,31 @@ Wunsch eine Folie:
 |-----|-----------------------|
 | Zahl | Eine Zahl, groß in der Mitte |
 | Rangliste | Alle Plätze verdeckt, dann vom letzten bis zum Sieger aufgedeckt, mit Konfetti |
-| Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti |
+| Ratefrage | Erst die Frage, dann die Antwort, mit Konfetti. Mehrere Fragen kommen nacheinander, jede mit ihrer Antwort |
 | Foto | Ein Foto aus Highlights oder Stickern des Jahres oder ein eigenes |
 
 Ohne Folie erscheint die Überschrift. **Claude Folien vorschlagen lassen** macht Vorschläge für alle
 Abschnitte ohne Folie. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
+Es gilt das [Modell der KI-Funktionen](ki.md#einstellungen-im-verein) des Vereins.
+
+Ändert sich der Text eines Abschnitts, bleibt seine Folie, wie sie ist, und trägt den Hinweis **Text geändert**. Wie
+viele das betrifft, steht am Reiter. **Claude Folien angleichen lassen** schlägt dafür neue vor, mit **Folie passt noch**
+behältst du die alte.
 
 **Vortragen** zeigt dir Abschnitt für Abschnitt deinen Text in großer Schrift, darunter die Folie, wie die
 anderen sie gerade sehen, und was als Nächstes kommt. Weiter geht es mit dem Knopf, durch Wischen, mit den
 Pfeiltasten oder mit einem Presenter. Oben läuft die Zeit mit, und der Bildschirm bleibt an. Ist der Vortrag
 einmal geöffnet, geht er auch ohne Netz weiter.
 
-Mit **Am TV zeigen** folgt das [TV-Scoreboard](tv-scoreboard.md#jahresrückblick-vortragen) deinem Handy. Der
-Schalter ist am Anfang immer aus, damit beim Üben niemand mitliest.
+Es geht mit einem oder zwei Geräten:
+
+- **Nur Notizen:** **Vortragen** öffnen und erzählen, ohne dass jemand Folien sieht.
+- **Folien auf diesem Gerät:** **Folien groß zeigen** füllt Tablet oder Handy mit der Folie. Tippen geht weiter,
+  im linken Drittel zurück. **Notizen** wechselt zu deinem Text.
+- **Handy steuert, Tablet oder Fernseher zeigt:** Unter **Zweiter Bildschirm** stehen QR-Code und Link für das
+  andere Gerät, ein Login braucht es dort nicht. Mit **Am TV zeigen** folgt es deinem Handy, siehe
+  [TV-Scoreboard](tv-scoreboard.md#jahresrückblick-vortragen). Der Schalter ist am Anfang immer aus, damit beim Üben
+  niemand mitliest.
 
 Alle anderen sehen davon nichts. Ihr persönlicher Rückblick und der des Vereins erscheinen, sobald der
 erste Abend abgeschlossen ist.

@@ -43,6 +43,7 @@ import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {Button} from '@/components/ui/Button.tsx'
+import {ScoreboardLink} from '@/components/club/ScoreboardLink.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
@@ -737,19 +738,6 @@ function ScoreboardLinkCard({token, canRegenerate = false}: {token: string | nul
     const isOnline = useOnline()
     const qc = useQueryClient()
     const [confirmRegen, setConfirmRegen] = useState(false)
-    const [copied, setCopied] = useState(false)
-    const url = token ? `${window.location.origin}/tv/${token}` : null
-
-    async function copy() {
-        if (!url) return
-        try {
-            await navigator.clipboard.writeText(url)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-        } catch {
-            showToast(url)
-        }
-    }
 
     async function regenerate() {
         try {
@@ -766,19 +754,9 @@ function ScoreboardLinkCard({token, canRegenerate = false}: {token: string | nul
         <div id="club-settings-scoreboard" className="kce-card p-4">
             <div className="sec-heading mb-3">{t('scoreboard.title')}</div>
             <p className="text-xs text-muted mb-3">{t('scoreboard.hint')}</p>
-            {url ? (
+            {token ? (
                 <>
-                    <div className="bg-surface-2 rounded-lg p-2.5 text-sm font-mono text-ink break-all select-all">
-                        {url}
-                    </div>
-                    <div className="flex gap-2 mt-2">
-                        <a href={url} target="_blank" rel="noreferrer" className="flex-1 btn-primary text-center text-sm">
-                            {t('scoreboard.open')}
-                        </a>
-                        <Button variant="secondary" size="sm" className="flex-shrink-0" onClick={copy}>
-                            {copied ? '✓' : t('scoreboard.copy')}
-                        </Button>
-                    </div>
+                    <ScoreboardLink token={token}/>
                     {canRegenerate && (
                         <>
                             <Button variant="secondary" size="sm" block className="mt-2" disabled={!isOnline}

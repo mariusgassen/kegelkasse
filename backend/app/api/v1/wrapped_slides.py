@@ -39,9 +39,11 @@ class Slide(TrimmedModel):
     title: str = Field(max_length=TITLE_MAX)
     value: str = Field("", max_length=VALUE_MAX)  # the figure, or the answer to the question
     caption: str = Field("", max_length=CAPTION_MAX)
-    rows: list[SlideRow] = Field([], max_length=ROWS_MAX)  # best first
+    rows: list[SlideRow] = Field([], max_length=ROWS_MAX)  # best first; of a question: further ones with their answers
     media_url: Optional[str] = None
+    basis: str = Field("", max_length=16)  # fingerprint of the section's text it was made for
     suggested: bool = False  # by Claude, not accepted yet
+    replaces: Optional["Slide"] = None  # the slide a suggestion would take the place of
 
 
 class TvRow(TrimmedModel):
@@ -58,6 +60,7 @@ class TvView(TrimmedModel):
     caption: Optional[str] = Field(None, max_length=CAPTION_MAX)
     rows: list[TvRow] = Field([], max_length=ROWS_MAX)
     media_url: Optional[str] = None
+    next_photo: Optional[str] = None  # for the board to load ahead, not to show
     celebrate: bool = False
 
 
@@ -102,7 +105,8 @@ SLIDES_SCHEMA = {
             "title": {"type": "string", "description": "Überschrift bzw. die Frage, höchstens 60 Zeichen"},
             "value": {"type": "string", "description": "number: die Zahl mit Einheit, question: die Antwort, sonst leer"},
             "caption": {"type": "string", "description": "Ein kurzer Satz dazu, höchstens 100 Zeichen, oder leer"},
-            "rows": {"type": "array", "description": "Nur ranking: 3 bis 5 Plätze, der erste Platz zuerst, sonst leer",
+            "rows": {"type": "array", "description": "ranking: 3 bis 5 Plätze, der erste Platz zuerst. "
+                     "question: weitere Fragen (name) mit ihrer Antwort (value), höchstens 8. Sonst leer",
                      "items": {"type": "object",
                                "properties": {"name": {"type": "string"}, "value": {"type": "string"}},
                                "required": ["name", "value"], "additionalProperties": False}},
@@ -120,7 +124,9 @@ SLIDES_TASK = (
     "Manuskript steht.\n"
     "- number: eine einzelne Zahl, die beeindruckt oder zum Lachen bringt.\n"
     "- ranking: eine Rangliste. Sie wird vom letzten Platz bis zum Sieger einzeln aufgedeckt.\n"
-    "- question: eine Ratefrage an alle, die Antwort wird danach aufgedeckt. title darf sie nicht verraten.\n"
+    "- question: eine Ratefrage an alle, die Antwort wird danach aufgedeckt. title darf sie nicht verraten. "
+    "Stehen im Abschnitt mehrere Ratefragen, kommt die erste in title und value und jede weitere in rows, in der "
+    "Reihenfolge des Manuskripts. Sie erscheinen einzeln, jede mit ihrer Antwort, bevor die nächste kommt.\n"
     "- photo: ein Foto aus photos, wenn seine Beschreibung oder sein Datum klar zum Abschnitt passt. Du siehst die "
     "Bilder selbst nicht.\n"
     "Wechsle ab und setz ein bis drei Ratefragen dorthin, wo die Auflösung überrascht. Begrüßung, Überleitungen und "
@@ -138,6 +144,8 @@ def read_suggestions(raw: list[dict], sections: list[dict], photos: list[dict]) 
         if not 0 <= nr < len(sections) or nr in slides or not s["title"].strip():
             continue
         rows = [{"name": r["name"][:TITLE_MAX], "value": r["value"][:VALUE_MAX]} for r in s["rows"] if r["name"].strip()]
+        if s["kind"] == "question":
+            rows = [r for r in rows if r["value"].strip()]
         url = photos[photo]["url"] if photo is not None and 0 <= photo < len(photos) else None
         complete = {"number": s["value"].strip(), "question": s["value"].strip(), "ranking": rows, "photo": url}
         if not complete[s["kind"]]:
@@ -145,7 +153,7 @@ def read_suggestions(raw: list[dict], sections: list[dict], photos: list[dict]) 
         slides[nr] = Slide(
             **sections[nr], kind=s["kind"], title=s["title"][:TITLE_MAX], caption=s["caption"][:CAPTION_MAX],
             value=s["value"][:VALUE_MAX] if s["kind"] in ("number", "question") else "",
-            rows=rows[:ROWS_MAX] if s["kind"] == "ranking" else [],
+            rows=rows[:ROWS_MAX] if s["kind"] in ("ranking", "question") else [],
             media_url=url if s["kind"] == "photo" else None, suggested=True,
         ).model_dump()
     return [slides[nr] for nr in sorted(slides)]

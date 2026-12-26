@@ -3,7 +3,7 @@ import type {WrappedSlide} from '@/types.ts'
 import {matchSlides, splitSections, stepCount, viewAt} from '../presentation'
 
 const slide = (over: Partial<WrappedSlide> = {}): WrappedSlide => ({
-    heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, suggested: false, ...over,
+    heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, basis: '', suggested: false, replaces: null, ...over,
 })
 const section = {heading: 'A', body: ''}
 
@@ -47,5 +47,15 @@ describe('viewAt', () => {
         const s = slide({kind: 'question', value: 'Eva', caption: 'Klar'})
         expect(viewAt(section, 0, s, 0, '')).toMatchObject({value: null, caption: null, celebrate: false})
         expect(viewAt(section, 0, s, 1, '')).toMatchObject({value: 'Eva', caption: 'Klar', celebrate: true})
+    })
+
+    it('answers each of several questions before the next one', () => {
+        const s = slide({kind: 'question', title: 'Wer?', value: 'Eva', caption: 'Klar', rows: [{name: 'Wann?', value: 'Mai'}]})
+        expect(stepCount(s)).toBe(4)
+        const views = [0, 1, 2, 3].map(step => viewAt(section, 0, s, step, ''))
+        expect(views.map(v => [v.title, v.value, v.celebrate])).toEqual([
+            ['Wer?', null, false], ['Wer?', 'Eva', true], ['Wann?', null, false], ['Wann?', 'Mai', true]])
+        expect(JSON.stringify(views.slice(0, 2))).not.toMatch(/Wann|Mai|Klar/)
+        expect(views[3]).toMatchObject({caption: 'Klar', rows: []})
     })
 })

@@ -8,13 +8,14 @@ import {useKeyboardViewport} from '@/hooks/useKeyboardViewport.ts'
 import {type SaveState, useWrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
+import {countOutdated} from '@/lib/presentation.ts'
 import type {WrappedPrep as Prep} from '@/types.ts'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {PrepChat} from '@/components/wrapped/PrepChat.tsx'
 import {PrepDrafts} from '@/components/wrapped/PrepDrafts.tsx'
 import {PrepFigures} from '@/components/wrapped/PrepFigures.tsx'
 import {PrepManuscript} from '@/components/wrapped/PrepManuscript.tsx'
-import {Presenter} from '@/components/wrapped/Presenter.tsx'
+import {type PresentMode, Presenter} from '@/components/wrapped/Presenter.tsx'
 import {PrepSlides} from '@/components/wrapped/PrepSlides.tsx'
 
 type Tab = 'chat' | 'manuscript' | 'slides' | 'figures'
@@ -108,8 +109,8 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
     const [picked, setPicked] = useState<Tab | null>(null)
     const [busy, setBusy] = useState(false)
     const [draftsOpen, setDraftsOpen] = useState(false)
-    const [presenting, setPresenting] = useState(false)
-    const present = () => setPresenting(true)
+    const [presenting, setPresenting] = useState<PresentMode | null>(null)
+    const outdated = countOutdated(drafts.current.text, drafts.current.slides)
     const tab = picked ?? (ai ? 'chat' : 'manuscript')
     const tabs: Tab[] = ai ? ['chat', 'manuscript', 'slides', 'figures'] : ['manuscript', 'slides', 'figures']
 
@@ -136,7 +137,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                 {tabs.map(id => (
                     <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setPicked(id)}
                             className={`min-h-11 flex-1 border-b-2 text-sm font-bold transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-muted'}`}>
-                        {t(`wrapped.prep.tab.${id}`)}
+                        {t(`wrapped.prep.tab.${id}`)}{id === 'slides' && outdated > 0 && ` (${outdated})`}
                     </button>
                 ))}
             </div>
@@ -147,8 +148,8 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                     <PrepChat key={drafts.current.id} year={year} drafts={drafts} onBusy={setBusy}/>
                 </div>
             )}
-            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={present}/>}
-            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} onPresent={present}/>}
+            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={() => setPresenting('notes')}/>}
+            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} onPresent={setPresenting}/>}
             {tab === 'figures' && (
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
                     <p className="text-sm text-muted">{t('wrapped.prep.hint')}</p>
@@ -156,7 +157,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                 </div>
             )}
 
-            {presenting && <Presenter draft={drafts.current} year={year} onClose={() => setPresenting(false)}/>}
+            {presenting && <Presenter draft={drafts.current} year={year} start={presenting} onClose={() => setPresenting(null)}/>}
             {draftsOpen && <PrepDrafts drafts={drafts} onClose={() => setDraftsOpen(false)}/>}
         </>
     )

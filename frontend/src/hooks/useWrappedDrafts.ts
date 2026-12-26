@@ -22,6 +22,8 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     const mounted = useRef(false)
 
     const current = drafts.find(d => d.id === currentId) ?? drafts[0]
+    const latestText = useRef(current.text)
+    latestText.current = current.text
 
     const patch = useCallback((id: number, change: Partial<WrappedDraft>) =>
         setDrafts(all => all.map(d => d.id === id ? {...d, ...change} : d)), [])
@@ -104,11 +106,24 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         return {before, after}
     }
 
+    /**
+     * Puts a rewrite Claude was asked for in place of the manuscript. Null if that has changed since the question
+     * or the view was closed: then the answer waits to be taken over by hand.
+     */
+    function replace(message: WrappedMessage, before: string): {before: string; after: string} | null {
+        const after = message.passage?.trim()
+        if (!mounted.current || !message.replaces || !after || latestText.current !== before) return null
+        write(after)
+        markTaken(message, true)
+        return {before, after}
+    }
+
     /** Remembers whether an answer is in the manuscript. */
     function markTaken(message: WrappedMessage, taken: boolean) {
-        const {id, messages} = current
+        const {id} = current
         const text = (message.passage ?? message.text).trim()
-        patch(id, {messages: messages.map(m => m.role === 'assistant' && (m.passage ?? m.text).trim() === text ? {...m, taken} : m)})
+        setDrafts(all => all.map(d => d.id !== id ? d : {...d, messages: d.messages.map(m =>
+            m.role === 'assistant' && (m.passage ?? m.text).trim() === text ? {...m, taken} : m)}))
         queue.current = queue.current.then(async () => {
             try {
                 await api.updateWrappedDraft(id, {taken: {text, taken}})
@@ -164,7 +179,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setSaveState('saved')
     }
 
-    return {drafts, current, saveState, merging, write, setSlides, flush, settle, patch, take, markTaken, publish, withdraw, open, create, rename, remove}
+    return {drafts, current, saveState, merging, write, setSlides, flush, settle, patch, take, replace, markTaken, publish, withdraw, open, create, rename, remove}
 }
 
 export type WrappedDrafts = ReturnType<typeof useWrappedDrafts>
