@@ -4,7 +4,7 @@
  * (is_committee) and admins can create/edit/delete Kegelfahrten.
  */
 import {useEffect, useMemo, useRef, useState} from 'react'
-import {ChevronRight, Plus} from 'lucide-react'
+import {CalendarCheck, ChevronRight, Plus} from 'lucide-react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useHashTab} from '@/hooks/usePage.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
@@ -23,12 +23,15 @@ import {CommentThread} from '@/components/ui/CommentThread.tsx'
 import {ItemReactionBar} from '@/components/ui/ItemReactionBar.tsx'
 import {MediaUploadButton} from '@/components/ui/MediaUploadButton.tsx'
 import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
+import {AdoptDateSheet, adoptableOptions} from '@/components/committee/AdoptDateSheet.tsx'
+import {DatePollFields, EMPTY_DATE_ROW, dateRowsValid, toDateOptions} from '@/components/committee/DatePollFields.tsx'
 import {TripExpenses} from '@/components/committee/TripExpenses.tsx'
 import {router} from '@/router'
 import type {ClubAnnouncement, ClubDocument, ClubPoll, ClubTrip} from '@/types.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {formatTripRange, isTripPast} from '@/lib/tripDates.ts'
 import {Button} from '@/components/ui/Button.tsx'
+import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
@@ -338,6 +341,7 @@ function TripsTab({canWrite, search, setSearch, order, addOpen, setAddOpen, visi
         try {
             await api.deleteTrip(id)
             await qc.invalidateQueries({queryKey: ['committee-trips']})
+            qc.invalidateQueries({queryKey: ['committee-polls']}) // a date poll may show this trip as added
             qc.invalidateQueries({queryKey: ['trips']})
             setDelId(null)
         } catch (e) {
@@ -529,6 +533,10 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
     const [newText, setNewText] = useState('')
     const [newMode, setNewMode] = useState<'single' | 'multi'>('single')
     const [newOptions, setNewOptions] = useState(['', ''])
+    const [newKind, setNewKind] = useState<'text' | 'date'>('text')
+    const [newDates, setNewDates] = useState([EMPTY_DATE_ROW, EMPTY_DATE_ROW])
+    const [newMultiDay, setNewMultiDay] = useState(false)
+    const [adoptPoll, setAdoptPoll] = useState<ClubPoll | null>(null)
 
     // Pending vote selections per poll (before submit)
     const [pendingVotes, setPendingVotes] = useState<Record<number, number[]>>({})
@@ -554,15 +562,27 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
         setNewText('')
         setNewMode('single')
         setNewOptions(['', ''])
+        setNewKind('text')
+        setNewDates([EMPTY_DATE_ROW, EMPTY_DATE_ROW])
+        setNewMultiDay(false)
         setAddOpen(false)
     }
 
+    const newOptionTexts = newOptions.map(o => o.trim()).filter(Boolean)
+    const optionsValid = newKind === 'date' ? dateRowsValid(newDates, newMultiDay) : newOptionTexts.length >= 2
+
+    function changeKind(kind: 'text' | 'date') {
+        setNewKind(kind)
+        // Finding a date means naming every day that works, so several answers are the sensible default.
+        setNewMode(kind === 'date' ? 'multi' : 'single')
+    }
+
     async function handleCreate() {
-        const opts = newOptions.map(o => o.trim()).filter(Boolean)
-        if (!newTitle.trim() || opts.length < 2) return
+        if (!newTitle.trim() || !optionsValid) return
         setSaving(true)
         try {
-            await api.createPoll({title: newTitle.trim(), text: newText.trim() || undefined, mode: newMode, options: opts})
+            await api.createPoll({title: newTitle.trim(), text: newText.trim() || undefined, mode: newMode,
+                ...(newKind === 'date' ? {date_options: toDateOptions(newDates, newMultiDay)} : {options: newOptionTexts})})
             await qc.invalidateQueries({queryKey: ['committee-polls']})
             resetForm()
             showToast('✓ Abstimmung erstellt')
@@ -734,7 +754,15 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
                                                 />
                                             )}
                                             <div className="relative flex items-center justify-between gap-2">
-                                                <span>{opt.text}</span>
+                                                <span>
+                                                    {opt.date ? formatTripRange(opt.date, opt.end_date ?? null) : opt.text}
+                                                    {(opt.scheduled_evening_id || opt.trip_id) && (
+                                                        <span className="flex items-center gap-1 text-xs font-bold text-accent-fg">
+                                                            <CalendarCheck size={14} strokeWidth={2} aria-hidden="true"/>
+                                                            {t(opt.trip_id ? 'committee.poll.adoptedTrip' : 'committee.poll.adoptedEvening')}
+                                                        </span>
+                                                    )}
+                                                </span>
                                                 {showResult && (
                                                     <span className="text-xs font-bold flex-shrink-0">
                                                         {opt.vote_count} {t('committee.poll.votes')}
@@ -748,6 +776,12 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
                                     )
                                 })}
                             </div>
+
+                            {poll.is_date_poll && poll.can_edit && adoptableOptions(poll).some(o => o.vote_count > 0) && (
+                                <Button variant="secondary" size="sm" className="mt-3" onClick={() => setAdoptPoll(poll)}>
+                                    <CalendarCheck size={16} strokeWidth={2} aria-hidden="true"/> {t('committee.poll.adopt')}
+                                </Button>
+                            )}
 
                             {/* Vote / Retract actions */}
                             {!poll.is_closed && (voted || selected.length > 0) && (
@@ -795,6 +829,12 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
                             rows={3}
                             placeholder={t('committee.poll.text')}
                         />
+                        <Field label={t('committee.poll.kind')}>
+                            <ModeToggle value={newKind} onChange={v => changeKind(v as 'text' | 'date')} options={[
+                                {value: 'text', label: t('committee.poll.kindText')},
+                                {value: 'date', label: t('committee.poll.kindDate')},
+                            ]}/>
+                        </Field>
                         <Field label={t('committee.poll.mode')}>
                             <div className="flex gap-2">
                                 {(['single', 'multi'] as const).map(m => (
@@ -813,7 +853,10 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
                             </div>
                         </Field>
                         <Field label={t('committee.poll.options')}>
-                            <div className="flex flex-col gap-2">
+                            {newKind === 'date' ? (
+                                <DatePollFields rows={newDates} multiDay={newMultiDay}
+                                                onRows={setNewDates} onMultiDay={setNewMultiDay}/>
+                            ) : <div className="flex flex-col gap-2">
                                 {newOptions.map((opt, i) => (
                                     <div key={i} className="flex gap-2">
                                         <input
@@ -839,19 +882,25 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search, setSea
                                     onClick={() => setNewOptions(prev => [...prev, ''])}>
                                     {t('committee.poll.addOption')}
                                 </button>
-                            </div>
+                            </div>}
                         </Field>
-                        {newOptions.map(o => o.trim()).filter(Boolean).length < 2 && (
-                            <p className="text-xs text-danger-fg">{t('committee.poll.minOptions')}</p>
+                        {!optionsValid && (
+                            <p className="text-xs text-danger-fg">
+                                {t(newKind === 'date' ? 'committee.poll.minDates' : 'committee.poll.minOptions')}
+                            </p>
                         )}
                         <Button
                             type="submit"
                             variant="primary" block
-                            disabled={!newTitle.trim() || newOptions.map(o => o.trim()).filter(Boolean).length < 2 || saving}>
+                            disabled={!newTitle.trim() || !optionsValid || saving}>
                             {saving ? t('action.saving') : t('action.save')}
                         </Button>
                     </div>
                 </Sheet>
+            )}
+
+            {adoptPoll && (
+                <AdoptDateSheet poll={adoptPoll} canCreateTrip={canWrite} onClose={() => setAdoptPoll(null)}/>
             )}
 
             {/* Delete confirm */}

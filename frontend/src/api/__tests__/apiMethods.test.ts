@@ -1892,3 +1892,18 @@ describe('api superadmin role management methods', () => {
     })
 })
 
+
+describe('api: evening series and date polls', () => {
+    it.each([
+        ['createEveningSeries', [{ start: '2027-01-08T20:00', repeat: 'month_nth' }], 'POST', '/api/v1/schedule/series'],
+        ['updateEveningSeries', [7, { time: '20:00' }], 'PUT', '/api/v1/schedule/series/7'],
+        ['endEveningSeries', [7], 'DELETE', '/api/v1/schedule/series/7'],
+        ['adoptPollOption', [1, 2, { target: 'evening' }], 'POST', '/api/v1/committee/polls/1/options/2/adopt'],
+    ] as const)('%s calls its endpoint', async (name, args, method, path) => {
+        mockFetch.mockResolvedValueOnce(jsonOk({}))
+        const { api } = await import('../client')
+        await (api[name] as (...a: unknown[]) => Promise<unknown>)(...args)
+        expect(mockFetch.mock.calls[0][0]).toBe(path)
+        expect(mockFetch.mock.calls[0][1].method).toBe(method)
+    })
+})

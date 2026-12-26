@@ -9,6 +9,7 @@ from models.user import User, UserRole
 from models.evening import RegularMember
 from models.comment import Comment, ItemReaction
 from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote
+from models.schedule import ScheduledEvening
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +52,7 @@ def cleanup(db, club):
     db.query(ClubPoll).filter(ClubPoll.club_id == club.id).delete(synchronize_session=False)
     db.query(ClubAnnouncement).filter(ClubAnnouncement.club_id == club.id).delete(synchronize_session=False)
     db.query(ClubTrip).filter(ClubTrip.club_id == club.id).delete(synchronize_session=False)
+    db.query(ScheduledEvening).filter(ScheduledEvening.club_id == club.id).delete(synchronize_session=False)
     db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
     db.commit()
 
@@ -689,3 +691,88 @@ class TestRetractVote:
         poll, _ = _create_poll(db, club, admin_user)
         resp = client.delete(f"/api/v1/committee/polls/{poll.id}/vote")
         assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Date polls — create and turn a date into an evening / Kegelfahrt
+# ---------------------------------------------------------------------------
+
+class TestDatePolls:
+    def _create(self, client, headers, date_options=None, **extra):
+        return client.post("/api/v1/committee/polls", json={
+            "title": "Wann?", "mode": "multi",
+            "date_options": date_options or [
+                {"date": "2027-05-21", "end_date": "2027-05-23"}, {"date": "2027-02-12"}],
+            **extra,
+        }, headers=headers)
+
+    def _adopt(self, client, headers, poll, index, **body):
+        return client.post(
+            f"/api/v1/committee/polls/{poll['id']}/options/{poll['options'][index]['id']}/adopt",
+            json=body, headers=headers)
+
+    def test_create_sorts_dates(self, client: TestClient, auth_headers):
+        resp = self._create(client, auth_headers)
+        assert resp.status_code == 200
+        poll = resp.json()
+        assert poll["is_date_poll"] is True
+        assert [(o["date"], o["end_date"]) for o in poll["options"]] == [
+            ("2027-02-12", None), ("2027-05-21", "2027-05-23")]
+        assert poll["options"][1]["text"] == "21.05.2027 – 23.05.2027"
+
+    def test_text_poll_is_no_date_poll(self, client: TestClient, auth_headers):
+        poll = client.post("/api/v1/committee/polls", json={
+            "title": "Essen?", "options": ["Pizza", "Pasta"]}, headers=auth_headers).json()
+        assert poll["is_date_poll"] is False
+        assert self._adopt(client, auth_headers, poll, 0, target="evening").status_code == 400
+
+    @pytest.mark.parametrize("date_options", [
+        [{"date": "2027-02-12"}],
+        [{"date": "2027-02-12"}, {"date": "2027-02-12", "end_date": "2027-02-12"}],
+        [{"date": "2027-02-12", "end_date": "2027-02-11"}, {"date": "2027-03-12"}],
+    ])
+    def test_invalid_dates(self, client: TestClient, auth_headers, date_options):
+        assert self._create(client, auth_headers, date_options).status_code == 400
+
+    def test_options_and_dates_are_exclusive(self, client: TestClient, auth_headers):
+        assert self._create(client, auth_headers, options=["A", "B"]).status_code == 400
+
+    def test_adopt_as_evening_closes_poll(self, client: TestClient, db, auth_headers):
+        poll = self._create(client, auth_headers).json()
+        resp = self._adopt(client, auth_headers, poll, 0, target="evening", time="19:30", venue="Gasthaus")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["is_closed"] is True
+        evening = db.get(ScheduledEvening, data["options"][0]["scheduled_evening_id"])
+        assert evening.scheduled_at.strftime("%Y-%m-%dT%H:%M") == "2027-02-12T19:30"
+        assert evening.venue == "Gasthaus"
+        assert self._adopt(client, auth_headers, poll, 0, target="evening").status_code == 409
+        # Deleting the evening frees the date again
+        assert client.delete(f"/api/v1/schedule/{evening.id}", headers=auth_headers).status_code == 204
+        assert client.get("/api/v1/committee/polls", headers=auth_headers).json()[0]["options"][0]["scheduled_evening_id"] is None
+        assert self._adopt(client, auth_headers, poll, 0, target="evening").status_code == 200
+
+    def test_adopt_as_trip(self, client: TestClient, db, admin_headers):
+        poll = self._create(client, admin_headers).json()
+        assert self._adopt(client, admin_headers, poll, 1, target="trip").status_code == 400
+        resp = self._adopt(client, admin_headers, poll, 1, target="trip", destination="Willingen")
+        assert resp.status_code == 200
+        trip = db.get(ClubTrip, resp.json()["options"][1]["trip_id"])
+        assert (trip.destination, trip.date.date().isoformat(), trip.end_date.date().isoformat()) == (
+            "Willingen", "2027-05-21", "2027-05-23")
+
+    def test_member_cannot_create_trip_from_own_poll(self, client: TestClient, auth_headers):
+        poll = self._create(client, auth_headers).json()
+        assert self._adopt(client, auth_headers, poll, 1, target="trip", destination="X").status_code == 403
+
+    def test_member_cannot_adopt_foreign_poll(self, client: TestClient, auth_headers, admin_headers):
+        poll = self._create(client, admin_headers).json()
+        assert self._adopt(client, auth_headers, poll, 0, target="evening").status_code == 403
+
+    def test_not_found_and_auth(self, client: TestClient, auth_headers):
+        poll = self._create(client, auth_headers).json()
+        url = f"/api/v1/committee/polls/{poll['id']}/options/99999/adopt"
+        assert client.post(url, json={"target": "evening"}, headers=auth_headers).status_code == 404
+        assert client.post("/api/v1/committee/polls/99999/options/1/adopt",
+                           json={"target": "evening"}, headers=auth_headers).status_code == 404
+        assert client.post(url, json={"target": "evening"}).status_code == 401

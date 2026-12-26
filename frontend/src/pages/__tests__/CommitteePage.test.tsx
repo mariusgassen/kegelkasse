@@ -34,6 +34,8 @@ vi.mock('@/api/client.ts', () => ({
         closePoll: vi.fn(),
         castVote: vi.fn(),
         retractVote: vi.fn(),
+        adoptPollOption: vi.fn(),
+        getClub: vi.fn().mockResolvedValue({settings: {home_venue: 'Gasthaus', default_evening_time: '19:30'}}),
     },
 }))
 
@@ -1537,5 +1539,65 @@ describe('CommitteePage — poll deep links', () => {
         expect(await screen.findByText('Trikot-Wahl')).toBeInTheDocument()
         expect(document.getElementById('item-poll-50')).toBeInTheDocument()
         expect(screen.queryByText('Anderes')).not.toBeInTheDocument()
+    })
+})
+
+describe('CommitteePage — date polls', () => {
+    const DATE_POLL: ClubPoll = {
+        id: 5, title: 'Wann fahren wir?', text: null, mode: 'multi', is_closed: false,
+        created_by_name: 'Admin', created_at: '2026-04-01T10:00:00', can_edit: true, is_date_poll: true,
+        options: [
+            {id: 50, text: '12.02.2027', sort_order: 0, vote_count: 1, voted_by_me: false, date: '2027-02-12', end_date: null},
+            {id: 51, text: 'range', sort_order: 1, vote_count: 4, voted_by_me: true, date: '2027-05-21', end_date: '2027-05-23'},
+        ],
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks()
+        await setupOnPollsTab()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({settings: {home_venue: 'Gasthaus', default_evening_time: '19:30'}} as any)
+    })
+
+    it('creates a date poll with several answers allowed', async () => {
+        await setupPollsMocks([])
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.createPoll).mockResolvedValueOnce(DATE_POLL as any)
+        await renderCommitteePage()
+        await openAdd('poll')
+        fireEvent.change(await screen.findByPlaceholderText('committee.poll.titlePlaceholder'), {target: {value: 'Wann?'}})
+        fireEvent.click(screen.getByText('committee.poll.kindDate'))
+        fireEvent.click(screen.getByRole('switch', {name: 'committee.poll.multiDay'}))
+        fireEvent.change(screen.getByLabelText('committee.poll.date 1'), {target: {value: '2027-05-21'}})
+        fireEvent.change(screen.getByLabelText('committee.poll.dateEnd 1'), {target: {value: '2027-05-23'}})
+        expect(screen.getByText('committee.poll.minDates')).toBeInTheDocument()
+        fireEvent.change(screen.getByLabelText('committee.poll.date 2'), {target: {value: '2027-06-04'}})
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createPoll).toHaveBeenCalledWith({
+            title: 'Wann?', text: undefined, mode: 'multi',
+            date_options: [{date: '2027-05-21', end_date: '2027-05-23'}, {date: '2027-06-04', end_date: undefined}],
+        }))
+    })
+
+    it('adds the leading date as an evening with the club defaults', async () => {
+        await setupPollsMocks([DATE_POLL])
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.adoptPollOption).mockResolvedValueOnce(DATE_POLL as any)
+        await renderCommitteePage()
+        fireEvent.click(await screen.findByText('committee.poll.adopt'))
+        // A plain member may not create Kegelfahrten
+        expect(screen.queryByText('committee.trip.add')).not.toBeInTheDocument()
+        await screen.findByDisplayValue('Gasthaus')
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.adoptPollOption).toHaveBeenCalledWith(
+            5, 51, {target: 'evening', time: '19:30', venue: 'Gasthaus'}))
+    })
+
+    it('hides the action from others and marks dates that were already added', async () => {
+        await setupPollsMocks([{...DATE_POLL, can_edit: false, options: [
+            {...DATE_POLL.options[0], scheduled_evening_id: 9}, DATE_POLL.options[1]]}])
+        await renderCommitteePage()
+        expect(await screen.findByText('committee.poll.adoptedEvening')).toBeInTheDocument()
+        expect(screen.queryByText('committee.poll.adopt')).not.toBeInTheDocument()
     })
 })

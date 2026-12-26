@@ -23,6 +23,30 @@ Navigiere zu **Termine** (📅) in der Navigation.
 
 3. Tippe auf **Speichern**
 
+## Regelmäßige Abende als Serie
+
+Schalte im Formular für einen neuen Termin **Als Serie wiederholen** ein:
+
+- **Wiederholung:** jede Woche, alle 2 oder 4 Wochen, oder monatlich passend zum gewählten Datum (z. B. *Jeden 2. Freitag im Monat* oder *Jeden letzten Freitag im Monat*)
+- **Bis (optional):** Ohne Enddatum läuft die Serie weiter, bis sie jemand beendet. Du musst sie nicht jedes Jahr neu anlegen.
+
+Eingetragen sind immer die **nächsten 6 Monate**; weitere Termine kommen jede Nacht automatisch dazu. Tage, an denen schon ein Termin steht, werden ausgelassen. Der Verein bekommt beim Anlegen **eine** Benachrichtigung für die ganze Serie, das spätere Auffüllen läuft still.
+
+Beim **Bearbeiten** und **Löschen** eines Serientermins fragt die App, was gemeint ist:
+
+| | Nur diesen Termin | Ganze Serie |
+|---|---|---|
+| **Bearbeiten** | Ändert oder verschiebt nur diesen Abend, die Serie läuft unverändert weiter | Ändert Uhrzeit, Lokal, Notiz, Gastanfragen und Enddatum aller kommenden Termine. Einzeln geänderte Termine behalten ihre Änderung |
+| **Löschen** | Nur dieser Abend entfällt und wird nicht wieder angelegt | Die Serie endet, alle kommenden Termine entfallen, auch verschobene. Der Verein wird benachrichtigt |
+
+**Vergangene, bereits gestartete und abgeschlossene Abende werden dabei nie verändert.**
+
+Der Rhythmus einer laufenden Serie lässt sich nicht ändern: Beende die Serie und lege sie neu an.
+
+:::tip
+Steht das Datum noch nicht fest? Mit einer [Datums-Umfrage](vergnuegungsausschuss.md#datums-umfragen) stimmt der Verein ab, und das Ergebnis wird direkt zum Termin.
+:::
+
 ## RSVP — Zu- oder Absage
 
 Jedes Mitglied kann seine Teilnahme direkt am Termin angeben:

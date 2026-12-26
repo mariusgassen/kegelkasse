@@ -1,7 +1,7 @@
 """Scheduled evenings and RSVP management — plan future bowling sessions in advance."""
 import logging
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date as date_type, datetime, time as time_type, timedelta
 from typing import Optional
 
 from babel.dates import format_datetime
@@ -27,13 +27,14 @@ from models.committee import ClubTrip
 from models.evening import RegularMember, Evening, EveningPlayer, KingPrediction
 from models.penalty import PenaltyLog
 from models.payment import MemberPayment, PaymentRequest
-from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus, ScheduledEveningGuest
+from models.schedule import EveningSeries, ScheduledEvening, MemberRsvp, RsvpStatus, ScheduledEveningGuest
 from models.season import SeasonSnapshot
 from models.user import InviteToken, User
 from services.celebrations import (
     celebrations_for_schedule_list,
     celebrations_for_scheduled_evening,
 )
+from services.evening_series import SeriesRepeat, end_series, extend_series, rule_fits, update_series
 from services.king_predictions import (
     batch_prediction_summaries_for_schedules,
     build_prediction_context,
@@ -129,6 +130,7 @@ def _serialize_scheduled_evening(
         "guests": [_serialize_guest(g) for g in se.guests],
         "evening_id": linked_evening_id,
         "guest_requests_enabled": bool(se.guest_requests_enabled),
+        "series": _serialize_series(se.series),
         "king_tip_count": king_tip_count,
         "my_king_prediction": my_king_prediction,
         "king_prediction_locked": king_prediction_locked,
@@ -138,6 +140,42 @@ def _serialize_scheduled_evening(
             else (celebrations_for_scheduled_evening(db, se) if db is not None else [])
         ),
     }
+
+
+def _serialize_series(series: Optional[EveningSeries]) -> Optional[dict]:
+    """The running series an evening belongs to; None once the series has ended."""
+    if series is None or series.is_ended:
+        return None
+    return {
+        "id": series.id,
+        "repeat": series.repeat,
+        "start_date": _utc_day(series.start_at).isoformat(),
+        "until": series.until.isoformat() if series.until else None,
+        "time": series.start_at.strftime('%H:%M'),
+        "venue": series.venue,
+        "note": series.note,
+        "guest_requests_enabled": bool(series.guest_requests_enabled),
+    }
+
+
+def _get_running_series(series_id: int, club_id: int, db: Session) -> EveningSeries:
+    """The series, locked against the nightly job; 404 once it has ended."""
+    series = db.query(EveningSeries).filter(
+        EveningSeries.id == series_id,
+        EveningSeries.club_id == club_id,
+        EveningSeries.is_ended == False,  # noqa: E712 — SQLAlchemy filter
+    ).with_for_update().first()
+    if not series:
+        raise HTTPException(404, "Series not found")
+    return series
+
+
+def _require_not_played(se: ScheduledEvening, db: Session) -> None:
+    """A date whose evening is closed is history and must never change."""
+    if db.query(Evening.id).filter(
+        Evening.scheduled_evening_id == se.id, Evening.is_closed == True,  # noqa: E712 — SQLAlchemy filter
+    ).first():
+        raise HTTPException(409, "Der Abend zu diesem Termin ist schon abgeschlossen")
 
 
 def _get_se(sid: int, club_id: int, db: Session) -> ScheduledEvening:
@@ -209,10 +247,16 @@ def create_scheduled_evening(
     db.commit()
     db.refresh(se)
     logger.info("Scheduled evening created: id=%d club=%d user=%d date=%s", se.id, user.club_id, user.id, scheduled_at.isoformat())
+    announce_scheduled_evening(se, background_tasks, db, user)
+    return _serialize_scheduled_evening(se, user.regular_member_id, db)
+
+
+def announce_scheduled_evening(se: ScheduledEvening, background_tasks: BackgroundTasks, db: Session, user: User) -> None:
+    """Tell the club about one newly planned evening."""
     date_str = format_datetime(se.scheduled_at, locale=user.preferred_locale)
     venue_str = f" · {se.venue}" if se.venue else ""
     background_tasks.add_task(
-    push_to_club,
+        push_to_club,
         db,
         user.club_id,
         "📅 Neuer Kegeltermin",
@@ -220,7 +264,128 @@ def create_scheduled_evening(
         f"/#schedule?event={se.id}",
         category="schedule",
     )
-    return _serialize_scheduled_evening(se, user.regular_member_id, db)
+
+
+class EveningSeriesCreate(TrimmedModel):
+    start: str  # first evening, YYYY-MM-DDTHH:MM
+    repeat: SeriesRepeat
+    until: Optional[date_type] = None  # open-ended when missing
+    venue: Optional[str] = None
+    note: Optional[str] = None
+    guest_requests_enabled: bool = True
+
+
+@router.post("/series")
+def create_evening_series(
+    data: EveningSeriesCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Start a recurring evening. Its evenings appear a few months ahead and are topped up daily."""
+    try:
+        start_at = _parse_date(data.start)
+    except ValueError as e:
+        raise HTTPException(400, "Invalid date format — use YYYY-MM-DDTHH:MM or YYYY-MM-DD") from e
+    start = _utc_day(start_at)
+    if not rule_fits(start, data.repeat):
+        raise HTTPException(400, "The first date does not match the repeat rule")
+    if data.until and data.until < max(start, wall_now().date()):
+        raise HTTPException(400, "until must not be before the first date or in the past")
+    series = EveningSeries(
+        club_id=user.club_id,
+        created_by=user.id,
+        start_at=start_at,
+        repeat=data.repeat,
+        until=data.until,
+        venue=data.venue,
+        note=data.note,
+        guest_requests_enabled=data.guest_requests_enabled,
+    )
+    db.add(series)
+    db.flush()
+    created = extend_series(db, series)
+    db.commit()
+    logger.info("Evening series created: id=%d club=%d user=%d evenings=%d", series.id, user.club_id, user.id, len(created))
+    if len(created) == 1:
+        announce_scheduled_evening(created[0], background_tasks, db, user)
+    elif created:
+        first, last = created[0].scheduled_at, created[-1].scheduled_at
+        background_tasks.add_task(
+            push_to_club,
+            db,
+            user.club_id,
+            "📅 Neue Kegeltermine",
+            f"{len(created)} Kegelabende vom {first.strftime('%d.%m.%Y')} bis {last.strftime('%d.%m.%Y')} eingetragen.",
+            "/#schedule",
+            category="schedule",
+        )
+    return {"id": series.id, "created_count": len(created)}
+
+
+class EveningSeriesUpdate(TrimmedModel):
+    time: time_type
+    until: Optional[date_type] = None
+    venue: Optional[str] = None
+    note: Optional[str] = None
+    guest_requests_enabled: bool
+
+
+@router.put("/series/{series_id}")
+def update_evening_series(
+    series_id: int,
+    data: EveningSeriesUpdate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Change a series and its upcoming evenings. Past and started evenings stay."""
+    series = _get_running_series(series_id, user.club_id, db)
+    if data.until and data.until < max(_utc_day(series.start_at), wall_now().date()):
+        raise HTTPException(400, "until must not be before the first date or in the past")
+    time_changed = series.start_at.strftime('%H:%M') != data.time.strftime('%H:%M')
+    created, cancelled = update_series(
+        db, series, start_time=data.time, until=data.until, venue=data.venue or None, note=data.note or None,
+        guest_requests_enabled=data.guest_requests_enabled)
+    db.commit()
+    logger.info("Evening series updated: id=%d club=%d user=%d created=%d cancelled=%d",
+                series_id, user.club_id, user.id, created, cancelled)
+    changes = []
+    if time_changed:
+        changes.append(f"Die Kegelabende beginnen jetzt um {data.time.strftime('%H:%M')} Uhr.")
+    if cancelled:
+        changes.append(f"Die Serie endet am {data.until.strftime('%d.%m.%Y')}, spätere Kegelabende entfallen.")
+    if changes:
+        background_tasks.add_task(
+            push_to_club, db, user.club_id, "📅 Terminserie geändert", " ".join(changes),
+            "/#schedule", category="schedule",
+        )
+    return {"created_count": created, "cancelled_count": cancelled}
+
+
+@router.delete("/series/{series_id}")
+def end_evening_series(
+    series_id: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """End a series and cancel its upcoming evenings. Past and started evenings stay."""
+    series = _get_running_series(series_id, user.club_id, db)
+    cancelled = end_series(db, series)
+    db.commit()
+    logger.info("Evening series ended: id=%d club=%d user=%d cancelled=%d", series_id, user.club_id, user.id, cancelled)
+    if cancelled:
+        background_tasks.add_task(
+            push_to_club,
+            db,
+            user.club_id,
+            "📅 Terminserie beendet",
+            "1 kommender Kegelabend entfällt." if cancelled == 1 else f"{cancelled} kommende Kegelabende entfallen.",
+            "/#schedule",
+            category="schedule",
+        )
+    return {"cancelled_count": cancelled}
 
 
 class ScheduledEveningUpdate(TrimmedModel):
@@ -239,6 +404,7 @@ def update_scheduled_evening(
     user: User = Depends(require_club_member),
 ):
     se = _get_se(sid, user.club_id, db)
+    _require_not_played(se, db)
     old_date = se.scheduled_at
     updates = data.model_dump(exclude_none=True)
     if "date" in updates:
@@ -254,7 +420,7 @@ def update_scheduled_evening(
         db,
         user.club_id,
         "📅 Kegeltermin verschoben",
-        f"Kegelabend verschoben von {format_datetime(old_date, user.preferred_locale)} auf {format_datetime(old_date, user.preferred_locale)}.",
+        f"Kegelabend verschoben von {format_datetime(old_date, locale=user.preferred_locale)} auf {format_datetime(new_date, locale=user.preferred_locale)}.",
         f"/#schedule?event={se.id}",
         category="schedule",
         )
@@ -268,6 +434,7 @@ def delete_scheduled_evening(
     user: User = Depends(require_club_member),
 ):
     se = _get_se(sid, user.club_id, db)
+    _require_not_played(se, db)
     se.is_deleted = True
     db.commit()
     logger.info("Scheduled evening deleted: id=%d club=%d user=%d", sid, user.club_id, user.id)

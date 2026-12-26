@@ -17,6 +17,7 @@ import type {ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {AddGuestForm} from './AddGuestForm.tsx'
 import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
+import {SeriesRule} from './SeriesFields.tsx'
 import {ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
 import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 
@@ -107,6 +108,7 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
                 <div className="min-w-0 flex-1">
                     <h3 className="text-base font-bold text-ink">{title}</h3>
                     {se.venue && <p className="truncate text-sm text-muted">{se.venue}</p>}
+                    {se.series && <SeriesRule series={se.series}/>}
                     {se.note && <InlineMarkdown text={se.note} className="block truncate text-sm text-muted"/>}
                     <AttendanceCounts se={se}/>
                 </div>

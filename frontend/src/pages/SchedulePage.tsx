@@ -14,7 +14,7 @@ import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {router} from '@/router'
 import {useEveningList} from '@/hooks/useEvening.ts'
-import {ClubPin, ClubTeam, Evening, EveningListItem, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
+import {ClubPin, ClubTeam, Evening, EveningListItem, EveningSeriesInfo, RegularMember, RsvpEntry, RsvpStatus, ScheduledEvening, ScheduledEveningGuest} from '@/types.ts'
 import {UnplannedAttendanceSheet} from '@/pages/EveningPage.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {type SheetAction} from '@/components/ui/ActionSheet.tsx'
@@ -23,6 +23,9 @@ import {computeEveningRecap, renderRecapCardImage, shareOrDownloadRecapImage} fr
 import {deriveTokens, DEFAULT_DARK_BG} from '@/lib/tokens'
 import {useClub} from '@/hooks/useClub.ts'
 import {GuestRequestsSection} from '@/components/schedule/GuestRequestsSection.tsx'
+import {SeriesFields, type SeriesValue} from '@/components/schedule/SeriesFields.tsx'
+import {SeriesEditSheet, SeriesScopeSheet} from '@/components/schedule/SeriesSheets.tsx'
+import {effectiveRepeat} from '@/lib/series.ts'
 import {Switch} from '@/components/ui/Switch'
 import {Button} from '@/components/ui/Button.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
@@ -473,7 +476,9 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
     const [venue, setVenue] = useState(initial?.venue ?? defaultVenue)
     const [note, setNote] = useState(initial?.note ?? '')
     const [guestRequests, setGuestRequests] = useState(initial?.guest_requests_enabled ?? true)
+    const [series, setSeries] = useState<SeriesValue | null>(null)
     const [saving, setSaving] = useState(false)
+    const startDay = datetime.slice(0, 10)
 
     async function handleSubmit() {
         if (!datetime) return
@@ -482,7 +487,14 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
             const payload = {date: datetime, venue: venue || undefined, note: note || undefined,
                              guest_requests_enabled: guestRequests}
             if (initial) await api.updateScheduledEvening(initial.id, payload)
-            else await api.createScheduledEvening(payload)
+            else if (series) {
+                const {date: _date, ...shared} = payload
+                await api.createEveningSeries({
+                    ...shared, start: datetime, repeat: effectiveRepeat(startDay, series.repeat),
+                    until: series.until || undefined,
+                })
+                showToast(t('schedule.series.created'))
+            } else await api.createScheduledEvening(payload)
             onSaved()
             onClose()
         } catch (e) {
@@ -499,6 +511,15 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
                     <input type="datetime-local" className="kce-input" value={datetime}
                            onChange={e => setDatetime(e.target.value)} required/>
                 </Field>
+                {!initial && (
+                    <Switch checked={series !== null} disabled={!startDay}
+                            onChange={on => setSeries(on
+                                ? {repeat: 'month_nth', until: ''} : null)}
+                            label={t('schedule.series.enabled')} hint={t('schedule.series.enabledHint')}/>
+                )}
+                {series && startDay && (
+                    <SeriesFields start={startDay} value={series} onChange={setSeries}/>
+                )}
                 <Field label={t('schedule.venue')}>
                     <input type="text" className="kce-input" placeholder={t('evening.venuePlaceholder')}
                            value={venue} onChange={e => setVenue(e.target.value)}/>
@@ -506,7 +527,9 @@ function ScheduleEditSheet({initial, defaultVenue, defaultTime, onClose, onSaved
                 <MarkdownField id="schedule-note" label={t('schedule.note')} value={note} onChange={setNote}
                                rows={3} placeholder={t('common.optional')}/>
                 <Switch checked={guestRequests} onChange={setGuestRequests} label={t('schedule.guestRequestsEnabled')} hint={t('schedule.guestRequestsHint')}/>
-                <Button type="submit" variant="primary" block disabled={saving || !datetime}>{t('action.save')}</Button>
+                <Button type="submit" variant="primary" block disabled={saving || !datetime}>
+                    {t(series ? 'schedule.series.create' : 'action.save')}
+                </Button>
             </div>
         </Sheet>
     )
@@ -1002,6 +1025,10 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
     const [rsvpQuickSheet, setRsvpQuickSheet] = useState<ScheduledEvening | null>(null)
     const [icalSheet, setIcalSheet] = useState(false)
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+    // A date of a series: first ask whether the action is meant for it or for the whole series
+    const [seriesScope, setSeriesScope] = useState<{ action: 'edit' | 'delete'; se: ScheduledEvening } | null>(null)
+    const [editSeries, setEditSeries] = useState<EveningSeriesInfo | null>(null)
+    const [deleting, setDeleting] = useState(false)
     const [startFor, setStartFor] = useState<ScheduledEvening | null>(null)
 
     // Deep link: ?event=ID → auto-open RSVP quick sheet (member) or RSVP sheet (admin).
@@ -1030,10 +1057,36 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
         try {
             await api.deleteScheduledEvening(id)
             invalidate()
+            qc.invalidateQueries({queryKey: ['committee-polls']}) // a date poll may show this evening as added
             setConfirmDeleteId(null)
         } catch (e) {
             toastError(e)
         }
+    }
+
+    async function handleEndSeries(seriesId: number) {
+        try {
+            await api.endEveningSeries(seriesId)
+            invalidate()
+            qc.invalidateQueries({queryKey: ['committee-polls']})
+            showToast(t('schedule.series.ended'))
+        } catch (e) {
+            toastError(e)
+        }
+    }
+
+    async function chooseScope(scope: 'one' | 'all') {
+        if (!seriesScope?.se.series) return
+        const {action, se} = seriesScope
+        if (action === 'edit') {
+            if (scope === 'one') setEditSheet(se)
+            else setEditSeries(seriesScope.se.series)
+        } else {
+            setDeleting(true)
+            await (scope === 'one' ? handleDelete(se.id) : handleEndSeries(seriesScope.se.series.id))
+            setDeleting(false)
+        }
+        setSeriesScope(null)
     }
 
     function handleStarted(eveningId: number) {
@@ -1077,8 +1130,9 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
                                 activeEveningId={activeEveningId}
                                 actions={appointmentActions(t, {
                                     onViewRsvps: () => setRsvpSheet(se),
-                                    onEdit: () => setEditSheet(se),
-                                    onDelete: () => setConfirmDeleteId(se.id),
+                                    onEdit: () => se.series ? setSeriesScope({action: 'edit', se}) : setEditSheet(se),
+                                    onDelete: () => se.series
+                                        ? setSeriesScope({action: 'delete', se}) : setConfirmDeleteId(se.id),
                                 })}
                                 onRsvpUpdate={invalidate}
                                 onStart={() => setStartFor(se)}
@@ -1134,6 +1188,14 @@ export function SchedulePage({onNavigate: onNavigateProp}: { onNavigate?: () => 
             {confirmDeleteId !== null && (
                 <ConfirmSheet open onClose={() => setConfirmDeleteId(null)} title={t('schedule.deleteConfirm')}
                               withCancel onConfirm={() => handleDelete(confirmDeleteId)}/>
+            )}
+            {seriesScope?.se.series && (
+                <SeriesScopeSheet action={seriesScope.action} series={seriesScope.se.series} busy={deleting}
+                                  onClose={() => setSeriesScope(null)}
+                                  onOne={() => chooseScope('one')} onAll={() => chooseScope('all')}/>
+            )}
+            {editSeries && (
+                <SeriesEditSheet series={editSeries} onClose={() => setEditSeries(null)} onSaved={invalidate}/>
             )}
         </div>
     )
