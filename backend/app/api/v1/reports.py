@@ -26,6 +26,7 @@ from models.game import Game
 from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog
 from models.user import User
+from services.receipts import CATEGORY_LABELS_DE, NO_CATEGORY_LABEL_DE
 from services.treasury import (
     capped_member_penalties,
     is_guest_at_evening as _is_guest_at_evening,
@@ -75,7 +76,7 @@ def _fmt_euro(v: float) -> str:
     return f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_credit', 'total_outstanding', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months'}
+_REPORT_FIELDS = {'guest_penalty_cap', 'club_name', 'member_by_id', 'evenings', 'evening_by_id', 'player_by_id', 'penalty_logs', 'period_label', 'total_penalties', 'total_payments', 'total_credit', 'total_outstanding', 'total_expenses', 'kassenstand', 'regular_members', 'member_penalty_total', 'payments_by_member', 'booking_rows', 'pen_by_member_type', 'penalty_per_evening', 'players_per_evening', 'games_per_evening', 'king_per_evening', 'monthly_pen_by_member', 'sorted_months', 'guest_members', '_month_label', 'monthly_pay_by_member', 'account_months', 'expenses_by_category', 'other_income'}
 
 
 def _member_snapshot_before(
@@ -123,6 +124,17 @@ def _member_snapshot_before(
         elif bal < -0.01:
             outstanding += abs(bal)
     return round(credit, 2), round(outstanding, 2)
+
+
+def _expenses_by_category(expenses: list[ClubExpense]) -> list[dict]:
+    """What was spent per category (income left out), biggest first, uncategorised last."""
+    totals: dict[Optional[str], list[float]] = defaultdict(list)
+    for e in expenses:
+        if e.amount > 0:
+            totals[e.category if e.category in CATEGORY_LABELS_DE else None].append(e.amount)
+    rows = [{"key": key, "label": CATEGORY_LABELS_DE.get(key, NO_CATEGORY_LABEL_DE),
+             "count": len(amounts), "total": round(sum(amounts), 2)} for key, amounts in totals.items()]
+    return sorted(rows, key=lambda r: (r["key"] is None, -r["total"], r["label"]))
 
 
 def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNamespace:
@@ -303,6 +315,9 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     # Cash actually paid in: write-offs settle a balance without any money moving.
     total_payments = round(sum(p.amount for p in payments if not p.is_writeoff), 2)
     total_expenses = round(sum(e.amount for e in expenses), 2)
+    expenses_by_category = _expenses_by_category(expenses)
+    # Negative expenses are other income: with them, the categories add up to ``total_expenses`` again.
+    other_income = round(-sum(e.amount for e in expenses if e.amount < 0), 2)
     regular_members = [m for m in members if not m.is_guest]
     # Prepaid member credits sit on personal accounts, not in the club till; open debts belong to Kassenstand.
     # For a single-year report, use the net year-over-year change in cumulative credit and open debt.
@@ -334,14 +349,14 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     kassenstand = round(total_payments - total_credit + total_outstanding - total_expenses, 2)
 
     # Bookings: payments + expenses merged and sorted by date
-    booking_rows: list[tuple[Optional[datetime], str, str, float, str]] = []
+    booking_rows: list[tuple[Optional[datetime], str, str, float, str, str]] = []
     for p in payments:
         m = member_by_id.get(p.regular_member_id)
         name = (m.nickname or m.name) if m else f"#{p.regular_member_id}"
-        booking_rows.append((p.date or p.created_at, "Abschreibung" if p.is_writeoff else "Einzahlung", name, p.amount, p.note or ""))
+        booking_rows.append((p.date or p.created_at, "Abschreibung" if p.is_writeoff else "Einzahlung", name, p.amount, p.note or "", ""))
     for e in expenses:
         dt = e.date or e.created_at
-        booking_rows.append((dt, "Ausgabe", e.description, -e.amount, ""))
+        booking_rows.append((dt, "Ausgabe", e.description, -e.amount, "", CATEGORY_LABELS_DE.get(e.category, "")))
     def _to_dt(v):
         if v is None:
             return datetime.min
@@ -483,9 +498,11 @@ def report_data(
         },
         "accounts": accounts,
         "bookings": [
-            {"date": _date_str(dt), "type": typ, "description": desc, "amount": amt, "note": note}
-            for dt, typ, desc, amt, note in d.booking_rows
+            {"date": _date_str(dt), "type": typ, "description": desc, "amount": amt, "note": note, "category": cat}
+            for dt, typ, desc, amt, note, cat in d.booking_rows
         ],
+        "expenses_by_category": d.expenses_by_category,
+        "other_income": d.other_income,
         "penalties_by_person": by_person,
         "evenings": [
             {
@@ -672,7 +689,7 @@ def export_report(
 
     ws3 = wb.create_sheet("Buchungen")
     ws3.freeze_panes = "A2"
-    _write_header(ws3, ["Datum", "Typ", "Mitglied / Beschreibung", "Betrag (€)", "Notiz / Buchungstext"])
+    _write_header(ws3, ["Datum", "Typ", "Mitglied / Beschreibung", "Betrag (€)", "Notiz / Buchungstext", "Kategorie"])
 
     ri = 2
     prev_ym = "init"
@@ -680,15 +697,15 @@ def export_report(
 
     def _month_net(ym) -> float:
         return round(sum(
-            a for (d_, t_, _, a, _) in booking_rows
+            a for (d_, t_, _, a, _, _) in booking_rows
             if t_ != "Abschreibung" and d_ is not None and (d_.year, d_.month) == ym
         ), 2)
 
-    for dt, typ, desc, amt, note in booking_rows:
+    for dt, typ, desc, amt, note, category in booking_rows:
         ym = (dt.year, dt.month) if dt is not None else None
         if ym != prev_ym:
             label = f"{month_names[ym[1] - 1]} {ym[0]}" if ym else "Ohne Datum"
-            for ci in range(1, 6):
+            for ci in range(1, 7):
                 ws3.cell(ri, ci).fill = _TOTAL_FILL
                 ws3.cell(ri, ci).font = _TOTAL_FONT
             ws3.cell(ri, 1, label)
@@ -707,9 +724,27 @@ def export_report(
         elif amt < 0:
             cell_amt.font = Font(color="FF4444")
         ws3.cell(ri, 5, note)
+        ws3.cell(ri, 6, category)
         ri += 1
 
     _auto_width(ws3)
+
+    ws3b = wb.create_sheet("Ausgaben nach Kategorie")
+    ws3b.freeze_panes = "A2"
+    _write_header(ws3b, ["Kategorie", "Anzahl", "Summe (€)"])
+    category_rows = [(c["label"], c["count"], c["total"]) for c in d.expenses_by_category]
+    if d.other_income:
+        category_rows.append(("Sonstige Einnahmen", "", -d.other_income))
+    for ri, (label, count, total) in enumerate(category_rows, start=2):
+        ws3b.cell(ri, 1, label)
+        ws3b.cell(ri, 2, count)
+        ws3b.cell(ri, 3, total).number_format = euro_fmt
+    total_row = len(category_rows) + 2
+    for ci, val in enumerate(["GESAMT", "", total_expenses], start=1):
+        c = ws3b.cell(total_row, ci, val)
+        c.font, c.fill = _TOTAL_FONT, _TOTAL_FILL
+    ws3b.cell(total_row, 3).number_format = euro_fmt
+    _auto_width(ws3b)
 
     # ── Sheet 4: Strafen nach Person ──────────────────────────────────────────
 

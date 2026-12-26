@@ -9,9 +9,9 @@ With ``MEDIA_STORAGE=s3`` new files are written to the bucket only. Reads fall b
 volume when a key is not in the bucket yet, so files that ``scripts/migrate_media_to_s3.py`` has
 not copied keep working until the migration has been verified.
 
-Club documents use a separate ``documents/`` key namespace. Those keys are accepted by the storage
-backends but deliberately rejected by the public ``/uploads/<key>`` route: documents are served only
-through the authenticated club-documents download endpoint.
+Club documents and expense receipts use separate ``documents/`` and ``receipts/`` key namespaces. Those
+keys are accepted by the storage backends but deliberately rejected by the public ``/uploads/<key>``
+route: they are served only through their authenticated download endpoints.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ URL_PREFIX = "/uploads/"
 # request path can never reach outside the uploads area.
 _KEY_RE = re.compile(r"^(?:media|logos|avatars|thumbs/\d{2,4})/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 # Private keys are writable/readable by the storage backends but are never served by /uploads/<key>.
-_PRIVATE_KEY_RE = re.compile(r"^documents/[A-Za-z0-9][A-Za-z0-9_.-]*$")
+_PRIVATE_KEY_RE = re.compile(r"^(?:documents|receipts)/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 def is_valid_key(key: str) -> bool:
@@ -110,7 +110,7 @@ class LocalStorage:
     def iter_keys(self) -> Iterator[str]:
         if not self.root.is_dir():
             return
-        for folder in ("media", "logos", "avatars", "documents"):
+        for folder in ("media", "logos", "avatars", "documents", "receipts"):
             d = self.root / folder
             if not d.is_dir():
                 continue

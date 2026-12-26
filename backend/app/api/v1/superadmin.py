@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import ensure_club_retains_admin, require_superadmin, get_db, security
 from core.security import create_access_token, decode_token
+from core.storage import get_storage
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
 from models.committee import ClubAnnouncement, ClubTrip, TripRsvp
@@ -19,7 +20,7 @@ from models.evening import (
     ClubTeam, Evening, EveningHighlight, EveningPlayer, RegularMember, Team,
 )
 from models.game import Game, GameTemplate, GameThrowLog
-from models.payment import ClubExpense, MemberPayment, PaymentRequest
+from models.payment import ClubExpense, ExpenseReceipt, MemberPayment, PaymentRequest
 from models.penalty import PenaltyLog, PenaltyType
 from models.push import NotificationLog, PushSubscription
 from models.schedule import MemberRsvp, ScheduledEvening, ScheduledEveningGuest
@@ -154,6 +155,8 @@ def delete_club(club_id: int, db: Session = Depends(get_db),
     db.query(ClubTrip).filter(ClubTrip.club_id == club_id).delete(synchronize_session=False)
     db.query(MemberPayment).filter(MemberPayment.club_id == club_id).delete(synchronize_session=False)
     db.query(PaymentRequest).filter(PaymentRequest.club_id == club_id).delete(synchronize_session=False)
+    receipt_keys = [r[0] for r in db.query(ExpenseReceipt.file_key).filter(ExpenseReceipt.club_id == club_id)]
+    db.query(ExpenseReceipt).filter(ExpenseReceipt.club_id == club_id).delete(synchronize_session=False)
     db.query(ClubExpense).filter(ClubExpense.club_id == club_id).delete(synchronize_session=False)
     db.query(InviteToken).filter(InviteToken.club_id == club_id).delete(synchronize_session=False)
     if user_ids:
@@ -169,6 +172,9 @@ def delete_club(club_id: int, db: Session = Depends(get_db),
     db.query(ClubSettings).filter(ClubSettings.club_id == club_id).delete(synchronize_session=False)
     db.query(Club).filter(Club.id == club_id).delete(synchronize_session=False)
     db.commit()
+    # Receipts can show private data, so they go with the club; only after the commit, which may fail
+    for key in receipt_keys:
+        get_storage().delete(key)
     logger.warning("Club deleted: id=%d name=%r by superadmin=%d", club_id, club_name, user.id)
 
 

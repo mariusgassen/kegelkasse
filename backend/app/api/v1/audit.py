@@ -6,7 +6,7 @@ period into a snapshot (opening/closing cash, every booking, every edit and canc
 open balances), and each auditor approves it or raises an objection with a remark.
 
 The treasury itself is already readable by every member, so being an auditor grants
-exactly one extra right: signing.
+two extra rights: signing, and opening the receipts of the club's expenses.
 """
 import logging
 from datetime import date, datetime
@@ -24,6 +24,7 @@ from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
 from services.audit_log import record_audit
+from services.receipts import current_receipts, receipt_changes, receipts_by_expense, snapshot_receipt
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,7 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
     for row in [*payments, *expenses]:
         user_ids.update({row.created_by, row.updated_by, row.deleted_by})
     names = _user_names(db, user_ids)
+    receipts = current_receipts(db, club_id)
 
     opening = 0.0
     deposits = payouts = expenses_gross = other_income = 0.0
@@ -119,7 +121,7 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
     def entry(kind: str, row) -> dict:
         is_payment = kind == "payment"
         d = _booking_date(row)
-        return {
+        out = {
             "kind": kind,
             "id": row.id,
             "date": d.isoformat() if d else None,
@@ -129,6 +131,10 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
             "note": row.note if is_payment else None,
             "created_by": names.get(row.created_by),
         }
+        if not is_payment:
+            out["category"] = row.category
+            out["receipt"] = snapshot_receipt(receipts.get(row.id))
+        return out
 
     for kind, rows in (("payment", payments), ("expense", expenses)):
         for row in rows:
@@ -206,11 +212,14 @@ def _status(signatures: list[TreasuryAuditSignature]) -> str:
     return "approved"
 
 
-def _serialize(db: Session, audit: TreasuryAudit, user: User, full: bool) -> dict:
+def _serialize(db: Session, audit: TreasuryAudit, user: User, full: bool,
+               receipts: Optional[dict] = None) -> dict:
     sigs = db.query(TreasuryAuditSignature).filter(
         TreasuryAuditSignature.audit_id == audit.id
     ).order_by(TreasuryAuditSignature.signed_at, TreasuryAuditSignature.id).all()
     snap = audit.snapshot or {}
+    changes = receipt_changes(snap, audit.created_at, sigs[0].signed_at if sigs else None,
+                              receipts if receipts is not None else receipts_by_expense(db, audit.club_id))
     out = {
         "id": audit.id,
         "title": audit.title,
@@ -227,10 +236,13 @@ def _serialize(db: Session, audit: TreasuryAudit, user: User, full: bool) -> dic
         "summary": {k: snap.get(k) for k in (
             "opening_cash", "deposits", "payouts", "expenses", "other_income", "closing_cash",
             "booking_count", "outstanding_total", "credit_total",
-        )} | {"edited_count": len(snap.get("edited", [])), "cancelled_count": len(snap.get("cancelled", []))},
+        )} | {"edited_count": len(snap.get("edited", [])), "cancelled_count": len(snap.get("cancelled", [])),
+             "receipts_changed_after_signature": sum(c["after_signature"] for c in changes)},
     }
     if full:
         out["snapshot"] = snap
+        # The snapshot is what was signed; this is how today's receipts differ from it.
+        out["receipt_changes"] = changes
     return out
 
 
@@ -290,10 +302,11 @@ def list_audits(db: Session = Depends(get_db), user: User = Depends(require_club
     audits = db.query(TreasuryAudit).filter(
         TreasuryAudit.club_id == user.club_id
     ).order_by(TreasuryAudit.period_end.desc(), TreasuryAudit.id.desc()).all()
+    receipts = receipts_by_expense(db, user.club_id)
     return {
         "can_create": can_manage_treasury(user, db) or _is_auditor(db, user),
         "can_sign": _is_auditor(db, user),
-        "audits": [_serialize(db, a, user, full=False) for a in audits],
+        "audits": [_serialize(db, a, user, full=False, receipts=receipts) for a in audits],
     }
 
 
