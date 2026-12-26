@@ -1301,6 +1301,87 @@ class TestWrapped:
     def test_requires_auth(self, client: TestClient):
         assert client.get("/api/v1/stats/me/wrapped/2025").status_code == 401
 
+    def test_years_newest_first(self, client: TestClient, member_headers: dict, db: Session,
+                                evening_2025: Evening, player: EveningPlayer, member: RegularMember):
+        from datetime import datetime
+
+        from models.penalty import PenaltyMode
+
+        def evening(year: int) -> Evening:
+            e = Evening(club_id=evening_2025.club_id, date=datetime(year, 1, 1), is_closed=True)
+            db.add(e)
+            db.flush()
+            return e
+
+        def absence(e: Evening, deleted: bool) -> None:
+            db.add(PenaltyLog(evening_id=e.id, player_id=None, regular_member_id=member.id,
+                              player_name="Statsy", penalty_type_name="Abwesend", amount=5.0,
+                              mode=PenaltyMode.euro, client_timestamp=time.time() * 1000,
+                              is_deleted=deleted))
+
+        db.add(EveningPlayer(evening_id=evening(2022).id, regular_member_id=member.id, name="Statsy"))
+        absence(evening(2023), deleted=False)
+        absence(evening(2024), deleted=True)
+        evening(2026)  # held without this member
+        db.commit()
+        r = client.get("/api/v1/stats/me/wrapped", headers=member_headers)
+        assert r.status_code == 200
+        assert r.json() == [2025, 2023, 2022]
+
+    def test_stickers_and_trips(self, client: TestClient, member_headers: dict, db: Session,
+                                club: Club, member: RegularMember):
+        from datetime import date, datetime, timedelta
+
+        from models.committee import ClubTrip, TripRsvp
+        from models.sticker import Sticker
+
+        me = db.query(User).filter(User.regular_member_id == member.id).one()
+
+        def sticker(place: str, **kw) -> Sticker:
+            return Sticker(**{"club_id": club.id, "created_by": me.id, "media_url": "/uploads/x.jpg",
+                              "place_name": place, "latitude": 0, "longitude": 0,
+                              "stuck_on": date(2025, 5, 1), **kw})
+
+        stickers = [
+            sticker("Rom"), sticker("Rom"),
+            # Without a day, the posting date counts
+            sticker("Oslo", stuck_on=None, created_at=datetime(2025, 7, 1)),
+            sticker("Altes Jahr", stuck_on=date(2024, 5, 1), created_at=datetime(2025, 7, 1)),
+            sticker("Gelöscht", is_deleted=True),
+            sticker("Fremd", created_by=None),
+        ]
+        now = datetime.now()
+        trips = [
+            (ClubTrip(club_id=club.id, date=datetime(2025, 9, 1), destination="Mallorca"), "attending"),
+            (ClubTrip(club_id=club.id, date=datetime(2025, 10, 1), destination="Abgesagt"), "absent"),
+            (ClubTrip(club_id=club.id, date=datetime(2025, 11, 1), destination="Gelöscht", is_deleted=True),
+             "attending"),
+            (ClubTrip(club_id=club.id, date=now + timedelta(days=1), destination="Geplant"), "attending"),
+        ]
+        db.add_all(stickers + [t for t, _ in trips])
+        db.flush()
+        rsvps = [TripRsvp(trip_id=t.id, regular_member_id=member.id, status=s) for t, s in trips]
+        db.add_all(rsvps)
+        db.commit()
+        try:
+            for url in ("/api/v1/stats/me/wrapped/2025", f"/api/v1/stats/members/{member.id}/wrapped/2025"):
+                data = client.get(url, headers=member_headers).json()
+                assert (data["sticker_count"], data["sticker_places"]) == (3, ["Rom", "Oslo"])
+                assert (data["trip_count"], data["trip_destinations"]) == (1, ["Mallorca"])
+            upcoming = client.get(f"/api/v1/stats/me/wrapped/{(now + timedelta(days=1)).year}",
+                                  headers=member_headers).json()
+            assert upcoming["trip_count"] == 0
+        finally:
+            for row in rsvps + stickers + [t for t, _ in trips]:
+                db.delete(row)
+            db.commit()
+
+    def test_years_empty_without_evenings(self, client: TestClient, member_headers: dict):
+        assert client.get("/api/v1/stats/me/wrapped", headers=member_headers).json() == []
+
+    def test_years_require_auth(self, client: TestClient):
+        assert client.get("/api/v1/stats/me/wrapped").status_code == 401
+
 
 # ---------------------------------------------------------------------------
 # GET /stats/records — all-time club records + season rollups (#68)

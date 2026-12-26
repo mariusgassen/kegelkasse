@@ -438,6 +438,9 @@
         .kce-skeleton,
         .kce-deeplink-flash,
         .kce-booked-chip,
+        .kce-wrapped-line,
+        .kce-wrapped-emoji,
+        .kce-wrapped-glow,
         .kce-hold {
             animation: none;
         }
@@ -497,6 +500,53 @@
        chip pops in — a mistap shows at once (TabletQuickEntryPage). */
     .kce-booked-chip {
         animation: booked-chip var(--motion-base) var(--ease-spring) both;
+    }
+
+    /* Year review: the lines of a card come in one after the other from the side the story moves to
+       (`data-back`: the previous card), its emoji drifts upwards behind them. */
+    .kce-wrapped-card {
+        --wrapped-from: 24px;
+    }
+
+    .kce-wrapped-card[data-back] {
+        --wrapped-from: -24px;
+    }
+
+    .kce-wrapped-line {
+        animation: wrapped-line var(--motion-slow) var(--ease-standard) both;
+    }
+
+    .kce-wrapped-emoji {
+        animation: wrapped-emoji var(--motion-slow) var(--ease-spring) both;
+    }
+
+    .kce-wrapped-glow {
+        animation: wrapped-glow var(--motion-slow) var(--ease-standard) both;
+    }
+
+    .kce-wrapped-float {
+        animation: wrapped-float calc(var(--motion-ambient) * 6) linear infinite both;
+    }
+
+    @keyframes wrapped-line {
+        from { opacity: 0; transform: translateX(var(--wrapped-from)); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes wrapped-emoji {
+        from { opacity: 0; transform: translateX(var(--wrapped-from)) rotate(-25deg) scale(.3); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes wrapped-glow {
+        from { opacity: 0; }
+        to   { opacity: 1; }
+    }
+
+    @keyframes wrapped-float {
+        0%       { opacity: 0; transform: translateY(0) rotate(-15deg); }
+        15%, 70% { opacity: .16; }
+        100%     { opacity: 0; transform: translateY(-85vh) rotate(25deg); }
     }
 
     /* Capture: the bar under a selected person drains until the selection lets go.

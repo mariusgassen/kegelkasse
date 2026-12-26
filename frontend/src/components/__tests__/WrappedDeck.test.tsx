@@ -16,6 +16,10 @@ const {renderImage, shareImage} = vi.hoisted(() => ({renderImage: vi.fn(), share
 vi.mock('@/lib/wrappedCard', () => ({renderWrappedCardImage: renderImage}))
 vi.mock('@/lib/recapCard', () => ({recapTheme: () => ({}), shareOrDownloadRecapImage: shareImage}))
 
+const {burstConfetti, flourish} = vi.hoisted(() => ({burstConfetti: vi.fn(), flourish: vi.fn(() => true)}))
+vi.mock('@/lib/celebrate', () => ({burstConfetti}))
+vi.mock('@/lib/motion', async original => ({...await original<typeof import('@/lib/motion')>(), flourishEnabled: flourish}))
+
 import {WrappedDeck} from '../WrappedDeck'
 
 function stats(over: Partial<WrappedStats> = {}): WrappedStats {
@@ -50,6 +54,7 @@ beforeEach(() => {
     onClose = vi.fn<() => void>()
     throwTrackingMock.mockReturnValue(true)
     vi.clearAllMocks()
+    flourish.mockReturnValue(true)
     renderImage.mockResolvedValue(new Blob(['png']))
     shareImage.mockResolvedValue('shared')
 })
@@ -110,6 +115,35 @@ describe('WrappedDeck', () => {
     it('renders the king prediction card when prediction_hits > 0', () => {
         render(<WrappedDeck open onClose={onClose} stats={stats({prediction_tips: 5, prediction_hits: 3, prediction_points: 9})}/>)
         expect(screen.getByRole('button', {name: 'wrapped.card.prediction'})).toBeTruthy()
+    })
+
+    describe('motion', () => {
+        const show = (card: string) => {
+            render(<WrappedDeck open onClose={onClose} stats={stats({king_count: 3})}/>)
+            fireEvent.click(screen.getByRole('button', {name: card}))
+        }
+
+        it('counts up to the figure', async () => {
+            show('wrapped.card.king')
+            expect(screen.getByText('0×')).toBeInTheDocument()
+            expect(await screen.findByText('3×', {}, {timeout: 2000})).toBeInTheDocument()
+        })
+
+        it('throws confetti once at the finale', () => {
+            show('wrapped.card.king')
+            expect(burstConfetti).not.toHaveBeenCalled()
+            fireEvent.click(screen.getByRole('button', {name: 'wrapped.card.finale'}))
+            expect(burstConfetti).toHaveBeenCalledTimes(1)
+        })
+
+        it('holds still when effects are off', () => {
+            flourish.mockReturnValue(false)
+            show('wrapped.card.king')
+            expect(screen.getByText('3×')).toBeInTheDocument()
+            expect(document.querySelector('.kce-wrapped-float')).toBeNull()
+            fireEvent.click(screen.getByRole('button', {name: 'wrapped.card.finale'}))
+            expect(burstConfetti).not.toHaveBeenCalled()
+        })
     })
 
     describe('sharing', () => {

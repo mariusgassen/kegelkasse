@@ -16,6 +16,22 @@ export interface WrappedCard {
     /** Optional dynamic text appended to / used instead of the subtext key. */
     subtextValue?: string
     accent: WrappedAccent
+    /** For a value that is one number: lets the deck count up to it. */
+    count?: { value: number; format: (v: number) => string }
+}
+
+/** `value` and `count` of a card, formatted the same way. */
+function counted(value: number, format: (v: number) => string) {
+    return {value: format(value), count: {value, format}}
+}
+
+const whole = (v: number) => String(Math.round(v))
+const times = (v: number) => `${Math.round(v)}×`
+
+/** The first three names, and how many more there are. */
+function shortList(names: string[] = []): string {
+    const more = names.length - 3
+    return names.slice(0, 3).join(', ') + (more > 0 ? ` +${more}` : '')
 }
 
 /**
@@ -50,7 +66,7 @@ export function buildWrappedCards(
             id: 'attendance',
             emoji: '📅',
             headlineKey: 'wrapped.card.attendance',
-            value: `${s.evenings_attended} / ${s.total_evenings}`,
+            ...counted(s.evenings_attended, v => `${Math.round(v)} / ${s.total_evenings}`),
             subtextKey: 'wrapped.card.attendance.sub',
             subtextValue: `${s.attendance_pct}%`,
             accent: 'cream',
@@ -62,7 +78,7 @@ export function buildWrappedCards(
             id: 'penalties',
             emoji: '💸',
             headlineKey: 'wrapped.card.penalties',
-            value: fe(s.penalty_total),
+            ...counted(s.penalty_total, fe),
             subtextKey: 'wrapped.card.penalties.sub',
             subtextValue: String(s.penalty_count),
             accent: 'red',
@@ -75,7 +91,7 @@ export function buildWrappedCards(
             emoji: '💥',
             headlineKey: 'wrapped.card.biggest',
             shareHeadlineKey: 'recap.topPenalty',
-            value: fe(s.biggest_penalty.amount),
+            ...counted(s.biggest_penalty.amount, fe),
             subtextValue: `${s.biggest_penalty.icon} ${s.biggest_penalty.name}`,
             accent: 'red',
         })
@@ -87,7 +103,7 @@ export function buildWrappedCards(
             emoji: s.top_penalty_type.icon,
             headlineKey: 'wrapped.card.favorite',
             shareHeadlineKey: 'wrapped.share.favorite',
-            value: `${s.top_penalty_type.count}×`,
+            ...counted(s.top_penalty_type.count, times),
             subtextValue: s.top_penalty_type.name,
             accent: 'amber',
         })
@@ -98,7 +114,7 @@ export function buildWrappedCards(
             id: 'king',
             emoji: '👑',
             headlineKey: 'wrapped.card.king',
-            value: `${s.king_count}×`,
+            ...counted(s.king_count, times),
             subtextKey: 'wrapped.card.king.sub',
             accent: 'amber',
         })
@@ -109,7 +125,7 @@ export function buildWrappedCards(
             id: 'prediction',
             emoji: '🔮',
             headlineKey: 'wrapped.card.prediction',
-            value: `+${s.prediction_points ?? 0}`,
+            ...counted(s.prediction_points ?? 0, v => `+${Math.round(v)}`),
             subtextKey: 'wrapped.card.prediction.sub',
             subtextValue: `${s.prediction_hits}/${s.prediction_tips ?? s.prediction_hits}`,
             accent: 'amber',
@@ -121,7 +137,7 @@ export function buildWrappedCards(
             id: 'wins',
             emoji: '🏆',
             headlineKey: 'wrapped.card.wins',
-            value: String(s.game_wins),
+            ...counted(s.game_wins, whole),
             subtextKey: 'wrapped.card.wins.sub',
             accent: 'amber',
         })
@@ -135,6 +151,28 @@ export function buildWrappedCards(
             value: `🍺 ${s.total_beers}  🥃 ${s.total_shots}`,
             subtextKey: 'wrapped.card.drinks.sub',
             accent: 'green',
+        })
+    }
+
+    if ((s.sticker_count ?? 0) > 0) {
+        cards.push({
+            id: 'stickers',
+            emoji: '📍',
+            headlineKey: 'wrapped.card.stickers',
+            ...counted(s.sticker_count!, whole),
+            subtextValue: shortList(s.sticker_places),
+            accent: 'green',
+        })
+    }
+
+    if ((s.trip_count ?? 0) > 0) {
+        cards.push({
+            id: 'trips',
+            emoji: '🧳',
+            headlineKey: 'wrapped.card.trips',
+            ...counted(s.trip_count!, whole),
+            subtextValue: shortList(s.trip_destinations),
+            accent: 'primary',
         })
     }
 

@@ -7,8 +7,8 @@ import type {WrappedCard} from '@/lib/wrapped'
 import {CARD_HEIGHT, CARD_WIDTH, canvasToPng, createRecapCanvas, type RecapBranding, type RecapTheme} from '@/lib/recapCard'
 
 const MARGIN = 60
-const BAND_HEIGHT = 570
-const GRID_TOP = 610
+const BAND_HEIGHT = 510
+const GRID_TOP = 545
 const GRID_BOTTOM = 1270
 const MAX_ROW_HEIGHT = 170
 const COLUMN_WIDTH = (CARD_WIDTH - 2 * MARGIN) / 2
@@ -38,13 +38,13 @@ export async function renderWrappedCardImage(
     ctx.fillStyle = theme.onAccent
     if (finale) {
         ctx.font = '120px sans-serif'
-        ctx.fillText(finale.emoji, CARD_WIDTH / 2, 350)
+        ctx.fillText(finale.emoji, CARD_WIDTH / 2, 310)
     }
     ctx.font = '40px sans-serif'
-    text(labels.name, CARD_WIDTH / 2, 430, CARD_WIDTH - 2 * MARGIN)
+    text(labels.name, CARD_WIDTH / 2, 385, CARD_WIDTH - 2 * MARGIN)
     if (finale?.subtextKey) {
         ctx.font = 'bold 72px sans-serif'
-        text(t(finale.subtextKey), CARD_WIDTH / 2, 515, CARD_WIDTH - 2 * MARGIN)
+        text(t(finale.subtextKey), CARD_WIDTH / 2, 465, CARD_WIDTH - 2 * MARGIN)
     }
 
     const figures = cards.filter(c => c.id !== 'intro' && c.id !== 'finale')

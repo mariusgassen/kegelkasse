@@ -36,7 +36,8 @@ function playChime(kind: CelebrationKind) {
     })
 }
 
-function burstConfetti() {
+/** Confetti alone, e.g. for the end of the year review. The caller checks `flourishEnabled()`. */
+export function burstConfetti() {
     const canvas = document.createElement('canvas')
     canvas.width = window.innerWidth
     canvas.height = window.innerHeight
@@ -49,6 +50,9 @@ function burstConfetti() {
         return
     }
 
+    // A canvas does not know CSS variables
+    const styles = getComputedStyle(document.documentElement)
+    const colors = CONFETTI_COLORS.map(c => c.startsWith('var(') ? styles.getPropertyValue(c.slice(4, -1)).trim() : c)
     const particles: Particle[] = Array.from({length: CONFETTI_COUNT}, () => ({
         x: Math.random() * canvas.width,
         y: -20 - Math.random() * canvas.height * 0.3,
@@ -57,7 +61,7 @@ function burstConfetti() {
         rotation: Math.random() * 360,
         vr: (Math.random() - 0.5) * 10,
         size: 6 + Math.random() * 6,
-        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        color: colors[Math.floor(Math.random() * colors.length)],
     }))
 
     const start = performance.now()
