@@ -29,7 +29,7 @@ Unter **`/roadmap`** können Mitglieder und Admins:
 
 ## Aktuelle Kern-Meilensteine
 
-Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur die wichtigsten Meilensteine und ihren Stand. „R-Nummern“ (z. B. R57) sind die IDs der Einträge in der App-Roadmap, keine GitHub-Issues oder Pull Requests.
+Die interaktive Roadmap in der App ist maßgeblich; die Tabelle hier zeigt nur die wichtigsten Meilensteine und ihren Stand. Jedes Roadmap-Item trägt eine aufsteigende `#`-Nummer (z. B. `#3` bzw. `R57` in dieser Übersicht) zur eindeutigen Referenzierung, keine GitHub-Issues oder Pull Requests.
 
 | Meilenstein | Phase | Notiz |
 |---|---|---|

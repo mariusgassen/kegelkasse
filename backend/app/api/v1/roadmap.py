@@ -172,10 +172,12 @@ def _serialize_item(
     vote_count: int,
     has_voted: bool,
     duplicate_of_title: Optional[str] = None,
+    duplicate_of_number: Optional[int] = None,
     comment_count: int = 0,
 ) -> dict:
     return {
         "id": item.id,
+        "number": item.number,
         "club_id": item.club_id,
         "created_by_user_id": item.created_by_user_id,
         "author_name": item.author_name or ("Kegelkasse Team" if item.is_official else "Mitglied"),
@@ -187,6 +189,7 @@ def _serialize_item(
         "tags_raw": item.tags or "",
         "is_pinned": bool(item.is_pinned),
         "duplicate_of_id": item.duplicate_of_id,
+        "duplicate_of_number": duplicate_of_number,
         "duplicate_of_title": duplicate_of_title,
         "admin_notes": item.admin_notes,
         "target_version": item.target_version,
@@ -210,6 +213,7 @@ def query_roadmap_items(
     is_official: Optional[bool] = None,
     is_pinned: Optional[bool] = None,
     target_version: Optional[str] = None,
+    number: Optional[int] = None,
     limit: int = DEFAULT_PAGE,
     offset: int = 0,
 ) -> List[dict]:
@@ -226,6 +230,8 @@ def query_roadmap_items(
         query = query.filter(RoadmapItem.is_pinned == is_pinned)
     if target_version:
         query = query.filter(RoadmapItem.target_version == target_version.strip())
+    if number is not None:
+        query = query.filter(RoadmapItem.number == number)
     if tag_filter:
         # Cheap SQL prefilter, then an exact tag match ("ui" must not find "build").
         query = query.filter(RoadmapItem.tags.ilike(f"%{tag_filter}%"))
@@ -243,6 +249,10 @@ def query_roadmap_items(
                 or needle in (it.description or "").lower()
                 or needle in (it.admin_notes or "").lower()
                 or needle in (it.tags or "").lower()
+                or (
+                    it.number is not None
+                    and needle in (str(it.number), f"#{it.number}", f"r{it.number}")
+                )
             ]
 
     item_ids = [it.id for it in items]
@@ -273,9 +283,12 @@ def query_roadmap_items(
     # Only reveal a duplicate target's title if the viewer may see that item.
     duplicate_ids = [it.duplicate_of_id for it in items if it.duplicate_of_id]
     duplicate_titles = {}
+    duplicate_numbers = {}
     if duplicate_ids:
         targets = db.query(RoadmapItem).filter(RoadmapItem.id.in_(duplicate_ids)).all()
-        duplicate_titles = {t.id: t.title for t in targets if _can_see(t, user)}
+        visible_targets = [t for t in targets if _can_see(t, user)]
+        duplicate_titles = {t.id: t.title for t in visible_targets}
+        duplicate_numbers = {t.id: t.number for t in visible_targets}
 
     result = [
         _serialize_item(
@@ -283,6 +296,7 @@ def query_roadmap_items(
             vote_count=vote_counts.get(it.id, 0),
             has_voted=it.id in user_voted_set,
             duplicate_of_title=duplicate_titles.get(it.duplicate_of_id) if it.duplicate_of_id else None,
+            duplicate_of_number=duplicate_numbers.get(it.duplicate_of_id) if it.duplicate_of_id else None,
             comment_count=comment_counts.get(it.id, 0),
         )
         for it in items
@@ -302,6 +316,7 @@ def list_roadmap(
     is_official: Optional[bool] = Query(None),
     is_pinned: Optional[bool] = Query(None),
     target_version: Optional[str] = Query(None),
+    number: Optional[int] = Query(None, ge=1),
     limit: int = Query(DEFAULT_PAGE, ge=1, le=MAX_PAGE),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -318,6 +333,7 @@ def list_roadmap(
         is_official=is_official,
         is_pinned=is_pinned,
         target_version=target_version,
+        number=number,
         limit=limit,
         offset=offset,
     )
@@ -337,15 +353,18 @@ def _full_item(db: Session, item: RoadmapItem, user: User) -> dict:
         .count()
     )
     duplicate_title = None
+    duplicate_number = None
     if item.duplicate_of_id:
         target = db.query(RoadmapItem).filter(RoadmapItem.id == item.duplicate_of_id).first()
         if target and _can_see(target, user):
             duplicate_title = target.title
+            duplicate_number = target.number
     return _serialize_item(
         item,
         vote_count=_vote_counts(db, [item]).get(item.id, 0),
         has_voted=has_voted,
         duplicate_of_title=duplicate_title,
+        duplicate_of_number=duplicate_number,
         comment_count=comment_count,
     )
 
@@ -624,7 +643,9 @@ def delete_roadmap_item(
     if not (_can_manage(item, user) or is_author):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed to delete this item")
 
-    # Comments / reactions point at the item by (parent_type, parent_id), not by foreign key.
+    # Comments / reactions point at the item by (parent_type, parent_id), not by foreign key;
+    # delete votes explicitly as well so SQLite (without FK cascade) never leaves orphaned votes.
+    db.query(RoadmapVote).filter(RoadmapVote.item_id == item_id).delete(synchronize_session=False)
     db.query(Comment).filter(Comment.parent_type == "roadmap", Comment.parent_id == item_id).delete(synchronize_session=False)
     db.query(ItemReaction).filter(ItemReaction.parent_type == "roadmap", ItemReaction.parent_id == item_id).delete(synchronize_session=False)
     db.delete(item)

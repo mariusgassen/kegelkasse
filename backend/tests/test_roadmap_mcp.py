@@ -202,7 +202,9 @@ def test_mcp_full_roadmap_lifecycle(client, user, superadmin, monkeypatch):
     assert created["is_official"] is True
     assert created["is_pinned"] is True
     assert created["tags"] == ["tippspiel", "wrapped"]
+    assert isinstance(created["number"], int) and created["number"] >= 1
     item_id = created["id"]
+    item_number = created["number"]
 
     # 2. Member creates a community idea via JWT
     dup_res = _call_tool(
@@ -282,7 +284,7 @@ def test_mcp_full_roadmap_lifecycle(client, user, superadmin, monkeypatch):
     assert fetched["comment_count"] == 2
     assert len(fetched["comments"]) == 1
 
-    # 7. Search and summary
+    # 7. Search, number lookup, and summary
     listed = _parse_tool_json(
         _call_tool(
             client,
@@ -293,11 +295,26 @@ def test_mcp_full_roadmap_lifecycle(client, user, superadmin, monkeypatch):
     )
     assert listed["count"] == 1
     assert listed["items"][0]["id"] == item_id
+    assert listed["items"][0]["number"] == item_number
+
+    listed_by_num = _parse_tool_json(
+        _call_tool(client, super_headers, "list_roadmap_items", {"number": item_number})
+    )
+    assert listed_by_num["count"] == 1
+    assert listed_by_num["items"][0]["id"] == item_id
+
+    fetched_by_num = _parse_tool_json(
+        _call_tool(client, super_headers, "get_roadmap_item", {"number": item_number, "include_comments": False})
+    )
+    assert fetched_by_num["id"] == item_id
+    assert fetched_by_num["number"] == item_number
 
     summary = _parse_tool_json(_call_tool(client, super_headers, "roadmap_summary"))
     assert summary["total"] >= 2
     assert summary["by_status"]["in_progress"] >= 1
     assert summary["official_count"] >= 1
+    assert any(p["number"] == item_number for p in summary["pinned_items"])
+    assert any(o["number"] == item_number for o in summary["top_voted_open"])
 
     # 8. Delete duplicate item
     deleted = _parse_tool_json(_call_tool(client, super_headers, "delete_roadmap_item", {"item_id": dup_id}))

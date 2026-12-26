@@ -42,6 +42,7 @@ roadmap_mcp = MCPServer(
     instructions=(
         "Verwalte die Kegelkasse Roadmap (Ideen, geplante Features, laufende Arbeit, "
         "abgeschlossene Meilensteine, Duplikate und Kommentare). "
+        "Jedes Item besitzt eine aufsteigende Referenznummer (number, z. B. #3). "
         "Verfuegbare Statuswerte: idea, planned, in_progress, completed, rejected, duplicate. "
         "Verfuegbare Kategorien (Beispiele): feature, improvement, design, evening, kasse, admin."
     ),
@@ -157,6 +158,7 @@ def roadmap_summary() -> dict[str, Any]:
         if it["is_pinned"]:
             pinned_items.append({
                 "id": it["id"],
+                "number": it["number"],
                 "title": it["title"],
                 "status": st,
                 "target_version": it["target_version"],
@@ -169,6 +171,7 @@ def roadmap_summary() -> dict[str, Any]:
     top_voted_open = [
         {
             "id": it["id"],
+            "number": it["number"],
             "title": it["title"],
             "status": it["status"],
             "category": it["category"],
@@ -198,6 +201,7 @@ def list_roadmap_items(
     is_official: Optional[bool] = None,
     is_pinned: Optional[bool] = None,
     target_version: Optional[str] = None,
+    number: Optional[int] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
@@ -221,6 +225,7 @@ def list_roadmap_items(
             is_official=is_official,
             is_pinned=is_pinned,
             target_version=target_version,
+            number=number,
             limit=clamped_limit,
             offset=clamped_offset,
         )
@@ -228,9 +233,20 @@ def list_roadmap_items(
 
 
 @roadmap_mcp.tool()
-def get_roadmap_item(item_id: int, include_comments: bool = True) -> dict[str, Any]:
-    """Get full details for a roadmap item by ID, optionally including its comments."""
+def get_roadmap_item(
+    item_id: Optional[int] = None,
+    include_comments: bool = True,
+    number: Optional[int] = None,
+) -> dict[str, Any]:
+    """Get full details for a roadmap item by ID or item number, optionally including its comments."""
+    if item_id is None and number is None:
+        raise ToolError("400: Provide item_id or number")
     with _tool_context() as (db, user):
+        if item_id is None and number is not None:
+            matches = roadmap_api.query_roadmap_items(db, user, number=number, limit=1)
+            if not matches:
+                raise ToolError("404: Roadmap item not found")
+            item_id = matches[0]["id"]
         try:
             item = roadmap_api.get_roadmap_item(item_id, db=db, user=user)
         except HTTPException as exc:

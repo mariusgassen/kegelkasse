@@ -677,3 +677,73 @@ def test_superadmin_creates_and_promotes_official_items_without_rate_limit(clien
     assert r_promo.json()["is_official"] is True
     assert r_promo.json()["club_id"] is None
 
+
+def test_roadmap_item_numbers_ascending_search_and_filter(client, user, admin, auth_headers, db):
+    r1 = client.post("/api/v1/roadmap/items", json={"title": "Erster Wunsch"}, headers=auth_headers)
+    r2 = client.post("/api/v1/roadmap/items", json={"title": "Zweiter Wunsch"}, headers=auth_headers)
+    r3 = client.post("/api/v1/roadmap/items", json={"title": "Dritter Wunsch"}, headers=auth_headers)
+    assert r1.status_code == 201 and r2.status_code == 201 and r3.status_code == 201
+
+    n1, n2, n3 = r1.json()["number"], r2.json()["number"], r3.json()["number"]
+    assert n2 == n1 + 1
+    assert n3 == n2 + 1
+
+    # Deleting the middle item keeps numbers stable and the next item keeps ascending.
+    assert client.delete(f"/api/v1/roadmap/items/{r2.json()['id']}", headers=auth_headers).status_code == 200
+    r4 = client.post("/api/v1/roadmap/items", json={"title": "Vierter Wunsch"}, headers=auth_headers)
+    assert r4.status_code == 201
+    assert r4.json()["number"] == n3 + 1
+
+    # Duplicate exposes duplicate_of_number
+    r_dup = client.patch(
+        f"/api/v1/roadmap/items/{r4.json()['id']}",
+        json={"duplicate_of_id": r1.json()["id"]},
+        headers=_headers(admin),
+    )
+    assert r_dup.status_code == 200
+    assert r_dup.json()["duplicate_of_number"] == n1
+
+    # Filter by exact number and search by N / #N / RN
+    by_num = client.get(f"/api/v1/roadmap?number={n3}", headers=auth_headers).json()
+    assert [x["title"] for x in by_num] == ["Dritter Wunsch"]
+
+    for query in (str(n3), f"#{n3}", f"R{n3}", f"r{n3}"):
+        found = client.get("/api/v1/roadmap", params={"search": query}, headers=auth_headers).json()
+        assert [x["title"] for x in found] == ["Dritter Wunsch"]
+
+
+def test_migration_095_backfills_roadmap_numbers_in_id_order():
+    import importlib.util
+    from pathlib import Path
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, inspect, text
+
+    path = Path(__file__).resolve().parent.parent / "alembic" / "versions" / "095_roadmap_item_number.py"
+    spec = importlib.util.spec_from_file_location("migration_095", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE TABLE roadmap_item ("
+            "id INTEGER PRIMARY KEY, "
+            "title VARCHAR(200) NOT NULL, "
+            "status VARCHAR(20) NOT NULL DEFAULT 'idea'"
+            ")"
+        ))
+        conn.execute(text("INSERT INTO roadmap_item (id, title) VALUES (2, 'Alpha'), (5, 'Beta'), (9, 'Gamma')"))
+
+        ctx = MigrationContext.configure(conn)
+        with Operations.context(ctx):
+            migration.upgrade()
+
+        rows = conn.execute(text("SELECT id, number FROM roadmap_item ORDER BY id ASC")).fetchall()
+        assert [(r[0], r[1]) for r in rows] == [(2, 1), (5, 2), (9, 3)]
+
+        cols = {c["name"]: c for c in inspect(conn).get_columns("roadmap_item")}
+        assert cols["number"]["nullable"] is False
+        indexes = {idx["name"]: idx for idx in inspect(conn).get_indexes("roadmap_item")}
+        assert indexes["ix_roadmap_item_number"]["unique"] in (1, True)
+

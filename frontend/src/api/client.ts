@@ -1388,7 +1388,7 @@ export const api = {
     },
 
     // Roadmap (Community-driven roadmap & voting)
-    listRoadmap: (params?: { status?: string; category?: string; tag?: string } | string) => {
+    listRoadmap: (params?: { status?: string; category?: string; tag?: string; number?: number } | string) => {
         if (typeof params === 'string') {
             return request<RoadmapItem[]>('GET', `/roadmap?status=${encodeURIComponent(params)}`)
         }
@@ -1396,6 +1396,7 @@ export const api = {
         if (params?.status) query.set('status', params.status)
         if (params?.category) query.set('category', params.category)
         if (params?.tag) query.set('tag', params.tag)
+        if (params?.number !== undefined) query.set('number', String(params.number))
         const qs = query.toString()
         return request<RoadmapItem[]>('GET', qs ? `/roadmap?${qs}` : '/roadmap')
     },
