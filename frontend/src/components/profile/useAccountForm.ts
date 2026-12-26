@@ -8,10 +8,10 @@ import {toastError} from '@/utils/error'
 
 
 /**
- * The editable account fields. Called by the profile's shell (sheet or page), so switching between its
+ * The editable account fields. Called by the profile page, so switching between its
  * sections keeps what was typed.
  */
-export function useAccountForm(onSaved?: () => void) {
+export function useAccountForm() {
     const t = useT()
     const qc = useQueryClient()
     const {user, setUser} = useAppStore()
@@ -103,7 +103,6 @@ export function useAccountForm(onSaved?: () => void) {
             setCurrentPw('')
             setNewPw('')
             showToast(t('club.savedOk'))
-            onSaved?.()
         } catch (e: unknown) {
             toastError(e)
         } finally {

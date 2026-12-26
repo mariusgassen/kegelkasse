@@ -13,7 +13,6 @@ import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {mergeSeasons, seasonPenaltyPerEvening} from '@/lib/statsLab.ts'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 export function SeasonComparison({selectedYear, onSelectYear}: {
     selectedYear?: number
@@ -34,7 +33,7 @@ export function SeasonComparison({selectedYear, onSelectYear}: {
     if (isLoading && !data) return <SkeletonRows rows={3}/>
 
     const seasons = mergeSeasons(data?.seasons ?? [], snapshots)
-    if (seasons.length === 0) return <Empty icon="📊" text={t('stats.seasons.empty')}/>
+    if (seasons.length === 0) return <Empty text={t('stats.seasons.empty')}/>
 
     const maxPenalty = Math.max(...seasons.map(s => s.penalty_total), 0.01)
 
@@ -49,7 +48,7 @@ export function SeasonComparison({selectedYear, onSelectYear}: {
                         <span className="font-display font-bold text-base flex-shrink-0">{s.year}</span>
                         {s.season_closed && (
                             <span className="text-xs text-muted font-bold">
-                                <Deco>✅ </Deco>{t('stats.seasons.closed')}
+                                {t('stats.seasons.closed')}
                             </span>
                         )}
                         <div className="flex-1"/>

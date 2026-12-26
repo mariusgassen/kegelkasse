@@ -1,4 +1,4 @@
-/** The new design's quick entry: the page, the capture model and the booking, with a mocked server. */
+/** The quick entry: the page, the capture model and the booking, with a mocked server. */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {act, fireEvent, render, screen, within} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
@@ -99,7 +99,7 @@ beforeEach(() => {
     vi.mocked(api.getEvening).mockResolvedValue({penalty_log: [], drink_rounds: []} as never)
     cancelPendingItem.mockResolvedValue(undefined)
     useAppStore.setState({
-        user: {id: 1, ui_design: 'new', regular_member_id: 1} as never,
+        user: {id: 1, regular_member_id: 1} as never,
         penaltyTypes: PENALTY_TYPES as never, regularMembers: [], gameTemplates: [],
     })
     window.addEventListener(QUICK_ENTRY_EVENT, collect)
@@ -113,14 +113,12 @@ afterEach(() => {
     vi.useRealTimers()
 })
 
-describe('quick entry — new design', () => {
-    it('replaces the classic columns and lists the signed-in member first', () => {
+describe('quick entry', () => {
+    it('lists the signed-in member first', () => {
         open()
         const people = within(board().getByRole('region', {name: 'penalty.who'})).getAllByRole('button', {pressed: false})
         expect(people.map(b => b.textContent?.slice(0, 5))).toContain('Admin')
         expect(people.findIndex(b => b.textContent?.startsWith('Admin'))).toBeLessThan(people.findIndex(b => b.textContent?.startsWith('Hansi')))
-        expect(screen.getByTestId('quick-entry-tab-overview').parentElement).toHaveClass('hidden')
-        expect(screen.queryByText('quickEntry.overview')).not.toBeInTheDocument()
     })
 
     it('books every tap for the selected person at once, also while earlier ones are still saving', async () => {
@@ -720,7 +718,7 @@ describe('quick entry — receipts', () => {
 
     it('books a custom penalty directly inside quick entry with undo and template saving', async () => {
         useAppStore.setState({
-            user: {id: 1, role: 'admin', ui_design: 'new', regular_member_id: 1} as never,
+            user: {id: 1, role: 'admin', regular_member_id: 1} as never,
         })
         vi.mocked(api.addPenalty).mockResolvedValueOnce([{id: 501}] as never)
         vi.mocked(api.createPenaltyType).mockResolvedValueOnce({
@@ -780,7 +778,7 @@ describe('quick entry — receipts', () => {
 
     it('closes sheet and shows receipt when booking succeeds even if saving template fails', async () => {
         useAppStore.setState({
-            user: {id: 1, role: 'admin', ui_design: 'new', regular_member_id: 1} as never,
+            user: {id: 1, role: 'admin', regular_member_id: 1} as never,
         })
         vi.mocked(api.addPenalty).mockResolvedValueOnce([{id: 502}] as never)
         vi.mocked(api.createPenaltyType).mockRejectedValueOnce(new Error('network error'))
@@ -804,7 +802,7 @@ describe('quick entry — receipts', () => {
 
     it('queues custom penalty offline, undoes it from the queue, and supports count mode + non-admin guard', async () => {
         useAppStore.setState({
-            user: {id: 2, role: 'member', ui_design: 'new', regular_member_id: 2} as never,
+            user: {id: 2, role: 'member', regular_member_id: 2} as never,
         })
         vi.mocked(api.addPenalty).mockResolvedValue(null as never)
         open()
@@ -866,4 +864,3 @@ describe('quick entry — receipts', () => {
         expect(events.some(e => e.kind === 'undo' && e.title === 'capture.undone')).toBe(false)
     })
 })
-

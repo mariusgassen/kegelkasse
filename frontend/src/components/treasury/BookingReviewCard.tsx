@@ -9,7 +9,6 @@ import type {BookingFlag, BookingFlagSeverity, BookingReview} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 function fDate(iso: string) {
     return new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})
@@ -84,7 +83,7 @@ export function BookingReviewCard({initialStart, initialEnd}: { initialStart?: s
 
     return (
         <div data-testid="booking-review">
-        <ExpandableCard title={<span className="text-sm font-bold"><Deco>🔍</Deco> <span>{t('ai.review.title')}</span></span>} className="mb-3">
+        <ExpandableCard title={<span className="text-sm font-bold"><span>{t('ai.review.title')}</span></span>} className="mb-3">
             <p className="text-xs text-muted mb-2">
                 {t('ai.review.hint')}{aiEnabled ? ` ${t('ai.review.hintAi')}` : ''}
             </p>
@@ -113,7 +112,7 @@ export function BookingReviewCard({initialStart, initialEnd}: { initialStart?: s
                         </p>
                         {result.summary && (
                             <div className="bg-surface-2 rounded-xl p-2 mb-2" data-testid="booking-review-summary">
-                                <div className="field-label"><Deco>✨ </Deco>{t('ai.review.summary')}</div>
+                                <div className="field-label">{t('ai.review.summary')}</div>
                                 <p className="text-sm text-ink">{result.summary}</p>
                             </div>
                         )}

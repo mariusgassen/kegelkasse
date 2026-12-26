@@ -38,7 +38,7 @@ interface CaptureBoardProps {
     time: (ts: number) => string
 }
 
-/** The new design's quick entry: people · penalties · what just happened (see `lib/capture.ts`). */
+/** The quick entry: people · penalties · what just happened (see `lib/capture.ts`). */
 export function CaptureBoard({
     capture, evening, players, penaltyGroups, penaltyTypes, overview, currentPlayerId, isMe, displayName, money, time,
 }: CaptureBoardProps) {

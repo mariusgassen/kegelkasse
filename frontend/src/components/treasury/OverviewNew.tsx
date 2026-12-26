@@ -54,7 +54,7 @@ interface OverviewNewProps {
     reminding: boolean
 }
 
-/** The new design's treasury overview: what waits, the till, your account, who still owes. */
+/** The treasury overview: what waits, the till, your account, who still owes. */
 export function OverviewNew({
     requests, admin, myMemberId, summary, mine, myDetails, myDetailsOpen, onToggleMyDetails, myPayment,
     debtors, credits, settled, guests, loading, avatarOf, onExport, onAnalysis, onSettle, onTransfer, onRemind, reminding,

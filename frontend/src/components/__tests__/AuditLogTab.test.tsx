@@ -8,7 +8,6 @@ vi.mock('@/i18n', () => ({
     useT: () => (key: string) => key,
     useI18n: <T,>(selector: (s: {locale: string}) => T) => selector({locale: 'de'}),
 }))
-vi.mock('@/lib/design', () => ({useUiDesign: () => 'new'}))
 vi.mock('@/utils/error.ts', () => ({toastError: vi.fn()}))
 
 const mockListAuditLog = vi.fn()

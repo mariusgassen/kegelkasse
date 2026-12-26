@@ -112,7 +112,7 @@ export interface ProtocolSection {
 }
 
 /**
- * The new design's protocol: the entries, newest first, in runs that share a heading — the game they
+ * The protocol: the entries, newest first, in runs that share a heading — the game they
  * happened in (see `gameBandIndex`), "between games", or the absence penalties.
  */
 export function protocolSections(

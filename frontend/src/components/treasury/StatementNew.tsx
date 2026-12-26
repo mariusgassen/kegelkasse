@@ -11,7 +11,7 @@ import {euro as money} from '@/lib/format.ts'
 const day = (iso: string | null) => iso
     ? new Date(iso).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''
 
-/** One account's history in the new design: evenings and payments, month by month. */
+/** One account's history: evenings and payments, month by month. */
 export function StatementNew<P extends StatementPayment>({entries, months, eveningScale, isOpen, onToggle, monthBars, admin, onEdit, onDelete}: {
     entries: StatementEntry<P>[]
     months: Map<string, StatementMonth>

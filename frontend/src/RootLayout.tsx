@@ -45,7 +45,6 @@ import {WhatsNewNotice} from './components/WhatsNewNotice'
 import {NotificationPrompt} from './components/NotificationPrompt'
 import {PasskeyPrompt} from './components/PasskeyPrompt'
 import {isPasskeyPromptBlocked} from './lib/passkeyOnboarding'
-import {ProfileSheet} from './components/ProfileSheet'
 import {PdfViewerSheet} from './components/PdfViewerSheet'
 import {NotificationPanel} from './components/NotificationPanel'
 import {GlobalSearch} from './components/GlobalSearch'
@@ -54,7 +53,6 @@ import {useNotificationStore, unreadCount} from './store/notifications'
 import {ROUTE_PAGES, type RoutePage, legacyHashToLocation} from './lib/legacyHash'
 import {OPEN_PROFILE_EVENT, type OpenProfileDetail} from './lib/aiLinks'
 import {useThemeStore} from './store/theme'
-import {useUiDesign} from './lib/design'
 import {DEFAULT_DARK_BG} from './lib/tokens'
 import {hexToHsl, hslToHex} from './lib/color'
 
@@ -94,14 +92,6 @@ const VEREIN_SECTIONS: { id: RoutePage; Icon: LucideIcon; labelKey: string; admi
 
 /** Where a link's profile tab leads on the profile page. */
 const PROFILE_AREA = {season: 'season', settings: 'account', notifications: 'notifications'} as const
-/** Map any `/profile?tab=...` value onto a sheet tab when returning to or visiting in classic mode. */
-const CLASSIC_PROFILE_TAB = {
-    season: 'season',
-    notifications: 'notifications',
-    account: 'settings',
-    settings: 'settings',
-    app: 'settings',
-} as const
 
 const EveningIsland = lazy(() => import('./components/evening/EveningIsland'))
 
@@ -109,7 +99,6 @@ export function RootLayout() {
     const {user, activeEveningId} = useAppStore()
     const theme = useThemeStore(s => s.theme)
     const t = useT()
-    const design = useUiDesign()
     const queryClient = useQueryClient()
     const [page, setPage] = usePage<PageId>('evening', [...ROUTE_PAGES])
     // Treasurers and IT admins have areas of their own there; roles can come on top of "member"
@@ -118,8 +107,6 @@ export function RootLayout() {
     // Side-rail collapse (≥lg only — the bottom bar on mobile ignores this entirely).
     const navCollapsed = useNavCollapsedStore(s => s.collapsed)
     const toggleNavCollapsed = useNavCollapsedStore(s => s.toggle)
-    const [profileOpen, setProfileOpen] = useState(false)
-    const [profileTab, setProfileTab] = useState<OpenProfileDetail['tab']>(undefined)
     const [notifOpen, setNotifOpen] = useState(false)
     const [notifPromptPhase, setNotifPromptPhase] = useState<'pending' | 'open' | 'done'>('pending')
     const [searchOpen, setSearchOpen] = useState(false)
@@ -180,42 +167,9 @@ export function RootLayout() {
         return () => document.removeEventListener('keydown', handler)
     }, [])
 
-    // The profile is a page of its own in the new look and a sheet in the classic one
     const openProfile = useCallback((tab?: OpenProfileDetail['tab']) => {
-        if (design === 'new') {
-            router.navigate({to: '/profile', search: tab ? {tab: PROFILE_AREA[tab]} : {}}).catch(() => {})
-            return
-        }
-        setProfileTab(tab)
-        setProfileOpen(true)
-    }, [design])
-
-    // Switching designs while inside Profile (or landing on /profile in classic mode) keeps the right surface
-    const prevDesignRef = useRef(design)
-    const profileOpenRef = useRef(profileOpen)
-    profileOpenRef.current = profileOpen
-    useEffect(() => {
-        const switched = prevDesignRef.current !== design
-        prevDesignRef.current = design
-        if (switched && design === 'new' && profileOpenRef.current) {
-            setProfileOpen(false)
-            setProfileTab(undefined)
-            router.navigate({to: '/profile', search: {tab: 'account'}}).catch(() => {})
-            return
-        }
-        if (design === 'classic' && page === 'profile' && (switched || !profileOpenRef.current)) {
-            const rawTab = (router?.state?.location?.search as Record<string, unknown> | undefined)?.tab
-            const mapped = switched
-                ? 'settings'
-                : (typeof rawTab === 'string' && rawTab in CLASSIC_PROFILE_TAB
-                    ? CLASSIC_PROFILE_TAB[rawTab as keyof typeof CLASSIC_PROFILE_TAB]
-                    : undefined)
-            setProfileTab(mapped)
-            setProfileOpen(true)
-            const fallback = useAppStore.getState().activeEveningId ? '/evening' : '/home'
-            router.navigate({to: fallback, replace: true}).catch(() => {})
-        }
-    }, [design, page])
+        router.navigate({to: '/profile', search: tab ? {tab: PROFILE_AREA[tab]} : {}}).catch(() => {})
+    }, [])
 
     // AI search answers and the notification prompt link to the profile
     useEffect(() => {
@@ -433,15 +387,11 @@ export function RootLayout() {
             <NotificationPrompt onPhaseChange={setNotifPromptPhase}/>
             <PasskeyPrompt blocked={isPasskeyPromptBlocked({
                 notifPromptPhase,
-                profileOpen,
                 notifOpen,
                 searchOpen,
                 bowlingOpen,
                 page,
             })}/>
-            {design === 'classic' && (
-                <ProfileSheet open={profileOpen} initialTab={profileTab} onClose={() => { setProfileOpen(false); setProfileTab(undefined) }}/>
-            )}
             <PdfViewerSheet/>
             <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)}/>
             <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)}/>

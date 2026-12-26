@@ -74,7 +74,7 @@ function GuestSheet({se, title, labels, onClose}: {
     )
 }
 
-/** One upcoming date in the new design's flat list: the facts, my answer, the guests. */
+/** One upcoming date in the flat list: the facts, my answer, the guests. */
 export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdate, onStart, onNavigate}: {
     se: ScheduledEvening
     /** Date and time as shown. */

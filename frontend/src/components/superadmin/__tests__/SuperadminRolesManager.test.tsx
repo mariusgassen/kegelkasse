@@ -42,12 +42,11 @@ describe('SuperadminRolesManager', () => {
         setRolesMock.mockResolvedValue({role: 'admin', roles: ['admin', 'treasurer', 'committee']})
     })
 
-    it('renders cards in classic design with valid theme token classes', async () => {
-        useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
+    it('marks the active roles with valid theme token classes', async () => {
+        useAppStore.setState({user: {id: 1} as never})
         const {unmount} = renderMgr()
         try {
-            const row = (await screen.findByText('Max Admin')).closest('.kce-card')
-            expect(row).not.toBeNull()
+            await screen.findByText('Max Admin')
             const adminBtn = screen.getAllByRole('button', {name: 'role.admin'})[0]
             expect(adminBtn.className).toContain('bg-accent-tint')
             expect(adminBtn.className).not.toContain('bg-warn-tint')
@@ -60,8 +59,8 @@ describe('SuperadminRolesManager', () => {
         }
     })
 
-    it('renders flat hairline rows without kce-card in the new design and toggles a role', async () => {
-        useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
+    it('renders flat hairline rows without kce-card and toggles a role', async () => {
+        useAppStore.setState({user: {id: 1} as never})
         const {unmount} = renderMgr()
         try {
             const nameEl = await screen.findByText('Max Admin')

@@ -3,7 +3,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Check, Plus} from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
-import {useUiDesign} from '@/lib/design'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
@@ -62,7 +61,6 @@ const ROLE_CONFIG: {
 
 export function SuperadminRolesManager() {
     const t = useT()
-    const isNew = useUiDesign() === 'new'
     const qc = useQueryClient()
     const [search, setSearch] = useState('')
     const [updatingId, setUpdatingId] = useState<number | null>(null)
@@ -150,9 +148,7 @@ export function SuperadminRolesManager() {
                         return (
                             <div
                                 key={u.id}
-                                className={isNew
-                                    ? 'border-b border-line/70 py-3 flex flex-col gap-2.5'
-                                    : 'kce-card p-3 border border-line rounded-xl flex flex-col gap-2.5'}
+                                className="border-b border-line/70 py-3 flex flex-col gap-2.5"
                             >
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                                     <div className="min-w-0">
@@ -170,7 +166,7 @@ export function SuperadminRolesManager() {
                                     </div>
                                 </div>
 
-                                <div className={`flex flex-wrap items-center gap-1.5 ${isNew ? '' : 'pt-1.5 border-t border-line/50'}`}>
+                                <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="text-xs font-medium text-muted mr-1">
                                         {t('superadmin.roles.role')}:
                                     </span>
@@ -229,13 +225,11 @@ export function SuperadminRolesManager() {
                                 {g.name || t('superadmin.roles.noClub')}
                                 <span className="ml-2 font-normal">{g.users.length + g.guests.length}</span>
                             </h3>
-                            <div className={isNew ? '' : 'space-y-2'}>
+                            <div>
                                 {g.users.map(u => renderUser(u))}
                                 {g.guests.map(guest => (
                                     <div key={`guest-${guest.id}`}
-                                         className={isNew
-                                             ? 'border-b border-line/70 py-3'
-                                             : 'kce-card p-3 border border-line rounded-xl'}>
+                                         className="border-b border-line/70 py-3">
                                         <div className="flex items-center gap-2">
                                             <span className="text-sm font-bold text-ink truncate">
                                                 {guest.nickname || guest.name}

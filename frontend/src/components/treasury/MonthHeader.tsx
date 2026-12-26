@@ -2,7 +2,7 @@ import type {ReactNode} from 'react'
 import {ChevronDown} from 'lucide-react'
 import {euro as money} from '@/lib/format.ts'
 
-/** A month of the new design's booking lists: what came in and went out, and what was left. */
+/** A month of the booking lists: what came in and went out, and what was left. */
 export function MonthHeader({date, open, onToggle, inflow, outflow, closing, closingLabel, signed, bars, testId}: {
     date: Date
     open: boolean

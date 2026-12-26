@@ -129,6 +129,7 @@ const ACTIVE_EVENING = {
     players: PLAYERS,
     teams: [],
     games: [],
+    penalty_log: [],
     highlights: [],
     player_count: 2,
     game_count: 0,
@@ -492,6 +493,69 @@ describe('EveningPage — close evening flow', () => {
         fireEvent.click(screen.getByText('action.done'))
         await waitFor(() => {
             expect(api.updateEvening).toHaveBeenCalledWith(42, { is_closed: true, ended_at: expect.any(String) })
+        })
+    })
+
+    it('clears the active evening and refreshes evenings and schedule after closing', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        const invalidate = vi.fn()
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: ACTIVE_EVENING as any, invalidate, activeEveningId: 42, isPending: false,
+        } as any)
+        const { useAppStore } = await import('@/store/app.ts')
+        const setActiveEveningId = vi.fn()
+        const state = { user: ADMIN_USER, regularMembers: REGULAR_MEMBERS, setActiveEveningId }
+        vi.mocked(useAppStore).mockImplementation(((sel?: any) => sel ? sel(state) : state) as any)
+        const refresh = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+        await renderEveningPage()
+        fireEvent.click(screen.getByText('evening.end'))
+        fireEvent.click(await screen.findByText('action.done'))
+        await waitFor(() => expect(invalidate).toHaveBeenCalled())
+        expect(setActiveEveningId).toHaveBeenCalledWith(null)
+        expect(refresh).toHaveBeenCalledWith({ queryKey: ['evenings'] })
+        expect(refresh).toHaveBeenCalledWith({ queryKey: ['schedule'] })
+        refresh.mockRestore()
+    })
+
+    it('blocks closing while a game is running', async () => {
+        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
+        vi.mocked(useActiveEvening).mockReturnValue({
+            evening: { ...ACTIVE_EVENING, games: [{ id: 9, status: 'running' }] } as any,
+            invalidate: vi.fn(), activeEveningId: 42, isPending: false,
+        } as any)
+        await renderEveningPage()
+        fireEvent.click(screen.getByText('evening.end'))
+        expect(screen.getByText('evening.endRunningGame')).toBeInTheDocument()
+        expect(screen.getByText('action.done').closest('button')).toBeDisabled()
+    })
+
+    it('prefills the end-time picker with local wall-clock time, not UTC', async () => {
+        await renderEveningPage()
+        fireEvent.click(screen.getByText('evening.end'))
+        const input = document.querySelector('input[type="datetime-local"]') as HTMLInputElement
+        expect(input).not.toBeNull()
+        const now = new Date()
+        const pad = (n: number) => String(n).padStart(2, '0')
+        const local = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+            + `T${pad(now.getHours())}:${pad(now.getMinutes())}`
+        expect(input.value).toBe(local)
+    })
+
+    it('sends the picked end time as a timezone-aware instant', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.updateEvening).mockResolvedValueOnce({} as any)
+        await renderEveningPage()
+        fireEvent.click(screen.getByText('evening.end'))
+        const input = document.querySelector('input[type="datetime-local"]') as HTMLInputElement
+        fireEvent.change(input, { target: { value: '2026-02-15T22:15' } })
+        fireEvent.click(screen.getByText('action.done'))
+        await waitFor(() => {
+            expect(api.updateEvening).toHaveBeenCalledWith(42, {
+                is_closed: true,
+                ended_at: new Date(2026, 1, 15, 22, 15).toISOString(),
+            })
         })
     })
 })
@@ -1906,7 +1970,7 @@ describe('EveningPage — edit sheet onChange handlers', () => {
     })
 })
 
-describe('EveningPage — new design', () => {
+describe('EveningPage — absence penalties', () => {
     beforeEach(() => { vi.clearAllMocks() })
 
     it('offers the absence calculation on the manage page', async () => {
@@ -1915,7 +1979,7 @@ describe('EveningPage — new design', () => {
             evening: { ...ACTIVE_EVENING, penalty_log: [] } as any, invalidate: vi.fn(), activeEveningId: 42, isPending: false,
         } as any)
         const { useAppStore } = await import('@/store/app.ts')
-        const state = { user: { ...ADMIN_USER, ui_design: 'new' }, regularMembers: [], setActiveEveningId: vi.fn() }
+        const state = { user: { ...ADMIN_USER }, regularMembers: [], setActiveEveningId: vi.fn() }
         vi.mocked(useAppStore).mockImplementation(((sel?: any) => sel ? sel(state) : state) as any)
         await setupDefaultApiMocks()
         await renderEveningPage()

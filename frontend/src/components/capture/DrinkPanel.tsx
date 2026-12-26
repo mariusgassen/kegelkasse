@@ -1,6 +1,5 @@
 import {useT} from '@/i18n'
 import {Button} from '@/components/ui/Button.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {defaultCelebrationRoundVariety} from '@/components/evening/CelebrationBanner.tsx'
 import type {DrinkKind} from '@/hooks/useCaptureController.ts'
 import type {CelebrationItem, DrinkRound} from '@/types.ts'
@@ -60,7 +59,6 @@ export function DrinkPanel({kind, onKind, joining, total, onCancel, onBook, roun
                                 data-testid="drink-panel-celebration-btn"
                                 onClick={() => onBook(v)}
                             >
-                                <Deco>{c.kind === 'anniversary' ? '🎉 ' : '🎂 '}</Deco>
                                 <span>{v}</span>
                             </Button>
                         )

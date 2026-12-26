@@ -338,7 +338,7 @@ function ComponentsTab() {
             </Specimen>
 
             <Specimen title="Feedback" note="<Empty>, <Skeleton*>, showToast, <Sheet>.">
-                <Empty icon="🎳" text="Nothing here yet"/>
+                <Empty text="Nothing here yet"/>
                 <SkeletonRows rows={2}/>
                 <div className="flex gap-2 mt-3">
                     <Button type="button" variant="secondary" size="sm" onClick={() => showToast('Saved')}>Toast</Button>

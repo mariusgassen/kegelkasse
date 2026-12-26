@@ -15,8 +15,7 @@ import {Markdown, InlineMarkdown} from '@/components/ui/Markdown.tsx'
 import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
-import {Empty} from '@/components/ui/Empty.tsx'
-import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
+import {SkeletonRows} from '@/components/ui/Skeleton'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
@@ -33,7 +32,6 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
-import {useUiDesign} from '@/lib/design'
 
 function fDateTime(isoStr: string) {
     return new Date(isoStr).toLocaleString('de-DE', {
@@ -209,7 +207,7 @@ function AnnouncementsTab({canWrite, search, setSearch, order, addOpen, setAddOp
 
             {/* Add sheet */}
             {addOpen && (
-                <Sheet open onClose={() => setAddOpen(false)} icon="📣" title={`${t('committee.announcement.new')}`}
+                <Sheet open onClose={() => setAddOpen(false)} title={t('committee.announcement.new')}
                        onSubmit={handleCreate}>
                     <div className="flex flex-col gap-3">
                         <Field label={t('committee.announcement.title')}>
@@ -373,7 +371,7 @@ function TripsTab({canWrite, search, setSearch, order, addOpen, setAddOpen, visi
 
             {/* Add sheet */}
             {addOpen && (
-                <Sheet open onClose={resetForm} icon="🚌" title={t('committee.trip.new')} onSubmit={handleCreate}>
+                <Sheet open onClose={resetForm} title={t('committee.trip.new')} onSubmit={handleCreate}>
                     <div className="flex flex-col gap-3">
                         <TripFormFields date={date} endDate={endDate} destination={destination} note={note}
                                         onDate={setDate} onEndDate={setEndDate} onDestination={setDestination} onNote={setNote}/>
@@ -386,7 +384,7 @@ function TripsTab({canWrite, search, setSearch, order, addOpen, setAddOpen, visi
 
             {/* Edit sheet */}
             {editTrip && (
-                <Sheet open onClose={resetForm} icon="✏️" title={t('committee.trip.edit')} onSubmit={handleUpdate}>
+                <Sheet open onClose={resetForm} title={t('committee.trip.edit')} onSubmit={handleUpdate}>
                     <div className="flex flex-col gap-3">
                         <TripFormFields date={date} endDate={endDate} destination={destination} note={note}
                                         onDate={setDate} onEndDate={setEndDate} onDestination={setDestination} onNote={setNote}/>
@@ -517,7 +515,6 @@ function TripCard({trip, canWrite, order, past = false, commentOpen, highlightCo
 
 function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedProps) {
     const t = useT()
-    const isNewDesign = useUiDesign() === 'new'
     const qc = useQueryClient()
     const [delId, setDelId] = useState<number | null>(null)
     const [saving, setSaving] = useState(false)
@@ -738,7 +735,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
                             </div>
 
                             {/* Vote / Retract actions */}
-                            {!poll.is_closed && !(isNewDesign && !voted && selected.length === 0) && (
+                            {!poll.is_closed && (voted || selected.length > 0) && (
                                 <div className="mt-3 flex gap-2">
                                     {!voted ? (
                                         <Button
@@ -764,7 +761,7 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
 
             {/* Create sheet */}
             {addOpen && (
-                <Sheet open onClose={resetForm} icon="🗳️" title={`${t('committee.poll.new')}`} onSubmit={handleCreate}>
+                <Sheet open onClose={resetForm} title={t('committee.poll.new')} onSubmit={handleCreate}>
                     <div className="flex flex-col gap-3">
                         <Field label={t('committee.poll.title')}>
                             <input
@@ -862,7 +859,6 @@ function PollsTab({canWrite, order, addOpen, setAddOpen, visible, search}: FeedP
 
 export function CommitteePage() {
     const t = useT()
-    const isNewDesign = useUiDesign() === 'new'
     const user = useAppStore(s => s.user)
     const regularMembers = useAppStore(s => s.regularMembers)
     // `tab` doubles as the post-type filter of the single feed ('all' = everything).
@@ -938,13 +934,11 @@ export function CommitteePage() {
     return (
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
             {/* Header */}
-            <div className={`flex-shrink-0 ${isNewDesign ? 'px-4' : 'px-3'} pt-3 pb-0`}>
-                {/* New design: one line instead of a second strip below the section navigation */}
-                {isNewDesign && (
-                    <div className="mb-2 border-b border-line/70 pb-1">
-                        <AreaPicker label={t('committee.pick')} items={FILTERS} value={tab} onChange={setTab}/>
-                    </div>
-                )}
+            <div className="flex-shrink-0 px-4 pt-3 pb-0">
+                {/* One line instead of a second strip below the section navigation */}
+                <div className="mb-2 border-b border-line/70 pb-1">
+                    <AreaPicker label={t('committee.pick')} items={FILTERS} value={tab} onChange={setTab}/>
+                </div>
                 <div className="flex items-center gap-2 mb-2">
                     <input
                         className="kce-input flex-1 min-w-0"
@@ -955,24 +949,11 @@ export function CommitteePage() {
                     />
                     <AddButton iconOnly label={t('committee.new')} onClick={() => setMenuOpen(true)}/>
                 </div>
-                {!isNewDesign && (
-                    <div className="flex gap-1.5 mb-3 overflow-x-auto" role="group" aria-label={t('committee.title')}>
-                        {FILTERS.map(f => (
-                            <button key={f.id} type="button" aria-pressed={tab === f.id}
-                                    className={`chip flex-shrink-0 whitespace-nowrap ${tab === f.id ? 'active' : ''}`}
-                                    onClick={() => setTab(f.id)}>
-                                {f.label}
-                            </button>
-                        ))}
-                    </div>
-                )}
             </div>
 
-            <div className={`page-scroll ${isNewDesign ? 'px-4' : 'px-3'} pb-24`}>
-                {loading && (isNewDesign ? <SkeletonRows rows={4}/> : <SkeletonCard className="mb-2"/>)}
-                {!loading && empty && (isNewDesign
-                    ? <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>
-                    : <Empty icon="📣" text={t(sq ? 'search.noResults' : 'committee.none')}/>)}
+            <div className="page-scroll px-4 pb-24">
+                {loading && <SkeletonRows rows={4}/>}
+                {!loading && empty && <p className="py-3 text-sm text-muted">{t(sq ? 'search.noResults' : 'committee.none')}</p>}
                 <div className="kce-feed flex flex-col gap-3">
                     <AnnouncementsTab {...common} visible={shown('announcements')}
                         addOpen={adding === 'announcement'} setAddOpen={v => setAdding(v ? 'announcement' : null)}

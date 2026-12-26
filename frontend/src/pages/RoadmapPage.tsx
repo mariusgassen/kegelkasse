@@ -29,7 +29,6 @@ import {Sheet} from '@/components/ui/Sheet'
 import {Empty} from '@/components/ui/Empty'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {Button} from '@/components/ui/Button.tsx'
-import {useUiDesign} from '@/lib/design'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {haptic} from '@/lib/haptics'
@@ -39,7 +38,6 @@ import {Markdown} from '@/components/ui/Markdown'
 import {MarkdownField} from '@/components/ui/MarkdownField'
 import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import type {RoadmapItem, RoadmapStatus} from '@/types'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 type FilterTab = 'all' | 'planned' | 'in_progress' | 'idea' | 'completed' | 'duplicate'
 
@@ -65,7 +63,6 @@ export function RoadmapPage() {
     const [selectedTag, setSelectedTag] = useState<string | null>(null)
     const [selectedVersion, setSelectedVersion] = useState<string | null>(null)
     const [filterOpen, setFilterOpen] = useState(false)
-    const isNewDesign = useUiDesign() === 'new'
     const [openCommentId, setOpenCommentId] = useState<number | null>(null)
 
     // Modals
@@ -350,11 +347,11 @@ export function RoadmapPage() {
         setSelectedTag(null)
         setSelectedVersion(null)
     }
-    // Category, tag and version pills; classic shows them in place, the new design in a sheet
+    // Category, tag and version pills, shown in a sheet
     const filters = (
         <>
         {/* Category & Tag pills */}
-        <div className={`flex items-center gap-1.5 text-xs ${isNewDesign ? 'flex-wrap' : 'overflow-x-auto pb-1 no-scrollbar'}`}>
+        <div className="flex items-center gap-1.5 text-xs flex-wrap">
             <button
                 type="button"
                 onClick={() => setSelectedCategory('all')}
@@ -394,7 +391,7 @@ export function RoadmapPage() {
 
         {/* Version pills */}
         {availableVersions.length > 0 && (
-            <div className={`flex items-center gap-1.5 text-xs ${isNewDesign ? 'flex-wrap' : 'overflow-x-auto pb-1 no-scrollbar'}`} aria-label={t('roadmap.filter.version')}>
+            <div className="flex items-center gap-1.5 text-xs flex-wrap" aria-label={t('roadmap.filter.version')}>
                 {availableVersions.map(v => (
                     <button
                         key={v}
@@ -421,7 +418,6 @@ export function RoadmapPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div>
                     <h1 className="text-2xl font-extrabold text-ink flex items-center gap-2">
-                        <Deco>🗺️</Deco>
                         <span>{t('roadmap.title')}</span>
                     </h1>
                 </div>
@@ -476,27 +472,23 @@ export function RoadmapPage() {
                     )}
                 </div>
 
-                {/* New design: one button instead of two rows of pills above the status tabs */}
-                {isNewDesign ? (
-                    <div className="flex items-center gap-2">
-                        <Button variant="secondary" onClick={() => setFilterOpen(true)}>
-                            <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
+                {/* One button instead of two rows of pills above the status tabs */}
+                <div className="flex items-center gap-2">
+                    <Button variant="secondary" onClick={() => setFilterOpen(true)}>
+                        <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
+                    </Button>
+                    {isFiltered && (
+                        <Button variant="secondary" onClick={clearFilters}>
+                            <X size={16} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.clearFilter')}
                         </Button>
-                        {isFiltered && (
-                            <Button variant="secondary" onClick={clearFilters}>
-                                <X size={16} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.clearFilter')}
-                            </Button>
-                        )}
+                    )}
+                </div>
+                <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title={t('protocol.filter')}>
+                    <div className="space-y-3">
+                        {filters}
+                        <Button variant="primary" block onClick={() => setFilterOpen(false)}>{t('action.done')}</Button>
                     </div>
-                ) : filters}
-                {isNewDesign && (
-                    <Sheet open={filterOpen} onClose={() => setFilterOpen(false)} title={t('protocol.filter')}>
-                        <div className="space-y-3">
-                            {filters}
-                            <Button variant="primary" block onClick={() => setFilterOpen(false)}>{t('action.done')}</Button>
-                        </div>
-                    </Sheet>
-                )}
+                </Sheet>
 
                 {/* Status Tabs */}
                 <Tabs items={tabs} value={activeTab} onChange={setActiveTab} />
@@ -508,7 +500,7 @@ export function RoadmapPage() {
                     <SkeletonRows rows={4} />
                 </div>
             ) : filteredItems.length === 0 ? (
-                <Empty icon="💡" text={t('roadmap.empty')} />
+                <Empty text={t('roadmap.empty')} />
             ) : (
                 <div className="space-y-3">
                     {filteredItems.map(item => {

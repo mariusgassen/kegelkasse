@@ -3,7 +3,6 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {CheckCircle2, ChevronLeft, Download} from 'lucide-react'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
-import {useUiDesign} from '@/lib/design'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {toastError} from '@/utils/error.ts'
 import {showToast} from '@/components/ui/Toast.tsx'
@@ -37,7 +36,6 @@ function displayName(b: Balance) {
 export function SeasonTab() {
     const t = useT()
     const qc = useQueryClient()
-    const isNew = useUiDesign() === 'new'
 
     const currentYear = new Date().getFullYear()
     const [year, setYear] = useState(currentYear)
@@ -142,8 +140,8 @@ export function SeasonTab() {
     if (step === 'landing') {
         return (
             <div className="flex flex-col gap-4 pt-3">
-                <div className={isNew ? 'flex flex-col gap-4 border-b border-line/70 pb-4' : 'kce-card p-4 flex flex-col gap-4'}>
-                    <h2 className={isNew ? 'sr-only' : 'font-bold text-base text-ink'}>{t('season.title')}</h2>
+                <div className="flex flex-col gap-4 border-b border-line/70 pb-4">
+                    <h2 className="sr-only">{t('season.title')}</h2>
 
                     <div className="flex items-center gap-3">
                         <label htmlFor="season-year-select" className="text-sm text-muted whitespace-nowrap">{t('season.overview.year')}</label>
@@ -175,14 +173,12 @@ export function SeasonTab() {
                 </div>
 
                 {/* History */}
-                <div className={`flex flex-col ${isNew ? 'gap-0' : 'gap-3 mt-2'}`}>
-                    {isNew
-                        ? <LedgerHeading as="h3" title={t('season.history')}/>
-                        : <h3 className="sec-heading">{t('season.history')}</h3>}
+                <div className="flex flex-col gap-0">
+                    <LedgerHeading as="h3" title={t('season.history')}/>
                     {snapsLoading ? (
                         <SkeletonRows rows={2}/>
                     ) : snapshots.length === 0 ? (
-                        <Empty icon="📋" text={t('season.noHistory')} />
+                        <Empty text={t('season.noHistory')} />
                     ) : (
                         snapshots.map(s => (
                             <SnapshotCard key={s.id} snap={s} onReopened={reset} />
@@ -199,19 +195,9 @@ export function SeasonTab() {
         return (
             <div className="flex flex-col gap-4 pt-3">
                 <div className="flex items-center gap-2">
-                    {isNew ? (
-                        <Button type="button" variant="secondary" size="sm" onClick={() => setStep('landing')}>
-                            <ChevronLeft size={16} strokeWidth={2} aria-hidden="true"/> {t('action.cancel')}
-                        </Button>
-                    ) : (
-                        <button
-                            type="button"
-                            className="text-muted text-sm px-2 py-1 rounded bg-surface-2"
-                            onClick={() => setStep('landing')}
-                        >
-                            ← {t('action.cancel')}
-                        </button>
-                    )}
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setStep('landing')}>
+                        <ChevronLeft size={16} strokeWidth={2} aria-hidden="true"/> {t('action.cancel')}
+                    </Button>
                     <h2 className="font-bold text-base text-ink">{t('season.step1.title')}</h2>
                 </div>
 
@@ -220,11 +206,11 @@ export function SeasonTab() {
                 {balancesLoading ? (
                     <SkeletonRows rows={4}/>
                 ) : nonZeroBalances.length === 0 ? (
-                    <div className={isNew ? 'py-3 border-b border-line/70' : 'kce-card p-4'}>
+                    <div className="py-3 border-b border-line/70">
                         <p className="text-sm text-positive-fg">{t('season.step1.noDebts')}</p>
                     </div>
                 ) : (
-                    <div className={isNew ? 'flex flex-col gap-0 divide-y divide-line/70 border-y border-line/70' : 'kce-card px-4 flex flex-col gap-0 divide-y divide-line'}>
+                    <div className="flex flex-col gap-0 divide-y divide-line/70 border-y border-line/70">
                         {/* Select-all toggle */}
                         <div className="flex items-center justify-between py-2.5">
                             <span className="text-xs text-muted font-medium">{t('season.step1.selectAll')}</span>
@@ -279,21 +265,10 @@ export function SeasonTab() {
         return (
             <div className="flex flex-col gap-4 pt-3">
                 <div className="flex items-center gap-2">
-                    {isNew ? (
-                        <Button type="button" variant="secondary" size="sm" className="min-w-11"
-                                aria-label={t('action.back')} onClick={() => setStep('preview')}>
-                            <ChevronLeft size={16} strokeWidth={2} aria-hidden="true"/>
-                        </Button>
-                    ) : (
-                        <button
-                            type="button"
-                            aria-label={t('action.back')}
-                            className="text-muted text-sm px-2 py-1 rounded bg-surface-2"
-                            onClick={() => setStep('preview')}
-                        >
-                            ←
-                        </button>
-                    )}
+                    <Button type="button" variant="secondary" size="sm" className="min-w-11"
+                            aria-label={t('action.back')} onClick={() => setStep('preview')}>
+                        <ChevronLeft size={16} strokeWidth={2} aria-hidden="true"/>
+                    </Button>
                     <h2 className="font-bold text-base text-ink">{t('season.step2.title')}</h2>
                 </div>
 
@@ -301,7 +276,7 @@ export function SeasonTab() {
                     <p className="text-sm text-accent-tint-fg font-medium">{t('season.step2.warning')}</p>
                 </div>
 
-                <div className={isNew ? 'border-y border-line/70 py-3 flex flex-col gap-2' : 'kce-card p-4 flex flex-col gap-2'}>
+                <div className="border-y border-line/70 py-3 flex flex-col gap-2">
                     <p className="text-sm font-medium text-ink">{t('season.step2.actions')}</p>
                     <ul className="flex flex-col gap-1.5 mt-1">
                         <li className="text-sm text-muted flex items-start gap-2">
@@ -354,16 +329,14 @@ export function SeasonTab() {
 
     return (
         <div className="flex flex-col gap-4 pt-3">
-            <div className={isNew ? 'py-4 border-b border-line/70 flex flex-col gap-2 text-center' : 'kce-card p-4 flex flex-col gap-3 text-center'}>
-                {isNew
-                    ? <CheckCircle2 size={36} strokeWidth={2} aria-hidden="true" className="mx-auto text-positive-fg"/>
-                    : <div className="text-3xl">✓</div>}
+            <div className="py-4 border-b border-line/70 flex flex-col gap-2 text-center">
+                <CheckCircle2 size={36} strokeWidth={2} aria-hidden="true" className="mx-auto text-positive-fg"/>
                 <h2 className="font-bold text-base text-ink">{t('season.done.title')}</h2>
                 <p className="text-sm text-muted">{t('season.done.hint')}</p>
             </div>
 
             {snapshot && (
-                <div className={isNew ? 'py-3 border-b border-line/70 grid grid-cols-2 gap-3' : 'kce-card p-4 grid grid-cols-2 gap-3'}>
+                <div className="py-3 border-b border-line/70 grid grid-cols-2 gap-3">
                     <StatCell label={t('season.snapshot.members').replace('{n}', '').trim()} value={String(snapshot.member_count)} />
                     <StatCell label={t('season.snapshot.evenings').replace('{n}', '').trim()} value={String(snapshot.evening_count)} />
                     <StatCell label={t('season.snapshot.carryOver').replace('{n}', '').trim()} value={String(snapshot.carry_over_count)} />
@@ -392,7 +365,6 @@ function StatCell({label, value}: {label: string; value: string}) {
 
 function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () => void}) {
     const t = useT()
-    const isNew = useUiDesign() === 'new'
     const [downloading, setDownloading] = useState(false)
     const [reopening, setReopening] = useState(false)
     const [confirmReopen, setConfirmReopen] = useState(false)
@@ -427,7 +399,7 @@ function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () 
     }
 
     return (
-        <div className={isNew ? 'border-b border-line/70 py-3 flex flex-col gap-3' : 'kce-card p-4 flex flex-col gap-3'}>
+        <div className="border-b border-line/70 py-3 flex flex-col gap-3">
             <div className="flex items-center justify-between">
                 <span className="font-bold text-ink">{t('season.snapshot.year').replace('{year}', String(snap.year))}</span>
                 <span className="text-xs text-muted">{fDate(snap.closed_at)}</span>
@@ -440,13 +412,11 @@ function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () 
             {snap.notes && <p className="text-xs text-muted italic">{snap.notes}</p>}
             <Button
                 type="button"
-                variant="secondary" block size={isNew ? 'sm' : undefined} className={isNew ? undefined : 'text-xs py-1.5'}
+                variant="secondary" block size="sm"
                 disabled={downloading}
                 onClick={download}
             >
-                {downloading ? '…' : isNew
-                    ? <><Download size={15} strokeWidth={2} aria-hidden="true"/> {t('season.snapshot.download')}</>
-                    : `📄 ${t('season.snapshot.download')}`}
+                {downloading ? '…' : <><Download size={15} strokeWidth={2} aria-hidden="true"/> {t('season.snapshot.download')}</>}
             </Button>
             {confirmReopen ? (
                 <div className="flex flex-col gap-2">
@@ -478,7 +448,7 @@ function SnapshotCard({snap, onReopened}: {snap: SeasonSnapshot; onReopened: () 
             ) : (
                 <button
                     type="button"
-                    className={`${isNew ? 'min-h-11 text-sm' : 'text-xs py-1'} text-muted underline underline-offset-2 hover:text-accent-fg transition-colors`}
+                    className="min-h-11 text-sm text-muted underline underline-offset-2 hover:text-accent-fg transition-colors"
                     onClick={() => setConfirmReopen(true)}
                 >
                     {t('season.snapshot.reopen')}

@@ -17,7 +17,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel?: any) => {
         const store = {
-            user: { ui_design: 'classic' },
+            user: {},
             penaltyTypes: [],
             regularMembers: [],
             guestPenaltyCap: null,
@@ -62,7 +62,7 @@ vi.mock('@/hooks/useClub.ts', () => ({
 
 const ADMIN_USER = {
     id: 1, role: 'admin', email: 'admin@test.de', name: 'Admin',
-    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1, ui_design: 'classic' as const,
+    username: 'admin', club_id: 1, preferred_locale: 'de', avatar: null, regular_member_id: 1,
 }
 
 const PENALTY_TYPES = [
@@ -115,6 +115,18 @@ async function renderTabletQuickEntry(props: Record<string, any> = {}) {
     )
 }
 
+const person = (name: RegExp) =>
+    within(screen.getByRole('region', { name: 'penalty.who' })).getByRole('button', { name })
+const penalty = (name: RegExp) =>
+    within(screen.getByRole('region', { name: 'capture.penalties' })).getByRole('button', { name })
+
+/** Types on the number pad of the finish sheet, which is named after the value it is filling in. */
+function tapPad(pad: string, ...keys: string[]) {
+    for (const key of keys) {
+        fireEvent.click(within(screen.getByRole('group', { name: pad })).getByRole('button', { name: key }))
+    }
+}
+
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 // Reset the throw-tracking flag and turn-order stub before every test — individual tests below
@@ -137,7 +149,7 @@ describe('TabletQuickEntryPage — basic rendering', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
@@ -148,11 +160,6 @@ describe('TabletQuickEntryPage — basic rendering', () => {
         expect(screen.getByText('quickEntry.noGame')).toBeInTheDocument()
         expect(screen.getByRole('button', {name: /quickEntry\.newGame/})).toBeInTheDocument()
         expect(screen.queryByText(/quickEntry\.title/)).not.toBeInTheDocument()
-    })
-
-    it('shows select player prompt when no players selected', async () => {
-        await renderTabletQuickEntry()
-        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
     })
 
     it('closes from the icon button in the island band', async () => {
@@ -171,16 +178,14 @@ describe('TabletQuickEntryPage — basic rendering', () => {
 
     it('shows penalty type buttons', async () => {
         await renderTabletQuickEntry()
-        // Penalty buttons render as "🍺 Bier", "⚠️ Strafe"
-        expect(screen.getByText(/🍺 Bier/)).toBeInTheDocument()
-        expect(screen.getByText(/⚠️ Strafe/)).toBeInTheDocument()
+        expect(penalty(/Bier/)).toBeInTheDocument()
+        expect(penalty(/Strafe/)).toBeInTheDocument()
     })
 
     it('shows drink buttons in the penalty panel', async () => {
         await renderTabletQuickEntry()
-        // Drinks now live as inline buttons in column 2 (no header CTA, no sheet)
-        expect(screen.getByText(/🍺 drinks\.beer/)).toBeInTheDocument()
-        expect(screen.getByText(/🥃 drinks\.shots/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /capture\.beerRound/ })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /capture\.shotsRound/ })).toBeInTheDocument()
     })
 })
 
@@ -195,18 +200,16 @@ describe('TabletQuickEntryPage — player selection', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
 
-    it('shows selected count when player is selected', async () => {
+    it('names the selected person', async () => {
         await renderTabletQuickEntry()
-        // Click first 'Admin' = the column-1 selection button
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => {
-            expect(screen.getByText(/quickEntry\.selected/)).toBeInTheDocument()
-        })
+        fireEvent.click(person(/Admin/))
+        expect(within(screen.getByTestId('capture-status')).getByRole('heading', { name: 'Admin' })).toBeInTheDocument()
+        expect(person(/Admin/)).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('shows Ich badge for current user', async () => {
@@ -295,7 +298,7 @@ describe('TabletQuickEntryPage — turn order gated by throw tracking', () => {
 
     it('shows the turn-order row when throw tracking is on', async () => {
         await renderTabletQuickEntry()
-        expect(screen.getByText('quickEntry.currentPlayer')).toBeInTheDocument()
+        expect(screen.getAllByText('quickEntry.currentPlayer').length).toBeGreaterThan(0)
         expect(screen.getByText(/quickEntry\.advanceTurn/)).toBeInTheDocument()
     })
 
@@ -328,14 +331,14 @@ describe('TabletQuickEntryPage — recent log entries', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
 
     it('shows recent penalty entries', async () => {
         await renderTabletQuickEntry()
-        expect(screen.getByText(/Bier/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /capture\.remove: Admin, Bier/ })).toBeInTheDocument()
     })
 })
 
@@ -354,7 +357,7 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -364,11 +367,9 @@ describe('TabletQuickEntryPage — penalty logging', () => {
     it('calls api.addPenalty when player selected and penalty button clicked', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // Select a player (first match = column 1 selection button)
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        // Click penalty button (🍺 Bier)
+        fireEvent.click(person(/Admin/))
         await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 Bier/))
+            fireEvent.click(penalty(/Bier/))
         })
         await waitFor(() => {
             expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
@@ -380,20 +381,12 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         })
     })
 
-    it('does not call api.addPenalty when no player selected', async () => {
+    it('collects instead of booking while nobody is selected', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // Do NOT select a player, just click penalty
-        fireEvent.click(screen.getByText(/🍺 Bier/))
-        await waitFor(() => expect(api.addPenalty).not.toHaveBeenCalled())
-    })
-
-    it('deselects all players after successful penalty log', async () => {
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => expect(screen.getByText(/1 quickEntry\.selected/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/🍺 Bier/))
-        await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
+        fireEvent.click(penalty(/Bier/))
+        expect(screen.getByTestId('capture-status')).toHaveTextContent('capture.whoWasIt')
+        expect(api.addPenalty).not.toHaveBeenCalled()
     })
 
     // "Person, penalty, next person, penalty" must come out the same on a slow network
@@ -402,19 +395,19 @@ describe('TabletQuickEntryPage — penalty logging', () => {
         const arrivals: Array<(value: unknown) => void> = []
         vi.mocked(api.addPenalty).mockImplementation(() => new Promise(resolve => { arrivals.push(resolve) }) as any)
         await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getByText(/⚠️ Strafe/))
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        fireEvent.click(screen.getByText(/⚠️ Strafe/))  // the same button, still saving the first one
-        fireEvent.click(screen.getByText(/🍺 Bier/))    // nobody selected any more
+        fireEvent.click(person(/Admin/))
+        fireEvent.click(penalty(/Strafe/))
+        fireEvent.click(person(/Hansi/))
+        fireEvent.click(penalty(/Strafe/))  // the same button, still saving the first one
         await waitFor(() => expect(api.addPenalty).toHaveBeenCalledTimes(2))
         expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11]])
         await act(async () => { arrivals.forEach(resolve => resolve([])) })
-        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
+        expect(person(/Hansi/)).toHaveAttribute('aria-pressed', 'true')
+        expect(person(/Admin/)).toHaveAttribute('aria-pressed', 'false')
     })
 
     // It can fail long after the tap: selecting the players again would charge them with the next one
-    it('names a failed booking instead of selecting its players again', async () => {
+    it('reports a failed booking without selecting its players again', async () => {
         const { api } = await import('@/api/client.ts')
         const { toastError } = await import('@/utils/error.ts')
         let fail!: (reason: unknown) => void
@@ -422,51 +415,23 @@ describe('TabletQuickEntryPage — penalty logging', () => {
             .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }) as any)
             .mockResolvedValue([] as any)
         await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getByText(/⚠️ Strafe/))
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        await act(async () => { fireEvent.click(screen.getByText(/🍺 Bier/)) })
+        fireEvent.click(person(/Admin/))
+        fireEvent.click(penalty(/Strafe/))
+        fireEvent.click(person(/Hansi/))
+        await act(async () => { fireEvent.click(penalty(/Bier/)) })
         await act(async () => { fail(new Error('HTTP 504')) })
-        expect(vi.mocked(toastError).mock.calls[0][0]).toEqual(new Error('capture.lost: Strafe – Admin (HTTP 504)'))
-        expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        await act(async () => { fireEvent.click(screen.getByText(/⚠️ Strafe/)) })
+        expect(vi.mocked(toastError).mock.calls[0][0]).toEqual(new Error('HTTP 504'))
+        expect(person(/Admin/)).toHaveAttribute('aria-pressed', 'false')
+        await act(async () => { fireEvent.click(penalty(/Strafe/)) })
         expect(vi.mocked(api.addPenalty).mock.calls.map(c => c[1].player_ids)).toEqual([[10], [11], [11]])
-    })
-
-    it('never reports "not booked" when a gateway error (502/504) reaches reportNotBooked (#44)', async () => {
-        const { api } = await import('@/api/client.ts')
-        const { toastError } = await import('@/utils/error.ts')
-        vi.mocked(api.addPenalty).mockRejectedValueOnce(Object.assign(new Error('HTTP 504'), {status: 504}))
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await act(async () => { fireEvent.click(screen.getByText(/⚠️ Strafe/)) })
-        const shown = vi.mocked(toastError).mock.calls[0][0] as Error
-        expect(shown.message).toContain('sync.unanswered')
-        expect(shown.message).not.toContain('capture.lost')
-    })
-
-    it('calls api.addPenalty with multiple player ids when multiple selected', async () => {
-        const { api } = await import('@/api/client.ts')
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 Bier/))
-        })
-        await waitFor(() => {
-            expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
-                player_ids: expect.arrayContaining([10, 11]),
-            }))
-        })
     })
 
     it('plays the penalty type sound_key after logging', async () => {
         const { playSound } = await import('@/lib/soundboard')
         await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(person(/Admin/))
         await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 Bier/))
+            fireEvent.click(penalty(/Bier/))
         })
         await waitFor(() => {
             expect(playSound).toHaveBeenCalledWith('bell')
@@ -476,12 +441,11 @@ describe('TabletQuickEntryPage — penalty logging', () => {
     it('passes a null sound_key through unchanged for a penalty type with no sound (no-op, per soundboard tests)', async () => {
         const { playSound } = await import('@/lib/soundboard')
         await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
+        fireEvent.click(person(/Admin/))
         await waitFor(() => {
-            fireEvent.click(screen.getByText(/⚠️ Strafe/))
+            fireEvent.click(penalty(/Strafe/))
         })
-        await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
-        expect(playSound).toHaveBeenCalledWith(null)
+        await waitFor(() => expect(playSound).toHaveBeenCalledWith(null))
     })
 })
 
@@ -489,7 +453,7 @@ describe('TabletQuickEntryPage — penalty logging', () => {
 // Drink logging
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
+describe('TabletQuickEntryPage — drink rounds', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
@@ -500,21 +464,19 @@ describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.addDrinkRound).mockResolvedValue({} as any)
     })
 
-    it('calls api.addDrinkRound with beer + selected players when beer button clicked', async () => {
+    it('calls api.addDrinkRound for everybody who was not tapped away', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // Select a player in column 1, then tap the inline 🍺 button
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
-        })
+        fireEvent.click(screen.getByRole('button', { name: /capture\.beerRound/ }))
+        fireEvent.click(person(/Hansi/))  // everybody joins until tapped away
+        fireEvent.click(screen.getByRole('button', { name: /capture\.bookRound/ }))
         await waitFor(() => {
             expect(api.addDrinkRound).toHaveBeenCalledWith(42, expect.objectContaining({
                 drink_type: 'beer',
@@ -523,51 +485,17 @@ describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
         })
     })
 
-    it('calls api.addDrinkRound with shots when shots button clicked', async () => {
+    it('calls api.addDrinkRound with shots for a round of shots', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => {
-            fireEvent.click(screen.getByText(/🥃 drinks\.shots/))
-        })
+        fireEvent.click(screen.getByRole('button', { name: /capture\.shotsRound/ }))
+        fireEvent.click(screen.getByRole('button', { name: /capture\.bookRound/ }))
         await waitFor(() => {
             expect(api.addDrinkRound).toHaveBeenCalledWith(42, expect.objectContaining({
                 drink_type: 'shots',
-                participant_ids: [10],
+                participant_ids: [10, 11],
             }))
         })
-    })
-
-    it('logs a drink round for multiple selected players', async () => {
-        const { api } = await import('@/api/client.ts')
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
-        })
-        await waitFor(() => {
-            expect(api.addDrinkRound).toHaveBeenCalledWith(42, expect.objectContaining({
-                drink_type: 'beer',
-                participant_ids: expect.arrayContaining([10, 11]),
-            }))
-        })
-    })
-
-    it('does not call api.addDrinkRound when no player selected', async () => {
-        const { api } = await import('@/api/client.ts')
-        await renderTabletQuickEntry()
-        // No selection — the inline drink button is disabled
-        fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
-        await waitFor(() => expect(api.addDrinkRound).not.toHaveBeenCalled())
-    })
-
-    it('deselects all players after a drink round is logged', async () => {
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => expect(screen.getByText(/1 quickEntry\.selected/)).toBeInTheDocument())
-        fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
-        await waitFor(() => expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument())
     })
 
     it('invalidates member-balances and guest-balances after logging a drink round', async () => {
@@ -580,10 +508,8 @@ describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
                 <TabletQuickEntryPage eveningId={42} players={PLAYERS as any} onClose={vi.fn()} />
             </QueryClientProvider>
         )
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        await waitFor(() => {
-            fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
-        })
+        fireEvent.click(screen.getByRole('button', { name: /capture\.beerRound/ }))
+        fireEvent.click(screen.getByRole('button', { name: /capture\.bookRound/ }))
         await waitFor(() => expect(api.addDrinkRound).toHaveBeenCalled())
         await waitFor(() => {
             expect(spy).toHaveBeenCalledWith({queryKey: ['member-balances']})
@@ -593,10 +519,10 @@ describe('TabletQuickEntryPage — drink logging (inline panel flow)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Per-player overview column
+// Totals per person
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('TabletQuickEntryPage — overview column', () => {
+describe('TabletQuickEntryPage — totals per person', () => {
     const EVENING_WITH_PENALTIES = {
         ...ACTIVE_EVENING,
         penalty_log: [
@@ -628,22 +554,15 @@ describe('TabletQuickEntryPage — overview column', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
     })
 
-    it('renders overview column heading', async () => {
-        await renderTabletQuickEntry()
-        expect(screen.getByText('quickEntry.overview')).toBeInTheDocument()
-    })
-
     it('renders per-player penalty totals (count-mode + euro-mode), euro-formatted', async () => {
         await renderTabletQuickEntry()
-        // Admin: 3.50 € — unique to overview (no penalty group has 3.50)
-        expect(screen.getByText(/3,50/)).toBeInTheDocument()
-        // Hansi: 1.00 € — appears as penalty group label too, so check ≥ 2 occurrences
-        expect(screen.getAllByText(/1,00/).length).toBeGreaterThanOrEqual(2)
+        expect(person(/Admin/)).toHaveTextContent('3,50')
+        expect(person(/Hansi/)).toHaveTextContent('1,00')
     })
 
     it('renders grand total of all penalties', async () => {
@@ -665,63 +584,6 @@ describe('TabletQuickEntryPage — overview column', () => {
         await renderTabletQuickEntry()
         expect(screen.queryByTestId('penalty-count-1')).not.toBeInTheDocument()
         expect(screen.queryByTestId('penalty-count-2')).not.toBeInTheDocument()
-    })
-
-    it('draws a bar per player on a shared scale (top player = full bar)', async () => {
-        await renderTabletQuickEntry()
-        await waitFor(() => {
-            const top = screen.getByTestId('overview-bar-10').querySelector('[data-segment="penalty"]') as HTMLElement
-            const other = screen.getByTestId('overview-bar-11').querySelector('[data-segment="penalty"]') as HTMLElement
-            expect(top.style.width).toBe('100%')
-            expect(parseFloat(other.style.width)).toBeCloseTo((1 / 3.5) * 100, 1)
-        })
-    })
-
-    it('places every drink round on the evening timeline', async () => {
-        await renderTabletQuickEntry()
-        const tl = screen.getByTestId('drink-timeline')
-        expect(tl.querySelectorAll('[data-drink="beer"]')).toHaveLength(1)
-        expect(tl.querySelectorAll('[data-drink="shots"]')).toHaveLength(1)
-    })
-})
-
-describe('TabletQuickEntryPage — booking feedback', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: ACTIVE_EVENING as any,
-            invalidate: vi.fn(),
-        } as any)
-        const { useAppStore } = await import('@/store/app.ts')
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
-            return sel ? sel(store) : store
-        })
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.addPenalty).mockResolvedValue([] as any)
-        vi.mocked(api.addDrinkRound).mockResolvedValue({} as any)
-    })
-
-    it('lights up the booked player row with the amount', async () => {
-        await renderTabletQuickEntry()
-        expect(screen.queryByTestId('drink-timeline')).not.toBeInTheDocument()
-        fireEvent.click(screen.getAllByText('Hansi')[0])
-        fireEvent.click(screen.getByText(/⚠️ Strafe/))
-        await waitFor(() => {
-            expect(screen.getByTestId('overview-row-11')).toHaveAttribute('data-booked', 'true')
-        })
-        expect(screen.getByTestId('overview-row-11')).toHaveTextContent('+0,50')
-        expect(screen.getByTestId('overview-row-10')).not.toHaveAttribute('data-booked')
-    })
-
-    it('marks drink bookings with the drink icon', async () => {
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.click(screen.getByText(/🥃 drinks\.shots/))
-        await waitFor(() => {
-            expect(screen.getByTestId('overview-row-10')).toHaveTextContent('+🥃')
-        })
     })
 })
 
@@ -765,7 +627,7 @@ describe('TabletQuickEntryPage — overview totals (no guest cap, present player
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: REGULAR_MEMBERS, guestPenaltyCap: 5.00 }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: REGULAR_MEMBERS, guestPenaltyCap: 5.00 }
             return sel ? sel(store) : store
         })
     })
@@ -785,15 +647,15 @@ describe('TabletQuickEntryPage — overview totals (no guest cap, present player
         expect(screen.getByText(/6,25/)).toBeInTheDocument()
     })
 
-    it('guest row shows the real uncapped penalty, not the cap', async () => {
+    it('a guest shows the real uncapped penalty, not the cap', async () => {
         await renderTabletQuickEntry({ players: GUEST_PLAYERS })
         // Hansi (guest) row shows the full 9.00 — the 5.00 cap is never applied here
-        expect(screen.getByText(/9,00/)).toBeInTheDocument()
-        expect(screen.queryByText(/5,00/)).not.toBeInTheDocument()
+        expect(person(/Hansi/)).toHaveTextContent('9,00')
+        expect(person(/Hansi/)).not.toHaveTextContent('5,00')
     })
 })
 
-describe('TabletQuickEntryPage — overview column with running game', () => {
+describe('TabletQuickEntryPage — score of the running game', () => {
     const RUNNING_GAME_WITH_THROWS = {
         id: 1, name: 'Hauptspiel', status: 'running', is_opener: true,
         sort_order: 1, winner_ref: null, scores: {}, loser_penalty: 2.00,
@@ -817,7 +679,7 @@ describe('TabletQuickEntryPage — overview column with running game', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -834,41 +696,6 @@ describe('TabletQuickEntryPage — overview column with running game', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Select all / none
 // ─────────────────────────────────────────────────────────────────────────────
-
-describe('TabletQuickEntryPage — select all / none', () => {
-    beforeEach(async () => {
-        vi.clearAllMocks()
-        const { useActiveEvening } = await import('@/hooks/useEvening.ts')
-        vi.mocked(useActiveEvening).mockReturnValue({
-            evening: ACTIVE_EVENING as any,
-            invalidate: vi.fn(),
-        } as any)
-        const { isAdmin, useAppStore } = await import('@/store/app.ts')
-        vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
-            return sel ? sel(store) : store
-        })
-    })
-
-    it('selects all players when action.all clicked', async () => {
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getByText('action.all'))
-        await waitFor(() => {
-            expect(screen.getByText(/2 quickEntry\.selected/)).toBeInTheDocument()
-        })
-    })
-
-    it('deselects all when action.none clicked after selecting', async () => {
-        await renderTabletQuickEntry()
-        fireEvent.click(screen.getByText('action.all'))
-        await waitFor(() => screen.getByText(/quickEntry\.selected/))
-        fireEvent.click(screen.getByText('action.none'))
-        await waitFor(() => {
-            expect(screen.getByText('quickEntry.selectPlayer')).toBeInTheDocument()
-        })
-    })
-})
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Finish game flow
@@ -1037,13 +864,12 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         })
     })
 
-    it('shows score inputs for each player in finish panel', async () => {
+    it('shows a score row for each player in finish panel', async () => {
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
         expect(screen.getByText(/game\.scores/)).toBeInTheDocument()
-        const inputs = screen.getAllByPlaceholderText('0')
-        expect(inputs.length).toBeGreaterThanOrEqual(2)
+        for (const name of ['Admin0', 'Hansi0']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     })
 
     it('includes manually entered scores in api.finishGame call', async () => {
@@ -1051,10 +877,8 @@ describe('TabletQuickEntryPage — finish game flow', () => {
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
-        const inputs = screen.getAllByPlaceholderText('0')
-        fireEvent.change(inputs[0], { target: { value: '42' } })
-        const winnerButtons = screen.getAllByText('Admin')
-        fireEvent.click(winnerButtons[0])
+        tapPad('game.scores', '4', '2')
+        fireEvent.click(within(screen.getByTestId('finish-panel')).getByRole('button', { name: 'Admin' }))
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
         fireEvent.click(screen.getByText(/game\.finish/))
         await waitFor(() => {
@@ -1122,8 +946,7 @@ describe('TabletQuickEntryPage — winner preselected from the scores', () => {
         await renderTabletQuickEntry()
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         const panel = await screen.findByTestId('finish-panel')
-        fireEvent.change(within(panel).getByLabelText('Admin'), { target: { value: '12' } })
-        fireEvent.change(within(panel).getByLabelText('Hansi'), { target: { value: '20' } })
+        tapPad('game.scores', '1', '2', 'score.next', '2', '0')
         expect(within(panel).getByRole('button', { name: 'Hansi' })).toHaveClass('active')
         expect(within(panel).getByText('game.winnerFromScoreHint')).toBeInTheDocument()
         fireEvent.click(within(panel).getByRole('button', { name: /game\.finish/ }))
@@ -1163,11 +986,13 @@ describe('TabletQuickEntryPage — finish a manual-penalties game', () => {
         fireEvent.click(screen.getByText(/quickEntry\.finishGame/))
         await waitFor(() => screen.getByText(/quickEntry\.selectWinner/))
         expect(screen.queryByText(/game\.perPointPreview/)).not.toBeInTheDocument()
-        fireEvent.click(screen.getAllByText('Admin')[0])
-        fireEvent.change(screen.getByLabelText('game.manualPenalties: Hansi'), { target: { value: '1,5' } })
+        fireEvent.click(within(screen.getByTestId('finish-panel')).getByRole('button', { name: 'Admin' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Hansi: score.penalty' }))
+        tapPad('score.penalty', '1', ',', '5')
         // Admin's field is still empty — finishing stays blocked until it holds an amount, 0 included
         expect(screen.getByText(/game\.finish/).closest('button')).toBeDisabled()
-        fireEvent.change(screen.getByLabelText('game.manualPenalties: Admin'), { target: { value: '0' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Admin: score.penalty' }))
+        tapPad('score.penalty', '0')
         await waitFor(() => expect(screen.getByText(/game\.finish/)).not.toBeDisabled())
         fireEvent.click(screen.getByText(/game\.finish/))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
@@ -1197,7 +1022,7 @@ describe('TabletQuickEntryPage — alle neune celebration', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -1591,7 +1416,7 @@ describe('TabletQuickEntryPage — recent event deletion', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
         vi.mocked(useAppStore).mockImplementation((sel?: any) => {
-            const store = { user: { ui_design: 'classic' }, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
+            const store = { user: {}, penaltyTypes: PENALTY_TYPES, regularMembers: [], guestPenaltyCap: null }
             return sel ? sel(store) : store
         })
         const { api } = await import('@/api/client.ts')
@@ -1604,55 +1429,22 @@ describe('TabletQuickEntryPage — recent event deletion', () => {
         expect(screen.getByText('quickEntry.recent')).toBeInTheDocument()
     })
 
-    it('confirms before deleting — first click shows 🗑 icon', async () => {
+    it('asks before deleting an entry', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // The recent event button initially shows the event icon (🍺).
-        // Find it by its accessible name which includes 'Admin' (label span).
-        // The player column also has an 'Admin' button, so take the last match.
-        const adminBtns = screen.getAllByRole('button', { name: /Admin/ })
-        fireEvent.click(adminBtns[adminBtns.length - 1]) // first click → confirming
-        // After first click the button switches to 🗑 icon — API not yet called
-        await waitFor(() => expect(screen.getByText('🗑')).toBeInTheDocument())
+        fireEvent.click(screen.getByRole('button', { name: /capture\.remove: Admin, Bier/ }))
+        expect(screen.getByRole('button', { name: 'capture.confirmDelete' })).toBeInTheDocument()
         expect(api.deletePenalty).not.toHaveBeenCalled()
     })
 
-    it('calls api.deletePenalty on second click (confirmed)', async () => {
+    it('calls api.deletePenalty once confirmed', async () => {
         const { api } = await import('@/api/client.ts')
         await renderTabletQuickEntry()
-        // First click: event button → sets confirmingKey (shows 🗑 icon)
-        const adminBtns = screen.getAllByRole('button', { name: /Admin/ })
-        fireEvent.click(adminBtns[adminBtns.length - 1])
-        await waitFor(() => screen.getByText('🗑'))
-        // Second click on the same button (now the 🗑 icon's parent button)
-        fireEvent.click(screen.getByText('🗑').closest('button')!)
+        fireEvent.click(screen.getByRole('button', { name: /capture\.remove: Admin, Bier/ }))
+        fireEvent.click(screen.getByRole('button', { name: 'capture.confirmDelete' }))
         await waitFor(() => {
             expect(api.deletePenalty).toHaveBeenCalledWith(42, 101)
         })
-    })
-
-    it('cancels delete confirmation when tapping somewhere outside', async () => {
-        const { api } = await import('@/api/client.ts')
-        await renderTabletQuickEntry()
-        const adminBtns = screen.getAllByRole('button', { name: /Admin/ })
-        const recentBtn = adminBtns[adminBtns.length - 1]
-        fireEvent.click(recentBtn)
-        await waitFor(() => expect(screen.getByText('🗑')).toBeInTheDocument())
-
-        // Tap outside (e.g. on a non-focusable section label / background)
-        fireEvent.pointerDown(screen.getByText('quickEntry.overview'))
-        await waitFor(() => expect(screen.queryByText('🗑')).not.toBeInTheDocument())
-        expect(api.deletePenalty).not.toHaveBeenCalled()
-
-        // Tapping the recent entry again enters confirmation rather than deleting immediately
-        fireEvent.click(recentBtn)
-        await waitFor(() => expect(screen.getByText('🗑')).toBeInTheDocument())
-        expect(api.deletePenalty).not.toHaveBeenCalled()
-
-        // Click outside also cancels
-        fireEvent.click(screen.getByText('quickEntry.recent'))
-        await waitFor(() => expect(screen.queryByText('🗑')).not.toBeInTheDocument())
-        expect(api.deletePenalty).not.toHaveBeenCalled()
     })
 
     it('shows why a pending entry could not be cancelled instead of reporting it as removed', async () => {
@@ -1671,18 +1463,6 @@ describe('TabletQuickEntryPage — recent event deletion', () => {
         await waitFor(() => expect(toastError).toHaveBeenCalledWith(new Error('already sent')))
         expect(receipts).not.toHaveBeenCalled()
         window.removeEventListener('kegelkasse:quick-entry-event', receipts)
-    })
-
-    it('cancels delete confirmation on Escape key', async () => {
-        const { api } = await import('@/api/client.ts')
-        await renderTabletQuickEntry()
-        const adminBtns = screen.getAllByRole('button', { name: /Admin/ })
-        fireEvent.click(adminBtns[adminBtns.length - 1])
-        await waitFor(() => expect(screen.getByText('🗑')).toBeInTheDocument())
-
-        fireEvent.keyDown(document, { key: 'Escape' })
-        await waitFor(() => expect(screen.queryByText('🗑')).not.toBeInTheDocument())
-        expect(api.deletePenalty).not.toHaveBeenCalled()
     })
 })
 
@@ -1966,7 +1746,7 @@ describe('TabletQuickEntryPage — start game blocked when players unassigned', 
     })
 })
 
-describe('TabletQuickEntryPage — mobile layout and Dynamic Island notifications', () => {
+describe('TabletQuickEntryPage — Dynamic Island notifications', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
@@ -1985,22 +1765,6 @@ describe('TabletQuickEntryPage — mobile layout and Dynamic Island notification
         vi.mocked(api.addDrinkRound).mockResolvedValue({} as any)
     })
 
-    it('switches between mobile Buchen and Stand panes', async () => {
-        await renderTabletQuickEntry()
-        const bookTab = screen.getByTestId('quick-entry-tab-book')
-        const overviewTab = screen.getByTestId('quick-entry-tab-overview')
-        expect(bookTab).toHaveAttribute('aria-pressed', 'true')
-        expect(overviewTab).toHaveAttribute('aria-pressed', 'false')
-
-        fireEvent.click(overviewTab)
-        expect(bookTab).toHaveAttribute('aria-pressed', 'false')
-        expect(overviewTab).toHaveAttribute('aria-pressed', 'true')
-
-        fireEvent.click(bookTab)
-        expect(bookTab).toHaveAttribute('aria-pressed', 'true')
-        expect(overviewTab).toHaveAttribute('aria-pressed', 'false')
-    })
-
     it('dispatches QUICK_ENTRY_EVENT to the Dynamic Island when logging a penalty or drink', async () => {
         const { QUICK_ENTRY_EVENT } = await import('@/lib/quickEntryEvents.ts')
         const events: any[] = []
@@ -2008,8 +1772,8 @@ describe('TabletQuickEntryPage — mobile layout and Dynamic Island notification
         window.addEventListener(QUICK_ENTRY_EVENT, handler)
         try {
             await renderTabletQuickEntry()
-            fireEvent.click(screen.getAllByText('Hansi')[0])
-            fireEvent.click(screen.getByText(/🍺 Bier/))
+            fireEvent.click(person(/Hansi/))
+            fireEvent.click(penalty(/Bier/))
             await waitFor(() => {
                 expect(events).toContainEqual(expect.objectContaining({
                     kind: 'penalty',
@@ -2018,52 +1782,15 @@ describe('TabletQuickEntryPage — mobile layout and Dynamic Island notification
                 }))
             })
 
-            fireEvent.click(screen.getAllByText('Hansi')[0])
-            fireEvent.click(screen.getByText(/🍺 drinks\.beer/))
+            fireEvent.click(screen.getByRole('button', { name: /capture\.beerRound/ }))
+            fireEvent.click(person(/Admin/))
+            fireEvent.click(screen.getByRole('button', { name: /capture\.bookRound/ }))
             await waitFor(() => {
                 expect(events).toContainEqual(expect.objectContaining({
                     kind: 'drink',
                     icon: '🍺',
                     subtitle: 'Hansi',
                     badge: '1×',
-                }))
-            })
-        } finally {
-            window.removeEventListener(QUICK_ENTRY_EVENT, handler)
-        }
-    })
-
-    it('books a custom penalty directly from the classic quick entry view', async () => {
-        const { api } = await import('@/api/client.ts')
-        vi.mocked(api.addPenalty).mockResolvedValue([{ id: 77 }] as any)
-        const { QUICK_ENTRY_EVENT } = await import('@/lib/quickEntryEvents.ts')
-        const events: any[] = []
-        const handler = (ev: Event) => events.push((ev as CustomEvent).detail)
-        window.addEventListener(QUICK_ENTRY_EVENT, handler)
-        try {
-            await renderTabletQuickEntry()
-            fireEvent.click(screen.getAllByText('Hansi')[0])
-            fireEvent.click(screen.getByRole('button', { name: 'capture.custom' }))
-
-            const sheet = screen.getByRole('dialog')
-            expect(within(sheet).getByRole('button', { name: /Hansi/ })).toHaveClass('active')
-            fireEvent.change(within(sheet).getByPlaceholderText('penalty.namePlaceholder'), { target: { value: 'Bahn kaputt' } })
-            fireEvent.change(within(sheet).getByPlaceholderText('0.00'), { target: { value: '5,00' } })
-            await act(async () => {
-                fireEvent.submit(within(sheet).getByRole('button', { name: 'penalty.confirm' }).closest('form')!)
-            })
-
-            await waitFor(() => {
-                expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
-                    player_ids: [11],
-                    penalty_type_name: 'Bahn kaputt',
-                    amount: 5,
-                    mode: 'euro',
-                }))
-                expect(events).toContainEqual(expect.objectContaining({
-                    kind: 'penalty',
-                    title: 'Bahn kaputt',
-                    subtitle: 'Hansi',
                 }))
             })
         } finally {
@@ -2129,10 +1856,10 @@ describe('TabletQuickEntryPage — team quick-select & collapsible mobile cockpi
         fireEvent.click(teamAChip)
         expect(teamAChip).toHaveAttribute('aria-pressed', 'true')
 
-        fireEvent.click(screen.getByText(/⚠️ Strafe/))
+        fireEvent.click(penalty(/Strafe/))
         await waitFor(() => {
             expect(api.addPenalty).toHaveBeenCalledWith(42, expect.objectContaining({
-                player_ids: [11, 10],
+                player_ids: [10, 11],
                 penalty_type_name: 'Strafe',
             }))
         })
@@ -2188,4 +1915,3 @@ describe('TabletQuickEntryPage — team quick-select & collapsible mobile cockpi
         expect(within(collapsed).getByRole('button', { name: /quickEntry\.switchTeam/ })).toBeInTheDocument()
     })
 })
-

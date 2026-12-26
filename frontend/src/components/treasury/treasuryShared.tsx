@@ -1,10 +1,7 @@
 import {useState} from 'react'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {Field} from '@/components/ui/Field.tsx'
-import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {useT} from '@/i18n'
 import {euro as fe} from '@/lib/format.ts'
-import {fill, penaltySegments} from '@/lib/treasuryBars.ts'
 import {paidShare} from '@/lib/treasurySummary.ts'
 import type {ClubTrip} from '@/types.ts'
 
@@ -61,7 +58,7 @@ export function TripPicker({trips, value, onChange}: {
         return (
             <button type="button" className="text-xs text-muted underline self-start" data-testid="booking-trip-link"
                     onClick={() => setOpen(true)}>
-                <Deco>🚌 </Deco>{t('treasury.booking.assignTrip')}
+                {t('treasury.booking.assignTrip')}
             </button>
         )
     }
@@ -75,22 +72,6 @@ export function TripPicker({trips, value, onChange}: {
                 ))}
             </select>
         </Field>
-    )
-}
-
-// Penalty bar for a list row: paid (green) and open (red) parts, on a scale shared by the
-// whole list so a longer bar means more penalties. Replaces the per-row 0–100 % PaidShareBar
-// where rows are compared against each other.
-export function PenaltyBar({b, scale}: { b: Pick<Balance, 'balance' | 'penalty_total'>; scale: number }) {
-    const t = useT()
-    const [paid, open] = penaltySegments(b)
-    return (
-        <ProportionBar className="mt-1.5" height={6} total={scale} data-testid="penalty-bar"
-                       ariaLabel={fill(t('treasury.bar.penaltyAria'), {paid: fe(paid.value), open: fe(open.value)})}
-                       segments={[
-                           {key: 'paid', value: paid.value, color: 'var(--positive)'},
-                           {key: 'open', value: open.value, color: 'var(--danger)'},
-                       ]}/>
     )
 }
 

@@ -1,18 +1,15 @@
 import {useId} from 'react'
 import {useT} from '@/i18n'
-import {Caption} from '@/components/ui/Caption.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
 import {Switch} from '@/components/ui/Switch.tsx'
-import {useUiDesign} from '@/lib/design'
 import type {AccountForm} from '@/components/profile/useAccountForm.ts'
 
 /** Name, login and password. Saved together with the shell's save button. */
 export function AccountFields({form}: { form: AccountForm }) {
     const t = useT()
-    const isNew = useUiDesign() === 'new'
     const baseId = useId()
-    const card = isNew ? 'flex flex-col gap-3' : 'kce-card p-4 flex flex-col gap-3'
+    const card = 'flex flex-col gap-3'
     return (
         <>
             <div className={card}>
@@ -51,9 +48,7 @@ export function AccountFields({form}: { form: AccountForm }) {
             </div>
 
             <div className={card}>
-                {isNew
-                    ? <LedgerHeading title={t('profile.changePassword')}/>
-                    : <Caption>{t('profile.changePassword')}</Caption>}
+                <LedgerHeading title={t('profile.changePassword')}/>
                 <Field label={t('profile.currentPassword')} htmlFor={`${baseId}-current-pw`}>
                     <input id={`${baseId}-current-pw`} className="kce-input" type="password" value={form.currentPw}
                            onChange={e => form.setCurrentPw(e.target.value)} placeholder="••••••••"/>

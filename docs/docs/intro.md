@@ -35,7 +35,7 @@ Die wichtigsten Grundrollen:
 |-------|----------------|
 | **👤 Mitglied** | An Abenden teilnehmen, Strafen einsehen, das eigene Profil verwalten und den Spielbetrieb weitgehend selbst organisieren |
 | **🔑 Vereins-Admin** | Zusätzlich Vereinseinstellungen, Strafentypen, Spielvorlagen und Mitglieder verwalten |
-| **⚡ Betreiber** | Vollzugriff auf alle Vereine und Systemfunktionen (tieferliegende Bereiche unter **Profil → Einstellungen → Betreiber**) |
+| **⚡ Betreiber** | Vollzugriff auf alle Vereine und Systemfunktionen (tieferliegende Bereiche unter **Profil → Betreiber**) |
 
 Detaillierte Beschreibungen und die vollständige Rechte-Matrix findest du unter [Benutzerrollen](/rollen/uebersicht).
 

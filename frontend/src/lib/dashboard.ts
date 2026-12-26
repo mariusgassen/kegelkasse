@@ -5,7 +5,7 @@
  * stats/me) — no new backend. These functions do the derivation so the page component stays a
  * thin view and the logic is unit-testable in isolation.
  */
-import type {ClubAnnouncement, ClubDocument, ClubTrip, ScheduledEvening, Sticker, ThrowStats} from '../types'
+import type {ClubAnnouncement, ClubDocument, ClubTrip, ScheduledEvening, Sticker} from '../types'
 
 /**
  * The next upcoming scheduled evening that has not been started yet, or `null`.
@@ -204,18 +204,6 @@ export function balanceState(balance: number | null | undefined): BalanceState {
     if (balance < -0.01) return 'owed'
     if (balance > 0.01) return 'credit'
     return 'settled'
-}
-
-/**
- * The member's per-evening throw averages, oldest→newest, capped to the last `limit` evenings —
- * the series behind the profile/season sparkline. Empty when there is no throw data.
- */
-export function recentThrowAvgs(stats: ThrowStats | undefined | null, limit: number): number[] {
-    if (!stats?.evenings?.length) return []
-    return [...stats.evenings]
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-limit)
-        .map(e => e.avg_pins)
 }
 
 /** A row as returned by `GET /club/member-penalties/{mid}` (the fields the dashboard uses). */

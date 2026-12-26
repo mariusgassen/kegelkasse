@@ -61,17 +61,3 @@ export function ProportionBar({segments, total, height = 8, ariaLabel, className
         </div>
     )
 }
-
-/** Small legend row for a `ProportionBar`: coloured dot + label (+ optional value). */
-export function BarLegend({items}: { items: { key: string; color: string; label: string; value?: string }[] }) {
-    return (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-muted">
-            {items.map(i => (
-                <span key={i.key} className="flex items-center gap-1">
-                    <span aria-hidden className="inline-block w-2 h-2 rounded-full" style={{background: i.color}}/>
-                    {i.label}{i.value ? <span className="font-bold text-ink">{i.value}</span> : null}
-                </span>
-            ))}
-        </div>
-    )
-}

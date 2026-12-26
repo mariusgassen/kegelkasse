@@ -11,7 +11,7 @@ interface AreaPickerProps<T extends string> {
 }
 
 /**
- * The new design's choice of a page area where another tab strip would stack under the section
+ * The choice of a page area where another tab strip would stack under the section
  * navigation: the current area as a heading, all of them in a sheet.
  */
 export function AreaPicker<T extends string>({label, items, value, onChange}: AreaPickerProps<T>) {

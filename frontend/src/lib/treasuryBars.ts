@@ -1,5 +1,5 @@
 // Pure segment maths for the small proportion bars that sit next to the Kasse figures.
-import type {BalanceLike, TreasurySummary} from '@/lib/treasurySummary.ts'
+import type {TreasurySummary} from '@/lib/treasurySummary.ts'
 
 export interface Segment<K extends string = string> {
     key: K
@@ -20,18 +20,6 @@ export function cashFlowSegments(s: Pick<TreasurySummary, 'paidIn' | 'otherIncom
         {key: 'cash', value: inflow - spent},
         {key: 'outstanding', value: Math.max(0, s.outstanding)},
     ]
-}
-
-/** One account's penalties split into the paid part and the still-open part. */
-export function penaltySegments(b: Pick<BalanceLike, 'balance' | 'penalty_total'>): Segment<'paid' | 'open'>[] {
-    const open = Math.max(0, -b.balance)
-    const paid = Math.max(0, b.penalty_total - open)
-    return [{key: 'paid', value: paid}, {key: 'open', value: open}]
-}
-
-/** The longest `penaltySegments` bar in a list, so rows can share one scale. */
-export function penaltyScale(list: Pick<BalanceLike, 'balance' | 'penalty_total'>[]): number {
-    return list.reduce((m, b) => Math.max(m, penaltySegments(b).reduce((s, x) => s + x.value, 0)), 0)
 }
 
 /** Largest absolute value in a list — the shared scale for a column of mini bars. */

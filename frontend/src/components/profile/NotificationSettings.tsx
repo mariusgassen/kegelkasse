@@ -1,9 +1,7 @@
-import type {ReactNode} from 'react'
 import {Bell, Mail, Send, type LucideIcon} from 'lucide-react'
 import {useT} from '@/i18n'
 import {isAdmin, useAppStore} from '@/store/app'
 import {usePwaInstall} from '@/hooks/usePwaInstall'
-import {useUiDesign} from '@/lib/design'
 import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {LedgerHeading} from '@/components/ui/LedgerRow.tsx'
@@ -12,7 +10,6 @@ import {Switch} from '@/components/ui/Switch.tsx'
 import type {NotificationSettingsState} from '@/components/profile/useNotificationSettings.ts'
 import {SettingRow} from '@/components/profile/SettingRow.tsx'
 import type {ChannelPref, DigestFrequency, NotificationChannel, PushPreferences} from '@/types'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 const EVENT_KEYS: (keyof PushPreferences)[] = ['penalties', 'evenings', 'schedule', 'payments', 'games', 'members',
     'comments', 'guest_requests', 'documents', 'stickers', 'roadmap', 'app_updates']
@@ -34,7 +31,6 @@ function ChannelToggles({label, value, onChange, emailEnabled, telegramEnabled, 
     disabled?: boolean
 }) {
     const t = useT()
-    const isNew = useUiDesign() === 'new'
     const options: { c: NotificationChannel; emoji: string; Icon: LucideIcon; label: string }[] = [
         {c: 'push', emoji: '🔔', Icon: Bell, label: t('push.channel.push')},
     ]
@@ -47,9 +43,9 @@ function ChannelToggles({label, value, onChange, emailEnabled, telegramEnabled, 
         onChange(selected.includes(c) ? selected.filter(x => x !== c) : [...selected, c])
     }
     return (
-        <div className={['kce-segment flex items-center gap-0.5 bg-surface-2 rounded-lg p-0.5 flex-shrink-0', isNew ? 'kce-segment-raised kce-channels' : '', disabled ? 'opacity-40' : ''].join(' ')}
+        <div className={`kce-segment kce-segment-raised kce-channels flex items-center gap-0.5 bg-surface-2 rounded-lg p-0.5 flex-shrink-0 ${disabled ? 'opacity-40' : ''}`}
              role="group" aria-label={label}>
-            {options.map(({c, emoji, Icon, label}) => {
+            {options.map(({c, Icon, label}) => {
                 const on = selected.includes(c)
                 return (
                     <button
@@ -59,14 +55,11 @@ function ChannelToggles({label, value, onChange, emailEnabled, telegramEnabled, 
                         disabled={disabled}
                         aria-pressed={on}
                         aria-label={label}
-                        className={['text-xs font-bold px-2 py-1 rounded-md transition-colors leading-none',
+                        className={['grid place-items-center text-xs font-bold px-2 py-1 rounded-md transition-colors leading-none',
                             on ? 'bg-accent text-on-accent' : 'text-muted',
-                            isNew ? 'grid place-items-center' : '',
                             disabled ? 'cursor-not-allowed' : ''].join(' ')}
                     >
-                        {isNew
-                            ? <Icon size={18} strokeWidth={on ? 2.5 : 2} aria-hidden="true"/>
-                            : <span aria-hidden>{emoji}</span>}
+                        <Icon size={18} strokeWidth={on ? 2.5 : 2} aria-hidden="true"/>
                     </button>
                 )
             })}
@@ -74,18 +67,10 @@ function ChannelToggles({label, value, onChange, emailEnabled, telegramEnabled, 
     )
 }
 
-/** Title of a block of settings: a caption inside the classic card, a list heading in the new look. */
-function BlockTitle({children, className}: { children: ReactNode; className: string }) {
-    return useUiDesign() === 'new'
-        ? <LedgerHeading title={children}/>
-        : <Caption className={className}>{children}</Caption>
-}
-
 /** Where notifications arrive: this device, Telegram, what is sent on which channel, and the e-mail digest. */
 export function NotificationSettings({state}: { state: NotificationSettingsState }) {
     const t = useT()
     const user = useAppStore().user
-    const isNew = useUiDesign() === 'new'
     const {isIos, isStandalone} = usePwaInstall()
     const {
         pushSupported, pushConfigured, pushSubscribed, pushLoading, togglePush,
@@ -96,7 +81,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
     const channels = {emailEnabled: emailConfigured, telegramEnabled: telegramConfigured && telegramLinked}
 
     // With push as the only channel there is nothing to choose between: on or off (wait for status so hidden channels aren't misread)
-    const pushOnly = isNew && statusLoaded && !channels.emailEnabled && !channels.telegramEnabled
+    const pushOnly = statusLoaded && !channels.emailEnabled && !channels.telegramEnabled
     const row = (label: string, value: ChannelPref, onChange: (v: ChannelPref) => void, disabled?: boolean) => {
         const selected: NotificationChannel[] = Array.isArray(value) ? value : []
         return pushOnly ? (
@@ -108,8 +93,8 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                             : selected.filter(c => c !== 'push'))}/>
             </div>
         ) : (
-            <div className={isNew ? 'flex min-h-14 items-center justify-between gap-3 border-b border-line/70' : 'flex items-center justify-between py-0.5'}>
-                <span className={isNew ? 'min-w-0 text-sm font-bold text-ink' : 'text-xs text-ink'}>{label}</span>
+            <div className="flex min-h-14 items-center justify-between gap-3 border-b border-line/70">
+                <span className="min-w-0 text-sm font-bold text-ink">{label}</span>
                 <ChannelToggles label={label} value={value} onChange={onChange} disabled={disabled} {...channels}/>
             </div>
         )
@@ -126,27 +111,10 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
         <>
             {/* Push notifications */}
             {pushConfigured && (pushSupported ? (
-                isNew ? (
-                    <div className="flex min-h-16 items-center border-b border-line/70">
-                        <Switch end checked={pushSubscribed} disabled={pushLoading} onChange={togglePush}
-                                label={t('push.thisDevice')}/>
-                    </div>
-                ) : (
-                    <div className="kce-card p-4 flex items-center justify-between">
-                        <div>
-                            <Caption as="span">{t('push.label')}</Caption>
-                            {pushSubscribed && <div className="text-xs text-positive-fg mt-0.5">{t('push.activeOnDevice')}</div>}
-                        </div>
-                        <div className="flex gap-2 items-center">
-                            <button
-                                onClick={togglePush}
-                                disabled={pushLoading}
-                                className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${pushSubscribed ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
-                                {pushLoading ? '…' : pushSubscribed ? t('push.deactivate') : t('push.activate')}
-                            </button>
-                        </div>
-                    </div>
-                )
+                <div className="flex min-h-16 items-center border-b border-line/70">
+                    <Switch end checked={pushSubscribed} disabled={pushLoading} onChange={togglePush}
+                            label={t('push.thisDevice')}/>
+                </div>
             ) : isIos && !isStandalone ? (
                 <div className="kce-card p-4">
                     <Caption as="span">{t('push.iosInstallTitle')}</Caption>
@@ -160,7 +128,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
             ) : null)}
 
             {/* Telegram — only shown once the club has a bot configured */}
-            {telegramConfigured && (isNew ? (
+            {telegramConfigured && (
                 <SettingRow label={t('telegram.title')} detail={telegramState}>
                     <Button type="button" variant={telegramLinked ? 'secondary' : 'primary'} size="sm"
                             disabled={telegramConnecting}
@@ -168,26 +136,9 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                         {telegramConnecting ? t('telegram.connecting') : telegramLinked ? t('telegram.disconnect') : t('telegram.connect')}
                     </Button>
                 </SettingRow>
-            ) : (
-                <div className="kce-card p-4 flex items-center justify-between">
-                    <div>
-                        <Caption as="span"><Deco>📨</Deco> <span>{t('telegram.title')}</span></Caption>
-                        {telegramLinked ? (
-                            <div className="text-xs text-positive-fg mt-0.5"><span aria-hidden="true">✅</span> <span>{t('telegram.connected')}</span></div>
-                        ) : telegramConnecting ? (
-                            <div className="text-xs text-muted mt-0.5">{t('telegram.linkHint')}</div>
-                        ) : null}
-                    </div>
-                    <button
-                        onClick={telegramLinked ? disconnectTelegram : connectTelegram}
-                        disabled={telegramConnecting}
-                        className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${telegramLinked ? 'bg-surface-2 text-muted' : 'bg-accent text-on-accent'}`}>
-                        {telegramConnecting ? t('telegram.connecting') : telegramLinked ? t('telegram.disconnect') : t('telegram.connect')}
-                    </button>
-                </div>
-            ))}
+            )}
 
-            {isNew && !pushPrefs && (prefsError ? (
+            {!pushPrefs && (prefsError ? (
                 <div className="flex min-h-14 items-center justify-between gap-3 py-2 border-b border-line/70">
                     <span className="text-sm text-danger-fg">{t('error.serverDown')}</span>
                     <Button type="button" variant="secondary" size="sm" onClick={reloadPrefs}>{t('error.retry')}</Button>
@@ -196,14 +147,13 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
 
             {/* Push notification preferences — shown whenever prefs loaded, not just when subscribed */}
             {pushPrefs && (
-                <div className={isNew ? '' : 'kce-card p-4 space-y-2'}>
-                    <BlockTitle className="mb-3">{t(isNew ? 'push.events' : 'push.preferences')}</BlockTitle>
-                    {!isNew && <p className="text-sm text-muted mb-2 -mt-1">{t('push.channelHint')}</p>}
+                <div>
+                    <LedgerHeading title={t('push.events')}/>
                     {/* Announcements are always on — not toggleable */}
                     {row(t('push.pref.committee'), ['push'], () => {}, true)}
                     {EVENT_KEYS.map(channelRow)}
 
-                    <BlockTitle className="pt-3 pb-1">{t('push.reminders')}</BlockTitle>
+                    <LedgerHeading title={t('push.reminders')}/>
 
                     {channelRow('reminder_debt')}
 
@@ -233,13 +183,13 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                     {isAdmin(user) && channelRow('reminder_payments')}
 
                     {/* Test button — works even without VAPID (logs to bell panel) */}
-                    <div className={isNew ? 'flex min-h-14 items-center justify-between gap-3' : 'flex items-center justify-between pt-2 border-t border-white/10 mt-1'}>
-                        <span className={isNew ? 'text-sm font-bold text-ink' : 'text-xs text-muted'}>{t('push.testLabel')}</span>
+                    <div className="flex min-h-14 items-center justify-between gap-3">
+                        <span className="text-sm font-bold text-ink">{t('push.testLabel')}</span>
                         <button
                             type="button"
                             onClick={testPush}
                             disabled={pushTesting}
-                            className={isNew ? 'btn-secondary btn-sm' : 'text-xs font-extrabold px-2.5 py-1 rounded-lg bg-surface-2 text-muted active:opacity-60'}>
+                            className="btn-secondary btn-sm">
                             {pushTesting ? '…' : 'Test'}
                         </button>
                     </div>
@@ -248,10 +198,9 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
 
             {/* Email digest — personalized periodic summary */}
             {pushPrefs && (
-                <div className={isNew ? '' : 'kce-card p-4 space-y-2'} data-testid="digest-card">
-                    <BlockTitle className="mb-1">{t('digest.title')}</BlockTitle>
-                    {!isNew && <p className="text-sm text-muted mb-2">{t('digest.hint')}</p>}
-                    <div className={isNew ? 'kce-segment kce-segment-raised flex' : 'flex flex-wrap gap-1'}
+                <div data-testid="digest-card">
+                    <LedgerHeading title={t('digest.title')}/>
+                    <div className="kce-segment kce-segment-raised flex"
                          role="group" aria-label={t('digest.title')}>
                         {(['off', 'daily', 'weekly', 'monthly'] as DigestFrequency[]).map(freq => {
                             const active = (pushPrefs.digest_frequency ?? 'off') === freq
@@ -261,7 +210,7 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => setDigestFrequency(freq)}
-                                    className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition ${isNew ? 'flex-auto !px-1.5' : ''} ${
+                                    className={`text-xs font-extrabold px-2.5 py-1 rounded-lg transition flex-auto !px-1.5 ${
                                         active ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'
                                     }`}>
                                     {t(`digest.freq.${freq}` as Parameters<typeof t>[0])}
@@ -273,14 +222,14 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                         <p className="text-sm text-muted pt-1">{t('digest.noEmail')}</p>
                     )}
                     {emailConfigured && (pushPrefs.digest_frequency ?? 'off') !== 'off' && (
-                        <div className={isNew ? 'flex min-h-14 items-center justify-between gap-3' : 'flex items-center justify-between pt-2 border-t border-white/10 mt-1'}>
-                            <span className={isNew ? 'text-sm font-bold text-ink' : 'text-xs text-muted'}>{t('digest.sendNowLabel')}</span>
+                        <div className="flex min-h-14 items-center justify-between gap-3">
+                            <span className="text-sm font-bold text-ink">{t('digest.sendNowLabel')}</span>
                             <button
                                 type="button"
                                 onClick={sendDigest}
                                 disabled={digestTesting}
                                 data-testid="digest-send-btn"
-                                className={isNew ? 'btn-secondary btn-sm flex-shrink-0' : 'text-xs font-extrabold px-2.5 py-1 rounded-lg bg-accent text-on-accent active:opacity-60'}>
+                                className="btn-secondary btn-sm flex-shrink-0">
                                 {digestTesting ? '…' : t('digest.sendNow')}
                             </button>
                         </div>

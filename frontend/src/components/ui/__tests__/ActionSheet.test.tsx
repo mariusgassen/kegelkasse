@@ -5,13 +5,12 @@ import {ActionItem, MoreButton, CardActionMenu} from '../ActionSheet'
 import {useAppStore} from '@/store/app'
 
 describe('ActionItem', () => {
-    it('renders the icon and label and fires onClick', () => {
-        useAppStore.setState({user: {id: 1, ui_design: 'classic'} as never})
+    it('renders the label in the danger colour and fires onClick', () => {
+        useAppStore.setState({user: {id: 1} as never})
         const onClick = vi.fn()
         const {unmount} = render(<ActionItem icon="🗑️" label="Löschen" onClick={onClick} danger/>)
         try {
             const btn = screen.getByRole('button', {name: /Löschen/})
-            expect(btn).toHaveTextContent('🗑️')
             expect(btn.className).toContain('text-danger-fg') // danger styling
             fireEvent.click(btn)
             expect(onClick).toHaveBeenCalledTimes(1)
@@ -21,8 +20,8 @@ describe('ActionItem', () => {
         }
     })
 
-    it('renders Lucide icon and flat hairline row in the new design', () => {
-        useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
+    it('renders Lucide icon and flat hairline row', () => {
+        useAppStore.setState({user: {id: 1} as never})
         const {unmount} = render(<ActionItem icon="📌" label="Anpinnen" onClick={vi.fn()}/>)
         try {
             const btn = screen.getByRole('button', {name: /Anpinnen/})
@@ -37,8 +36,8 @@ describe('ActionItem', () => {
         }
     })
 
-    it('supports custom ReactNode icons with danger colour in new design', () => {
-        useAppStore.setState({user: {id: 1, ui_design: 'new'} as never})
+    it('supports custom ReactNode icons with danger colour', () => {
+        useAppStore.setState({user: {id: 1} as never})
         const {unmount} = render(<ActionItem icon={<span data-testid="custom-icon"/>} label="Entfernen" onClick={vi.fn()} danger/>)
         try {
             const btn = screen.getByRole('button', {name: /Entfernen/})

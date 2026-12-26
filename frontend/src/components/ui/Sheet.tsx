@@ -2,7 +2,6 @@ import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {useT} from '@/i18n'
 import {MORPH_NAME} from '@/lib/viewTransition'
 import {DURATION, EASING} from '@/lib/motion'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {X} from 'lucide-react'
 
 interface SheetProps {
@@ -10,8 +9,6 @@ interface SheetProps {
     onClose: () => void
     /** Shown as the sheet heading, and always used as the dialog's accessible name. */
     title: string
-    /** Optional decorative icon rendered before the heading text. */
-    icon?: string
     /** Replaces the heading text (e.g. with a tab bar). The close button stays. */
     header?: ReactNode
     children: ReactNode
@@ -26,7 +23,7 @@ interface SheetProps {
     morph?: boolean
 }
 
-export function Sheet({open, onClose, title, icon, header, children, onSubmit, overlays, morph}: SheetProps) {
+export function Sheet({open, onClose, title, header, children, onSubmit, overlays, morph}: SheetProps) {
     const t = useT()
     const [dragY, setDragY] = useState(0)
     const startYRef = useRef(0)
@@ -169,7 +166,7 @@ export function Sheet({open, onClose, title, icon, header, children, onSubmit, o
                     />
                     {/* Title row with close button */}
                     <div className="flex items-center justify-between gap-2">
-                        {header ?? <div className="sheet-title mb-0">{icon && <Deco>{icon}{' '}</Deco>}<span>{title}</span></div>}
+                        {header ?? <div className="sheet-title mb-0">{title}</div>}
                         <button
                             type="button"
                             onClick={onClose}

@@ -1,13 +1,12 @@
 /*
  * The new look: flat lists separated by hairlines instead of stacked cards, one filled action per
- * screen, and touch targets of at least 44px. This is the default; classic stays opt-in in Profile.
+ * screen, and touch targets of at least 44px.
  *
- * Everything here is scoped to `html[data-design="new"]`; the classic look is untouched. Colours are
- * the club's semantic tokens, so branding and light mode carry over unchanged. The file is
+ * Colours are the club's semantic tokens, so branding and light mode carry over unchanged. The file is
  * deliberately unlayered: its rules have to win over the component layer and utility classes.
  */
 
-html[data-design="new"] {
+:root {
     --hairline: color-mix(in srgb, var(--line) 70%, transparent);
 
     /* ── Cards become ledger rows ──────────────────────────────────────────── */
@@ -89,7 +88,7 @@ html[data-design="new"] {
         color: var(--accent-tint-fg);
         box-shadow: inset 0 0 0 1px var(--accent);
 
-        /* `MeBadge inverted` uses `text-on-accent` for classic's solid `.chip.active`, which would clash with `--accent-tint`. */
+        /* `MeBadge inverted` uses `text-on-accent` for solid fills, which would clash with `--accent-tint`. */
         .text-on-accent {
             color: var(--accent-tint-fg);
         }
@@ -145,7 +144,7 @@ html[data-design="new"] {
             color: var(--ink);
         }
 
-        /* Emoji decorate the classic pills; here the words carry the strip */
+        /* The words carry the strip, an emoji in it stays hidden */
         > button > span[aria-hidden="true"] {
             display: none;
         }
@@ -351,11 +350,11 @@ html[data-design="new"] {
    groups: there it would cover the neighbour above or below and steal its taps. In a layer, so that
    a button positioned by a utility class stays where it is. */
 @layer components {
-    html[data-design="new"] .app-main button:not(.flex-wrap > *, .flex-col > *, .grid > *, .w-full) {
+    :root .app-main button:not(.flex-wrap > *, .flex-col > *, .grid > *, .w-full) {
         position: relative;
     }
 
-    html[data-design="new"] .app-main button:not(.flex-wrap > *, .flex-col > *, .grid > *, .w-full)::after {
+    :root .app-main button:not(.flex-wrap > *, .flex-col > *, .grid > *, .w-full)::after {
         content: '';
         position: absolute;
         inset: min(0px, calc(50% - 22px)) 0;
@@ -363,29 +362,29 @@ html[data-design="new"] {
 }
 
 /* Reaction pills sit in wrapping rows and full-width rows are stacked: these grow instead */
-html[data-design="new"] .app-main button.w-full,
-html[data-design="new"] .app-main .kce-pill {
+:root .app-main button.w-full,
+:root .app-main .kce-pill {
     min-height: 40px;
 }
 
 /* Buttons in a horizontal scroller grow to the full target themselves. An area reaching beyond them
    would make the scroller draggable up and down */
-html[data-design="new"] .app-main .overflow-x-auto > button {
+:root .app-main .overflow-x-auto > button {
     min-height: 44px;
 }
 
-html[data-design="new"] .app-main .overflow-x-auto > button::after {
+:root .app-main .overflow-x-auto > button::after {
     content: none;
 }
 
 /* Rows that scroll sideways never move up or down, whatever sticks out of them */
-html[data-design="new"] .app-main .flex.overflow-x-auto {
+:root .app-main .flex.overflow-x-auto {
     overflow-y: hidden;
 }
 
 /* ── One voice on every page ───────────────────────────────────────────────
-   Two weights, even figures, quiet filters and no decorative emoji. */
-html[data-design="new"] {
+   Two weights, even figures, and quiet filters. */
+:root {
     /* Regular and semibold only; anything heavier reads as shouting on a flat list */
     --font-weight-bold: 600;
     --font-weight-extrabold: 600;
@@ -418,17 +417,13 @@ html[data-design="new"] {
         touch-action: manipulation;
     }
 
-    .kce-deco {
-        display: none;
-    }
-
     .tracking-wide,
     .tracking-wider,
     .tracking-widest {
         letter-spacing: normal;
     }
 
-    /* The same heading as `LedgerHeading`, wherever a page still uses the classic class */
+    /* The same heading as `LedgerHeading`, wherever a page still uses the class */
     .sec-heading {
         font-size: 14px;
         font-weight: 600;

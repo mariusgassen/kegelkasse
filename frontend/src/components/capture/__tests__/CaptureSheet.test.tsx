@@ -53,7 +53,7 @@ beforeEach(() => {
         Promise.resolve((body.player_ids ?? []).map(() => ({id: ++id}))) as never)
     vi.mocked(api.deletePenalty).mockResolvedValue(undefined)
     useAppStore.setState({
-        user: {id: 1, ui_design: 'new', regular_member_id: 1} as never,
+        user: {id: 1, regular_member_id: 1} as never,
         penaltyTypes: [
             {id: 1, icon: '🚫', name: 'Gosse', default_amount: 0.1, sound_key: null},
             {id: 2, icon: '💥', name: 'Bande', default_amount: 0.5, sound_key: null},

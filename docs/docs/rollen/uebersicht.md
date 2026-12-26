@@ -91,8 +91,7 @@ Systemweiter Plattform-Vollzugriff:
 - Vereinsübergreifende Benutzer- und Rollenverwaltung (inkl. Ernennung weiterer Betreiber und IT-Admins)
 - Datenbank-Backups (pgBackRest) und globale Roadmap-Moderation
 
-Diese Bereiche liegen unter **Profil → Einstellungen → Betreiber** (neues Design: unten auf der
-Profilseite), getrennt von der
+Diese Bereiche liegen unter **Profil → Betreiber** (im Auswahlmenü der Profilseite), getrennt von der
 Vereinsverwaltung.
 
 → [Vollständige Betreiber-Anleitung](/rollen/superadmin)

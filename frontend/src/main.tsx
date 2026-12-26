@@ -5,8 +5,6 @@ import App from './App'
 import {ScoreboardPage} from './pages/ScoreboardPage'
 import {scoreboardToken} from './lib/scoreboard'
 import {restoreAppIcon} from './lib/appIcon'
-import {applyUiDesign, getUiDesign} from './lib/design'
-import {useAppStore} from './store/app'
 import {initTelemetry, reportReactError} from './lib/telemetry'
 import './index.css'
 import './design/new.css'
@@ -23,7 +21,6 @@ const tvToken = scoreboardToken(window.location.pathname)
 // so installing from the login screen or a cold start already picks it up.
 if (!tvToken) {
     restoreAppIcon()
-    applyUiDesign(getUiDesign(useAppStore.getState().user))
 }
 
 void initTelemetry()

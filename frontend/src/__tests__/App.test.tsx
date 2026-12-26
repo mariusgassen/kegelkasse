@@ -29,10 +29,6 @@ vi.mock('@/components/ui/Toast.tsx', () => ({
     subscribeToast: vi.fn(() => () => {}),
 }))
 
-vi.mock('@/components/ProfileSheet.tsx', () => ({
-    ProfileSheet: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
-        open ? <div data-testid="profile-sheet"><button onClick={onClose}>close-profile</button></div> : null,
-}))
 
 vi.mock('@/components/NotificationPanel.tsx', () => ({
     NotificationPanel: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
@@ -636,17 +632,7 @@ describe('App — authenticated interactions', () => {
         vi.unstubAllGlobals()
     })
 
-    it('opens ProfileSheet when avatar button is clicked in classic design', async () => {
-        storeState.user = { ...mockUser, ui_design: 'classic' }
-        await renderApp()
-        await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
-        fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
-        await waitFor(() => {
-            expect(screen.getByTestId('profile-sheet')).toBeInTheDocument()
-        })
-    })
-
-    it('goes to the profile page by default (new design) instead of the sheet', async () => {
+    it('goes to the profile page when the avatar button is clicked', async () => {
         const {router} = await import('@/router')
         const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
         storeState.user = { ...mockUser }
@@ -654,7 +640,6 @@ describe('App — authenticated interactions', () => {
         await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
         fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
         expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: {} })
-        expect(screen.queryByTestId('profile-sheet')).not.toBeInTheDocument()
         navigate.mockRestore()
     })
 
@@ -662,7 +647,7 @@ describe('App — authenticated interactions', () => {
         'leads a profile link for %s to that area of the page', async (tab, area) => {
             const {router} = await import('@/router')
             const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
-            storeState.user = { ...mockUser, ui_design: 'new' }
+            storeState.user = { ...mockUser }
             await renderApp()
             await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
             act(() => {
@@ -671,49 +656,6 @@ describe('App — authenticated interactions', () => {
             expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: { tab: area } })
             navigate.mockRestore()
         })
-
-    it('closes ProfileSheet and navigates to /profile?tab=account when switching from classic to new while open', async () => {
-        const {router} = await import('@/router')
-        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
-        storeState.user = { ...mockUser, ui_design: 'classic' }
-        const {rerender} = await renderApp()
-        await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
-        fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
-        await waitFor(() => expect(screen.getByTestId('profile-sheet')).toBeInTheDocument())
-        storeState.user = { ...mockUser, ui_design: 'new' }
-        const App = (await import('../App')).default
-        const qc = makeQueryClient()
-        rerender(<QueryClientProvider client={qc}><App /></QueryClientProvider>)
-        await waitFor(() => {
-            expect(screen.queryByTestId('profile-sheet')).not.toBeInTheDocument()
-        })
-        expect(navigate).toHaveBeenCalledWith({ to: '/profile', search: { tab: 'account' } })
-        navigate.mockRestore()
-    })
-
-    it('opens ProfileSheet and navigates off /profile when switching from new to classic', async () => {
-        const {router} = await import('@/router')
-        const {usePage} = await import('@/hooks/usePage.ts')
-        storeState.user = { ...mockUser, ui_design: 'new' }
-        vi.mocked(usePage).mockReturnValue(['profile', vi.fn()] as any)
-        const {rerender, unmount} = await renderApp()
-        await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
-        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
-        try {
-            storeState.user = { ...mockUser, ui_design: 'classic' }
-            const App = (await import('../App')).default
-            const qc = makeQueryClient()
-            rerender(<QueryClientProvider client={qc}><App /></QueryClientProvider>)
-            await waitFor(() => {
-                expect(screen.getByTestId('profile-sheet')).toBeInTheDocument()
-            })
-            expect(navigate).toHaveBeenCalledWith({ to: '/home', replace: true })
-        } finally {
-            navigate.mockRestore()
-            vi.mocked(usePage).mockReturnValue(['evening', vi.fn()] as any)
-            unmount()
-        }
-    })
 
     it('opens NotificationPanel when bell button is clicked', async () => {
         await renderApp()
@@ -874,18 +816,6 @@ describe('App — authenticated interactions', () => {
         await waitFor(() => {
             const img = document.querySelector('img[alt=""]')
             expect(img).toBeInTheDocument()
-        })
-    })
-
-    it('closes ProfileSheet when onClose is called', async () => {
-        storeState.user = { ...mockUser, ui_design: 'classic' }
-        await renderApp()
-        await waitFor(() => screen.getByRole('button', { name: 'profile.title' }))
-        fireEvent.click(screen.getByRole('button', { name: 'profile.title' }))
-        await waitFor(() => screen.getByTestId('profile-sheet'))
-        fireEvent.click(screen.getByText('close-profile'))
-        await waitFor(() => {
-            expect(screen.queryByTestId('profile-sheet')).not.toBeInTheDocument()
         })
     })
 

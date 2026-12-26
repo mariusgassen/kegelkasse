@@ -1,4 +1,3 @@
-import {Caption} from '@/components/ui/Caption.tsx'
 import {useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
@@ -23,17 +22,14 @@ import {parseAmount} from '@/utils/parse.ts'
 import type {PenaltyLogEntry, PenaltyMode} from '@/types.ts'
 import {PinBadges} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
-import {gameBandColor, gameBandIndex, protocolSections} from '@/lib/protocolTimeline.ts'
+import {protocolSections} from '@/lib/protocolTimeline.ts'
 import {ProtocolSections} from '@/components/evening/ProtocolSections.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Beer, ListFilter, Plus, X, Zap} from 'lucide-react'
-import {useUiDesign} from '@/lib/design'
-import {AbsencePenalties} from '@/components/evening/AbsencePenalties.tsx'
 import {AmountInput} from '@/components/evening/AmountInput.tsx'
 import {CaptureSheet} from '@/components/capture/CaptureSheet.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 function fTime(ms: number) {
     return new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
@@ -90,8 +86,7 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     })
     const [filterGame, setFilterGame] = useState<number | null>(null)
 
-    // New design: capture sheet, filters behind one button, entries under their game
-    const isNew = useUiDesign() === 'new'
+    // Capture sheet, filters behind one button, entries under their game
     const [captureOpen, setCaptureOpen] = useState(false)
     const [filterOpen, setFilterOpen] = useState(false)
 
@@ -110,8 +105,8 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading kce-tab-title"><Deco>📋 </Deco>{t('evening.tab.log')}</div>
-                <Empty icon="⚠️" text={t('evening.noActive')}/>
+                <div className="sec-heading kce-tab-title">{t('evening.tab.log')}</div>
+                <Empty text={t('evening.noActive')}/>
             </div>
         )
     }
@@ -157,8 +152,8 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
 
     const selectedPenaltyType = penaltyTypes.find(pt => pt.id === selectedType)
 
-    function openSheet(initialTab: 'quick' | 'custom' = 'quick') {
-        setTab(initialTab)
+    function openCustomSheet() {
+        setTab('custom')
         const first = penaltyTypes[0] ?? null
         setSelectedType(first?.id ?? null)
         setPlayerIds([])
@@ -362,29 +357,12 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     const hasManualPenalties = evening.penalty_log.some(l => l.game_id === null)
     const showGameFilter = gamesWithPenalties.length > 0
 
-    // Build merged timeline (only when no player filter active)
-    type TimelineEvent =
-        | { kind: 'penalty'; entry: typeof log[0]; ts: number }
-        | { kind: 'game_started'; game: typeof evening.games[0]; ts: number; pending: boolean }
-        | { kind: 'game_finished'; game: typeof evening.games[0]; ts: number; pending: boolean }
-
-    const timeline: TimelineEvent[] = log.map(e => ({kind: 'penalty', entry: e, ts: e.client_timestamp}))
-
-    if (filterPlayer === null) {
-        for (const g of evening.games) {
-            if (g.started_at) timeline.push({kind: 'game_started', game: g, ts: new Date(g.started_at).getTime(), pending: g.id < 0 || !!g._pendingStart})
-            if (g.finished_at) timeline.push({kind: 'game_finished', game: g, ts: new Date(g.finished_at).getTime(), pending: g.id < 0 || !!g._pendingFinish})
-        }
-        timeline.sort((a, b) => b.ts - a.ts)
-    }
-
-    const sections = isNew ? protocolSections(evening.games, log, {emptyGames: !isFiltered}) : []
+    const sections = protocolSections(evening.games, log, {emptyGames: !isFiltered})
     const drinkRounds = [...evening.drink_rounds].reverse()
     const editPenaltyType = penaltyTypes.find(pt => pt.id === editType)
 
     const renderEntry = (entry: PenaltyLogEntry) => {
             const isAbsence = entry.player_id === null && entry.penalty_type_name === 'Abwesenheit'
-            const entryGame = entry.game_id ? evening.games.find(g => g.id === entry.game_id) : null
             const entryPlayer = players.find(p => p.id === entry.player_id)
             const entryMember = regularMembers.find(m => m.id === entryPlayer?.regular_member_id)
             const playerTotal = entryMember?.is_guest && guestPenaltyCap != null
@@ -394,13 +372,11 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                 : null
             const isCapped = playerTotal != null && playerTotal > guestPenaltyCap!
             const isPendingEntry = entry.id < 0
-            const band = isAbsence || isNew ? null : gameBandIndex(evening.games, entry.client_timestamp, entry.game_id)
             const value = entryEuroValue(entry)
             const times = entry.mode === 'count' && entry.amount > 1 ? ` ×${entry.amount}` : ''
             return (
-                <div key={`p-${entry.id}`} data-band={band ?? undefined}
-                     className={`kce-card flex items-center gap-3 ${isNew ? 'py-2' : 'p-3 mb-2'} ${isAbsence ? 'opacity-70' : ''}`}
-                     style={band != null ? {borderLeft: `4px solid ${gameBandColor(band)}`} : undefined}>
+                <div key={`p-${entry.id}`}
+                     className={`kce-card flex items-center gap-3 py-2 ${isAbsence ? 'opacity-70' : ''}`}>
                     <span className="text-xl flex-shrink-0">{entry.icon}</span>
                     <div className="flex-1 min-w-0">
                         <div className="text-sm font-bold truncate flex items-center gap-1.5">
@@ -413,28 +389,15 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                             )}
                         </div>
                         <div className="text-xs text-muted truncate flex items-center gap-1">
-                            {entry.penalty_type_name}{isNew && value > 0 && times}
-                            {/* New design: the game is the heading above, the time moves down here */}
-                            {isNew ? <span>· {fTime(entry.client_timestamp)}</span>
-                                : entryGame && <span className="text-muted">· {entryGame.name}</span>}
+                            {entry.penalty_type_name}{value > 0 && times}
+                            {/* The game is the heading above, the time moves down here */}
+                            <span>· {fTime(entry.client_timestamp)}</span>
                             {isCapped && <span className="text-accent-fg">· ≤ {fe(guestPenaltyCap!)}</span>}
                         </div>
                     </div>
-                    {isNew ? (
-                        <span className="flex-shrink-0 text-sm font-bold">
-                            {entry.mode === 'count' && value === 0 ? `×${entry.amount}` : fe(value)}
-                        </span>
-                    ) : <div className="text-right flex-shrink-0">
-                        {entry.mode === 'euro'
-                            ? <span className="text-sm font-bold text-danger-fg">{fe(entry.amount)}</span>
-                            : <span className="text-sm font-bold text-danger-fg">
-                            {entry.unit_amount != null
-                                ? `${entry.amount} × ${fe(entry.unit_amount)}`
-                                : `×${entry.amount}`}
-                          </span>
-                        }
-                        <div className="text-xs text-muted">{fTime(entry.client_timestamp)}</div>
-                    </div>}
+                    <span className="flex-shrink-0 text-sm font-bold">
+                        {entry.mode === 'count' && value === 0 ? `×${entry.amount}` : fe(value)}
+                    </span>
                     <CardActionMenu
                         title={`${entry.icon} ${entry.penalty_type_name} · ${entry.player_name}`}
                         label={`${t('action.more')}: ${entry.penalty_type_name} · ${entry.player_name}`}
@@ -500,61 +463,25 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
     )
 
     return (
-        <div className={`page-scroll px-3 pt-3 ${isNew ? 'flex flex-col' : 'pb-24'}`}>
+        <div className="page-scroll px-3 pt-3 flex flex-col">
 
-            {isNew ? (
-                <div className="mb-2 flex items-center gap-3">
-                    <p className="font-display text-4xl font-bold">{fe(euroTotal)}</p>
-                    <p className="flex-1 text-sm text-muted">{evening.penalty_log.length} {t('capture.penalties')}</p>
-                    {(players.length > 1 || showGameFilter) && (
-                        <Button variant="secondary" onClick={() => setFilterOpen(true)}>
-                            <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
-                        </Button>
-                    )}
-                </div>
-            ) : (
-                <>
-                    {/* ── Header: total + action buttons ── */}
-                    <div className="kce-card p-3 mb-3">
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-extrabold text-muted uppercase tracking-wider">{t('penalty.total')}</span>
-                            <span className="font-display font-bold text-accent-fg text-xl">{fe(euroTotal)}</span>
-                        </div>
-                        <div className="flex gap-2">
-                            <Button variant="primary" className="flex-1" onClick={() => openSheet()}>
-                                <Deco>⚠️ </Deco>+ Strafe
-                            </Button>
-                            {players.length > 0 && (
-                                <Button variant="secondary" className="flex-1" onClick={openDrinkSheet}>
-                                    <Deco>🍺 </Deco>+ Getränk
-                                </Button>
-                            )}
-                            {onQuickEntry && players.length > 0 && (
-                                <Button variant="secondary" className="flex-shrink-0" onClick={onQuickEntry}>
-                                    <Deco>⚡ </Deco>{t('quickEntry.open')}
-                                </Button>
-                            )}
-                        </div>
-                        <div className="mt-2">
-                            <AbsencePenalties evening={evening} onDone={invalidate}/>
-                        </div>
-                    </div>
-
-                    {filters}
-                </>
-            )}
+            <div className="mb-2 flex items-center gap-3">
+                <p className="font-display text-4xl font-bold">{fe(euroTotal)}</p>
+                <p className="flex-1 text-sm text-muted">{evening.penalty_log.length} {t('capture.penalties')}</p>
+                {(players.length > 1 || showGameFilter) && (
+                    <Button variant="secondary" onClick={() => setFilterOpen(true)}>
+                        <ListFilter size={18} strokeWidth={2} aria-hidden="true"/> {t('protocol.filter')}
+                    </Button>
+                )}
+            </div>
 
             {/* ── STRAFEN section heading ── */}
             <div className="flex items-center justify-between gap-2 mb-2">
-                {isNew ? (isFiltered && (
+                {isFiltered && (
                     <Button variant="secondary" size="xs"
                             onClick={() => { setFilterPlayer(null); setFilterGame(null) }}>
                         <X size={14} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.clearFilter')}
                     </Button>
-                )) : (
-                    <div className="text-xs font-extrabold text-muted uppercase tracking-wider">
-                        <Deco>⚠️ </Deco>{t('nav.penalties')} ({log.length})
-                    </div>
                 )}
                 {isFiltered && (
                     <div className="ml-auto text-xs font-extrabold text-accent-fg">
@@ -564,47 +491,14 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
             </div>
 
             {/* Log */}
-            {(isNew ? sections : timeline).length === 0
-                ? <Empty icon="⚠️" text={t('penalty.none')}/>
-                : isNew ? (
+            {sections.length === 0
+                ? <Empty text={t('penalty.none')}/>
+                : (
                     <ProtocolSections sections={sections}
                                       headings={evening.games.some(g => g.started_at)}
                                       foldOlder={!isFiltered}
                                       renderEntry={renderEntry} euroValue={entryEuroValue}/>
-                ) : timeline.map((event, _idx) => {
-                    if (event.kind === 'game_started') {
-                        const band = gameBandIndex(evening.games, event.ts, event.game.id)
-                        const bandColor = band != null ? gameBandColor(band) : 'var(--line)'
-                        return (
-                            <div key={`gs-${event.game.id}`} data-testid={`game-band-start-${event.game.id}`}
-                                 className="flex items-center gap-2 my-2 px-1">
-                                <div className="h-0.5 flex-1 rounded-full" style={{background: bandColor}}/>
-                                <Caption as="span" className="whitespace-nowrap flex items-center gap-1">
-                                    <span aria-hidden className="inline-block w-2 h-2 rounded-full" style={{background: bandColor}}/>
-                                    ▶ {event.game.name} · {fTime(event.ts)}
-                                    {event.pending && <span className="px-1 py-0.5 rounded" style={{background: 'var(--accent-tint)', color: 'var(--accent-fg)'}}>⏳ {t('sync.pendingBadge')}</span>}
-                                </Caption>
-                                <div className="h-0.5 flex-1 rounded-full" style={{background: bandColor}}/>
-                            </div>
-                        )
-                    }
-                    if (event.kind === 'game_finished') {
-                        const band = gameBandIndex(evening.games, event.ts, event.game.id)
-                        const bandColor = band != null ? gameBandColor(band) : 'var(--line)'
-                        return (
-                            <div key={`gf-${event.game.id}`} className="flex items-center gap-2 my-2 px-1">
-                                <div className="h-0.5 flex-1 rounded-full" style={{background: bandColor}}/>
-                                <span
-                                    className="text-xs font-bold text-accent-fg uppercase tracking-wider whitespace-nowrap flex items-center gap-1">
-                                    🏁 {event.game.name}{event.game.winner_name ? ` · ${event.game.winner_name}` : ''} · {fTime(event.ts)}
-                                    {event.pending && <span className="px-1 py-0.5 rounded" style={{background: 'var(--accent-tint)', color: 'var(--accent-fg)'}}>⏳ {t('sync.pendingBadge')}</span>}
-                                </span>
-                                <div className="h-0.5 flex-1 rounded-full" style={{background: bandColor}}/>
-                            </div>
-                        )
-                    }
-                    return renderEntry(event.entry)
-                })
+                )
             }
 
             {/* Delete penalty confirm */}
@@ -615,10 +509,10 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
 
             {/* ── GETRÄNKE section ── */}
             <div className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2 mt-5">
-                <Deco>🍺 </Deco>{t('drinks.title')} ({drinkRounds.length})
+                {t('drinks.title')} ({drinkRounds.length})
             </div>
             {drinkRounds.length === 0
-                ? <Empty icon="🍺" text={t('drinks.noRounds')}/>
+                ? <Empty text={t('drinks.noRounds')}/>
                 : drinkRounds.map(r => {
                     const isPendingDrink = r.id < 0
                     const icon = r.drink_type === 'beer' ? '🍺' : '🥃'
@@ -652,24 +546,22 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                 })
             }
 
-            {/* New design: the capture buttons stay within the thumb's reach */}
-            {isNew && (
-                <div className="sticky bottom-0 z-10 -mx-3 mt-auto flex flex-shrink-0 gap-2 border-t border-line bg-canvas px-3 py-2.5">
-                    <Button variant="primary" className="flex-1 !min-h-12" onClick={() => setCaptureOpen(true)}>
-                        <Plus size={20} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.addPenalty')}
+            {/* The capture buttons stay within the thumb's reach */}
+            <div className="sticky bottom-0 z-10 -mx-3 mt-auto flex flex-shrink-0 gap-2 border-t border-line bg-canvas px-3 py-2.5">
+                <Button variant="primary" className="flex-1 !min-h-12" onClick={() => setCaptureOpen(true)}>
+                    <Plus size={20} strokeWidth={2.5} aria-hidden="true"/> {t('protocol.addPenalty')}
+                </Button>
+                {players.length > 0 && (
+                    <Button variant="secondary" className="!min-h-12" onClick={openDrinkSheet}>
+                        <Beer size={20} strokeWidth={2} aria-hidden="true"/> {t('protocol.addDrink')}
                     </Button>
-                    {players.length > 0 && (
-                        <Button variant="secondary" className="!min-h-12" onClick={openDrinkSheet}>
-                            <Beer size={20} strokeWidth={2} aria-hidden="true"/> {t('protocol.addDrink')}
-                        </Button>
-                    )}
-                    {onQuickEntry && players.length > 0 && (
-                        <Button variant="secondary" className="!min-h-12" aria-label={t('quickEntry.open')} onClick={onQuickEntry}>
-                            <Zap size={20} strokeWidth={2} aria-hidden="true"/>
-                        </Button>
-                    )}
-                </div>
-            )}
+                )}
+                {onQuickEntry && players.length > 0 && (
+                    <Button variant="secondary" className="!min-h-12" aria-label={t('quickEntry.open')} onClick={onQuickEntry}>
+                        <Zap size={20} strokeWidth={2} aria-hidden="true"/>
+                    </Button>
+                )}
+            </div>
 
             {/* Delete drink round confirm */}
             {confirmDeleteDrinkId !== null && (
@@ -677,18 +569,18 @@ export function ProtocolPage({onQuickEntry}: ProtocolPageProps) {
                               message={t('drinks.deleteConfirm')} onConfirm={() => confirmDeleteDrink(confirmDeleteDrinkId)}/>
             )}
 
-            {isNew && filterOpen && (
+            {filterOpen && (
                 <Sheet open onClose={() => setFilterOpen(false)} title={t('protocol.filter')}>
                     {filters}
                     <Button variant="primary" block onClick={() => setFilterOpen(false)}>{t('action.done')}</Button>
                 </Sheet>
             )}
-            {isNew && captureOpen && (
+            {captureOpen && (
                 <CaptureSheet evening={evening} invalidate={invalidate} cancelPendingItem={cancelPendingItem}
                               onClose={() => setCaptureOpen(false)}
                               onCustom={() => {
                                   setCaptureOpen(false)
-                                  openSheet('custom')
+                                  openCustomSheet()
                               }}/>
             )}
 

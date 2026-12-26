@@ -217,16 +217,8 @@ class TestSwitchClub:
         data = resp.json()
         assert "access_token" in data
         assert data["user"]["club_id"] == second_club.id
-        assert data["user"]["ui_design"] == "new"
-        superadmin_user.ui_design = "classic"
-        db.commit()
-        resp_classic = client.post(f"/api/v1/superadmin/switch-club/{second_club.id}",
-                                   headers=superadmin_headers)
-        assert resp_classic.status_code == 200
-        assert resp_classic.json()["user"]["ui_design"] == "classic"
-        # restore original club & ui_design
+        # restore original club
         superadmin_user.club_id = db.query(Club).filter(Club.slug == "test-club").first().id
-        superadmin_user.ui_design = None
         db.commit()
 
     def test_switch_not_found(self, client, superadmin_headers):

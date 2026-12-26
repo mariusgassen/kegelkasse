@@ -14,7 +14,7 @@ vi.mock('@/hooks/useEvening.ts', () => ({
 
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel: any) => sel({
-        user: { ui_design: 'classic' },
+        user: {},
         gameTemplates: [],
         regularMembers: [],
     })),
@@ -136,6 +136,13 @@ function makeWrapper() {
     }
 }
 
+/** Types on the number pad, which is named after the value it is filling in. */
+function tapPad(pad: string, ...keys: string[]) {
+    for (const key of keys) {
+        fireEvent.click(within(within(screen.getByTestId('sheet')).getByRole('group', { name: pad })).getByRole('button', { name: key }))
+    }
+}
+
 async function renderGamesPage() {
     const { GamesPage } = await import('../GamesPage')
     return render(<GamesPage />, { wrapper: makeWrapper() })
@@ -150,7 +157,7 @@ describe('GamesPage — no active evening', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: null, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows games heading', async () => {
@@ -171,7 +178,7 @@ describe('GamesPage — with active evening', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows game list', async () => {
@@ -187,10 +194,10 @@ describe('GamesPage — with active evening', () => {
         expect(screen.getByText(/game\.add/)).toBeInTheDocument()
     })
 
-    it('shows running game timer', async () => {
+    it('shows since when a running game runs', async () => {
         await renderGamesPage()
-        // Running game should show a timer (⏱)
-        expect(screen.getByText(/⏱/)).toBeInTheDocument()
+        const start = new Date('2026-01-10T20:30:00').toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        expect(screen.getByText(start)).toBeInTheDocument()
     })
 
     it('shows opener crown icon for opener game', async () => {
@@ -202,7 +209,7 @@ describe('GamesPage — with active evening', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             gameTemplates: [],
             regularMembers: [],
         }))
@@ -243,7 +250,7 @@ describe('GamesPage — empty games', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithoutGames as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows game.none empty state when no games', async () => {
@@ -259,7 +266,7 @@ describe('GamesPage — add game sheet', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows game name input in add sheet', async () => {
@@ -305,7 +312,7 @@ describe('GamesPage — add game sheet', () => {
         const templates = [
             { id: 1, name: 'Eröffnungsspiel', is_opener: true, default_loser_penalty: 2.00, winner_type: 'individual', turn_mode: null, per_point_penalty: 0 },
         ]
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: templates, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: templates, regularMembers: [] }))
         await renderGamesPage()
         fireEvent.click(screen.getByText(/game\.add/))
         await waitFor(() => {
@@ -332,16 +339,13 @@ describe('GamesPage — add game sheet', () => {
         const templates = [
             { id: 1, name: 'Königsspiel', is_opener: true, default_loser_penalty: 0, winner_type: 'individual', turn_mode: null, per_point_penalty: 0 },
         ]
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: templates, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: templates, regularMembers: [] }))
         vi.mocked(api.listPins).mockResolvedValue([{ id: 5, name: 'Präsidentennadel', icon: '🎩', holder_regular_member_id: null, holder_name: null, assigned_at: null, is_president_pin: true }])
         vi.mocked(api.addGame).mockResolvedValueOnce({} as any)
         await renderGamesPage()
         fireEvent.click(screen.getByText(/game\.add/))
         fireEvent.click(await screen.findByText(/Königsspiel/))
-        // The toggle carries the icon of the club's president pin
-        const toggle = screen.getByRole('button', { name: /game\.presidentGameLabel/ })
-        await waitFor(() => expect(toggle).toHaveTextContent('🎩'))
-        fireEvent.click(toggle)
+        fireEvent.click(screen.getByRole('button', { name: /game\.presidentGameLabel/ }))
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.addGame).toHaveBeenCalled())
         const body = vi.mocked(api.addGame).mock.calls[0][1] as any
@@ -366,7 +370,7 @@ describe('GamesPage — finish game sheet', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('opens finish sheet when finish button clicked', async () => {
@@ -445,7 +449,7 @@ describe('GamesPage — finish game sheet (non-opener game)', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: EVENING_NON_OPENER as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('does not celebrate when a non-opener game is finished', async () => {
@@ -472,7 +476,7 @@ describe('GamesPage — edit game sheet', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('opens edit sheet for open game when pencil button clicked', async () => {
@@ -513,7 +517,7 @@ describe('GamesPage — delete game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('asks for confirmation before deleting instead of deleting on the first tap', async () => {
@@ -551,7 +555,7 @@ describe('GamesPage — start game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningNoRunning as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.startGame).mockResolvedValueOnce({} as any)
         await renderGamesPage()
@@ -567,7 +571,7 @@ describe('GamesPage — start game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         fireEvent.click(screen.getByText(/game\.start/))
         await waitFor(() => {
@@ -591,7 +595,7 @@ describe('GamesPage — start game blocked without teams', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithOpenTeamGame as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.startGame).mockResolvedValue({} as any)
     })
@@ -632,7 +636,7 @@ describe('GamesPage — start game blocked when players unassigned', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithUnassigned as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.startGame).mockResolvedValue({} as any)
     })
@@ -664,7 +668,7 @@ describe('GamesPage — unassigned players warning', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithTeams as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(screen.getByText(/team\.playersUnassigned/)).toBeInTheDocument()
     })
@@ -683,7 +687,7 @@ describe('GamesPage — finished game display', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithFinished as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         // winner_ref p:1 → looks up player 1 = Hans
         expect(screen.getByText(/Hans/)).toBeInTheDocument()
@@ -696,7 +700,7 @@ describe('GamesPage — finished game display', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningOnlyOpen as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(screen.getByText(/game\.status\.open/)).toBeInTheDocument()
     })
@@ -713,7 +717,7 @@ describe('GamesPage — opener game flag', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithOpener as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         // opener games show 👑 prefix
         expect(screen.getByText(/Eröffnungsspiel/)).toBeInTheDocument()
@@ -732,7 +736,7 @@ describe('GamesPage — scores display', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningWithWinner as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         // winner name appears in finished game card via winnerDisplayName
         expect(screen.getByText(/Hans/)).toBeInTheDocument()
@@ -749,7 +753,7 @@ describe('GamesPage — retroactive time edit sheet', () => {
     it('shows the time-edit button for non-admins on running/finished games when evening is open', async () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(await cardActionLabels(0)).not.toContain('game.editTimes')
         expect(await cardActionLabels(1)).toContain('game.editTimes')
@@ -759,7 +763,7 @@ describe('GamesPage — retroactive time edit sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             gameTemplates: [], regularMembers: [],
         }))
         await renderGamesPage()
@@ -773,7 +777,7 @@ describe('GamesPage — retroactive time edit sheet', () => {
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
         vi.mocked(useAppStore).mockImplementation((sel: any) => sel({
-            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1, ui_design: 'classic' },
+            user: { id: 1, role: 'admin', email: 'a@b.de', name: 'Admin', regular_member_id: 1 },
             gameTemplates: [], regularMembers: [],
         }))
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
@@ -809,7 +813,7 @@ describe('GamesPage — delete game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningOnlyOpen as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(await cardActionLabels(0)).toContain('action.delete')
     })
@@ -823,7 +827,7 @@ describe('GamesPage — closed evening', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: closedEvening as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         // GamesPage always shows the add button regardless of is_closed
         expect(screen.getByText(/game\.add/)).toBeInTheDocument()
@@ -836,7 +840,7 @@ describe('GamesPage — closed evening', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: closedEvening as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(screen.getByText('Warmup')).toBeInTheDocument()
     })
@@ -849,7 +853,7 @@ describe('GamesPage — edit game update', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('calls api.updateGame when edit sheet submitted', async () => {
@@ -883,7 +887,7 @@ describe('GamesPage — add game with template', () => {
         const templates = [
             { id: 1, name: 'Eröffnung', is_opener: true, loser_penalty: 2.00, winner_type: 'individual', turn_mode: 'alternating', per_point_penalty: 0, sort_order: 1 },
         ]
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: templates, regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: templates, regularMembers: [] }))
     })
 
     it('selects template and populates name field', async () => {
@@ -907,25 +911,23 @@ describe('GamesPage — finish sheet score inputs (individual)', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
-    it('shows score inputs for each player in finish sheet', async () => {
+    it('shows a score row for each player in finish sheet', async () => {
         await renderGamesPage()
         fireEvent.click(screen.getAllByText(/game\.finish/)[0])
         await waitFor(() => expect(screen.getByText('game.scores')).toBeInTheDocument())
-        // Player score inputs should have placeholder "0"
-        const scoreInputs = screen.getAllByPlaceholderText('0')
-        expect(scoreInputs.length).toBeGreaterThanOrEqual(2)
+        for (const name of ['Hans0', 'Franz0']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     })
 
-    it('updates score input value when typed', async () => {
+    it('updates the score when typed on the pad', async () => {
         await renderGamesPage()
         fireEvent.click(screen.getAllByText(/game\.finish/)[0])
         await waitFor(() => expect(screen.getByText('game.scores')).toBeInTheDocument())
-        const scoreInputs = screen.getAllByPlaceholderText('0')
-        fireEvent.change(scoreInputs[0], { target: { value: '42' } })
-        expect((scoreInputs[0] as HTMLInputElement).value).toBe('42')
+        const pad = within(screen.getByRole('group', { name: 'game.scores' }))
+        for (const key of ['4', '2']) fireEvent.click(pad.getByRole('button', { name: key }))
+        expect(screen.getByRole('button', { name: 'Hans42' })).toBeInTheDocument()
     })
 
     it('updates loser penalty input when typed', async () => {
@@ -947,7 +949,7 @@ describe('GamesPage — edit metadata sheet interactions', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows winner type chips in edit sheet', async () => {
@@ -1031,7 +1033,7 @@ describe('GamesPage — confirm finish running game sheet', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows confirm finish sheet when start clicked while running game exists', async () => {
@@ -1060,7 +1062,7 @@ describe('GamesPage — camera button', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows camera button when evening is active', async () => {
@@ -1079,7 +1081,7 @@ describe('GamesPage — error handling', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('calls toastError when deleteGame fails', async () => {
@@ -1120,7 +1122,7 @@ describe('GamesPage — add game opener toggle', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningNoOpener as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows opener toggle in add sheet when no opener exists', async () => {
@@ -1165,7 +1167,7 @@ describe('GamesPage — submitAdd error', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eve as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('calls toastError when addGame fails', async () => {
@@ -1176,7 +1178,7 @@ describe('GamesPage — submitAdd error', () => {
         fireEvent.click(screen.getByRole('button', { name: 'game.add' }))
         await waitFor(() => screen.getByTestId('sheet'))
         // Fill name input
-        const nameInput = document.querySelector('input.kce-input') as HTMLInputElement
+        const nameInput = screen.getByPlaceholderText('game.name') as HTMLInputElement
         fireEvent.change(nameInput, { target: { value: 'Testspiel' } })
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(toastError).toHaveBeenCalled())
@@ -1202,7 +1204,7 @@ describe('GamesPage — submitFinish error', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('calls toastError when finishGame fails', async () => {
@@ -1233,7 +1235,7 @@ describe('GamesPage — submitEdit error', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('calls toastError when updateGame fails in edit sheet', async () => {
@@ -1256,7 +1258,7 @@ describe('GamesPage — edit sheet input changes', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('changes loser penalty and per-point inputs in edit sheet', async () => {
@@ -1293,7 +1295,7 @@ describe('GamesPage — finish sheet score inputs', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('changes score input and submits finish', async () => {
@@ -1332,7 +1334,7 @@ describe('GamesPage — per-point penalty preview', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: evening as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows per-point preview when winner selected and per_point_penalty > 0', async () => {
@@ -1364,7 +1366,7 @@ describe('GamesPage — loser penalty preview shown for flat-penalty games', () 
         vi.mocked(useActiveEvening).mockReturnValue({ evening: evening as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows the preview once a winner is selected even when per_point_penalty is 0', async () => {
@@ -1391,7 +1393,7 @@ describe('GamesPage — confirm finish game sheet submit', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ACTIVE_EVENING as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('opens finish sheet when confirm sheet submit clicked', async () => {
@@ -1418,7 +1420,7 @@ describe('GamesPage — edit sheet opener toggle', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningNoOpener as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('shows opener toggle in edit sheet when no opener exists', async () => {
@@ -1451,7 +1453,7 @@ describe('GamesPage — icon button aria-labels', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: eveningOnlyOpen as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
     })
 
     it('names the ⋮ trigger after the game it belongs to', async () => {
@@ -1474,7 +1476,7 @@ describe('GamesPage — manual-penalties finish', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('keeps the winner and sends per-player penalties instead of the loser penalty', async () => {
@@ -1485,13 +1487,14 @@ describe('GamesPage — manual-penalties finish', () => {
         await waitFor(() => screen.getByTestId('sheet'))
         expect(screen.queryByText('game.loserPenalty')).not.toBeInTheDocument()
         fireEvent.click(screen.getAllByRole('button', { name: 'Hans' })[0])
-        const inputs = screen.getAllByLabelText(/^game\.manualPenalties: /)
-        fireEvent.change(inputs[0], { target: { value: '2,5' } })
+        tapPad('score.points', 'score.next')
+        tapPad('score.penalty', '2', ',', '5', 'score.next')
         // Every player needs an amount (0 included) before the game can be finished
         expect(within(screen.getByTestId('sheet')).getByRole('button', { name: 'game.finish' })).toBeDisabled()
         fireEvent.click(screen.getByText('submit-sheet'))
         expect(api.finishGame).not.toHaveBeenCalled()
-        fireEvent.change(inputs[1], { target: { value: '0' } })
+        tapPad('score.points', 'score.next')
+        tapPad('score.penalty', '0')
         expect(within(screen.getByTestId('sheet')).getByRole('button', { name: 'game.finish' })).not.toBeDisabled()
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
@@ -1510,7 +1513,7 @@ describe('GamesPage — manual penalties in a team game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('asks one amount per team and sends it for the team', async () => {
@@ -1520,17 +1523,18 @@ describe('GamesPage — manual penalties in a team game', () => {
         fireEvent.click(screen.getAllByText(/game\.finish/)[0])
         const sheet = await screen.findByTestId('sheet')
         expect(within(sheet).getByText('game.manualPenaltiesHintTeam')).toBeInTheDocument()
-        expect(within(sheet).getAllByLabelText(/^game\.manualPenalties: /).map(i => i.getAttribute('aria-label')))
-            .toEqual(['game.manualPenalties: Team A'])
+        expect(within(sheet).getAllByRole('button', { name: /: score\.penalty$/ }).map(b => b.getAttribute('aria-label')))
+            .toEqual(['Team A: score.penalty'])
         fireEvent.click(within(sheet).getByRole('button', { name: 'Team A' }))
-        fireEvent.change(within(sheet).getByLabelText('game.manualPenalties: Team A'), { target: { value: '2' } })
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Team A: score.penalty' }))
+        tapPad('score.penalty', '2')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
         expect((vi.mocked(api.finishGame).mock.calls[0][2] as any).player_penalties).toEqual({'t:1': 2})
     })
 })
 
-describe('GamesPage — manual penalties on the number pad (new design)', () => {
+describe('GamesPage — manual penalties on the number pad', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useActiveEvening } = await import('@/hooks/useEvening.ts')
@@ -1538,7 +1542,7 @@ describe('GamesPage — manual penalties on the number pad (new design)', () => 
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('types points and amounts on one pad, the penalty right after each person\'s points', async () => {
@@ -1552,12 +1556,10 @@ describe('GamesPage — manual penalties on the number pad (new design)', () => 
         expect(within(sheet).getAllByRole('group')).toHaveLength(1)
         // Empty fields show a dash, so an amount nobody typed does not look like 0
         expect(within(sheet).getAllByText('–')).toHaveLength(2)
-        const tap = (pad: string, ...keys: string[]) => keys.forEach(key =>
-            fireEvent.click(within(within(sheet).getByRole('group', { name: pad })).getByRole('button', { name: key })))
-        tap('score.points', '1', '2', 'score.next')
-        tap('score.penalty', '2', ',', '5', 'score.next')
-        tap('score.points', 'score.next')
-        tap('score.penalty', '0')
+        tapPad('score.points', '1', '2', 'score.next')
+        tapPad('score.penalty', '2', ',', '5', 'score.next')
+        tapPad('score.points', 'score.next')
+        tapPad('score.penalty', '0')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
         const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
@@ -1577,7 +1579,7 @@ describe('GamesPage — winner preselected from the scores', () => {
         vi.clearAllMocks()
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'new' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     async function typeScores(lower: boolean) {
@@ -1621,7 +1623,7 @@ describe('GamesPage — correcting the penalty mode of a finished game', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: ev as any, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(true)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin', ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { id: 1, role: 'admin' }, gameTemplates: [], regularMembers: [] }))
     })
 
     it('switches to manual penalties in "edit result" and sends per-player penalties', async () => {
@@ -1634,8 +1636,10 @@ describe('GamesPage — correcting the penalty mode of a finished game', () => {
         fireEvent.click(screen.getByRole('checkbox', { name: 'game.manualPenalties' }))
         expect(screen.queryByText('game.loserPenalty')).not.toBeInTheDocument()
         // A finished game was already settled: players without a booked penalty start at 0
-        expect(screen.getAllByLabelText(/^game\.manualPenalties: /).map(i => (i as HTMLInputElement).value)).toEqual(['0', '0'])
-        fireEvent.change(screen.getAllByLabelText(/^game\.manualPenalties: /)[0], { target: { value: '3' } })
+        const amounts = () => screen.getAllByRole('button', { name: /: score\.penalty$/ })
+        expect(amounts().map(b => b.textContent)).toEqual(['0 €', '0 €'])
+        fireEvent.click(amounts()[0])
+        tapPad('score.penalty', '3')
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => expect(api.finishGame).toHaveBeenCalled())
         const body = vi.mocked(api.finishGame).mock.calls[0][2] as any
@@ -1651,7 +1655,7 @@ describe('GamesPage — loading', () => {
         vi.mocked(useActiveEvening).mockReturnValue({ evening: undefined, isLoading: true, invalidate: vi.fn() } as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(false)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: { ui_design: 'classic' }, gameTemplates: [], regularMembers: [] }))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({ user: {}, gameTemplates: [], regularMembers: [] }))
         await renderGamesPage()
         expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
         expect(screen.queryByText('evening.noActive')).not.toBeInTheDocument()

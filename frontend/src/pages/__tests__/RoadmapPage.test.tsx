@@ -6,8 +6,8 @@ import type {RoadmapItem} from '@/types'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 
-const CLASSIC_USER = {id: 10, role: 'member', club_id: 1, ui_design: 'classic' as const}
-const storeState: any = {user: {...CLASSIC_USER}}
+const TEST_USER = {id: 10, role: 'member', club_id: 1}
+const storeState: any = {user: {...TEST_USER}}
 vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel: any) => sel(storeState)),
     isAdmin: vi.fn((u: any) => u?.role === 'admin' || u?.role === 'superadmin'),
@@ -126,7 +126,7 @@ function renderPage() {
 
 beforeEach(() => {
     vi.clearAllMocks()
-    storeState.user = {...CLASSIC_USER}
+    storeState.user = {...TEST_USER}
     vi.mocked(api.listRoadmap).mockResolvedValue(MOCK_ITEMS)
 })
 
@@ -195,6 +195,7 @@ describe('RoadmapPage', () => {
     it('filters items by version pill and toggles it off again', async () => {
         renderPage()
         await waitFor(() => expect(screen.getByText('Sticker-Wand')).toBeInTheDocument())
+        fireEvent.click(screen.getByRole('button', {name: 'protocol.filter'}))
         const pill = screen.getByRole('button', {name: 'v1.73'})
         fireEvent.click(pill)
         expect(screen.getByText('Sticker-Wand')).toBeInTheDocument()
@@ -206,6 +207,7 @@ describe('RoadmapPage', () => {
     it('lists each used version once as a pill', async () => {
         renderPage()
         await waitFor(() => expect(screen.getByText('Sticker-Wand')).toBeInTheDocument())
+        fireEvent.click(screen.getByRole('button', {name: 'protocol.filter'}))
         expect(screen.getAllByRole('button', {name: 'v2.0'})).toHaveLength(1)
         expect(screen.getAllByRole('button', {name: 'v1.73'})).toHaveLength(1)
     })

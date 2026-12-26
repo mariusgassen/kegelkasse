@@ -31,7 +31,7 @@ Bearbeiten und Löschen können der Autor und Admins über das ⋮-Menü der Kar
 
 ## Benachrichtigungen und Zusammenfassung
 
-- Unter Profil → Einstellungen → Benachrichtigungen gibt es die Kategorie **Neue Sticker** (standardmäßig aus). Wer sie aktiviert, bekommt eine Meldung, wenn jemand anderes einen Sticker postet.
+- Unter Profil → Benachrichtigungen gibt es die Kategorie **Neue Sticker** (standardmäßig aus). Wer sie aktiviert, bekommt eine Meldung, wenn jemand anderes einen Sticker postet.
 - In der **E-Mail-Zusammenfassung** erscheinen neue Sticker anderer Mitglieder im Abschnitt **Neue Sticker**, mit Link zum Beitrag.
 
 ## Hinweise

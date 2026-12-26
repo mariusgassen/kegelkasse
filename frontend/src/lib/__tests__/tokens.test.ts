@@ -8,7 +8,7 @@ import {hexToHsl} from '../color'
 
 /** index.css is read from disk rather than imported: the Tailwind Vite plugin owns .css transforms
  *  and hands back an empty module for `?raw` in the test pipeline. */
-const cssText = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+const cssText = ['src/index.css', 'src/design/new.css'].map(f => readFileSync(resolve(process.cwd(), f), 'utf8')).join('\n')
 
 /** The light background the default dark theme mirrors to in light mode (App.resolveThemedBg). */
 const LIGHT_BG = '#efe9e5'

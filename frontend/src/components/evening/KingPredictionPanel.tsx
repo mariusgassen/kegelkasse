@@ -8,7 +8,6 @@ import {Button} from '@/components/ui/Button.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import type {Evening, KingPredictionContext} from '@/types.ts'
 
@@ -311,7 +310,7 @@ export function KingPredictionCard({evening}: { evening: Evening }) {
 
                     {!ctx.locked && (
                         <Button type="button" variant="primary" size="xs" onClick={() => setSheetOpen(true)}>
-                            <Deco>👑 </Deco>{ctx.my_prediction ? t('kingTip.change') : t('kingTip.pickAction')}
+                            {ctx.my_prediction ? t('kingTip.change') : t('kingTip.pickAction')}
                         </Button>
                     )}
                 </div>

@@ -3,7 +3,6 @@ import {useQueryClient} from '@tanstack/react-query'
 import {Camera} from 'lucide-react'
 import {router} from '@/router'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
-import {useUiDesign} from '@/lib/design'
 import {ScoreEntry} from '@/components/evening/ScoreEntry.tsx'
 import {GameHonorToggles} from '@/components/evening/GameHonorToggles.tsx'
 import {GameRules} from '@/components/evening/GameRules.tsx'
@@ -33,7 +32,6 @@ import {MarkdownField} from '@/components/ui/MarkdownField.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {usePresidentIcon} from '@/hooks/usePresidentIcon'
 
 function fTime(iso: string) {
@@ -54,7 +52,6 @@ const STATUS_COLOR: Record<string, string> = {
 export function GamesPage() {
     const t = useT()
     const {evening, isLoading, invalidate, cancelPendingItem} = useActiveEvening()
-    const isNewDesign = useUiDesign() === 'new'
     const qc = useQueryClient()
     const presidentIcon = usePresidentIcon()
     // A president game hands over the president pin, shown next to names everywhere
@@ -117,8 +114,8 @@ export function GamesPage() {
     if (!evening) {
         return (
             <div className="page-scroll px-3 py-3 pb-24">
-                <div className="sec-heading kce-tab-title"><Deco>🏆 </Deco>{t('nav.games')}</div>
-                <Empty icon="🏆" text={t('evening.noActive')}/>
+                <div className="sec-heading kce-tab-title">{t('nav.games')}</div>
+                <Empty text={t('evening.noActive')}/>
             </div>
         )
     }
@@ -380,14 +377,14 @@ export function GamesPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            <div className="sec-heading kce-tab-title"><Deco>🏆 </Deco>{t('nav.games')}</div>
+            <div className="sec-heading kce-tab-title">{t('nav.games')}</div>
 
             {/* ── Unassigned-players warning (teams exist but not all players assigned) ── */}
             {unassignedPlayers.length > 0 && (
                 <div className="rounded-lg px-3 py-2 mb-3 flex items-center gap-2"
                      style={{background: 'var(--accent-tint)', border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)'}}>
                     <span className="text-xs text-accent-fg flex-1">
-                        <Deco>⚠️ </Deco>{unassignedPlayers.length} {t('team.playersUnassigned')}
+                        {unassignedPlayers.length} {t('team.playersUnassigned')}
                     </span>
                     <Button variant="secondary" size="xs" className="flex-shrink-0"
                             onClick={() => { router.navigate({to: '/evening', search: {tab: 'manage'}}).catch(() => {}) }}>
@@ -410,7 +407,7 @@ export function GamesPage() {
             </div>
 
             {games.length === 0
-                ? <Empty icon="🏆" text={t('game.none')}/>
+                ? <Empty text={t('game.none')}/>
                 : games.map(game => (
                     <div key={game.id} className={`kce-card p-3 mb-2${game.id < 0 ? ' opacity-70' : ''}`}>
                         {/* Header row */}
@@ -428,7 +425,7 @@ export function GamesPage() {
                             )}
                             {game.status === 'running' && game.started_at && (
                                 <span
-                                    className="text-xs text-positive-fg font-mono flex-shrink-0"><Deco>⏱ </Deco>{fTime(game.started_at)}</span>
+                                    className="text-xs text-positive-fg font-mono flex-shrink-0">{fTime(game.started_at)}</span>
                             )}
                             {game.status === 'finished' && game.finished_at && (
                                 <span className="text-xs text-muted flex-shrink-0">{fTime(game.finished_at)}</span>
@@ -484,12 +481,12 @@ export function GamesPage() {
                             )}
                             {game.status === 'running' && (
                                 <Button variant="primary" size="sm" onClick={() => openFinishSheet(game)}>
-                                    <Deco>🏁 </Deco>{t('game.finish')}
+                                    {t('game.finish')}
                                 </Button>
                             )}
                             {game.status === 'finished' && (
                                 <Button variant="secondary" size="sm" onClick={() => openFinishSheet(game)}>
-                                    <Deco>✏️ </Deco>{t('game.editResult')}
+                                    {t('game.editResult')}
                                 </Button>
                             )}
                             <CardActionMenu
@@ -669,8 +666,7 @@ export function GamesPage() {
                         {(players.length > 0 || teams.length > 0) && (
                             <div>
                                 <div className="field-label">{t('game.scores')}</div>
-                                {isNewDesign ? <>
-                                    {finishManual && <p className="text-xs text-muted mb-2">{manualPenaltyHint}</p>}
+                                {finishManual && <p className="text-xs text-muted mb-2">{manualPenaltyHint}</p>}
                                     {/* One pad for points and penalties: the penalty follows each person's points */}
                                     <ScoreEntry key={finishTarget.id} values={scoresInput} rows={resultRows}
                                                 onChange={(key, value) => setScoresInput(prev => ({...prev, [key]: value}))}
@@ -679,34 +675,6 @@ export function GamesPage() {
                                                     label: t('score.penalty'), values: playerPenaltyInput, format: showAmountEntry,
                                                     onChange: (key, value) => setPlayerPenaltyInput(prev => ({...prev, [key]: value})),
                                                 } : undefined}/>
-                                </> : <div className="flex flex-col gap-1.5">
-                                    {finishTarget.winner_type === 'team'
-                                        ? teams.map(team => (
-                                            <div key={`t:${team.id}`} className="flex items-center gap-2">
-                                                <span className="text-xs text-ink flex-1">{team.name}</span>
-                                                <input className="kce-input w-20" type="number" min="0"
-                                                       value={scoresInput[`t:${team.id}`] ?? ''}
-                                                       onChange={e => setScoresInput(prev => ({
-                                                           ...prev,
-                                                           [`t:${team.id}`]: e.target.value
-                                                       }))}
-                                                       placeholder="0"/>
-                                            </div>
-                                        ))
-                                        : players.map(p => (
-                                            <div key={`p:${p.id}`} className="flex items-center gap-2">
-                                                <span className="text-xs text-ink flex-1">{playerLabel(p)}</span>
-                                                <input className="kce-input w-20" type="number" min="0"
-                                                       value={scoresInput[`p:${p.id}`] ?? ''}
-                                                       onChange={e => setScoresInput(prev => ({
-                                                           ...prev,
-                                                           [`p:${p.id}`]: e.target.value
-                                                       }))}
-                                                       placeholder="0"/>
-                                            </div>
-                                        ))
-                                    }
-                                </div>}
                             </div>
                         )}
 
@@ -770,26 +738,6 @@ export function GamesPage() {
                             </label>
                         )}
 
-                        {finishManual && !isNewDesign && (
-                            <div>
-                                <div className="field-label">{manualPenaltyHint}</div>
-                                <div className="flex flex-col gap-1.5">
-                                    {resultRows.map(row => (
-                                        <div key={row.key} className="flex items-center gap-2">
-                                            <span className="text-xs text-ink flex-1">{row.label}</span>
-                                            <span className="text-muted font-bold text-sm">€</span>
-                                            <input className="kce-input w-24" type="text" inputMode="decimal"
-                                                   aria-label={`${t('game.manualPenalties')}: ${row.label}`}
-                                                   value={playerPenaltyInput[row.key] ?? ''}
-                                                   onChange={e => setPlayerPenaltyInput(prev => ({
-                                                       ...prev, [row.key]: e.target.value
-                                                   }))}
-                                                   placeholder="0"/>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
 
                         <Button type="submit" variant="primary" block className="mt-1"
                                 disabled={saving || !winnerRef || finishBlocked}>

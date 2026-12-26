@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react'
 
-/** One setting of the new look: what it is on the left, its control on the right. */
+/** One setting: what it is on the left, its control on the right. */
 export function SettingRow({label, detail, children}: { label: string; detail?: ReactNode; children?: ReactNode }) {
     return (
         <div className="flex min-h-16 items-center justify-between gap-3 border-b border-line/70 py-2">

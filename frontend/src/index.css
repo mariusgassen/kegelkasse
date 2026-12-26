@@ -98,11 +98,6 @@
     }
 }
 
-/* Members without a picture: the club gradient; the new design flattens it */
-html {
-    --avatar-fill: linear-gradient(135deg, var(--accent-shade), var(--accent));
-}
-
 /* Default dark theme — the pre-JS paint, before lib/tokens.ts recomputes the set for the club's
    branding and the member's dark/light preference. Values match deriveTokens() with no input, so
    the first frame never differs from the hydrated one. Do not hand-tune these: they are the output
@@ -428,7 +423,6 @@ html {
         .animate-fade-in,
         .kce-skeleton,
         .kce-deeplink-flash,
-        .kce-booked-flash,
         .kce-booked-chip,
         .kce-hold {
             animation: none;
@@ -487,20 +481,11 @@ html {
 
     /* Quick entry: the overview row that just received a booking glows once, and its "+0,50 €"
        chip pops in — a mistap shows at once (TabletQuickEntryPage). */
-    .kce-booked-flash {
-        animation: booked-flash calc(var(--motion-slow) * 4) var(--ease-exit) forwards;
-    }
-
-    @keyframes booked-flash {
-        0%, 25% { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 22%, transparent); }
-        100%    { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 0%, transparent); }
-    }
-
     .kce-booked-chip {
         animation: booked-chip var(--motion-base) var(--ease-spring) both;
     }
 
-    /* Capture (new design): the bar under a selected person drains until the selection lets go.
+    /* Capture: the bar under a selected person drains until the selection lets go.
        Its duration is the hold time itself and is set by the component. */
     .kce-hold {
         position: absolute;

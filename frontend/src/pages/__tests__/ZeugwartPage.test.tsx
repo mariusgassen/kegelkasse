@@ -164,8 +164,8 @@ describe('ZeugwartPage', () => {
         expect(await screen.findByTestId('zeugwart-keepers')).toHaveTextContent('Zoe')
     })
 
-    it('uses flat hairline rows in the new design', async () => {
-        storeState.user = {id: 2, role: 'member', ui_design: 'new'}
+    it('uses flat hairline rows', async () => {
+        storeState.user = {id: 2, role: 'member'}
         vi.mocked(api.listInventoryMovements).mockResolvedValue([
             {id: 9, delta: 5, stock_after: 10, note: 'Nachbestellt', actor_name: 'Zoe', created_at: '2026-01-02T10:00:00Z'},
         ])

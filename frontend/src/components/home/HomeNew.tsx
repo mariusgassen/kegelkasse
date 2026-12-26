@@ -54,7 +54,7 @@ function Appointment({se, date, onChanged}: {se: ScheduledEvening; date: string;
     )
 }
 
-/** The new design's start page: the running evening, then flat lists of what concerns you. */
+/** The start page: the running evening, then flat lists of what concerns you. */
 export function HomeNew({
     locale, activeEveningId, memberId, balance, lastPenalties, seasonAverage,
     appointment, appointmentLoading, onRsvpChanged, celebrationsToday, hasNews, news, newsFilter, onNewsFilter, formatDate,
@@ -80,7 +80,7 @@ export function HomeNew({
                 ? <LiveEveningHero eveningId={activeEveningId}/>
                 : <h1 className="pt-1 font-display text-2xl font-bold">{dateTitle(locale)}</h1>}
 
-            <PasskeyNudgeCard variant="new"/>
+            <PasskeyNudgeCard/>
             {celebrationsToday && celebrationsToday.length > 0 && (
                 <div className="my-2">
                     <CelebrationBanner celebrations={celebrationsToday} mode="today"/>

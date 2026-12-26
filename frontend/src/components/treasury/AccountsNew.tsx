@@ -19,7 +19,7 @@ export interface AccountTotals {
     debtors: number
 }
 
-/** The new design's accounts: what is open overall, then one row per account that unfolds. */
+/** The accounts: what is open overall, then one row per account that unfolds. */
 export function AccountsNew({
     requests, admin, myMemberId, totals, shareChart, search, onSearch, loading, accounts, guests,
     expanded, onExpand, statement, myPayment, avatarOf, onSettle, onRecord, onTransfer,

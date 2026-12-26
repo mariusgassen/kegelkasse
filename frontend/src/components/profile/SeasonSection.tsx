@@ -7,7 +7,6 @@ import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {throwTrackingEnabled} from '@/lib/clubSettings'
-import {useUiDesign} from '@/lib/design'
 import {AchievementShelf} from '@/components/AchievementShelf'
 import {MeBadge} from '@/components/ui/MemberBadges'
 import {StatTile} from '@/components/ui/StatTile'
@@ -56,7 +55,6 @@ interface SeasonSectionProps {
 /** The member's own season: account, statistics, throws, badges. */
 export function SeasonSection({onWrapped}: SeasonSectionProps) {
     const t = useT()
-    const isNew = useUiDesign() === 'new'
     const {user, regularMembers} = useAppStore()
     const bowlingDiscovered = useBowlingStore(s => s.discovered)
     const qc = useQueryClient()
@@ -122,9 +120,6 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
     const hasDebt = debtAmount > 0
     const hasPendingRequest = myRequests.some(r => r.status === 'pending')
 
-    /** The new look names a block without a symbol in front. */
-    const mark = (emoji: string) => !isNew && <><span aria-hidden="true">{emoji}</span>{' '}</>
-
     async function reportPayment() {
         const amt = paymentAmount.trim()
             ? parseFloat(paymentAmount.replace(',', '.'))
@@ -145,14 +140,14 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
 
     return (
         <div className="flex flex-col gap-3">
-            {isNew && !linked && <p className="py-4 text-sm text-muted">{t('profile.noMember')}</p>}
-            {isNew && balanceLoading && <SkeletonCard lines={3}/>}
+            {!linked && <p className="py-4 text-sm text-muted">{t('profile.noMember')}</p>}
+            {balanceLoading && <SkeletonCard lines={3}/>}
 
             {/* Balance & payment link */}
             {myBalance?.balance != null && (
                 <div className="kce-card p-4">
                     <Caption className="mb-3">
-                        {mark('💳')}<span>{t('profile.myBalance')}</span>
+                        <span>{t('profile.myBalance')}</span>
                     </Caption>
                     <div className="flex items-center justify-between mb-3">
                         <span className="text-xs text-muted">{t('profile.balance')}</span>
@@ -211,12 +206,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
                             )}
                         </div>
                     )}
-                    {/* The new look says it once, in the list of requests below */}
-                    {hasPendingRequest && !isNew && (
-                        <div className="text-xs text-accent-fg text-center py-1">
-                            {mark('⏳')}{t('paymentRequest.pending')}
-                        </div>
-                    )}
+                    {/* Said once, in the list of requests below */}
                     {myRequests.length > 0 && (
                         <div className="mt-3 pt-3 border-t border-surface-2">
                             <Caption className="mb-2">
@@ -242,7 +232,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
             {myStats && (
                 <div className="kce-card p-4">
                     <Caption className="mb-3">
-                        {mark('📊')}{t('profile.myStats')} {year}
+                        {t('profile.myStats')} {year}
                     </Caption>
                     <div className="grid grid-cols-2 gap-2">
                         <StatTile bare tone="negative" value={fe(myStats.penalty_total)} label={t('profile.penalties')}/>
@@ -258,7 +248,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
             {throwTrackingEnabled(club?.settings) && myThrowStats && myThrowStats.throw_count > 0 && (
                 <div className="kce-card p-4">
                     <Caption className="mb-3">
-                        {mark('🎳')}{t('profile.throwStats')} {year}
+                        {t('profile.throwStats')} {year}
                     </Caption>
                     <div className="grid grid-cols-3 gap-2 mb-3">
                         <StatTile bare tone="default" value={myThrowStats.avg_pins ?? '—'} label={t('stats.avgPins')}/>
@@ -300,7 +290,7 @@ export function SeasonSection({onWrapped}: SeasonSectionProps) {
             {bowlingDiscovered && (
                 <div className="kce-card p-4" data-testid="bowling-leaderboard">
                     <div className="text-sm font-bold text-ink flex items-center gap-2">
-                        {mark('🎳')}{t('bowling.leaderboard')}
+                        {t('bowling.leaderboard')}
                     </div>
                     {bowlingBoard.length === 0 ? (
                         <div className="text-sm text-muted">{t('bowling.leaderboard.empty')}</div>

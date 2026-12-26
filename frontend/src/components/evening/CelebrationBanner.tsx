@@ -2,7 +2,6 @@ import {useState} from 'react'
 import {api} from '@/api/client.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {ChipSelect} from '@/components/ui/ChipSelect.tsx'
-import {Deco} from '@/components/ui/Deco.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
@@ -68,13 +67,11 @@ export function ScheduleCelebrationNote({celebrations}: { celebrations?: Celebra
             className="mt-2 rounded-lg border border-accent/30 bg-accent-tint/50 px-2.5 py-1.5 text-xs text-ink"
         >
             <div className="font-bold text-accent-fg">
-                <Deco>🎂 </Deco>
                 <span>{t('celebration.scheduleReminder')}</span>
             </div>
             <ul className="mt-0.5 space-y-0.5 text-ink">
                 {celebrations.map(c => (
                     <li key={`${c.kind}-${c.member_id}-${c.date}`} className="flex items-center gap-1.5">
-                        <Deco>{c.kind === 'anniversary' ? '🎉' : '🎂'}</Deco>
                         <span>{formatCelebrationLine(c, t, 'schedule')}</span>
                     </li>
                 ))}
@@ -118,20 +115,18 @@ export function CelebrationBanner({celebrations, mode, evening, onRoundBooked}: 
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                         <div className="text-xs font-extrabold text-accent-fg flex items-center gap-1.5">
-                            <Deco>{hasBirthday ? '🎂' : '🎉'}</Deco>
                             <span>{t(bannerTitleKey)}</span>
                         </div>
                         <ul className="mt-1 space-y-0.5">
                             {celebrations.map(c => (
                                 <li key={`${c.kind}-${c.member_id}-${c.date}`} className="text-sm font-bold text-ink flex items-center gap-1.5">
-                                    <Deco>{c.kind === 'anniversary' ? '🎉' : '🥳'}</Deco>
                                     <span>{formatCelebrationLine(c, t, mode)}</span>
                                 </li>
                             ))}
                         </ul>
                         {anyAlreadyBooked && (
                             <p className="mt-1 text-xs font-semibold text-positive-fg">
-                                <Deco>✓ </Deco>{t('celebration.roundAlreadyBooked')}
+                                {t('celebration.roundAlreadyBooked')}
                             </p>
                         )}
                     </div>
@@ -144,7 +139,6 @@ export function CelebrationBanner({celebrations, mode, evening, onRoundBooked}: 
                             onClick={() => setSheetOpen(true)}
                             className="flex-shrink-0"
                         >
-                            <Deco>{hasBirthday ? '🎂 ' : '🎉 '}</Deco>
                             <span>{t(hasBirthday ? 'celebration.roundButton' : 'celebration.anniversaryRoundButton')}</span>
                         </Button>
                     )}
@@ -225,7 +219,6 @@ export function BirthdayRoundSheet({evening, celebrations, onClose, onBooked}: {
                                     onClick={() => selectCelebrant(idx)}
                                     className={`chip ${idx === selectedIdx ? 'active' : ''}`}
                                 >
-                                    <Deco>{c.kind === 'anniversary' ? '🎉 ' : '🎂 '}</Deco>
                                     {c.member_name}
                                 </button>
                             ))}
@@ -243,7 +236,6 @@ export function BirthdayRoundSheet({evening, celebrations, onClose, onBooked}: {
                                 onClick={() => setDrinkType(k)}
                                 className="flex-1 font-bold"
                             >
-                                <Deco>{k === 'beer' ? '🍺 ' : '🥃 '}</Deco>
                                 {t(k === 'beer' ? 'drinks.beer' : 'drinks.shots')}
                             </button>
                         ))}

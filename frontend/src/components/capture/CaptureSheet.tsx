@@ -25,7 +25,7 @@ interface CaptureSheetProps {
     onCustom: () => void
 }
 
-/** The new design's "record penalties" sheet on phones; same model as the quick entry. */
+/** The "record penalties" sheet on phones; same model as the quick entry. */
 export function CaptureSheet({evening, invalidate, cancelPendingItem, onClose, onCustom}: CaptureSheetProps) {
     const t = useT()
     const penaltyTypes = useAppStore(s => s.penaltyTypes)

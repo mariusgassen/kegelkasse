@@ -81,7 +81,6 @@ export function isPasskeyWrongPassword(err: unknown): boolean {
 
 export interface PasskeyPromptBlockState {
     notifPromptPhase: 'pending' | 'open' | 'done'
-    profileOpen: boolean
     notifOpen: boolean
     searchOpen: boolean
     bowlingOpen: boolean
@@ -91,7 +90,6 @@ export interface PasskeyPromptBlockState {
 /** Prevents the post-login passkey sheet from stacking on top of other prompts, overlays, or profile settings. */
 export function isPasskeyPromptBlocked(state: PasskeyPromptBlockState): boolean {
     return state.notifPromptPhase !== 'done'
-        || state.profileOpen
         || state.notifOpen
         || state.searchOpen
         || state.bowlingOpen

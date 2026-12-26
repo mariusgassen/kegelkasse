@@ -176,27 +176,27 @@ describe('PasskeyPrompt', () => {
 
 describe('PasskeyNudgeCard', () => {
     it('renders on home when supported and user has 0 passkeys', async () => {
-        renderWithQuery(<PasskeyNudgeCard variant="classic"/>)
+        renderWithQuery(<PasskeyNudgeCard/>)
         expect(await screen.findByTestId('passkey-nudge-card')).toBeTruthy()
         expect(screen.getByText('Passkey einrichten')).toBeTruthy()
     })
 
     it('stays hidden when user already has a passkey or card was dismissed', async () => {
         mocks.listPasskeys.mockResolvedValue([{id: 5, name: 'Mac'}])
-        const {unmount} = renderWithQuery(<PasskeyNudgeCard variant="new"/>)
+        const {unmount} = renderWithQuery(<PasskeyNudgeCard/>)
         await waitFor(() => expect(mocks.listPasskeys).toHaveBeenCalledTimes(1))
         expect(screen.queryByTestId('passkey-nudge-card')).toBeNull()
         unmount()
 
         mocks.listPasskeys.mockResolvedValue([])
         markPasskeyCardDismissed(42)
-        renderWithQuery(<PasskeyNudgeCard variant="new"/>)
+        renderWithQuery(<PasskeyNudgeCard/>)
         await new Promise(r => setTimeout(r, 20))
         expect(screen.queryByTestId('passkey-nudge-card')).toBeNull()
     })
 
     it('dismiss button hides card persistently for that user', async () => {
-        renderWithQuery(<PasskeyNudgeCard variant="new"/>)
+        renderWithQuery(<PasskeyNudgeCard/>)
         await screen.findByTestId('passkey-nudge-card')
         fireEvent.click(screen.getByLabelText('Hinweis schließen'))
         expect(isPasskeyCardDismissed(42)).toBe(true)
@@ -213,7 +213,7 @@ describe('PasskeyNudgeCard', () => {
                 options: {challenge: 'abc', user: {id: 'NDI', name: 'max', displayName: 'Max'}},
             })
 
-        renderWithQuery(<PasskeyNudgeCard variant="classic"/>)
+        renderWithQuery(<PasskeyNudgeCard/>)
         await screen.findByTestId('passkey-nudge-card')
         fireEvent.click(screen.getByText('Einrichten'))
 
@@ -265,7 +265,6 @@ describe('Passkey prompt coordination & multi-user cache isolation', () => {
     it('isPasskeyPromptBlocked blocks on active prompts, sheets, and the profile page', () => {
         const base = {
             notifPromptPhase: 'done' as const,
-            profileOpen: false,
             notifOpen: false,
             searchOpen: false,
             bowlingOpen: false,
@@ -274,7 +273,6 @@ describe('Passkey prompt coordination & multi-user cache isolation', () => {
         expect(isPasskeyPromptBlocked(base)).toBe(false)
         expect(isPasskeyPromptBlocked({...base, notifPromptPhase: 'pending'})).toBe(true)
         expect(isPasskeyPromptBlocked({...base, notifPromptPhase: 'open'})).toBe(true)
-        expect(isPasskeyPromptBlocked({...base, profileOpen: true})).toBe(true)
         expect(isPasskeyPromptBlocked({...base, notifOpen: true})).toBe(true)
         expect(isPasskeyPromptBlocked({...base, searchOpen: true})).toBe(true)
         expect(isPasskeyPromptBlocked({...base, bowlingOpen: true})).toBe(true)
@@ -290,7 +288,6 @@ describe('Passkey prompt coordination & multi-user cache isolation', () => {
                     <NotificationPrompt onPhaseChange={setPhase}/>
                     <PasskeyPrompt blocked={isPasskeyPromptBlocked({
                         notifPromptPhase: phase,
-                        profileOpen: false,
                         notifOpen: false,
                         searchOpen: false,
                         bowlingOpen: false,

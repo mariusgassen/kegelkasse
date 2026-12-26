@@ -19,10 +19,10 @@ vi.mock('@/offlineQueue.ts', () => ({
     offlineQueue: {getAll: () => queued()}, SYNC_FLUSHED_EVENT: 'kegelkasse:sync-flushed',
 }))
 
-const CLASSIC_USER = {club_id: 1, regular_member_id: 7, name: 'Rudi', preferred_locale: 'de', ui_design: 'classic' as const}
+const TEST_USER = {club_id: 1, regular_member_id: 7, name: 'Rudi', preferred_locale: 'de'}
 
 const storeState = {
-    user: {...CLASSIC_USER} as any,
+    user: {...TEST_USER} as any,
     activeEveningId: null as number | null,
     regularMembers: [{id: 7, name: 'Rudi Ratlos', nickname: 'Rudi'}] as any[],
 }
@@ -81,7 +81,7 @@ beforeEach(() => {
     throwTrackingMock.mockReturnValue(true)
     queued.mockResolvedValue([])
     storeState.activeEveningId = null
-    storeState.user = {...CLASSIC_USER} as any
+    storeState.user = {...TEST_USER} as any
     api.listScheduledEvenings.mockResolvedValue([])
     api.getMyBalance.mockResolvedValue({regular_member_id: 7, penalty_total: 0, payments_total: 0, balance: 0})
     api.listAnnouncements.mockResolvedValue([])
@@ -99,11 +99,6 @@ beforeEach(() => {
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 describe('HomePage', () => {
-    it('greets the member by nickname', async () => {
-        await renderHome()
-        await waitFor(() => expect(screen.getByText('home.greeting')).toBeInTheDocument())
-    })
-
     it('shows the empty-appointment state when no upcoming evening', async () => {
         await renderHome()
         await waitFor(() => expect(screen.getByText('home.noAppointment')).toBeInTheDocument())
@@ -112,7 +107,7 @@ describe('HomePage', () => {
     it('renders the next appointment when one is upcoming', async () => {
         api.listScheduledEvenings.mockResolvedValue([se()])
         await renderHome()
-        await waitFor(() => expect(screen.getByText('🏠 Kegelbahn')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText(/Kegelbahn/)).toBeInTheDocument())
     })
 
     it('prompts for RSVP and marks the evening as attending', async () => {
@@ -120,42 +115,33 @@ describe('HomePage', () => {
         api.setRsvp.mockResolvedValue({status: 'attending'})
         await renderHome()
         await waitFor(() => screen.getByText('home.rsvp.prompt'))
-        fireEvent.click(screen.getByText('home.rsvp.accept'))
+        fireEvent.click(screen.getByText('home.rsvp.yes'))
         await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'attending'))
     })
 
-    it('shows the attending state and offers a single decline action', async () => {
+    it('shows the attending state and lets the member decline', async () => {
         api.listScheduledEvenings.mockResolvedValue([se({my_rsvp: 'attending'})])
         api.setRsvp.mockResolvedValue({status: 'absent'})
         await renderHome()
-        await waitFor(() => screen.getByText('home.rsvp.attendingState'))
-        // The prompt and the "accept" choice are gone; only the opposite action remains.
+        expect(await screen.findByText('home.rsvp.yes')).toHaveAttribute('aria-pressed', 'true')
         expect(screen.queryByText('home.rsvp.prompt')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByText('home.rsvp.decline'))
+        fireEvent.click(screen.getByText('home.rsvp.no'))
         await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'absent'))
     })
 
-    it('shows the absent state and offers a single accept action', async () => {
+    it('shows the absent state and lets the member accept', async () => {
         api.listScheduledEvenings.mockResolvedValue([se({my_rsvp: 'absent'})])
         api.setRsvp.mockResolvedValue({status: 'attending'})
         await renderHome()
-        await waitFor(() => screen.getByText('home.rsvp.absentState'))
-        fireEvent.click(screen.getByText('home.rsvp.accept'))
+        expect(await screen.findByText('home.rsvp.noState')).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(screen.getByText('home.rsvp.yes'))
         await waitFor(() => expect(api.setRsvp).toHaveBeenCalledWith(1, 'attending'))
-    })
-
-    it('shows the active-evening callout and navigates to /evening', async () => {
-        storeState.activeEveningId = 42
-        await renderHome()
-        await waitFor(() => screen.getByText('home.eveningLive.title'))
-        fireEvent.click(screen.getByText('home.eveningLive.title'))
-        expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({to: '/evening', search: {tab: 'manage'}}))
     })
 
     it('shows the balance and its state label', async () => {
         api.getMyBalance.mockResolvedValue({regular_member_id: 7, penalty_total: 10, payments_total: 0, balance: -10})
         await renderHome()
-        await waitFor(() => expect(screen.getByText('home.balance.owed')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText('treasury.my.owe')).toBeInTheDocument())
     })
 
     it('lists community news and deep-links on click', async () => {
@@ -223,7 +209,7 @@ describe('HomePage', () => {
             ],
         })
         await renderHome()
-        await waitFor(() => expect(screen.getByText('5.5')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText('5,5')).toBeInTheDocument())
         expect(screen.getByText('home.avgPins')).toBeInTheDocument()
     })
 
@@ -234,70 +220,39 @@ describe('HomePage', () => {
             avg_pins: 5.5, best_avg: 7, worst_avg: 4, evenings: [],
         })
         await renderHome()
-        await waitFor(() => expect(screen.getByText('home.greeting')).toBeInTheDocument())
+        await screen.findByText('home.noAppointment')
         expect(screen.queryByText('home.avgPins')).not.toBeInTheDocument()
     })
 
     it('hides the account section for a member without a linked regular member', async () => {
-        storeState.user = {regular_member_id: null, name: 'Gast', preferred_locale: 'de', ui_design: 'classic'} as any
+        storeState.user = {regular_member_id: null, name: 'Gast', preferred_locale: 'de'} as any
         await renderHome()
         await waitFor(() => screen.getByText('home.noAppointment'))
-        expect(screen.queryByText('profile.myBalance')).not.toBeInTheDocument()
+        expect(screen.queryByText('home.account')).not.toBeInTheDocument()
     })
 
     it('does not render duplicate quick-action navigation tiles', async () => {
         await renderHome()
-        await waitFor(() => expect(screen.getByText('home.greeting')).toBeInTheDocument())
+        await screen.findByText('home.noAppointment')
         // The bottom nav already covers these; the dashboard must not duplicate them.
         expect(screen.queryByText('nav.treasury')).not.toBeInTheDocument()
         expect(screen.queryByText('nav.stats')).not.toBeInTheDocument()
     })
 
-    it('lists the member’s recent penalties and deep-links to the account', async () => {
-        api.getMemberPenalties.mockResolvedValue([
-            {id: 11, amount: 2.5, icon: '🍺', penalty_type_name: 'Pudel', evening_id: 3,
-                evening_date: '2026-07-20', is_absence: false, created_at: '2026-07-20T21:00'},
-        ])
-        await renderHome()
-        await waitFor(() => expect(screen.getByText('Pudel')).toBeInTheDocument())
-        expect(screen.getByText('home.recentPenalties')).toBeInTheDocument()
-    })
-
-    it('groups an evening’s penalties, shows the total and an "and N more" summary', async () => {
-        api.getMemberPenalties.mockResolvedValue([
-            {id: 11, amount: 2, icon: '🍺', penalty_type_name: 'Pudel', evening_id: 3,
-                evening_date: '2026-07-20', is_absence: false, created_at: '2026-07-20T21:00'},
-            {id: 12, amount: 3, icon: '🎯', penalty_type_name: 'Fehlwurf', evening_id: 3,
-                evening_date: '2026-07-20', is_absence: false, created_at: '2026-07-20T21:05'},
-            {id: 13, amount: 1, icon: '🥃', penalty_type_name: 'Schnaps', evening_id: 3,
-                evening_date: '2026-07-20', is_absence: false, created_at: '2026-07-20T21:10'},
-            {id: 14, amount: 4, icon: '💸', penalty_type_name: 'Extra', evening_id: 3,
-                evening_date: '2026-07-20', is_absence: false, created_at: '2026-07-20T21:15'},
-        ])
-        await renderHome()
-        // Evening total (2+3+1+4 = 10 €) is shown, not just the last penalty.
-        await waitFor(() => expect(screen.getByText('10,00 €')).toBeInTheDocument())
-        // Only 3 of 4 penalties are listed individually; the 4th folds into "and 1 more".
-        expect(screen.getByText('home.penaltyMore')).toBeInTheDocument()
-    })
-
     it('hides the recent-penalties section when there are none', async () => {
         await renderHome()
-        await waitFor(() => expect(screen.getByText('home.greeting')).toBeInTheDocument())
-        expect(screen.queryByText('home.recentPenalties')).not.toBeInTheDocument()
+        await screen.findByText('home.noAppointment')
+        expect(screen.queryByText('home.lastPenalties')).not.toBeInTheDocument()
     })
 })
 
-describe('HomePage — new design', () => {
+describe('HomePage — my evening and account', () => {
     afterEach(() => {
-        storeState.user = {...CLASSIC_USER}
+        storeState.user = {...TEST_USER}
         storeState.activeEveningId = null
     })
 
-    const newDesign = () => { storeState.user = {...storeState.user, ui_design: 'new'} }
-
     it('lists my account and my latest penalties, each leading to the treasury', async () => {
-        newDesign()
         api.getMyBalance.mockResolvedValue({regular_member_id: 7, penalty_total: 18, payments_total: 42, balance: 23.8})
         api.getMemberPenalties.mockResolvedValue([
             {id: 1, icon: '🎳', penalty_type_name: 'Pudel', amount: 0.2, evening_date: '2026-01-10', created_at: '2026-01-10T20:00:00'},
@@ -313,7 +268,6 @@ describe('HomePage — new design', () => {
     })
 
     it('shows what I have collected tonight while an evening runs', async () => {
-        newDesign()
         storeState.activeEveningId = 5
         api.getEvening.mockResolvedValue({
             id: 5, teams: [], games: [], drink_rounds: [],
@@ -325,14 +279,12 @@ describe('HomePage — new design', () => {
         const row = await screen.findByRole('button', {name: /home\.myPenaltiesToday/})
         expect(row.textContent).toMatch(/1,00\s€/)
         expect(row.textContent).toContain('treasury.statement.penaltyCountOne')
-        expect(screen.queryByText('home.greeting')).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(mockNavigate).toHaveBeenCalledWith({to: '/evening', search: {tab: 'penalties'}})
     })
 
     // Booked at the lane without a connection: the page must agree with the protocol
     it('counts penalties that still wait to be synced', async () => {
-        newDesign()
         storeState.activeEveningId = 5
         api.getEvening.mockResolvedValue({
             id: 5, teams: [], games: [], drink_rounds: [], penalty_log: [],
@@ -348,8 +300,7 @@ describe('HomePage — new design', () => {
         expect(screen.getByRole('heading', {level: 1}).textContent).toContain('home.eveningLive.title')
     })
 
-    it.each([['classic'], ['new']])('says how many come to the next date, guests included (%s)', async design => {
-        if (design === 'new') newDesign()
+    it('says how many come to the next date, guests included', async () => {
         api.listScheduledEvenings.mockResolvedValue([se({
             attending_count: 7, absent_count: 2,
             guests: [{id: 1, name: 'Uli', regular_member_id: null}, {id: 2, name: 'Mo', regular_member_id: null}],
@@ -362,7 +313,6 @@ describe('HomePage — new design', () => {
     })
 
     it('answers the next date with a two-way switch that cannot be cleared by accident', async () => {
-        newDesign()
         api.listScheduledEvenings.mockResolvedValue([se({my_rsvp: 'absent'})])
         api.setRsvp.mockResolvedValue({})
         await renderHome()
@@ -376,7 +326,6 @@ describe('HomePage — new design', () => {
     })
 
     it('opens a news item from its row and keeps the filters', async () => {
-        newDesign()
         api.listAnnouncements.mockResolvedValue([{id: 4, title: 'Kegeltour', text: 'Mosel', created_at: '2026-01-10T10:00:00', updated_at: null}])
         await renderHome()
         fireEvent.click(await screen.findByRole('button', {name: /Kegeltour/}))
@@ -386,7 +335,6 @@ describe('HomePage — new design', () => {
     })
 
     it('opens on the running evening with its total and leads to its live view', async () => {
-        storeState.user = {...storeState.user, ui_design: 'new'}
         storeState.activeEveningId = 5
         api.getEvening.mockResolvedValue({
             id: 5, players: [{id: 1, name: 'Bine', nickname: null, team_id: null}], teams: [], games: [], drink_rounds: [],
@@ -405,10 +353,9 @@ describe('HomePage — documents in the news', () => {
         uploaded_at: '2026-01-1' + id + 'T10:00:00', decision_date: null, effective_date: null,
     })
 
-    afterEach(() => { storeState.user = {...CLASSIC_USER} })
+    afterEach(() => { storeState.user = {...TEST_USER} })
 
-    it.each(['classic', 'new'])('lists the current documents with their text formatted (%s)', async design => {
-        storeState.user = {...storeState.user, ui_design: design}
+    it('lists the current documents with their text formatted', async () => {
         api.listClubDocuments.mockResolvedValue({documents: [doc(1, 'Satzung alt', false), doc(2, 'Satzung neu', true)]})
         await renderHome()
         // Documents alone are news too
@@ -423,16 +370,15 @@ describe('HomePage — documents in the news', () => {
         api.listClubDocuments.mockResolvedValue({documents: [doc(2, 'Satzung neu', true)]})
         await renderHome()
         await screen.findByText('Satzung neu')
-        fireEvent.click(screen.getByRole('button', {name: /home\.allNews/}))
+        fireEvent.click(screen.getByRole('button', {name: 'home.all'}))
         expect(mockNavigate).toHaveBeenCalledWith({to: '/committee', search: {tab: undefined}})
     })
 })
 
 describe('HomePage — celebrations & schedule reminders', () => {
-    afterEach(() => { storeState.user = {...CLASSIC_USER} })
+    afterEach(() => { storeState.user = {...TEST_USER} })
 
-    it.each(['classic', 'new'])('shows celebration banner for today and reminder on next appointment (%s)', async design => {
-        storeState.user = {...CLASSIC_USER, ui_design: design}
+    it('shows celebration banner for today and reminder on next appointment', async () => {
         api.getCelebrations.mockResolvedValue({
             today: [{kind: 'birthday', member_id: 7, member_name: 'Rudi', date: '2026-05-10', month: 5, day: 10, is_today: true, years: null, is_milestone: false}],
             upcoming: [],
@@ -447,4 +393,3 @@ describe('HomePage — celebrations & schedule reminders', () => {
         expect(await screen.findByTestId('schedule-celebrations')).toBeInTheDocument()
     })
 })
-

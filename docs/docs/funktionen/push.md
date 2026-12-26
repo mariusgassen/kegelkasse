@@ -10,7 +10,7 @@ Kegelkasse kann Benachrichtigungen **als Web-Push** (auch bei geschlossener App)
 
 ## Zustellwege pro Benachrichtigung: Push, E-Mail und/oder Telegram
 
-Jede Benachrichtigungsart lässt sich im Profil (**⚙️ Einstellungen → Benachrichtigungseinstellungen**) einzeln steuern. **Push, E-Mail und Telegram sind unabhängige Schalter** — beliebig viele können gleichzeitig aktiv sein:
+Jede Benachrichtigungsart lässt sich im Profil (Bereich **Benachrichtigungen**) einzeln steuern. **Push, E-Mail und Telegram sind unabhängige Schalter** — beliebig viele können gleichzeitig aktiv sein:
 
 - **🔔 Push** — Web-Push auf die abonnierten Geräte
 - **✉️ E-Mail** — Versand an die hinterlegte E-Mail-Adresse (nur wählbar, wenn der Verein einen E-Mail-Server konfiguriert hat)
@@ -20,7 +20,7 @@ Sind **mehrere** Wege aktiv, wird dieselbe Benachrichtigung über jeden davon zu
 
 ## Benachrichtigungen aktivieren
 
-1. Öffne das **Profil** (Avatar oben rechts) → Tab **⚙️ Einstellungen**
+1. Öffne das **Profil** (Avatar oben rechts) → Bereich **Benachrichtigungen**
 2. Scrolle zum Abschnitt **Push-Benachrichtigungen**
 3. Tippe auf **Aktivieren**
 4. Bestätige die Browser-Anfrage zur Erlaubnis
@@ -56,7 +56,7 @@ Push-Benachrichtigungen sind gerätegebunden. Wer auf mehreren Geräten empfange
 
 ## Einstellungen im Profil
 
-Im Profil-Tab **⚙️ Einstellungen** kann jede Benachrichtigung per **🔔 Push, ✉️ E-Mail und/oder 📨 Telegram** zugestellt werden (alle Schalter unabhängig, beliebige Kombination möglich):
+Im Profil unter **Benachrichtigungen** kann jede Benachrichtigung per **🔔 Push, ✉️ E-Mail und/oder 📨 Telegram** zugestellt werden (alle Schalter unabhängig, beliebige Kombination möglich):
 
 - **Strafen, Abend-Events, Kegeltermine, Zahlungen, Spielergebnisse, Neue Mitglieder** — Push/E-Mail/Telegram je einzeln
 - **Schulden-Erinnerungen** — automatische Schulden-Benachrichtigungen (Push, E-Mail und/oder Telegram)
@@ -134,7 +134,7 @@ Beim Speichern prüft Kegelkasse den Token über die Telegram-API (bestätigt de
 
 Ein Chat-ID wird nie manuell gesucht — die Verbindung läuft über einen Ein-Tap-Link:
 
-1. Im Profil (**⚙️ Einstellungen**) erscheint eine **📨 Telegram**-Karte, sobald der Verein einen Bot konfiguriert hat
+1. Im Profil (**Benachrichtigungen**) erscheint eine **📨 Telegram**-Karte, sobald der Verein einen Bot konfiguriert hat
 2. Auf **Mit Telegram verbinden** tippen — Telegram öffnet sich mit einem vorausgefüllten Chat zum Vereins-Bot
 3. Auf **Start** tippen — die App erkennt die Verbindung innerhalb weniger Sekunden automatisch (kein Neuladen nötig) und die Karte zeigt **✅ Verbunden**
 

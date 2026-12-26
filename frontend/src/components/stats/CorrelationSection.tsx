@@ -25,7 +25,6 @@ import {playerColor, withAlpha} from '@/lib/chartColors.ts'
 import {axisLeftPad, compactNumber} from '@/lib/chartAxis.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {euro as fe} from '@/lib/format.ts'
-import {Deco} from '@/components/ui/Deco.tsx'
 
 type CorrTab = 'evening' | 'member' | 'strength'
 
@@ -246,7 +245,7 @@ function DrinkRateBadge({
         <div className="rounded-lg mt-2" style={{background: 'var(--surface-2)'}}>
             <div className="flex items-center justify-between gap-3 px-3 py-2">
                 <div className="flex flex-col min-w-0">
-                    <div className="text-xs text-muted uppercase font-bold"><Deco>💸</Deco> {label}</div>
+                    <div className="text-xs text-muted uppercase font-bold"> {label}</div>
                     <div className="text-xs text-ink truncate">
                         🍻 {drinks} · {fe(penalty)}
                     </div>
@@ -359,7 +358,7 @@ function MemberEveningScatter({members, myMemberId, t}: {
             </div>
 
             {points.length === 0 ? (
-                <Empty icon="📊" text={t('stats.correlation.empty')}/>
+                <Empty text={t('stats.correlation.empty')}/>
             ) : (
                 <>
                     <ScatterChart
@@ -571,7 +570,7 @@ export function CorrelationSection({year, myMemberId, t}: {
     return (
         <div className="kce-card p-3 mb-4">
             <div className="flex items-baseline justify-between mb-1">
-                <div className="text-sm font-extrabold"><Deco>🍻</Deco> <span>{t('stats.correlation.title')}</span></div>
+                <div className="text-sm font-extrabold"><span>{t('stats.correlation.title')}</span></div>
             </div>
             <div className="text-xs text-muted mb-2">{t('stats.correlation.subtitle')}</div>
 
@@ -620,7 +619,7 @@ export function CorrelationSection({year, myMemberId, t}: {
                         <YearCumulativeDualAxis evenings={filteredCorr!.evenings} t={t}/>
                         <EveningQuartileSummary evenings={filteredCorr!.evenings} t={t}/>
                     </>
-                ) : <Empty icon="📅" text={t('stats.correlation.empty')}/>
+                ) : <Empty text={t('stats.correlation.empty')}/>
             )}
 
             {!isLoading && tab === 'member' && (
@@ -630,7 +629,7 @@ export function CorrelationSection({year, myMemberId, t}: {
                         myMemberId={myMemberId}
                         t={t}
                     />
-                ) : <Empty icon="👥" text={t('stats.correlation.empty')}/>
+                ) : <Empty text={t('stats.correlation.empty')}/>
             )}
 
             {!isLoading && tab === 'strength' && hasYearData && (() => {
@@ -657,7 +656,7 @@ export function CorrelationSection({year, myMemberId, t}: {
                             return b.rate - a.rate
                         })
                     if (withRate.length === 0) {
-                        return <Empty icon="📊" text={t('stats.correlation.empty')}/>
+                        return <Empty text={t('stats.correlation.empty')}/>
                     }
                     const maxRate = Math.max(...withRate.map(m => m.rate))
                     return (
@@ -1035,7 +1034,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
         <div className="kce-card p-3 mb-4 mt-6">
             {/* Titled "within one evening" rather than reusing the year-wide section title —
                 in the Statistik-Labor both panels sit next to each other (#68). */}
-            <div className="sec-heading text-sm mb-1"><Deco>🎲 </Deco>{t('stats.correlation.tab.timeline')}</div>
+            <div className="sec-heading text-sm mb-1">{t('stats.correlation.tab.timeline')}</div>
             <div className="text-xs text-muted mb-2">
                 {pickedMemberId == null ? t('stats.correlation.compareAllHint') : t('stats.correlation.subtitle')}
             </div>
@@ -1085,7 +1084,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
             {/* Compare-all mode — one heat-lane per member */}
             {!isLoading && pickedMemberId == null && (
                 compareMembers.length === 0
-                    ? <Empty icon="🤷" text={t('stats.correlation.noEvents')}/>
+                    ? <Empty text={t('stats.correlation.noEvents')}/>
                     : (
                         <>
                             <MemberHeatLanes
@@ -1108,7 +1107,7 @@ export function EveningCorrelationPanel({eveningId, myMemberId, t}: {
 
             {/* Single-member focus mode */}
             {!isLoading && pickedMemberId != null && (!member || member.bins.length === 0) && (
-                <Empty icon="🤷" text={t('stats.correlation.noEvents')}/>
+                <Empty text={t('stats.correlation.noEvents')}/>
             )}
             {!isLoading && member && member.bins.length > 0 && (
                 <>

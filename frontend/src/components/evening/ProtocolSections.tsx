@@ -20,7 +20,7 @@ interface ProtocolSectionsProps {
     euroValue: (entry: PenaltyLogEntry) => number
 }
 
-/** The new design's penalty log: headed by game, a game's loser penalties and older entries folded. */
+/** The penalty log: headed by game, a game's loser penalties and older entries folded. */
 export function ProtocolSections({sections, headings, foldOlder, renderEntry, euroValue}: ProtocolSectionsProps) {
     const t = useT()
     const [openLosers, setOpenLosers] = useState<string[]>([])
