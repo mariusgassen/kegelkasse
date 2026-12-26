@@ -41,6 +41,18 @@ export function matchesSticker(s: Sticker, query: string, extraAuthorNames: stri
     return query.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w))
 }
 
+/** Places the club already has stickers at whose name matches the typed text (all words), newest first. */
+export function knownPlaces(stickers: Sticker[], query: string, max = 3): Sticker[] {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    if (!words.length) return []
+    const byName = new Map<string, Sticker>()
+    for (const s of stickers) {
+        const name = s.place_name.toLowerCase()
+        if (!byName.has(name) && words.every(w => name.includes(w))) byName.set(name, s)
+    }
+    return [...byName.values()].slice(0, max)
+}
+
 /** Distinct non-empty poster names across the sticker list, in order of first appearance. */
 export function posterNames(stickers: Sticker[]): string[] {
     const seen = new Set<string>()

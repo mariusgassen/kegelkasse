@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {clusterByZoom, groupByPlace, groupPhotos, matchesSticker, placeCount, posterNames, stickerCountKey} from '../stickers'
+import {clusterByZoom, groupByPlace, groupPhotos, knownPlaces, matchesSticker, placeCount, posterNames, stickerCountKey} from '../stickers'
 import {TILES, tileUrl} from '@/components/stickers/StickerMap.tsx'
 import type {Sticker} from '@/types.ts'
 
@@ -90,5 +90,15 @@ describe('stickerCountKey', () => {
         expect(stickerCountKey(3, 1)).toBe('stickers.countOnePlace')
         expect(stickerCountKey(3, 2)).toBe('stickers.count')
         expect(stickerCountKey(0, 0)).toBe('stickers.count')
+    })
+})
+
+describe('knownPlaces', () => {
+    it('matches all words, once per name, newest first and limited', () => {
+        const list = [s(4, 1, 1, 'Paris, Frankreich'), s(3, 2, 2, 'Rom, Italien'), s(2, 3, 3, 'paris, frankreich'), s(1, 4, 4, 'Nizza, Frankreich')]
+        expect(knownPlaces(list, 'frank').map(x => x.id)).toEqual([4, 1])
+        expect(knownPlaces(list, 'frank par').map(x => x.id)).toEqual([4])
+        expect(knownPlaces(list, 'frank', 1).map(x => x.id)).toEqual([4])
+        expect(knownPlaces(list, '  ')).toEqual([])
     })
 })
