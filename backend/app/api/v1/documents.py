@@ -451,7 +451,7 @@ async def analyze_document(
                 "null, wenn es keine gibt." + extra
             )
     result = _run(_ANALYZE_SYSTEM, facts, _ANALYZE_SCHEMA,
-                  task=task, effort="low", max_tokens=3000, model=cfg["model"], pdfs=pdfs)
+                  task=task, effort="low", max_tokens=3000, model=cfg["model"], user=user, pdfs=pdfs)
     doc_type = result.get("document_type")
     if doc_type in DECISION_DOCUMENT_TYPES and not user.has_role(UserRole.admin):
         doc_type = "sonstiges"
