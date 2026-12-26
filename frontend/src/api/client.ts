@@ -1,3 +1,4 @@
+import type {SeriesRepeat} from '@/lib/series.ts'
 import {t as tl} from '@/i18n'
 import {offlineQueue, isQueuableMutation, type EnqueueMeta, type QueuedRequest} from '@/offlineQueue'
 import {pendingStore} from '@/pendingStore'
@@ -1023,6 +1024,11 @@ export const api = {
     listScheduledEvenings: () => request<ScheduledEvening[]>('GET', '/schedule/'),
     createScheduledEvening: (d: { date: string; venue?: string; note?: string; guest_requests_enabled?: boolean }) =>
         request<ScheduledEvening>('POST', '/schedule/', d),
+    createEveningSeries: (d: { start: string; repeat: SeriesRepeat; until?: string; venue?: string; note?: string; guest_requests_enabled?: boolean }) =>
+        request<{ id: number; created_count: number }>('POST', '/schedule/series', d),
+    updateEveningSeries: (seriesId: number, d: { time: string; until: string | null; venue: string | null; note: string | null; guest_requests_enabled: boolean }) =>
+        request<{ created_count: number; cancelled_count: number }>('PUT', `/schedule/series/${seriesId}`, d),
+    endEveningSeries: (seriesId: number) => request<{ cancelled_count: number }>('DELETE', `/schedule/series/${seriesId}`),
     updateScheduledEvening: (sid: number, d: { date?: string; venue?: string; note?: string; guest_requests_enabled?: boolean }) =>
         request<ScheduledEvening>('PATCH', `/schedule/${sid}`, d),
     deleteScheduledEvening: (sid: number) => request<void>('DELETE', `/schedule/${sid}`),
@@ -1223,8 +1229,10 @@ export const api = {
     setCommitteeMember: (memberId: number, isCommittee: boolean) =>
         request<{ id: number; is_committee: boolean }>('PATCH', `/club/members/${memberId}/committee`, {is_committee: isCommittee}),
     listPolls: () => request<ClubPoll[]>('GET', '/committee/polls'),
-    createPoll: (d: { title: string; text?: string; mode: 'single' | 'multi'; options: string[] }) => request<ClubPoll>('POST', '/committee/polls', d),
+    createPoll: (d: { title: string; text?: string; mode: 'single' | 'multi'; options?: string[]; date_options?: { date: string; end_date?: string }[] }) => request<ClubPoll>('POST', '/committee/polls', d),
     closePoll: (id: number, is_closed: boolean) => request<ClubPoll>('PATCH', `/committee/polls/${id}`, { is_closed }),
+    adoptPollOption: (pollId: number, optionId: number, d: { target: 'evening' | 'trip'; time?: string; venue?: string; destination?: string }) =>
+        request<ClubPoll>('POST', `/committee/polls/${pollId}/options/${optionId}/adopt`, d),
     deletePoll: (id: number) => request<void>('DELETE', `/committee/polls/${id}`),
     castVote: (pollId: number, optionIds: number[]) => request<void>('POST', `/committee/polls/${pollId}/vote`, { option_ids: optionIds }),
     retractVote: (pollId: number) => request<void>('DELETE', `/committee/polls/${pollId}/vote`),

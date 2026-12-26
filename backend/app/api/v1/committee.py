@@ -1,8 +1,8 @@
 """Vergnügungsausschuss (Entertainment Committee) — trips and announcements."""
 import logging
 import uuid
-from datetime import UTC, date as date_type, datetime
-from typing import Optional
+from datetime import UTC, date as date_type, datetime, time as time_type
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from core.schemas import TrimmedModel
@@ -11,11 +11,13 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_committee_or_admin
 from api.v1.comments import activity_rollup
+from api.v1.schedule import announce_scheduled_evening
 from core.database import get_db
 from core.push import push_to_club
 from models.committee import ClubAnnouncement, ClubTrip, ClubPoll, PollOption, PollVote
 from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
+from models.schedule import ScheduledEvening
 from models.user import User, UserRole
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
 
@@ -520,6 +522,12 @@ def create_trip(
     db.commit()
     db.refresh(trip)
     logger.info("Trip created: id=%d club=%d user=%d destination=%r", trip.id, user.club_id, user.id, trip.destination)
+    _announce_trip(trip, background_tasks, db)
+    return _serialize_trip(trip, _creator_name(user.id, db))
+
+
+def _announce_trip(trip: ClubTrip, background_tasks: BackgroundTasks, db: Session) -> None:
+    dt, end_dt = trip.date, trip.end_date
     if end_dt and end_dt.date() != dt.date():
         when = f"vom {dt.strftime('%d.%m.')} bis {end_dt.strftime('%d.%m.%Y')}"
     else:
@@ -527,13 +535,12 @@ def create_trip(
     background_tasks.add_task(
         push_to_club,
         db,
-        user.club_id,
+        trip.club_id,
         "🚌 Neue Kegelfahrt",
-        f"Kegelfahrt {when} nach {data.destination.strip()}",
+        f"Kegelfahrt {when} nach {trip.destination}",
         f"/#committee:trips?item={trip.id}",
         category="committee",
     )
-    return _serialize_trip(trip, _creator_name(user.id, db))
 
 
 class TripUpdate(TrimmedModel):
@@ -613,6 +620,7 @@ def _serialize_poll(poll: ClubPoll, options: list, my_vote_ids: set, creator_nam
         "created_at": poll.created_at.isoformat() if poll.created_at else None,
         "updated_at": poll.updated_at.isoformat() if poll.updated_at else None,
         "can_edit": can_edit,
+        "is_date_poll": bool(options) and all(o.date is not None for o in options),
         "options": [
             {
                 "id": o.id,
@@ -620,6 +628,10 @@ def _serialize_poll(poll: ClubPoll, options: list, my_vote_ids: set, creator_nam
                 "sort_order": o.sort_order,
                 "vote_count": o.vote_count,
                 "voted_by_me": o.id in my_vote_ids,
+                "date": o.date.isoformat() if o.date else None,
+                "end_date": o.end_date.isoformat() if o.end_date else None,
+                "scheduled_evening_id": o.live_evening_id,
+                "trip_id": o.live_trip_id,
             }
             for o in options
         ],
@@ -627,7 +639,7 @@ def _serialize_poll(poll: ClubPoll, options: list, my_vote_ids: set, creator_nam
 
 
 def _get_poll_options_with_counts(poll_id: int, db: Session) -> list:
-    """Return PollOption rows annotated with vote_count."""
+    """Return PollOption rows annotated with vote_count and the still existing evening/trip made from them."""
     from sqlalchemy import func as sqlfunc
     opts = db.query(PollOption).filter(PollOption.poll_id == poll_id).order_by(PollOption.sort_order).all()
     counts = {
@@ -639,7 +651,17 @@ def _get_poll_options_with_counts(poll_id: int, db: Session) -> list:
     }
     for o in opts:
         o.vote_count = counts.get(o.id, 0)
+        o.live_evening_id = _live_id(ScheduledEvening, o.scheduled_evening_id, db)
+        o.live_trip_id = _live_id(ClubTrip, o.trip_id, db)
     return opts
+
+
+def _live_id(model, row_id: Optional[int], db: Session) -> Optional[int]:
+    """`row_id` if that row exists and is not soft-deleted, else None."""
+    if row_id is None:
+        return None
+    row = db.get(model, row_id)
+    return row_id if row and not row.is_deleted else None
 
 
 @router.get("/polls")
@@ -670,11 +692,51 @@ def list_polls(
     return result
 
 
+class PollDateOption(TrimmedModel):
+    date: date_type
+    end_date: Optional[date_type] = None
+
+
 class PollCreate(TrimmedModel):
     title: str
     text: Optional[str] = None
     mode: str = "single"  # 'single' | 'multi'
-    options: list[str]
+    options: list[str] = []
+    date_options: Optional[list[PollDateOption]] = None  # date poll: replaces `options`
+
+
+def _build_poll_options(data: PollCreate) -> list[PollOption]:
+    """The poll's options in display order; date options are sorted chronologically."""
+    if data.date_options is None:
+        texts = [o.strip() for o in data.options]
+        if len(texts) < 2:
+            raise HTTPException(400, "A poll needs at least 2 options")
+        if not all(texts):
+            raise HTTPException(400, "Option text must not be empty")
+        return [PollOption(text=text, sort_order=i) for i, text in enumerate(texts)]
+    if data.options:
+        raise HTTPException(400, "Use either options or date_options")
+    ranges = []
+    for o in data.date_options:
+        end = o.end_date if o.end_date != o.date else None
+        if end and end < o.date:
+            raise HTTPException(400, "end_date must not be before date")
+        ranges.append((o.date, end))
+    if len(ranges) < 2:
+        raise HTTPException(400, "A poll needs at least 2 options")
+    if len(set(ranges)) != len(ranges):
+        raise HTTPException(400, "Dates must be unique")
+    ranges.sort(key=lambda r: (r[0], r[1] or r[0]))
+    return [
+        PollOption(text=_date_option_text(start, end), sort_order=i, date=start, end_date=end)
+        for i, (start, end) in enumerate(ranges)
+    ]
+
+
+def _date_option_text(start: date_type, end: Optional[date_type]) -> str:
+    """Plain-text form of a date option, for everything that only reads `text`."""
+    text = start.strftime('%d.%m.%Y')
+    return f"{text} – {end.strftime('%d.%m.%Y')}" if end else text
 
 
 @router.post("/polls")
@@ -685,8 +747,7 @@ def create_poll(
 ):
     if data.mode not in ("single", "multi"):
         raise HTTPException(400, "mode must be 'single' or 'multi'")
-    if len(data.options) < 2:
-        raise HTTPException(400, "A poll needs at least 2 options")
+    options = _build_poll_options(data)
     poll = ClubPoll(
         club_id=user.club_id,
         title=data.title.strip(),
@@ -696,11 +757,9 @@ def create_poll(
     )
     db.add(poll)
     db.flush()
-    for i, opt_text in enumerate(data.options):
-        opt_text = opt_text.strip()
-        if not opt_text:
-            raise HTTPException(400, "Option text must not be empty")
-        db.add(PollOption(poll_id=poll.id, text=opt_text, sort_order=i))
+    for option in options:
+        option.poll_id = poll.id
+    db.add_all(options)
     db.commit()
     db.refresh(poll)
     logger.info("Poll created: id=%d club=%d user=%d title=%r mode=%s", poll.id, user.club_id, user.id, poll.title, poll.mode)
@@ -753,6 +812,82 @@ def delete_poll(
     poll.is_deleted = True
     db.commit()
     logger.info("Poll deleted: id=%d club=%d user=%d", pid, user.club_id, user.id)
+
+
+class PollOptionAdopt(TrimmedModel):
+    target: Literal["evening", "trip"]
+    time: Optional[time_type] = None  # evening: start time, 20:00 when missing
+    venue: Optional[str] = None  # evening
+    destination: Optional[str] = None  # trip, required there
+    note: Optional[str] = None
+
+
+@router.post("/polls/{pid}/options/{oid}/adopt")
+def adopt_poll_option(
+    pid: int,
+    oid: int,
+    data: PollOptionAdopt,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_club_member),
+):
+    """Turn a date of a date poll into an evening or a Kegelfahrt and close the poll."""
+    poll = db.query(ClubPoll).filter(
+        ClubPoll.id == pid,
+        ClubPoll.club_id == user.club_id,
+        ClubPoll.is_deleted == False,  # noqa: E712 — SQLAlchemy filter
+    ).first()
+    if not poll:
+        raise HTTPException(404, "Poll not found")
+    _require_manage(user, poll.created_by, db)
+    if data.target == "trip" and not user.has_role(UserRole.committee, UserRole.admin):
+        raise HTTPException(403, "Vergnügungsausschuss or admin required")  # same rule as create_trip
+    # Locked: two people tapping at once must not create the date twice.
+    option = db.query(PollOption).filter(
+        PollOption.id == oid, PollOption.poll_id == pid).with_for_update().first()
+    if not option:
+        raise HTTPException(404, "Option not found")
+    if option.date is None:
+        raise HTTPException(400, "Option has no date")
+    if _live_id(ScheduledEvening, option.scheduled_evening_id, db) or _live_id(ClubTrip, option.trip_id, db):
+        raise HTTPException(409, "Dieses Datum wurde schon übernommen")
+
+    if data.target == "evening":
+        evening = ScheduledEvening(
+            club_id=user.club_id,
+            created_by=user.id,
+            scheduled_at=datetime.combine(option.date, data.time or time_type(20, 0)).replace(tzinfo=UTC),
+            venue=data.venue or None,
+            note=data.note or None,
+        )
+        db.add(evening)
+        db.flush()
+        option.scheduled_evening_id = evening.id
+    else:
+        if not data.destination:
+            raise HTTPException(400, "destination is required for a trip")
+        midnight = time_type(0, 0)
+        trip = ClubTrip(
+            club_id=user.club_id,
+            created_by=user.id,
+            date=datetime.combine(option.date, midnight, tzinfo=UTC),
+            end_date=datetime.combine(option.end_date, midnight, tzinfo=UTC) if option.end_date else None,
+            destination=data.destination,
+            note=data.note or None,
+        )
+        db.add(trip)
+        db.flush()
+        option.trip_id = trip.id
+    poll.is_closed = True
+    db.commit()
+    logger.info("Poll option adopted: poll=%d option=%d target=%s club=%d user=%d", pid, oid, data.target, user.club_id, user.id)
+    if data.target == "evening":
+        announce_scheduled_evening(evening, background_tasks, db, user)
+    else:
+        _announce_trip(trip, background_tasks, db)
+    db.refresh(poll)
+    my_votes = {v.option_id for v in db.query(PollVote).filter(PollVote.poll_id == pid, PollVote.user_id == user.id)}
+    return _serialize_poll(poll, _get_poll_options_with_counts(pid, db), my_votes, _creator_name(poll.created_by, db), True)
 
 
 class PollVoteCreate(TrimmedModel):

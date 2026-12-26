@@ -1,5 +1,5 @@
 """Vergnügungsausschuss (Entertainment Committee) models."""
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import Column, Date, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.sql import func
 
 from core.database import Base
@@ -60,6 +60,12 @@ class PollOption(Base):
     poll_id = Column(Integer, ForeignKey("club_poll.id", ondelete="CASCADE"), nullable=False)
     text = Column(String, nullable=False)
     sort_order = Column(Integer, nullable=False, default=0)
+    # Date polls (migration 096): the proposed day, or the range when end_date is set.
+    date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    # What the winning date was turned into; a soft-deleted target counts as not created.
+    scheduled_evening_id = Column(Integer, ForeignKey("scheduled_evening.id", ondelete="SET NULL"), nullable=True)
+    trip_id = Column(Integer, ForeignKey("club_trip.id", ondelete="SET NULL"), nullable=True)
 
 
 class PollVote(Base):

@@ -16,6 +16,9 @@ def start_scheduler() -> None:
     scheduler.add_job(run_refresh_token_purge, CronTrigger(hour=3, minute=30),
                       id="refresh_token_purge", replace_existing=True)
 
+    scheduler.add_job(run_extend_evening_series, CronTrigger(hour=4, minute=0),
+                      id="extend_evening_series", replace_existing=True)
+
     from core.config import settings
     # One-off: announce this version by push if it is a new release (see core/releases.py).
     scheduler.add_job(run_release_announcement, "date",
@@ -66,6 +69,14 @@ async def run_refresh_token_purge() -> None:
     from core.refresh import purge_expired
     with SessionLocal() as db:
         purge_expired(db)
+
+
+async def run_extend_evening_series() -> None:
+    """Entry point for the nightly top-up of recurring evenings."""
+    from core.database import SessionLocal
+    from services.evening_series import extend_all_series
+    with SessionLocal() as db:
+        logger.info("Evening series extended: %d new evenings", extend_all_series(db))
 
 
 async def run_release_announcement() -> None:

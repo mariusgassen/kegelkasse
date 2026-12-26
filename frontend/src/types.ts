@@ -1,3 +1,5 @@
+import type {SeriesRepeat} from '@/lib/series.ts'
+
 // ── Domain types — mirrors backend models ──
 
 export interface NotificationItem {
@@ -174,6 +176,18 @@ export interface ClubCelebrations {
     upcoming: CelebrationItem[]
 }
 
+/** The running series an evening belongs to. */
+export interface EveningSeriesInfo {
+    id: number
+    repeat: SeriesRepeat
+    start_date: string  // YYYY-MM-DD, defines the weekday (position) of the rule
+    until: string | null
+    time: string  // HH:MM
+    venue: string | null
+    note: string | null
+    guest_requests_enabled: boolean
+}
+
 export interface ScheduledEvening {
     id: number
     scheduled_at: string  // YYYY-MM-DDTHH:MM (UTC)
@@ -187,6 +201,7 @@ export interface ScheduledEvening {
     evening_id: number | null  // linked Evening id if already started
     // Public "Gastkegeln anfragen" link on the club website for this evening
     guest_requests_enabled: boolean
+    series?: EveningSeriesInfo | null
     king_tip_count?: number
     my_king_prediction?: KingPredictionSummary | null
     king_prediction_locked?: boolean
@@ -528,6 +543,12 @@ export interface PollOption {
     sort_order: number
     vote_count: number
     voted_by_me: boolean
+    /** Date polls: the proposed day (YYYY-MM-DD), `end_date` only for a multi-day proposal. */
+    date?: string | null
+    end_date?: string | null
+    /** What this date was turned into, if that still exists. */
+    scheduled_evening_id?: number | null
+    trip_id?: number | null
 }
 
 export interface ClubPoll {
@@ -540,6 +561,7 @@ export interface ClubPoll {
     created_at: string | null
     updated_at?: string | null
     can_edit?: boolean
+    is_date_poll?: boolean
     options: PollOption[]
 }
 

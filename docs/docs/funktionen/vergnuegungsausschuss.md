@@ -31,6 +31,17 @@ Admins können im **Verein-Tab → 🛠️ VGA-Verwaltung** beliebige Stammspiel
 - Beim Posten erhalten alle Clubmitglieder eine **Push-Notification**
 - Ankündigungen erscheinen im Neuigkeiten-Feed
 
+## Datums-Umfragen
+
+Um einen Termin zu finden, wähle beim Anlegen einer Abstimmung unter **Art der Antworten** den Punkt **Datum**:
+
+- Trage mindestens zwei Daten ein. Mit **Mehrtägig** bekommt jeder Vorschlag auch einen letzten Tag, z. B. für eine Kegelfahrt
+- Mehrfachauswahl ist voreingestellt, damit alle jedes passende Datum ankreuzen können
+- Sobald jemand abgestimmt hat, erscheint **Datum übernehmen**. Das Datum mit den meisten Stimmen ist vorausgewählt und wird zum **Spieltermin** (Uhrzeit und Lokal kommen aus den Vereinseinstellungen) oder zur **Kegelfahrt** (nur Ziel ergänzen)
+- Danach ist die Abstimmung geschlossen, das übernommene Datum ist markiert und der Verein wird benachrichtigt
+
+Übernehmen können die Person, die die Umfrage angelegt hat, der VGA und Admins. Eine Kegelfahrt können nur VGA-Mitglieder und Admins daraus machen.
+
 ## Kegelfahrten
 
 - VGA-Mitglieder und Admins können Kegelfahrten mit Datum, Ziel und optionaler Notiz (Markdown-Feld mit Vorschau) eintragen

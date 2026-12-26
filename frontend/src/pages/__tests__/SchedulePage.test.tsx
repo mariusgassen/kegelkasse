@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // ── mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock('@/i18n', () => ({ useT: () => (key: string) => key }))
+vi.mock('@/i18n', () => ({ useT: () => (key: string) => key, useI18n: (sel: any) => sel({ locale: 'de' }) }))
 
 // AddGuestForm refreshes the roster after saving a guest via
 // useAppStore.getState().setRegularMembers() — the mock is a plain function, so the
@@ -42,6 +42,9 @@ vi.mock('@/api/client.ts', () => ({
         removeScheduledGuest: vi.fn(),
         startEveningFromSchedule: vi.fn(),
         createScheduledEvening: vi.fn(),
+        createEveningSeries: vi.fn(),
+        endEveningSeries: vi.fn(),
+        updateEveningSeries: vi.fn(),
         updateScheduledEvening: vi.fn(),
         addPenalty: vi.fn(),
         getEvening: vi.fn(),
@@ -2086,6 +2089,73 @@ describe('SchedulePage — ScheduleEditSheet submit creates schedule', () => {
         await waitFor(() => expect(api.createScheduledEvening).toHaveBeenCalledWith(
             expect.objectContaining({ guest_requests_enabled: false })
         ))
+    })
+
+    it('creates an open-ended series from the form', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: { home_venue: 'Gasthaus' } } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue([])
+        vi.mocked(api.listPins).mockResolvedValue([])
+        vi.mocked(api.createEveningSeries).mockResolvedValue({ id: 1, created_count: 6 })
+        const { container } = await renderSchedulePage()
+        await waitFor(() => expect(api.getClub).toHaveBeenCalled())
+        fireEvent.click(await screen.findByText(/schedule\.add/))
+        fireEvent.change(container.querySelector('input[type="datetime-local"]')!, { target: { value: '2027-01-08T19:30' } })
+        fireEvent.click(screen.getByRole('switch', { name: 'schedule.series.enabled' }))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createEveningSeries).toHaveBeenCalledWith(
+            expect.objectContaining({ start: '2027-01-08T19:30', repeat: 'month_nth', until: undefined })
+        ))
+        expect(api.createScheduledEvening).not.toHaveBeenCalled()
+    })
+
+    describe('a date of a series', () => {
+        const SERIES = { id: 7, repeat: 'month_nth', start_date: '2027-01-08', until: null,
+            time: '19:30', venue: 'Gasthaus', note: null, guest_requests_enabled: true }
+
+        async function openScope(action: 'action.edit' | 'action.delete') {
+            const { api } = await import('@/api/client.ts')
+            vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
+            vi.mocked(api.listScheduledEvenings).mockResolvedValue([{ ...UPCOMING_SCHEDULE[0], series: SERIES }] as any)
+            vi.mocked(api.listPins).mockResolvedValue([])
+            await renderSchedulePage()
+            fireEvent.click(await screen.findByRole('button', { name: /action\.more/ }))
+            fireEvent.click(screen.getByText(action))
+            await screen.findByText('schedule.series.scopeOne')
+            return api
+        }
+
+        it('deletes only this date', async () => {
+            const api = await openScope('action.delete')
+            fireEvent.click(screen.getByText('schedule.series.scopeOne'))
+            await waitFor(() => expect(api.deleteScheduledEvening).toHaveBeenCalledWith(UPCOMING_SCHEDULE[0].id))
+            expect(api.endEveningSeries).not.toHaveBeenCalled()
+        })
+
+        it('ends the whole series', async () => {
+            const api = await openScope('action.delete')
+            fireEvent.click(screen.getByText('schedule.series.scopeAll'))
+            await waitFor(() => expect(api.endEveningSeries).toHaveBeenCalledWith(7))
+            expect(api.deleteScheduledEvening).not.toHaveBeenCalled()
+        })
+
+        it('edits only this date', async () => {
+            const api = await openScope('action.edit')
+            fireEvent.click(screen.getByText('schedule.series.scopeOne'))
+            fireEvent.click(await screen.findByText('submit-sheet'))
+            await waitFor(() => expect(api.updateScheduledEvening).toHaveBeenCalledWith(UPCOMING_SCHEDULE[0].id, expect.anything()))
+            expect(api.updateEveningSeries).not.toHaveBeenCalled()
+        })
+
+        it('edits the whole series', async () => {
+            const api = await openScope('action.edit')
+            fireEvent.click(screen.getByText('schedule.series.scopeAll'))
+            fireEvent.change(await screen.findByLabelText('schedule.time'), { target: { value: '20:00' } })
+            fireEvent.click(screen.getByText('submit-sheet'))
+            await waitFor(() => expect(api.updateEveningSeries).toHaveBeenCalledWith(7, {
+                time: '20:00', until: null, venue: 'Gasthaus', note: null, guest_requests_enabled: true }))
+            expect(api.updateScheduledEvening).not.toHaveBeenCalled()
+        })
     })
 
     it('calls toastError when createScheduledEvening fails', async () => {

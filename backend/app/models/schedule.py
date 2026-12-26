@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Boolean, Column, Integer, String, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, Date, Integer, String, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -18,6 +18,24 @@ class RsvpStatus(str, enum.Enum):
     absent = "absent"
 
 
+class EveningSeries(Base):
+    """Rule for recurring evenings (migration 097) — see services/evening_series.py."""
+    __tablename__ = "evening_series"
+    id = Column(Integer, primary_key=True)
+    club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False, index=True)
+    repeat = Column(String, nullable=False)  # services.evening_series.SeriesRepeat
+    # First evening; its time of day and (monthly) its weekday position define the rule.
+    start_at = Column(DateTime(timezone=True), nullable=False)
+    until = Column(Date, nullable=True)  # null = runs until someone ends it
+    generated_until = Column(Date, nullable=True)
+    venue = Column(String, nullable=True)
+    note = Column(Text, nullable=True)
+    guest_requests_enabled = Column(Boolean, nullable=False, default=True, server_default="true")
+    is_ended = Column(Boolean, nullable=False, default=False, server_default="false")
+    created_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScheduledEvening(Base):
     """A planned future bowling evening — members can RSVP in advance."""
     __tablename__ = "scheduled_evening"
@@ -31,6 +49,8 @@ class ScheduledEvening(Base):
     is_deleted = Column(Boolean, nullable=False, default=False)
     # Shows the public "Gastkegeln anfragen" link for this evening (migration 060).
     guest_requests_enabled = Column(Boolean, nullable=False, default=True, server_default="true")
+    series_id = Column(Integer, ForeignKey("evening_series.id", ondelete="SET NULL"), nullable=True)
+    series = relationship("EveningSeries")
     rsvps = relationship("MemberRsvp", back_populates="scheduled_evening", cascade="all, delete-orphan")
     guests = relationship("ScheduledEveningGuest", back_populates="scheduled_evening", cascade="all, delete-orphan")
 

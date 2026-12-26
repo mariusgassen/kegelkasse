@@ -1,12 +1,15 @@
 """Tests for scheduled evenings and RSVP endpoints."""
 import pytest
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from core.security import create_access_token, get_password_hash
 from models.user import User, UserRole
-from models.evening import RegularMember
-from models.schedule import ScheduledEvening, MemberRsvp
+from models.evening import Evening, RegularMember
+from models.schedule import EveningSeries, ScheduledEvening, MemberRsvp
+from services.evening_series import extend_all_series, occurrences
 
 
 # ---------------------------------------------------------------------------
@@ -646,3 +649,168 @@ class TestIcalTripsAndRsvpLink:
         db.add(ClubSettings(club_id=club.id, extra={"ical_token": "legacy-rsvp-tok"}))
         db.commit()
         assert "rsvp=" not in client.get("/api/v1/schedule/ical/legacy-rsvp-tok.ics").text
+
+
+# ---------------------------------------------------------------------------
+# Recurring evenings — /api/v1/schedule/series
+# ---------------------------------------------------------------------------
+
+class TestEveningSeries:
+    URL = "/api/v1/schedule/series"
+
+    @pytest.fixture(autouse=True)
+    def fixed_today(self):
+        now = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+        with patch("services.evening_series.wall_now", return_value=now), \
+                patch("api.v1.schedule.wall_now", return_value=now):
+            yield
+
+    @pytest.fixture(autouse=True)
+    def remove_series(self, db, club, cleanup):
+        yield
+        db.query(ScheduledEvening).filter(ScheduledEvening.club_id == club.id).delete(synchronize_session=False)
+        db.query(EveningSeries).filter(EveningSeries.club_id == club.id).delete(synchronize_session=False)
+        db.commit()
+
+    def _create(self, client, headers, **extra):
+        return client.post(self.URL, json={"start": "2027-01-08T19:30", "repeat": "month_nth", **extra}, headers=headers)
+
+    def _days(self, client, headers):
+        return [e["scheduled_at"] for e in client.get("/api/v1/schedule/", headers=headers).json()]
+
+    def test_open_ended_series_creates_half_a_year(self, client: TestClient, auth_headers):
+        with patch("api.v1.schedule.push_to_club") as notify:
+            resp = self._create(client, auth_headers, venue="Gasthaus")
+        assert resp.status_code == 200
+        assert resp.json()["created_count"] == 6
+        assert notify.call_count == 1
+        assert "6 Kegelabende vom 08.01.2027 bis 11.06.2027" in notify.call_args.args[3]
+        evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        assert [e["scheduled_at"][:10] for e in evenings] == [
+            "2027-01-08", "2027-02-12", "2027-03-12", "2027-04-09", "2027-05-14", "2027-06-11"]
+        assert evenings[0]["venue"] == "Gasthaus"
+        assert evenings[0]["series"] == {
+            "id": resp.json()["id"], "repeat": "month_nth", "start_date": "2027-01-08", "until": None,
+            "time": "19:30", "venue": "Gasthaus", "note": None, "guest_requests_enabled": True}
+
+    def test_daily_job_tops_up_but_never_restores(self, client: TestClient, db, auth_headers):
+        self._create(client, auth_headers)
+        evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        client.patch(f"/api/v1/schedule/{evenings[1]['id']}", json={"date": "2027-02-19T18:00"}, headers=auth_headers)
+        client.delete(f"/api/v1/schedule/{evenings[2]['id']}", headers=auth_headers)
+        assert extend_all_series(db, date(2027, 1, 2)) == 0
+        assert extend_all_series(db, date(2027, 2, 1)) == 1
+        assert self._days(client, auth_headers) == [
+            "2027-01-08T19:30", "2027-02-19T18:00", "2027-04-09T19:30",
+            "2027-05-14T19:30", "2027-06-11T19:30", "2027-07-09T19:30"]
+
+    def test_until_limits_the_series(self, client: TestClient, db, auth_headers):
+        assert self._create(client, auth_headers, repeat="week2", until="2027-02-05").json()["created_count"] == 3
+        assert extend_all_series(db, date(2027, 6, 1)) == 0
+
+    def test_skips_days_that_already_have_an_evening(self, client: TestClient, auth_headers):
+        client.post("/api/v1/schedule/", json={"date": "2027-02-12T18:00"}, headers=auth_headers)
+        assert self._create(client, auth_headers).json()["created_count"] == 5
+
+    def test_end_cancels_upcoming_only(self, client: TestClient, db, club, auth_headers):
+        series_id = self._create(client, auth_headers).json()["id"]
+        client.post("/api/v1/schedule/", json={"date": "2027-03-01T18:00"}, headers=auth_headers)
+        started = client.get("/api/v1/schedule/", headers=auth_headers).json()[0]["id"]
+        evening = Evening(club_id=club.id, scheduled_evening_id=started, date=datetime(2027, 1, 8, tzinfo=UTC))
+        db.add(evening)
+        db.commit()
+        with patch("api.v1.schedule.push_to_club") as notify:
+            resp = client.delete(f"{self.URL}/{series_id}", headers=auth_headers)
+        assert resp.json() == {"cancelled_count": 5}
+        assert notify.call_count == 1
+        assert self._days(client, auth_headers) == ["2027-01-08T19:30", "2027-03-01T18:00"]
+        assert extend_all_series(db, date(2027, 6, 1)) == 0
+        assert client.delete(f"{self.URL}/{series_id}", headers=auth_headers).status_code == 404
+        db.delete(evening)
+        db.commit()
+
+    def _put(self, client, headers, series_id, **body):
+        return client.put(f"{self.URL}/{series_id}", json={
+            "time": "19:30", "guest_requests_enabled": True, **body}, headers=headers)
+
+    def test_update_changes_upcoming_and_keeps_individual_changes(self, client: TestClient, db, auth_headers):
+        series_id = self._create(client, auth_headers, venue="Gasthaus").json()["id"]
+        evenings = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        client.patch(f"/api/v1/schedule/{evenings[1]['id']}", json={
+            "date": "2027-02-19T17:00", "venue": "Vereinsheim"}, headers=auth_headers)
+        with patch("api.v1.schedule.push_to_club") as notify:
+            resp = self._put(client, auth_headers, series_id, time="20:00", venue="Kegelbahn")
+        assert resp.status_code == 200
+        assert notify.call_count == 1
+        after = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        assert [(e["scheduled_at"], e["venue"]) for e in after[:3]] == [
+            ("2027-01-08T20:00", "Kegelbahn"), ("2027-02-19T17:00", "Vereinsheim"), ("2027-03-12T20:00", "Kegelbahn")]
+        # New evenings follow the changed series
+        extend_all_series(db, date(2027, 2, 1))
+        assert self._days(client, auth_headers)[-1] == "2027-07-09T20:00"
+
+    def test_update_end_date_shortens_and_extends(self, client: TestClient, auth_headers):
+        series_id = self._create(client, auth_headers).json()["id"]
+        assert self._put(client, auth_headers, series_id, until="2027-03-31").json() == {
+            "created_count": 0, "cancelled_count": 3}
+        assert len(self._days(client, auth_headers)) == 3
+        assert self._put(client, auth_headers, series_id).json() == {"created_count": 3, "cancelled_count": 0}
+        assert self._put(client, auth_headers, series_id, until="2026-12-31").status_code == 400
+        assert self._put(client, auth_headers, 99999).status_code == 404
+
+    def test_past_and_played_evenings_are_never_touched(self, client: TestClient, db, club, auth_headers):
+        series_id = self._create(client, auth_headers, venue="Gasthaus").json()["id"]
+        first, second = client.get("/api/v1/schedule/", headers=auth_headers).json()[:2]
+        # The second evening was already played and closed although its date is still ahead
+        played = Evening(club_id=club.id, scheduled_evening_id=second["id"], is_closed=True,
+                         date=datetime(2027, 1, 20, tzinfo=UTC))
+        db.add(played)
+        db.commit()
+        # Late on the evening of the first date: it is over, even without having been started in the app
+        now = datetime(2027, 1, 8, 23, 0, tzinfo=UTC)
+        with patch("services.evening_series.wall_now", return_value=now):
+            # The window has moved on a week, so 9 July joins the four evenings that may change
+            assert self._put(client, auth_headers, series_id, time="18:00", venue="Neu").json()["created_count"] == 1
+            assert client.delete(f"{self.URL}/{series_id}", headers=auth_headers).json() == {"cancelled_count": 5}
+        left = client.get("/api/v1/schedule/", headers=auth_headers).json()
+        assert [(e["id"], e["scheduled_at"], e["venue"]) for e in left] == [
+            (first["id"], "2027-01-08T19:30", "Gasthaus"), (second["id"], "2027-02-12T19:30", "Gasthaus")]
+        # Nor through the single date
+        url = f"/api/v1/schedule/{second['id']}"
+        assert client.delete(url, headers=auth_headers).status_code == 409
+        assert client.patch(url, json={"venue": "Neu"}, headers=auth_headers).status_code == 409
+        db.delete(played)
+        db.commit()
+
+    @pytest.mark.parametrize("body, status", [
+        ({"start": "nonsense"}, 400),
+        ({"start": "2027-01-29T20:00"}, 400),  # a 5th Friday
+        ({"repeat": "month_last"}, 400),
+        ({"until": "2027-01-07"}, 400),
+        ({"repeat": "daily"}, 422),
+    ])
+    def test_rejects_invalid_rules(self, client: TestClient, auth_headers, body, status):
+        assert self._create(client, auth_headers, **body).status_code == status
+
+    def test_requires_auth(self, client: TestClient):
+        assert client.post(self.URL, json={}).status_code == 401
+        assert client.delete(f"{self.URL}/1").status_code == 401
+        assert client.put(f"{self.URL}/1", json={}).status_code == 401
+
+
+class TestOccurrences:
+    def test_last_weekday_and_year_boundary(self):
+        assert list(occurrences(date(2026, 12, 25), "month_last", date(2027, 4, 30))) == [
+            date(2026, 12, 25), date(2027, 1, 29), date(2027, 2, 26), date(2027, 3, 26), date(2027, 4, 30)]
+
+    def test_every_four_weeks(self):
+        assert list(occurrences(date(2027, 1, 8), "week4", date(2027, 3, 5))) == [
+            date(2027, 1, 8), date(2027, 2, 5), date(2027, 3, 5)]
+
+
+def test_move_notification_names_both_dates(client: TestClient, auth_headers):
+    sid = client.post("/api/v1/schedule/", json={"date": "2027-01-08T19:30"}, headers=auth_headers).json()["id"]
+    with patch("api.v1.schedule.push_to_club") as notify:
+        client.patch(f"/api/v1/schedule/{sid}", json={"date": "2027-01-15T19:30"}, headers=auth_headers)
+    text = notify.call_args.args[3]
+    assert "08.01.2027" in text and "15.01.2027" in text
