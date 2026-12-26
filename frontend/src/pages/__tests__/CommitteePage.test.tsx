@@ -36,6 +36,7 @@ vi.mock('@/api/client.ts', () => ({
         retractVote: vi.fn(),
         adoptPollOption: vi.fn(),
         getMyWrappedYears: vi.fn().mockResolvedValue([]),
+        listEvenings: vi.fn().mockResolvedValue([]),
         getClub: vi.fn().mockResolvedValue({settings: {home_venue: 'Gasthaus', default_evening_time: '19:30'}}),
     },
 }))
@@ -1607,6 +1608,7 @@ describe('CommitteePage — year review', () => {
     afterEach(async () => {
         const {api} = await import('@/api/client.ts')
         vi.mocked(api.getMyWrappedYears).mockResolvedValue([])
+        vi.mocked(api.listEvenings).mockResolvedValue([])
     })
 
     it('puts the released review on top of the whole feed', async () => {
@@ -1619,8 +1621,8 @@ describe('CommitteePage — year review', () => {
             user: {id: 1, role: 'member', regular_member_id: 5}, regularMembers: [],
         }))
         vi.mocked(api.listPolls).mockResolvedValue([] as any)
-        vi.mocked(api.getMyWrappedYears).mockResolvedValue([new Date().getFullYear()])
-        vi.mocked(api.getClub).mockResolvedValue({settings: {wrapped_from: '01-01'}} as any)
+        vi.mocked(api.getMyWrappedYears).mockResolvedValue([new Date().getFullYear() - 1])
+        vi.mocked(api.listEvenings).mockResolvedValue([{id: 1, date: new Date().toISOString(), is_closed: true}] as any)
         await renderCommitteePage()
         expect(await screen.findByText('wrapped.news')).toBeInTheDocument()
     })

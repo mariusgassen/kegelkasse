@@ -32,11 +32,8 @@ vi.mock('@/store/app.ts', () => ({
 }))
 
 const throwTrackingMock = vi.fn(() => true)
-// The day of the year from which the year review is out
-let wrappedFrom = '99-99'
 vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
-    useClub: () => ({data: {settings: {wrapped_from: wrappedFrom}}}),
 }))
 
 const api = {
@@ -53,6 +50,7 @@ const api = {
     getEvening: vi.fn(),
     getCelebrations: vi.fn(),
     getMyWrappedYears: vi.fn(),
+    listEvenings: vi.fn(),
 }
 vi.mock('@/api/client.ts', () => ({api: {
     listScheduledEvenings: (...a: unknown[]) => api.listScheduledEvenings(...a),
@@ -68,6 +66,7 @@ vi.mock('@/api/client.ts', () => ({api: {
     getEvening: (...a: unknown[]) => api.getEvening(...a),
     getCelebrations: (...a: unknown[]) => api.getCelebrations(...a),
     getMyWrappedYears: () => api.getMyWrappedYears(),
+    listEvenings: () => api.listEvenings(),
 }}))
 
 function se(overrides: Record<string, unknown> = {}) {
@@ -86,7 +85,7 @@ async function renderHome() {
 beforeEach(() => {
     vi.clearAllMocks()
     throwTrackingMock.mockReturnValue(true)
-    wrappedFrom = '99-99'
+    api.listEvenings.mockResolvedValue([])
     api.getMyWrappedYears.mockResolvedValue([])
     queued.mockResolvedValue([])
     storeState.activeEveningId = null
@@ -404,10 +403,11 @@ describe('HomePage — celebrations & schedule reminders', () => {
 })
 
 describe('HomePage — year review in the news', () => {
-    const year = new Date().getFullYear()
+    const now = new Date()
+    const year = now.getFullYear() - 1
 
     it('offers the released review, even without other news, but not under a filter', async () => {
-        wrappedFrom = '01-01'
+        api.listEvenings.mockResolvedValue([{id: 1, date: now.toISOString(), is_closed: true}])
         api.getMyWrappedYears.mockResolvedValue([year])
         await renderHome()
         expect(await screen.findByText('wrapped.news')).toBeInTheDocument()
@@ -416,10 +416,12 @@ describe('HomePage — year review in the news', () => {
         expect(screen.queryByText('wrapped.news')).toBeNull()
     })
 
-    it('stays silent before the day', async () => {
+    it('stays silent until the first evening of the new year is closed', async () => {
+        api.listEvenings.mockResolvedValue([{id: 1, date: now.toISOString(), is_closed: false}])
         api.getMyWrappedYears.mockResolvedValue([year])
         await renderHome()
         await waitFor(() => expect(api.getMyWrappedYears).toHaveBeenCalled())
+        await waitFor(() => expect(api.listEvenings).toHaveBeenCalled())
         expect(screen.queryByText('wrapped.news')).toBeNull()
     })
 })

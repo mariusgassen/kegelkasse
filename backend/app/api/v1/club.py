@@ -47,7 +47,6 @@ router = APIRouter(prefix="/club", tags=["club"])
 DEFAULT_CAPTURE_HOLD_SECONDS = 4
 MIN_CAPTURE_HOLD_SECONDS = 2
 MAX_CAPTURE_HOLD_SECONDS = 15
-DEFAULT_WRAPPED_FROM = "12-15"
 MAX_ACCOUNT_HOLDER = 70  # limit of the EPC QR code
 
 
@@ -60,17 +59,6 @@ def _validate_capture_hold_seconds(value: object) -> int:
             f"capture_hold_seconds must be between {MIN_CAPTURE_HOLD_SECONDS} and {MAX_CAPTURE_HOLD_SECONDS}",
         )
     return value
-
-
-def _validate_wrapped_from(value: str) -> None:
-    """A day of the last quarter as MM-DD: before that there is no year to look back on."""
-    try:
-        # A fixed non-leap year keeps the day valid every year
-        day = datetime.strptime(f"2001-{value}", "%Y-%m-%d")
-    except ValueError:
-        day = None
-    if day is None or f"{day:%m-%d}" != value or day.month < 10:
-        raise HTTPException(400, "wrapped_from must be a day from 10-01 to 12-31 (MM-DD)")
 
 
 def _validate_bank_account(iban: str, holder: str) -> None:
@@ -118,8 +106,6 @@ def _serialize_settings(s: ClubSettings) -> dict:
         # Unauthenticated read-only schedule at /public/clubs/{slug}/schedule, e.g. for the club's
         # website. Opt-in: the endpoint has no secret, so it stays dark until an admin enables it.
         "public_schedule_enabled": extra.get("public_schedule_enabled", False),
-        # Day of the year (MM-DD) from which the news offer the members their year review.
-        "wrapped_from": extra.get("wrapped_from") or DEFAULT_WRAPPED_FROM,
     }
 
 
@@ -175,14 +161,13 @@ class ClubSettingsUpdate(TrimmedModel):
     audio_callouts_enabled: Optional[bool] = None  # 0-pin buzzer + per-PenaltyType sounds on/off
     capture_hold_seconds: Optional[int] = None  # quick-capture hold timer duration in seconds (2–15)
     public_schedule_enabled: Optional[bool] = None  # unauthenticated /public schedule endpoint on/off
-    wrapped_from: Optional[str] = None  # year review shows up in the news from this day on (MM-DD)
     name: Optional[str] = None  # club name rename
 
 
 _SETTINGS_COLUMNS = {"home_venue", "primary_color", "secondary_color"}
 _SETTINGS_EXTRA = {"bg_color", "map_style", "guest_penalty_cap", "paypal_me", "no_cancel_fee", "pin_penalty",
                    "default_evening_time", "throw_tracking_enabled", "audio_callouts_enabled",
-                   "capture_hold_seconds", "public_schedule_enabled", "wrapped_from"}
+                   "capture_hold_seconds", "public_schedule_enabled"}
 
 
 @router.patch("/settings")
@@ -194,8 +179,6 @@ def update_club_settings(data: ClubSettingsUpdate, db: Session = Depends(get_db)
         raise HTTPException(400, "Invalid map style")
     if "capture_hold_seconds" in payload:
         _validate_capture_hold_seconds(payload["capture_hold_seconds"])
-    if "wrapped_from" in payload:
-        _validate_wrapped_from(payload["wrapped_from"])
     club = db.query(Club).filter(Club.id == user.club_id).first()
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
     bank = {key: ((s.extra or {}) if s else {}).get(key) or "" for key in ("bank_iban", "bank_account_holder")}
@@ -1255,7 +1238,6 @@ class ConfigSettings(TrimmedModel):
     throw_tracking_enabled: Optional[bool] = None
     audio_callouts_enabled: Optional[bool] = None
     capture_hold_seconds: Optional[int] = None
-    wrapped_from: Optional[str] = None
 
 
 class ClubConfigBundle(TrimmedModel):
@@ -1301,7 +1283,6 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
             throw_tracking_enabled=extra.get("throw_tracking_enabled", True),
             audio_callouts_enabled=extra.get("audio_callouts_enabled", True),
             capture_hold_seconds=extra.get("capture_hold_seconds", DEFAULT_CAPTURE_HOLD_SECONDS),
-            wrapped_from=extra.get("wrapped_from") or DEFAULT_WRAPPED_FROM,
         ),
         penalty_types=[
             ConfigPenaltyType(icon=pt.icon, name=pt.name, default_amount=pt.default_amount,
@@ -1339,8 +1320,6 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
     settings_payload = data.settings.model_dump(exclude_none=True)
     if "capture_hold_seconds" in settings_payload:
         _validate_capture_hold_seconds(settings_payload["capture_hold_seconds"])
-    if "wrapped_from" in settings_payload:
-        _validate_wrapped_from(settings_payload["wrapped_from"])
 
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
     if not s:

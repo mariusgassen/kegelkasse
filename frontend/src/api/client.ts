@@ -723,7 +723,6 @@ export const api = {
         no_cancel_fee?: number | null;
         pin_penalty?: number | null;
         default_evening_time?: string | null;
-        wrapped_from?: string;
     }) => request<void>('PATCH', '/club/settings', d),
     getMembers: (includeInactive = false) =>
         request<{

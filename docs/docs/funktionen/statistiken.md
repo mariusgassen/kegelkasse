@@ -181,11 +181,10 @@ Highlights des Jahres:
 Die Story wird per Tippen (rechte Seite = weiter, linke Seite = zurück) oder
 Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
 
-Der Rückblick des laufenden Jahres erscheint an einem Tag, den Admins unter **Verein →
-Verwaltung → Vereinseinstellungen → Allgemein** festlegen (**Jahresrückblick in den Neuigkeiten
-ab**, Standard 15. Dezember, frühestens 1. Oktober, gilt jedes Jahr). Ab dann steht er bis Ende
-Januar oben in den **Neuigkeiten** und das ganze folgende Jahr im Profil, bis der nächste
-erscheint. Ältere Jahre findest du im Profil unter **Frühere Rückblicke**.
+Damit vor dem Neujahrskegeln nichts verraten wird, erscheint der Rückblick eines Jahres erst, wenn
+der **erste Abend des neuen Jahres abgeschlossen** ist. Ab dann steht er einen Monat lang oben in den
+**Neuigkeiten** und bleibt im Profil, bis der nächste erscheint. Ältere Jahre findest du im Profil
+unter **Frühere Rückblicke**.
 
 ### Teilen
 
@@ -201,8 +200,8 @@ wird das Bild heruntergeladen. Die Übersicht enthält auch deine Strafen und Ge
 Unter **Statistiken → Jahr** öffnet **Vereinsrückblick** dieselbe Karten-Story für den ganzen
 Verein: Kegelabende, Strafen, Spiele, Könige, Getränke, Gäste, Sticker und Kegelfahrt. Er
 enthält **keine Namen**, damit er sich öffentlich posten lässt, z. B. auf dem Instagram-Account
-des Vereins. Der Betrag in der Kasse steht in der Übersicht. Auch er erscheint für das laufende
-Jahr erst am festgelegten Tag.
+des Vereins. Der Betrag in der Kasse steht in der Übersicht. Auch er erscheint
+erst nach dem ersten Abend des neuen Jahres.
 
 ## Datengrundlage
 

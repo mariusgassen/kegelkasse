@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {buildClubWrappedCards, buildWrappedCards, wrappedNewsYear, wrappedReleased} from '../wrapped'
+import {buildClubWrappedCards, buildWrappedCards, wrappedNewsYear, wrappedRelease} from '../wrapped'
 import type {ClubWrappedStats, WrappedStats} from '../../types'
 
 const fe = (v: number) => `€${v.toFixed(2)}`
@@ -158,31 +158,39 @@ describe('buildWrappedCards', () => {
     })
 })
 
-describe('wrappedReleased', () => {
-    it('brings out the running year on the club\'s day, past years are out', () => {
-        expect(wrappedReleased(2026, '12-10', new Date(2026, 11, 9))).toBe(false)
-        expect(wrappedReleased(2026, '12-10', new Date(2026, 11, 10))).toBe(true)
-        expect(wrappedReleased(2026, '12-10', new Date(2027, 5, 1))).toBe(true)
-        expect(wrappedReleased(2027, '12-10', new Date(2026, 11, 31))).toBe(false)
+describe('wrappedRelease', () => {
+    const closed = (date: string) => ({date, is_closed: true})
+    const open = (date: string) => ({date, is_closed: false})
+
+    it('keeps a year back until the first evening of the next one is closed', () => {
+        const old = [closed('2026-12-11T20:00:00'), closed('2025-12-12T20:00:00'), closed('2026-01-09T20:00:00')]
+        expect(wrappedRelease(old)).toEqual({year: 2025, since: '2026-01-09T20:00:00'})
+        expect(wrappedRelease([open('2027-01-08T20:00:00'), ...old])!.year).toBe(2025)
+        expect(wrappedRelease([closed('2027-01-08T20:00:00'), ...old])).toEqual({year: 2026, since: '2027-01-08T20:00:00'})
     })
 
-    it('defaults to mid-December', () => {
-        expect(wrappedReleased(2026, undefined, new Date(2026, 11, 14))).toBe(false)
-        expect(wrappedReleased(2026, undefined, new Date(2026, 11, 15))).toBe(true)
+    it('counts from the first evening of the year, not the latest', () => {
+        expect(wrappedRelease([closed('2027-02-05T20:00:00'), closed('2027-01-08T20:00:00')])!.since).toBe('2027-01-08T20:00:00')
+    })
+
+    it('has nothing without a closed evening', () => {
+        expect(wrappedRelease([])).toBeNull()
+        expect(wrappedRelease([open('2027-01-08T20:00:00')])).toBeNull()
     })
 })
 
 describe('wrappedNewsYear', () => {
-    it('shows a released review until the end of January', () => {
-        expect(wrappedNewsYear([2026, 2025], new Date(2026, 11, 20))).toBe(2026)
-        expect(wrappedNewsYear([2026, 2025], new Date(2027, 0, 31))).toBe(2026)
-        expect(wrappedNewsYear([2026, 2025], new Date(2027, 1, 1))).toBeNull()
+    const release = {year: 2026, since: '2027-02-05T20:00:00'}
+
+    it('shows the review for a month after the first evening', () => {
+        expect(wrappedNewsYear([2026, 2025], release, new Date(2027, 1, 5, 23))).toBe(2026)
+        expect(wrappedNewsYear([2026, 2025], release, new Date(2027, 2, 8, 12))).toBe(2026)
+        expect(wrappedNewsYear([2026, 2025], release, new Date(2027, 2, 9))).toBeNull()
     })
 
     it('shows nothing before the release or without a review of that year', () => {
-        expect(wrappedNewsYear([2025], new Date(2026, 11, 1))).toBeNull()
-        expect(wrappedNewsYear([2024], new Date(2026, 0, 5))).toBeNull()
-        expect(wrappedNewsYear([], new Date(2026, 0, 5))).toBeNull()
+        expect(wrappedNewsYear([2026], null, new Date(2027, 1, 6))).toBeNull()
+        expect(wrappedNewsYear([2025], release, new Date(2027, 1, 6))).toBeNull()
     })
 })
 

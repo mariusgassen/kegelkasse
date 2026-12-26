@@ -58,10 +58,8 @@ vi.mock('@/utils/error.ts', () => ({
 }))
 
 const throwTrackingMock = vi.fn(() => true)
-let wrappedFrom = '99-99'
 vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
-    useClub: () => ({data: {settings: {wrapped_from: wrappedFrom}}}),
 }))
 
 vi.mock('@/components/ui/CommentThread.tsx', () => ({
@@ -1063,13 +1061,15 @@ describe('StatsPage — club review', () => {
         await setupWithEvenings()
     })
 
-    it('offers it for the running year only from the club\'s day on', async () => {
-        wrappedFrom = '99-99'
+    it('offers it for the running year only once an evening of the next one is closed', async () => {
         const {unmount} = await renderStatsPage('year')
         await screen.findByText('stats.yearPenalties')
         expect(screen.queryByText(/wrapped\.club\.title/)).toBeNull()
         unmount()
-        wrappedFrom = '01-01'
+        const {useEveningList} = await import('@/hooks/useEvening.ts')
+        vi.mocked(useEveningList).mockReturnValue({
+            data: [{id: 99, date: `${new Date().getFullYear() + 1}-01-08T20:00:00`, is_closed: true}, ...EVENING_LIST], isLoading: false,
+        } as any)
         await renderStatsPage('year')
         expect(await screen.findByText(`wrapped.club.title ${new Date().getFullYear()}`)).toBeInTheDocument()
     })
