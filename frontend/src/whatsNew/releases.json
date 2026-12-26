@@ -1,6 +1,103 @@
 {
   "releases": [
     {
+      "version": "1.89.0",
+      "date": "2026-12-26",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "24a9421",
+              "pr": 806,
+              "sha": "24a9421",
+              "text": {
+                "en": "Jahresrückblick erscheint erst nach dem ersten Kegelabend des neuen Jahres",
+                "de": "Jahresrückblick erscheint erst nach dem ersten Kegelabend im neuen Jahr"
+              }
+            },
+            {
+              "key": "fbf9593",
+              "pr": 811,
+              "sha": "fbf9593",
+              "text": {
+                "en": "Jahresrückblick in Ruhe vorbereiten: Vollbild, Entwürfe, KI-Ideen und alle Rohdaten",
+                "de": "Jahresrückblick in Ruhe vorbereiten: Vollbild, Entwürfe, KI-Ideen und alle Rohdaten"
+              }
+            },
+            {
+              "key": "fafc793",
+              "pr": 809,
+              "sha": "fafc793",
+              "text": {
+                "en": "Kassenwart kann den Jahresrückblick ab Dezember vorbereiten, mit Zahlen im Detail und KI-Manuskript",
+                "de": "Kassenwart kann den Jahresrückblick ab Dezember vorbereiten, mit genauen Zahlen und KI-Manuskript"
+              }
+            },
+            {
+              "key": "00f24c4",
+              "pr": 804,
+              "sha": "00f24c4",
+              "text": {
+                "en": "Ortsvorschläge beim Tippen im Sticker-Formular",
+                "de": "Ortsvorschläge beim Tippen im Sticker-Formular"
+              }
+            },
+            {
+              "key": "7e72d3e",
+              "pr": 807,
+              "sha": "7e72d3e",
+              "text": {
+                "en": "Push-Benachrichtigung zum Jahresrückblick am Tag nach dem ersten Kegelabend",
+                "de": "Push-Nachricht zum Jahresrückblick am Tag nach dem ersten Kegelabend"
+              }
+            },
+            {
+              "key": "12f2909",
+              "pr": 803,
+              "sha": "12f2909",
+              "text": {
+                "en": "Sticker auf der Karte anzeigen und den Ort per Suche finden",
+                "de": "Sticker auf der Karte ansehen und den Ort über die Suche finden"
+              }
+            },
+            {
+              "key": "470268b",
+              "pr": 812,
+              "sha": "470268b",
+              "text": {
+                "en": "Updates ohne Unterbrechung vorbereiten, Abende laden nach Verbindungsabbruch neu",
+                "de": "Updates ohne Unterbrechung vorbereitet, Abende laden nach Verbindungsabbruch neu"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "5a1a6a3",
+              "pr": 810,
+              "sha": "5a1a6a3",
+              "text": {
+                "en": "App ist nach Updates schneller wieder erreichbar",
+                "de": "App ist nach Updates schneller wieder erreichbar"
+              }
+            },
+            {
+              "key": "c1f5fb8",
+              "pr": 808,
+              "sha": "c1f5fb8",
+              "text": {
+                "en": "Ortssuche funktioniert auch, wenn OpenStreetMap nicht antwortet",
+                "de": "Ortssuche klappt auch, wenn OpenStreetMap nicht antwortet"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.88.0",
       "date": "2026-12-26",
       "sections": [
