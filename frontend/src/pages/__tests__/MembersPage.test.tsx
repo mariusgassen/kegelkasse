@@ -448,7 +448,7 @@ describe('MembersPage — unlinked roster member', () => {
         await waitFor(() => screen.getByText('member.removeConfirm'))
         fireEvent.click(screen.getByText('member.removeFromClub'))
         await waitFor(() => {
-            expect(api.deleteRegularMember).toHaveBeenCalledWith(4)
+            expect(api.deleteRegularMember).toHaveBeenCalledWith(4, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
         })
     })
 
@@ -820,7 +820,7 @@ describe('MembersPage — guest members actions', () => {
         expect(api.createMemberPayment).not.toHaveBeenCalled()
     })
 
-    it('lets an admin set a custom join date when promoting or editing a member', async () => {
+    it('lets an admin set a custom join date when promoting a guest', async () => {
         await setupAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
@@ -837,7 +837,6 @@ describe('MembersPage — guest members actions', () => {
         await waitFor(() => {
             expect(api.reactivateRegularMember).toHaveBeenCalledWith(3, '2025-06-01')
         })
-
     })
 
     it('lets an admin add an earlier membership, the first start may stay open', async () => {
