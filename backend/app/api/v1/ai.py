@@ -10,6 +10,8 @@
   duplicates, unusual amounts, payouts without a note, future dates). They work without a
   key; with one, Claude explains and ranks the flags for the Kassenprüfer. Admins and
   auditors can run it (it reads the same bookings the audit tab freezes).
+- Receipts (``api/v1/receipts.py``): read amount, date, purpose and category off a bill to
+  prefill the expense form. Suggestions only; a person checks and books.
 
 Privacy: only what a feature needs leaves the server. Members appear by Kegelname (or
 first name when they have none), guests by first name; no e-mails, no account balances.
@@ -50,7 +52,7 @@ _limiter = SlidingWindowLimiter(window_seconds=3600)
 AI_MODELS = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5")
 # A choice saved before a model update moves on to the successor in the same tier.
 MODEL_SUCCESSORS = {"claude-opus-5-5": "claude-opus-5-6", "claude-sonnet-5-5": "claude-sonnet-5-6"}
-FEATURES = ("recaps", "suggestions", "booking_review", "search")
+FEATURES = ("recaps", "suggestions", "booking_review", "search", "receipts")
 
 
 MAX_PROMPT_LEN = 3000
@@ -155,6 +157,7 @@ class AiSettingsUpdate(TrimmedModel):
     suggestions: Optional[bool] = None
     booking_review: Optional[bool] = None
     search: Optional[bool] = None
+    receipts: Optional[bool] = None
     model: Optional[str] = None
     search_model: Optional[str] = None
     calls_per_hour: Optional[int] = None

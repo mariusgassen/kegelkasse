@@ -15,7 +15,7 @@ const storeState: any = {
 }
 vi.mock('@/store/app.ts', () => ({ useAppStore: vi.fn((sel: any) => sel(storeState)) }))
 vi.mock('@/components/ui/Toast.tsx', () => ({ showToast: vi.fn() }))
-vi.mock('@/api/client.ts', () => ({ api: { listTripRsvps: vi.fn(), getEvening: vi.fn(), getTripExpenses: vi.fn(), addTripExpense: vi.fn(), updateTripExpense: vi.fn(), deleteTripExpense: vi.fn() } }))
+vi.mock('@/api/client.ts', () => ({ api: { listTripRsvps: vi.fn(), getEvening: vi.fn(), getTripExpenses: vi.fn(), addTripExpense: vi.fn(), updateTripExpense: vi.fn(), deleteTripExpense: vi.fn(), getAiStatus: vi.fn().mockResolvedValue({ enabled: false }), uploadReceipt: vi.fn() } }))
 
 const TRIP = { id: 3, date: '2026-09-01T00:00', end_date: null, destination: 'Winterberg', note: null,
     created_by_name: null, created_at: null, expense_count: 2, expense_total: 140 }
@@ -29,9 +29,9 @@ const DATA = {
     ],
 }
 
-async function setup(trip: any = TRIP, canWrite = false) {
+async function setup(trip: any = TRIP, canWrite = false, data: any = DATA) {
     const { api } = await import('@/api/client.ts')
-    vi.mocked(api.getTripExpenses).mockResolvedValue(DATA)
+    vi.mocked(api.getTripExpenses).mockResolvedValue(data)
     vi.mocked(api.addTripExpense).mockResolvedValue(DATA)
     vi.mocked(api.listTripRsvps).mockResolvedValue([
         { regular_member_id: 2, name: 'Bernd', nickname: 'Bernie', status: 'attending' },
@@ -113,5 +113,31 @@ describe('TripExpenses', () => {
         expect(api.deleteTripExpense).not.toHaveBeenCalled()
         fireEvent.click(await screen.findByText('trip.expenses.deleteConfirm').then(() => screen.getAllByText('action.delete').slice(-1)[0]))
         await waitFor(() => expect(api.deleteTripExpense).toHaveBeenCalledWith(3, 1))
+    })
+
+    it('preselects the trip category and attaches the receipt to the new expense', async () => {
+        const api = await setup({ ...TRIP, expense_count: 0, expense_total: 0 }, true)
+        vi.mocked(api.addTripExpense).mockResolvedValue({ ...DATA, created_id: 9 })
+        fireEvent.click(screen.getByTestId('trip-expense-add'))
+        fireEvent.change(await screen.findByLabelText('treasury.expense.description'), { target: { value: 'Bus' } })
+        fireEvent.change(screen.getByLabelText('treasury.payment.amount'), { target: { value: '90' } })
+        const file = new File(['x'], 'bus.pdf', { type: 'application/pdf' })
+        fireEvent.change(screen.getByTestId('receipt-input'), { target: { files: [file] } })
+        fireEvent.click(screen.getByText('action.save'))
+        await waitFor(() => expect(api.uploadReceipt).toHaveBeenCalledWith(9, file))
+        expect(api.addTripExpense).toHaveBeenCalledWith(3, expect.objectContaining({ category: 'trip' }))
+    })
+
+    it('shows that a receipt exists, and opens it only for those who may', async () => {
+        const receipt = { id: 1, content_type: 'image/jpeg', file_name: null, uploaded_at: null, uploaded_by_name: null }
+        await setup(TRIP, false, { ...DATA, expenses: [
+            { ...DATA.expenses[0], category: 'trip', receipt: { ...receipt, can_view: false } },
+            { ...DATA.expenses[1], receipt: { ...receipt, id: 2, can_view: true } },
+        ] })
+        fireEvent.click(screen.getAllByRole('button')[0])
+        await screen.findByText('Tanken')
+        await waitFor(() => expect(screen.getAllByText(/receipt\.title/)).toHaveLength(2))
+        expect(screen.queryByLabelText('receipt.view: Tanken')).not.toBeInTheDocument()
+        expect(screen.getByLabelText('receipt.view: Bus')).toBeInTheDocument()
     })
 })

@@ -30,6 +30,7 @@ Unter **Verein → Einstellungen → ✨ KI-Funktionen** stellen Admins ein:
 - **KI-Suche**, **Rückblicke** und **Vorschläge** einzeln an oder aus. Zu den Vorschlägen zählt auch das Ausfüllen beim Hochladen von [Dokumenten](dokumente). Ausgeschaltete Funktionen verschwinden
   für alle Mitglieder.
 - **KI-Erklärungen im Buchungs-Check** an oder aus. Die regelbasierte Prüfung läuft immer.
+- **Belege auslesen** an oder aus. Ohne lassen sich Belege weiter anhängen, nur ohne Vorschläge.
 - das **Modell** (Claude Opus, Sonnet oder Haiku). Opus schreibt am besten, Haiku ist am günstigsten.
 - das **Modell für die Suche** getrennt davon (Standard: Haiku – die Suche beantwortet kurze Fragen aus einem fertigen Auszug, dafür genügt das günstigste Modell).
 - den **Basis-Prompt** für Abend- und Jahresrückblick getrennt. Das ist die Anweisung an die KI (Stil,
@@ -107,6 +108,13 @@ Zeitraum vor der Kassenprüfung auf. Im Detail einer Prüfung ist der Zeitraum s
 Diese Regeln laufen auch **ohne** KI. Mit Schlüssel ergänzt Claude zu jedem Treffer eine kurze
 Einschätzung, was die Prüfer nachfragen sollten, und eine Zusammenfassung.
 
+## 📎 Belege auslesen
+
+Hängst du beim Buchen einer Ausgabe ein Foto oder PDF an, liest Claude den Beleg und schlägt Betrag,
+Datum, Beschreibung und [Kategorie](kasse#kategorie-und-beleg) vor. Gebucht wird erst, wenn du geprüft
+und gespeichert hast. Unlesbares und Beträge in fremder Währung bleiben leer, eigene Eingaben werden
+nicht überschrieben. Klappt das Auslesen nicht, füllst du das Formular von Hand aus.
+
 ## Datenschutz
 
 An Claude geht nur, was die jeweilige Funktion braucht:
@@ -117,3 +125,5 @@ An Claude geht nur, was die jeweilige Funktion braucht:
   Geldbeträge einzelner Personen.
 - Beim Buchungs-Check gehen **nur die auffälligen Buchungen** raus (Kegelname/Beschreibung, Betrag,
   Datum, Notiz) plus die Mediane des Zeitraums, nicht das ganze Kassenbuch.
+- Beim Auslesen eines Belegs geht **das Foto oder PDF selbst** an Claude, mit allem, was darauf steht.
+  Wer das nicht möchte, schaltet **Belege auslesen** in den Einstellungen aus.

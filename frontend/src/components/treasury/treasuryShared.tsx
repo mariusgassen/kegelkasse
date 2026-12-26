@@ -3,7 +3,7 @@ import {Field} from '@/components/ui/Field.tsx'
 import {useT} from '@/i18n'
 import {euro as fe} from '@/lib/format.ts'
 import {paidShare} from '@/lib/treasurySummary.ts'
-import type {ClubTrip} from '@/types.ts'
+import type {ClubTrip, ExpenseCategory, ExpenseReceipt} from '@/types.ts'
 
 // Shared pieces of the treasury page (formatters, row types, small bars) — split out of
 // TreasuryPage.tsx so the page file only holds the page itself.
@@ -24,16 +24,18 @@ export type Payment = {
     id: number; regular_member_id: number; member_name: string;
     amount: number; note: string | null; created_at: string | null; updated_at: string | null; date: string | null;
     is_writeoff?: boolean; club_expense?: boolean
+    /** The club expense this payment is linked to, if any. */
+    expense_id?: number | null
 }
 
 export type MemberPayment = {
     id: number; amount: number; note: string | null; created_at: string | null; updated_at: string | null; date: string | null
-    club_expense?: boolean
+    club_expense?: boolean; expense_id?: number | null
 }
 
 export type Expense = {
     id: number; amount: number; description: string; created_at: string | null; updated_at: string | null; date: string | null
-    trip_id?: number | null
+    trip_id?: number | null; category?: ExpenseCategory | null; receipt?: ExpenseReceipt | null
 }
 
 // Unified booking entry for the Buchungen tab

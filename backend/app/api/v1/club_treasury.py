@@ -30,6 +30,7 @@ from services.audit_log import (
     snapshot_payment,
     snapshot_payment_request,
 )
+from services.receipts import check_category, current_receipts, serialize_receipt, update_category
 from services.treasury import (
     compute_guest_balances,
     compute_member_balances,
@@ -63,6 +64,7 @@ def list_member_payments(mid: int, db: Session = Depends(get_db),
     groups = _expense_groups(db, user.club_id)
     return [{"id": p.id, "amount": p.amount, "note": p.note,
              "club_expense": bool(p.transfer_group_id and p.transfer_group_id in groups),
+        "expense_id": groups.get(p.transfer_group_id),
              "created_at": p.created_at.isoformat() if p.created_at else None,
              "updated_at": p.updated_at.isoformat() if p.updated_at else None,
              "date": p.date.isoformat() if p.date else None,
@@ -150,6 +152,7 @@ class PaymentCreate(TrimmedModel):
     # Member paid a club cost out of pocket (e.g. lane rental): also book a linked club expense
     as_club_expense: bool = False
     trip_id: Optional[int] = None  # Kegelfahrt the expense paid for (only with as_club_expense)
+    category: Optional[str] = None  # category of the expense (only with as_club_expense)
     # Write off an open debt: settles the balance without any cash movement (club exit)
     is_writeoff: bool = False
 
@@ -160,6 +163,7 @@ class PaymentUpdate(TrimmedModel):
     date: Optional[str] = None  # ISO date string; empty string clears the date
     as_club_expense: Optional[bool] = None  # True: also book as club expense; False: drop the paired expense
     trip_id: Optional[int] = None  # Kegelfahrt for a newly created paired expense
+    category: Optional[str] = None  # of the paired expense; sent as null clears it, omitted leaves it
 
 
 def _check_trip(db: Session, club_id: int, trip_id: Optional[int]) -> Optional[int]:
@@ -192,17 +196,17 @@ def _linked_payment(db: Session, club_id: int, group_id: Optional[str]) -> Optio
     ).first()
 
 
-def _expense_groups(db: Session, club_id: int) -> set[str]:
-    """transfer_group_ids that have a live paired club expense (= payment booked as Vereinsausgabe)."""
-    rows = db.query(ClubExpense.transfer_group_id).filter(
+def _expense_groups(db: Session, club_id: int) -> dict[str, int]:
+    """transfer_group_id → id of the live paired club expense (= payment booked as Vereinsausgabe)."""
+    rows = db.query(ClubExpense.transfer_group_id, ClubExpense.id).filter(
         ClubExpense.club_id == club_id, ClubExpense.is_deleted == False,  # noqa: E712
         ClubExpense.transfer_group_id.isnot(None),
     ).all()
-    return {r[0] for r in rows}
+    return {group: eid for group, eid in rows}
 
 
-def _payment_dict(p: MemberPayment, has_expense: bool = False) -> dict:
-    return {"id": p.id, "club_expense": has_expense, "amount": p.amount, "note": p.note,
+def _payment_dict(p: MemberPayment, expense_id: Optional[int] = None) -> dict:
+    return {"id": p.id, "club_expense": expense_id is not None, "expense_id": expense_id, "amount": p.amount, "note": p.note,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None,
             "date": p.date.isoformat() if p.date else None,
@@ -221,7 +225,8 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
             MemberPayment.idempotency_key == data.idempotency_key,
         ).first()
         if existing:
-            return _payment_dict(existing)
+            twin = _linked_expense(db, user.club_id, existing.transfer_group_id)
+            return _payment_dict(existing, expense_id=twin.id if twin else None)
     member = db.query(RegularMember).filter(
         RegularMember.id == data.regular_member_id, RegularMember.club_id == user.club_id
     ).first()
@@ -241,9 +246,12 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         group_id = str(uuid.uuid4())
     elif data.trip_id is not None:
         raise HTTPException(400, "Kegelfahrt nur bei Vereinsausgaben")
+    elif data.category:
+        raise HTTPException(400, "Kategorie nur bei Vereinsausgaben")
     if data.is_writeoff and (data.amount < 0 or data.as_club_expense):
         raise HTTPException(400, "Abschreibung muss ein positiver Betrag sein")
     trip_id = _check_trip(db, user.club_id, data.trip_id)
+    category = check_category(data.category, data.amount)
     payment = MemberPayment(
         club_id=user.club_id,
         regular_member_id=data.regular_member_id,
@@ -262,6 +270,7 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         expense_row = ClubExpense(
             club_id=user.club_id, amount=data.amount, description=data.note,
             created_by=user.id, date=parsed_date, transfer_group_id=group_id, trip_id=trip_id,
+            category=category,
         )
         db.add(expense_row)
     db.flush()
@@ -299,7 +308,7 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         background_tasks.add_task(
             push_to_regular_member, db, data.regular_member_id, "💰 Einzahlung erfasst",
             f"+{fee}€ in die Kasse eingetragen.", "/#treasury:bookings", category="payments")
-    return _payment_dict(payment, has_expense=bool(group_id))
+    return _payment_dict(payment, expense_id=expense_row.id if expense_row is not None else None)
 
 
 @router.patch("/member-payments/{pid}")
@@ -365,8 +374,9 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
             twin.description = p.note
         twin.updated_at = p.updated_at
         twin.updated_by = user.id
-        if data.trip_id is not None:
+        if "trip_id" in data.model_fields_set:
             twin.trip_id = _check_trip(db, user.club_id, data.trip_id)
+        update_category(twin, "category" in data.model_fields_set, data.category)
     db.flush()
     m_obj = db.query(RegularMember).filter(RegularMember.id == p.regular_member_id).first()
     m_name = (m_obj.nickname or m_obj.name) if m_obj else f"#{p.regular_member_id}"
@@ -421,7 +431,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
             push_to_regular_member, db, p.regular_member_id, "✏️ Buchung geändert",
             f"Eine Buchung wurde von {old_fee}€ auf {new_fee}€ geändert.", "/#treasury:bookings",
             category="payments")
-    return _payment_dict(p, has_expense=twin is not None)
+    return _payment_dict(p, expense_id=twin.id if twin is not None else None)
 
 
 @router.delete("/member-payments/{pid}", status_code=204)
@@ -494,6 +504,7 @@ def list_all_payments(db: Session = Depends(get_db), user: User = Depends(requir
     return [{
         "id": p.id, "regular_member_id": p.regular_member_id,
         "club_expense": bool(p.transfer_group_id and p.transfer_group_id in groups),
+        "expense_id": groups.get(p.transfer_group_id),
         "member_name": m.nickname or m.name,
         "amount": p.amount, "note": p.note,
         "created_at": p.created_at.isoformat() if p.created_at else None,
@@ -802,6 +813,7 @@ class ExpenseCreate(TrimmedModel):
     date: Optional[str] = None  # ISO date string YYYY-MM-DD for backdating
     idempotency_key: Optional[str] = None
     trip_id: Optional[int] = None  # Kegelfahrt this expense paid for
+    category: Optional[str] = None  # one of EXPENSE_CATEGORIES
 
 
 class ExpenseUpdate(TrimmedModel):
@@ -809,9 +821,10 @@ class ExpenseUpdate(TrimmedModel):
     description: Optional[str] = None
     date: Optional[str] = None  # ISO date string; empty string clears the date
     trip_id: Optional[int] = None  # sent as null clears the link; omitted leaves it
+    category: Optional[str] = None  # same as trip_id
 
 
-def _serialize_expense(e: ClubExpense) -> dict:
+def _serialize_expense(e: ClubExpense, receipt: Optional[dict] = None) -> dict:
     return {
         "id": e.id, "amount": e.amount, "description": e.description,
         "created_at": e.created_at.isoformat() if e.created_at else None,
@@ -819,7 +832,13 @@ def _serialize_expense(e: ClubExpense) -> dict:
         "date": e.date.isoformat() if e.date else None,
         "linked_payment": bool(e.transfer_group_id),
         "trip_id": e.trip_id,
+        "category": e.category,
+        "receipt": receipt,
     }
+
+
+def _expense_out(db: Session, e: ClubExpense, user: User) -> dict:
+    return _serialize_expense(e, serialize_receipt(current_receipts(db, e.club_id, [e.id]).get(e.id), user))
 
 
 @router.get("/expenses")
@@ -831,7 +850,8 @@ def list_expenses(db: Session = Depends(get_db), user: User = Depends(require_cl
         .order_by(ClubExpense.created_at.desc())
         .all()
     )
-    return [_serialize_expense(e) for e in expenses]
+    receipts = current_receipts(db, user.club_id)
+    return [_serialize_expense(e, serialize_receipt(receipts.get(e.id), user)) for e in expenses]
 
 
 @router.post("/expenses", status_code=201)
@@ -845,7 +865,7 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
             ClubExpense.idempotency_key == data.idempotency_key,
         ).first()
         if existing:
-            return _serialize_expense(existing)
+            return _expense_out(db, existing, user)
     parsed_date = None
     if data.date:
         try:
@@ -860,6 +880,7 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
         date=parsed_date,
         idempotency_key=data.idempotency_key,
         trip_id=_check_trip(db, user.club_id, data.trip_id),
+        category=check_category(data.category, data.amount),
     )
     db.add(expense)
     db.flush()
@@ -877,7 +898,7 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
     db.commit()
     db.refresh(expense)
     logger.info("club expense created: id=%s amount=%.2f by user=%s", expense.id, data.amount, user.id)
-    return _serialize_expense(expense)
+    return _expense_out(db, expense, user)
 
 
 @router.patch("/expenses/{eid}")
@@ -908,6 +929,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
                 raise HTTPException(400, "Ungültiges Datum")
     if "trip_id" in data.model_fields_set:
         expense.trip_id = _check_trip(db, user.club_id, data.trip_id)
+    update_category(expense, "category" in data.model_fields_set, data.category)
     expense.updated_at = datetime.now(timezone.utc)
     expense.updated_by = user.id
     twin = _linked_payment(db, user.club_id, expense.transfer_group_id)
@@ -947,7 +969,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     db.refresh(expense)
     logger.info("club expense updated: id=%s amount=%.2f→%.2f by user=%s",
                 expense.id, old_amount, expense.amount, user.id)
-    return _serialize_expense(expense)
+    return _expense_out(db, expense, user)
 
 
 @router.delete("/expenses/{eid}", status_code=204)

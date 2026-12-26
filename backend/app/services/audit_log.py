@@ -113,6 +113,7 @@ def snapshot_expense(e: ClubExpense) -> dict[str, Any]:
         "id": e.id,
         "amount": float(e.amount) if e.amount is not None else None,
         "description": e.description,
+        "category": e.category,
         "date": e.date.isoformat() if e.date else None,
         "trip_id": e.trip_id,
         "is_deleted": bool(e.is_deleted),

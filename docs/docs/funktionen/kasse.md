@@ -122,7 +122,8 @@ Admins können oben in der Kasse einen vollständigen Kassenbericht herunterlade
 |---|---|
 | **Übersicht** | Vereinsname, Zeitraum, Strafen-/Zahlungs-/Guthaben-/Ausgaben-Summe, Kassenstand, Abend- und Mitgliederanzahl |
 | **Mitglieder-Konten** | Pro Mitglied: Strafen, Einzahlungen, Saldo |
-| **Buchungen** | Alle Zahlungen und Ausgaben chronologisch |
+| **Buchungen** | Alle Zahlungen und Ausgaben chronologisch, Ausgaben mit Kategorie |
+| **Ausgaben nach Kategorie** | Anzahl und Summe je Kategorie; Ausgaben ohne Kategorie und sonstige Einnahmen stehen getrennt |
 | **Strafen nach Person** | Pro Mitglied: Aufschlüsselung nach Strafen-Typ (Anzahl + Betrag) |
 | **Strafen nach Abend** | Jede Strafe mit Datum, Abend, Mitglied und Typ |
 | **Abende** | Pro Abend: Datum, Ort, Spielerzahl, Spiele, Strafen-Summe, König |
@@ -234,6 +235,23 @@ Admins erfassen neue Posten über **+ Buchung**: Ziel wählen (🏛️ Verein od
 
 Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenstand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Betrag und Datum werden beim Bearbeiten, Stornieren beim Löschen auf beiden Buchungen mitgeführt. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Der **Saldo** über dem Kassenbuch ist der aktuelle Kassenstand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
 
+### Kategorie und Beleg
+
+Zu jeder Vereinsausgabe kannst du eine **Kategorie** wählen (Bahnmiete, Kegelfahrt, Bewirtung, Material, Sonstiges) und einen **Beleg** anhängen. Beides ist freiwillig, ältere Ausgaben bleiben ohne. Sonstige Einnahmen haben keine Kategorie, ein Beleg geht auch dort.
+
+1. **+ Buchung** öffnen und **Foto oder PDF anhängen** antippen. Am Handy kannst du direkt fotografieren. Möglich sind Fotos (JPEG, PNG, WebP, HEIC vom iPhone) und PDF bis 15 MB.
+2. Ist die KI im Verein aktiv, liest sie den Beleg und **schlägt** Betrag, Datum, Beschreibung und Kategorie vor. Was sie nicht sicher lesen kann, bleibt leer. Was du schon eingetragen hast, bleibt stehen; steht auf dem Beleg etwas anderes, kannst du es mit **Übernehmen** einsetzen.
+3. Prüfen und **Speichern**. Erst dann wird gebucht und der Beleg abgelegt.
+
+Ohne KI oder ohne Netz füllst du das Formular wie gewohnt von Hand aus; zum Speichern brauchst du eine Verbindung.
+
+Im Kassenbuch steht die Kategorie unter der Ausgabe, und 📎 zeigt, dass es einen Beleg gibt. Die Suche findet auch Kategorien. Über **⋮ → Bearbeiten** lässt sich ein Beleg nachträglich anhängen, ersetzen oder entfernen.
+
+- **Ansehen** können Belege nur **Kassenwart, Admin und Kassenprüfer**, denn darauf können private Angaben stehen. Alle anderen sehen nur, dass es einen gibt.
+- **Anhängen und ändern** kann, wer die Ausgabe verwalten darf: der Kassenwart (oder kommissarisch der Admin), bei Ausgaben einer Kegelfahrt auch der Vergnügungsausschuss und Admins.
+- **Nichts verschwindet:** Ein ersetzter oder entfernter Beleg wird als abgelöst markiert (wer, wann) und bleibt unter **Beleg ansehen → Alle Belege dieser Ausgabe** erhalten.
+- Bei Fotos werden Ort und andere Kameradaten vor dem Speichern entfernt.
+
 ### Buchung bearbeiten oder stornieren
 
 Admins können jede Buchung nachträglich korrigieren oder entfernen:
@@ -254,6 +272,8 @@ Im Tab **Prüfung** prüfen die Kassenprüfer die Kasse und zeichnen sie ab.
 3. Beim Anlegen werden die Zahlen **eingefroren**: Anfangsbestand, Einzahlungen, Auszahlungen, Ausgaben, sonstige Einnahmen, Endbestand, alle Buchungen des Zeitraums, nachträglich bearbeitete und stornierte Buchungen sowie die Kontostände. Spätere Änderungen an Buchungen ändern die Prüfung nicht — unterschrieben ist, was geprüft wurde. Die übrigen Kassenprüfer bekommen eine Benachrichtigung.
 4. Jeder Kassenprüfer **bestätigt** die Kasse oder meldet einen **Einwand** (mit Pflicht-Begründung). Die Admins werden benachrichtigt. Eine Unterschrift lässt sich zurückziehen, z. B. nachdem eine Frage geklärt wurde.
 5. Status: **Offen** (noch keine Unterschrift), **Bestätigt** (nur Bestätigungen), **Einwand** (mindestens ein Einwand).
+
+Zu jeder Ausgabe zeigt die Prüfung die Kategorie und den **Beleg, der beim Anlegen galt**; Kassenprüfer können ihn direkt öffnen. Wird danach ein Beleg hinzugefügt, ausgetauscht oder entfernt, steht das unter **Geänderte Belege**. Geschah es **nach einer Unterschrift**, ist es rot hervorgehoben, auch in der Liste der Prüfungen.
 
 Alle Mitglieder können die Prüfungen einsehen. Löschen kann ein Admin eine Prüfung nur, solange noch niemand unterschrieben hat.
 

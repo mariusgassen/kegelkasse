@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import {useT} from '@/i18n'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
+import {ReceiptButton} from './ReceiptSheet.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {SearchInput} from '@/components/ui/SearchInput.tsx'
@@ -31,6 +32,10 @@ export interface BookingLine {
     writeoff?: boolean
     edited: boolean
     trip?: string
+    category?: string
+    receipt?: boolean
+    /** Set for those who may open the receipt. */
+    onReceipt?: () => void
     onEdit: () => void
     onDelete: () => void
 }
@@ -69,19 +74,22 @@ export function BookingsNew({cash, bookBalance, admin, onAdd, search, onSearch, 
                        day(line.date),
                        line.writeoff && t('treasury.payment.writeoff'),
                        line.note,
+                       line.category,
                        line.trip && `🚌 ${line.trip}`,
+                       line.receipt && `📎 ${t('receipt.title')}`,
                        line.edited && t('treasury.booking.edited'),
                    ].filter(Boolean).join(' · ')}
                    value={<span className={line.writeoff ? 'text-muted' : line.amount >= 0 ? 'text-positive-fg' : 'text-danger-fg'}>
                        {line.amount >= 0 ? '+' : ''}{money(line.amount)}
                    </span>}
-                   trailing={admin && (
+                   trailing={admin ? (
                        <CardActionMenu title={t('treasury.booking.edit')}
                                        label={`${t('action.more')}: ${line.title}, ${money(line.amount)}, ${day(line.date)}`} actions={[
+                           ...(line.onReceipt ? [{icon: '📎', label: t('receipt.view'), onClick: line.onReceipt}] : []),
                            {icon: '✏️', label: t('action.edit'), onClick: line.onEdit},
                            {icon: '🗑️', label: t('action.delete'), danger: true, onClick: line.onDelete},
                        ]}/>
-                   )}/>
+                   ) : line.onReceipt && <ReceiptButton title={line.title} onClick={line.onReceipt}/>}/>
     )
 
     return (

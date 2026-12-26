@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {bookingsByMonth, penaltyMatrix, pdfText, renderReportPdf, reportEuro, reportSigned} from '../reportPdf'
+import {bookingsByMonth, expensesByCategory, penaltyMatrix, pdfText, renderReportPdf, reportEuro, reportSigned} from '../reportPdf'
 import {scaleToFit} from '../reportBranding'
 import type {ReportData} from '@/types'
 
@@ -46,6 +46,30 @@ describe('scaleToFit', () => {
     it('shrinks large logos and never enlarges small ones', () => {
         expect(scaleToFit(800, 400)).toEqual({width: 400, height: 200})
         expect(scaleToFit(100, 50)).toEqual({width: 100, height: 50})
+    })
+})
+
+describe('expensesByCategory', () => {
+    const by = [
+        {key: 'lane', label: 'Bahnmiete', count: 2, total: 100},
+        {key: null, label: 'Ohne Kategorie', count: 1, total: 50},
+    ]
+
+    it('lists the categories and takes other income off', () => {
+        expect(expensesByCategory({expenses_by_category: by, other_income: 30}).map(r => r.cells)).toEqual([
+            ['Bahnmiete', '2', '100,00 €'], ['Ohne Kategorie', '1', '50,00 €'], ['Sonstige Einnahmen', '', '-30,00 €'],
+        ])
+    })
+
+    it('is empty without the data', () => {
+        expect(expensesByCategory({})).toEqual([])
+    })
+
+    it('puts the category before the note of a booking and renders', async () => {
+        const booking = {date: '01.03.2025', type: 'Ausgabe', description: 'Bahn', amount: -100, note: 'Hans', category: 'Bahnmiete'}
+        expect(bookingsByMonth([booking])[1].cells[4]).toBe('Bahnmiete · Hans')
+        const bytes = await renderReportPdf({...DATA, bookings: [booking], expenses_by_category: by, other_income: 30})
+        expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
     })
 })
 

@@ -45,6 +45,11 @@ vi.mock('@/api/client.ts', () => ({
         rejectPaymentRequest: vi.fn(),
         downloadReport: vi.fn(),
         remindDebtors: vi.fn(),
+        getAiStatus: vi.fn().mockResolvedValue({ enabled: false }),
+        uploadReceipt: vi.fn(),
+        removeReceipt: vi.fn(),
+        listReceipts: vi.fn(),
+        getReceiptFile: vi.fn(),
     },
 }))
 
@@ -910,9 +915,42 @@ describe('TreasuryPage — bookings edit', () => {
         fireEvent.click(screen.getByText('submit-sheet'))
         await waitFor(() => {
             expect(api.updateExpense).toHaveBeenCalledWith(1, {
-                amount: 25, description: 'Getränke', date: '2026-01-10', trip_id: null,
+                amount: 25, description: 'Getränke', date: '2026-01-10', trip_id: null, category: null,
             })
         })
+    })
+
+    it('prefills trip, category and receipt of the expense linked to a payment', async () => {
+        const { api } = await import('@/api/client.ts')
+        const receipt = { id: 7, content_type: 'application/pdf', file_name: 'a.pdf', uploaded_at: null, uploaded_by_name: 'Admin', can_view: true }
+        vi.mocked(api.getExpenses).mockResolvedValue([{ ...EXPENSES[0], id: 2, trip_id: 3, category: 'material', receipt }] as any)
+        vi.mocked(api.getAllPayments).mockResolvedValue([{ ...PAYMENTS[0], club_expense: true, expense_id: 2 }] as any)
+        vi.mocked(api.updateMemberPayment).mockResolvedValueOnce({ id: 10, expense_id: 2 } as any)
+        await renderTreasuryPage()
+        await waitFor(() => screen.getByText(/Getränke/))
+        await clickMenuAction('action.edit', 0)
+        await waitFor(() => screen.getByTestId('sheet'))
+        expect(screen.getByText('receipt.stored')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'treasury.category.material' })).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(screen.getByText('receipt.remove'))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.removeReceipt).toHaveBeenCalledWith(2))
+        expect(api.updateMemberPayment).toHaveBeenCalledWith(10, expect.objectContaining({ as_club_expense: true, trip_id: 3, category: 'material' }))
+    })
+
+    it('leaves trip and category alone when the linked expense is unknown', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getAllPayments).mockResolvedValue([{ ...PAYMENTS[0], club_expense: true }] as any)
+        vi.mocked(api.updateMemberPayment).mockResolvedValueOnce({ id: 10 } as any)
+        await renderTreasuryPage()
+        await waitFor(() => screen.getByText(/Getränke/))
+        await clickMenuAction('action.edit', 0)
+        await waitFor(() => screen.getByTestId('sheet'))
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updateMemberPayment).toHaveBeenCalled())
+        const sent = vi.mocked(api.updateMemberPayment).mock.calls[0][1]
+        expect(sent.trip_id).toBeUndefined()
+        expect(sent.category).toBeUndefined()
     })
 
     it('opens prefilled edit sheet for a payment and calls api.updateMemberPayment on submit', async () => {
@@ -970,6 +1008,51 @@ describe('TreasuryPage — expense submit', () => {
         vi.mocked(useHashTab).mockReturnValue(['bookings', vi.fn()] as any)
         await setupAsAdmin()
         await setupDefaultMocks()
+    })
+
+    async function fillExpense() {
+        await renderTreasuryPage()
+        fireEvent.click(await screen.findByText(/treasury\.booking\.add/))
+        await waitFor(() => screen.getByTestId('sheet'))
+        fireEvent.change(screen.getAllByPlaceholderText('0,00')[0], { target: { value: '48' } })
+        fireEvent.change(screen.getByPlaceholderText(/treasury\.expense\.descPlaceholder/), { target: { value: 'Bahn' } })
+    }
+
+    it('books the expense with its category, then uploads the receipt', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.createExpense).mockResolvedValueOnce({ id: 101 } as any)
+        vi.mocked(api.uploadReceipt).mockResolvedValueOnce({ id: 1 } as any)
+        await fillExpense()
+        fireEvent.click(screen.getByText('treasury.category.lane'))
+        const file = new File(['x'], 'bon.pdf', { type: 'application/pdf' })
+        fireEvent.change(screen.getByTestId('receipt-input'), { target: { files: [file] } })
+        expect(api.uploadReceipt).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.uploadReceipt).toHaveBeenCalledWith(101, file))
+        expect(api.createExpense).toHaveBeenCalledWith(expect.objectContaining({ amount: 48, category: 'lane' }))
+    })
+
+    it('has no category for income', async () => {
+        await fillExpense()
+        fireEvent.click(screen.getByText('treasury.category.lane'))
+        fireEvent.click(screen.getByText('treasury.booking.income'))
+        expect(screen.queryByTestId('expense-category')).not.toBeInTheDocument()
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.createExpense).mockResolvedValueOnce({ id: 101 } as any)
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.createExpense).toHaveBeenCalledWith(expect.objectContaining({ amount: -48, category: undefined })))
+    })
+
+    it('says so when only the receipt could not be saved', async () => {
+        const { api } = await import('@/api/client.ts')
+        const { showToast } = await import('@/components/ui/Toast.tsx')
+        vi.mocked(api.createExpense).mockResolvedValueOnce({ id: 101 } as any)
+        vi.mocked(api.uploadReceipt).mockRejectedValueOnce(new Error('offline'))
+        await fillExpense()
+        fireEvent.change(screen.getByTestId('receipt-input'), { target: { files: [new File(['x'], 'b.pdf', { type: 'application/pdf' })] } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('receipt.saveFailed', 'error'))
+        expect(screen.queryByTestId('sheet')).not.toBeInTheDocument()
     })
 
     it('links a club expense to the chosen Kegelfahrt', async () => {

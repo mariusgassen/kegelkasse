@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, String, Date, DateTime, ForeignKey, Enum, Boolean
+from sqlalchemy import Column, Index, Integer, Numeric, String, Date, DateTime, ForeignKey, Enum, Boolean, text
 from sqlalchemy.sql import func
 import enum
 
@@ -53,6 +53,10 @@ class PaymentRequest(Base):
     resolved_by = Column(Integer, ForeignKey("user.id"), nullable=True)
 
 
+# Stable keys; the labels live in the i18n files (and, for the report, in services/receipts.py)
+EXPENSE_CATEGORIES = ("lane", "trip", "catering", "material", "other")
+
+
 class ClubExpense(Base):
     """Club-level expense not tied to any member (e.g. lane rental, bowling trip)."""
     __tablename__ = "club_expense"
@@ -71,4 +75,33 @@ class ClubExpense(Base):
     delete_reason = Column(String, nullable=True)
     idempotency_key = Column(String, nullable=True, unique=True)  # client-generated, prevents double-submit
     transfer_group_id = Column(String, nullable=True, index=True)  # links the expense to the member deposit that covers it
+    category = Column(String(32), nullable=True)  # one of EXPENSE_CATEGORIES; None = not categorised, always None for income
     trip_id = Column(Integer, ForeignKey("club_trip.id", ondelete="SET NULL"), nullable=True, index=True)  # Kegelfahrt this paid for
+
+
+class ExpenseReceipt(Base):
+    """Photo or PDF of the bill behind a club expense.
+
+    Replacing or removing a receipt only marks the row as superseded: the file stays, so an audit that
+    was signed with it can still show what the auditors saw.
+    """
+    __tablename__ = "expense_receipt"
+    id = Column(Integer, primary_key=True, index=True)
+    club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False, index=True)
+    expense_id = Column(Integer, ForeignKey("club_expense.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_key = Column(String, nullable=False)  # private storage key, never a public URL
+    file_name = Column(String, nullable=False)
+    file_size = Column(Integer, nullable=False)
+    content_type = Column(String(64), nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    uploaded_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    uploaded_by_name = Column(String, nullable=False)  # frozen display name
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    superseded_at = Column(DateTime(timezone=True), nullable=True)
+    superseded_by = Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    superseded_by_name = Column(String, nullable=True)
+
+    __table_args__ = (
+        Index("uq_expense_receipt_current", "expense_id", unique=True,
+              postgresql_where=text("superseded_at IS NULL"), sqlite_where=text("superseded_at IS NULL")),
+    )

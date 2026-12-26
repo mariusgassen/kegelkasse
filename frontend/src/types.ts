@@ -553,7 +553,37 @@ export interface TripExpenses {
     expenses: {
         id: number; description: string; amount: number; date: string | null
         paid_by_member_id: number | null; paid_by_name: string | null
+        category?: ExpenseCategory | null; receipt?: ExpenseReceipt | null
     }[]
+    /** Only in the answer to adding one: the id of the new expense. */
+    created_id?: number
+}
+
+/** What a club expense was for. Income (negative expenses) has none. */
+export type ExpenseCategory = 'lane' | 'trip' | 'catering' | 'material' | 'other'
+
+/** The photo or PDF behind an expense. Everybody sees that there is one, only some may open it. */
+export interface ExpenseReceipt {
+    id: number
+    content_type: string
+    file_name: string | null
+    uploaded_at: string | null
+    uploaded_by_name: string | null
+    can_view: boolean
+}
+
+export interface ExpenseReceiptVersion extends ExpenseReceipt {
+    /** Set once the receipt was replaced or removed. */
+    superseded_at: string | null
+    superseded_by_name: string | null
+}
+
+/** What the AI read from a receipt; null where it was not sure. */
+export interface ReceiptSuggestion {
+    amount: number | null
+    date: string | null
+    description: string | null
+    category: ExpenseCategory | null
 }
 
 export interface PollOption {
@@ -1100,6 +1130,19 @@ export interface TreasuryAuditBooking {
     deleted_at?: string
     deleted_by?: string | null
     reason?: string | null
+    /** Expenses only; missing in audits from before receipts existed. */
+    category?: ExpenseCategory | null
+    receipt?: { id: number; sha256: string; content_type: string } | null
+}
+
+/** A receipt that is no longer the one the audit froze. */
+export interface TreasuryAuditReceiptChange {
+    expense_id: number
+    label: string | null
+    kind: 'added' | 'replaced' | 'removed'
+    at: string
+    by: string | null
+    after_signature: boolean
 }
 
 export interface TreasuryAuditBalance {
@@ -1150,8 +1193,9 @@ export interface TreasuryAudit {
     status: TreasuryAuditStatus
     signed_by_me: boolean
     signatures: TreasuryAuditSignature[]
-    summary: TreasuryAuditSummary & { edited_count: number; cancelled_count: number }
+    summary: TreasuryAuditSummary & { edited_count: number; cancelled_count: number; receipts_changed_after_signature?: number }
     snapshot?: TreasuryAuditSnapshot
+    receipt_changes?: TreasuryAuditReceiptChange[]
 }
 
 export interface TreasuryAuditList {
@@ -1199,7 +1243,7 @@ export interface BookingFlag {
     ai_note: string | null
 }
 
-export type AiFeature = 'recaps' | 'suggestions' | 'booking_review' | 'search'
+export type AiFeature = 'recaps' | 'suggestions' | 'booking_review' | 'search' | 'receipts'
 
 /** A link the AI search put in its answer, already validated by the server. */
 export type AiLink =
@@ -1365,7 +1409,9 @@ export interface ReportData {
         members: number
     }
     accounts: { nickname: string; name: string; penalties: number; payments: number; balance: number; deactivated?: boolean; months?: { month: string; payments: number; penalties: number; balance: number }[] }[]
-    bookings: { date: string; type: string; description: string; amount: number; note: string }[]
+    bookings: { date: string; type: string; description: string; amount: number; note: string; category?: string }[]
+    expenses_by_category?: { key: string | null; label: string; count: number; total: number }[]
+    other_income?: number
     penalties_by_person: { nickname: string; type: string; count: number; total: number }[]
     evenings: { date: string; venue: string; closed: boolean; players: number; games: number; penalties: number; king: string }[]
     monthly: { months: string[]; guest_penalty_cap?: number | null; regular: ReportMonthlyRow[]; guests: ReportMonthlyRow[] }

@@ -30,10 +30,13 @@ import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {clubBankAccount} from '@/lib/girocode.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
-import type {ClubTrip} from '@/types.ts'
+import type {ClubTrip, ExpenseCategory} from '@/types.ts'
 import {OverviewNew} from '@/components/treasury/OverviewNew.tsx'
 import {AccountsNew} from '@/components/treasury/AccountsNew.tsx'
 import {BookingsNew, type BookingLine} from '@/components/treasury/BookingsNew.tsx'
+import {CategoryField, ReceiptField} from '@/components/treasury/ReceiptField.tsx'
+import {ReceiptSheet, type ReceiptTarget} from '@/components/treasury/ReceiptSheet.tsx'
+import {useReceiptDraft} from '@/hooks/useReceiptDraft.ts'
 import {StatementNew} from '@/components/treasury/StatementNew.tsx'
 import {monthKey as monthKeyOf} from '@/lib/monthGroups.ts'
 import {Tabs} from '@/components/ui/Tabs'
@@ -309,9 +312,22 @@ export function TreasuryPage() {
     const [editTrip, setEditTrip] = useState<number | null>(null)
     const [editAsExpense, setEditAsExpense] = useState(false)
     const [editPayCanExpense, setEditPayCanExpense] = useState(true)
+    const [editCategory, setEditCategory] = useState<ExpenseCategory | null>(null)
     const [savingEdit, setSavingEdit] = useState(false)
+    // The linked expense is not at hand: leave its trip and category alone instead of clearing them
+    const [editLinkUnknown, setEditLinkUnknown] = useState(false)
+    const [receiptTarget, setReceiptTarget] = useState<ReceiptTarget | null>(null)
+    const editReceipt = useReceiptDraft({
+        values: {amount: editAmount, date: editDate, description: editNote, category: editCategory},
+        onFill: v => {
+            if (v.amount !== undefined) setEditAmount(v.amount)
+            if (v.date !== undefined) setEditDate(v.date)
+            if (v.description !== undefined) setEditNote(v.description)
+            if (v.category !== undefined) setEditCategory(v.category)
+        },
+    })
 
-    function openEditPayment(p: { id: number; amount: number; note: string | null; created_at: string | null; date: string | null; club_expense?: boolean; is_writeoff?: boolean }, memberId: number, label: string) {
+    function openEditPayment(p: { id: number; amount: number; note: string | null; created_at: string | null; date: string | null; club_expense?: boolean; expense_id?: number | null; is_writeoff?: boolean }, memberId: number, label: string) {
         setEditTarget({kind: 'payment', id: p.id, memberId, label})
         setEditDirection(p.amount >= 0 ? 'in' : 'out')
         setEditAmount(Math.abs(p.amount).toFixed(2))
@@ -319,6 +335,12 @@ export function TreasuryPage() {
         setEditDate(p.date ?? (p.created_at ? p.created_at.slice(0, 10) : ''))
         setEditAsExpense(!!p.club_expense)
         setEditPayCanExpense(!p.is_writeoff)
+        // Trip, category and receipt belong to the linked expense
+        const linked = p.expense_id != null ? (expenses as Expense[]).find(e => e.id === p.expense_id) : undefined
+        setEditLinkUnknown(!!p.club_expense && !linked)
+        setEditTrip(linked?.trip_id ?? null)
+        setEditCategory(linked?.category ?? null)
+        editReceipt.reset(linked?.receipt ?? null)
     }
 
     function openEditExpense(e: Expense) {
@@ -329,6 +351,8 @@ export function TreasuryPage() {
         setEditNote(e.description)
         setEditDate(e.date ?? (e.created_at ? e.created_at.slice(0, 10) : ''))
         setEditTrip(e.trip_id ?? null)
+        setEditCategory(e.category ?? null)
+        editReceipt.reset(e.receipt ?? null)
     }
 
     async function submitEdit() {
@@ -339,11 +363,16 @@ export function TreasuryPage() {
         try {
             if (editTarget.kind === 'payment') {
                 const amount = editDirection === 'in' ? abs : -abs
-                await api.updateMemberPayment(editTarget.id, {
+                const asExpense = editDirection === 'in' && editAsExpense
+                const saved = await api.updateMemberPayment(editTarget.id, {
                     amount, note: editNote, date: editDate,
-                    as_club_expense: editDirection === 'in' ? editAsExpense : false,
-                    trip_id: editAsExpense && editTrip != null ? editTrip : undefined,
+                    as_club_expense: asExpense,
+                    ...(asExpense ? {
+                        trip_id: editTrip ?? (editLinkUnknown ? undefined : null),
+                        category: editCategory ?? (editLinkUnknown ? undefined : null),
+                    } : {}),
                 })
+                if (asExpense) await editReceipt.save(saved.expense_id)
                 refetchBalances()
                 refetchGuestBalances()
                 qc.invalidateQueries({queryKey: ['member-payments', editTarget.memberId]})
@@ -354,7 +383,9 @@ export function TreasuryPage() {
             } else {
                 if (!editNote.trim()) return
                 const amount = editDirection === 'out' ? abs : -abs
-                await api.updateExpense(editTarget.id, {amount, description: editNote.trim(), date: editDate, trip_id: editTrip})
+                await api.updateExpense(editTarget.id, {amount, description: editNote.trim(), date: editDate, trip_id: editTrip,
+                    category: editDirection === 'out' ? editCategory : null})
+                await editReceipt.save(editTarget.id)
                 refetchExpenses()
                 qc.invalidateQueries({queryKey: ['committee-trips']})
                 qc.invalidateQueries({queryKey: ['trip-expenses']})
@@ -417,7 +448,17 @@ export function TreasuryPage() {
     const [bookingDate, setBookingDate] = useState(todayDateInput)
     const [bookingAsExpense, setBookingAsExpense] = useState(false)
     const [bookingTrip, setBookingTrip] = useState<number | null>(null)
+    const [bookingCategory, setBookingCategory] = useState<ExpenseCategory | null>(null)
     const [savingBooking, setSavingBooking] = useState(false)
+    const bookingReceipt = useReceiptDraft({
+        values: {amount: bookingAmount, date: bookingDate, description: bookingNote, category: bookingCategory},
+        onFill: v => {
+            if (v.amount !== undefined) setBookingAmount(v.amount)
+            if (v.date !== undefined) setBookingDate(v.date)
+            if (v.description !== undefined) setBookingNote(v.description)
+            if (v.category !== undefined) setBookingCategory(v.category)
+        },
+    })
 
     function openBookingSheet() {
         setBookingTarget('club')
@@ -427,6 +468,8 @@ export function TreasuryPage() {
         setBookingDate(todayDateInput())
         setBookingAsExpense(false)
         setBookingTrip(null)
+        setBookingCategory(null)
+        bookingReceipt.reset(null, {date: todayDateInput()})
         setBookingSheet(true)
     }
 
@@ -445,24 +488,28 @@ export function TreasuryPage() {
                 if (!bookingNote.trim()) return
                 // Positive = expense (Ausgabe), negative = income (Einnahme)
                 const amount = bookingDirection === 'out' ? abs : -abs
-                await api.createExpense({
+                const created = await api.createExpense({
                     amount,
                     description: bookingNote.trim(),
                     date: bookingDate || undefined,
                     trip_id: bookingTrip ?? undefined,
+                    category: bookingDirection === 'out' ? bookingCategory ?? undefined : undefined,
                 })
+                await bookingReceipt.save(created.id)
                 refetchExpenses()
             } else {
                 const amount = bookingDirection === 'in' ? abs : -abs
                 const asExpense = bookingAsExpense && bookingDirection === 'in'
-                await api.createMemberPayment({
+                const created = await api.createMemberPayment({
                     regular_member_id: bookingTarget,
                     amount,
                     note: bookingNote || undefined,
                     date: bookingDate || undefined,
                     as_club_expense: asExpense || undefined,
                     trip_id: asExpense && bookingTrip != null ? bookingTrip : undefined,
+                    category: asExpense ? bookingCategory ?? undefined : undefined,
                 })
+                if (asExpense) await bookingReceipt.save(created.expense_id)
                 if (asExpense) refetchExpenses()
                 refetchBalances()
                 refetchGuestBalances()
@@ -527,6 +574,7 @@ export function TreasuryPage() {
             entry.kind === 'payment'
                 ? entry.data.member_name.toLowerCase().includes(bq) || (entry.data.note ?? '').toLowerCase().includes(bq)
                 : entry.data.description.toLowerCase().includes(bq)
+                    || (entry.data.category != null && t(`treasury.category.${entry.data.category}`).toLowerCase().includes(bq))
         )
         : mergedBookings
 
@@ -755,6 +803,9 @@ export function TreasuryPage() {
             key: `e-${e.id}`, date: e.date ?? e.created_at, title: e.description, club: true, note: null,
             amount: -e.amount, edited: !!e.updated_at,
             trip: e.trip_id != null ? tripName(e.trip_id) : undefined,
+            category: e.category ? t(`treasury.category.${e.category}`) : undefined,
+            receipt: !!e.receipt,
+            onReceipt: e.receipt?.can_view ? () => setReceiptTarget({expenseId: e.id, title: e.description}) : undefined,
             onEdit: () => openEditExpense(e),
             onDelete: () => setConfirmDeleteExpense(e.id),
         }
@@ -810,9 +861,16 @@ export function TreasuryPage() {
 
     const isClubBooking = bookingTarget === 'club'
     const showAsExpense = !isClubBooking && bookingDirection === 'in'
+    // Trip, category and receipt go with a club expense, also with one a member paid for
+    const bookingIsExpense = isClubBooking || (showAsExpense && bookingAsExpense)
+    const editIsExpense = editTarget?.kind === 'expense' || (editTarget?.kind === 'payment' && editAsExpense && editDirection === 'in')
+    function viewEditReceipt() {
+        const expense = (expenses as Expense[]).find(e => e.receipt && e.receipt.id === editReceipt.current?.id)
+        if (expense) setReceiptTarget({expenseId: expense.id, title: expense.description})
+    }
     const bookingValid = parseAmount(bookingAmount) > 0
-        && (isClubBooking || (showAsExpense && bookingAsExpense) ? bookingNote.trim().length > 0 : true)
-    const editValid = parseAmount(editAmount) > 0 && (editTarget?.kind === 'expense' || (editAsExpense && editDirection === 'in') ? editNote.trim().length > 0 : true)
+        && (bookingIsExpense ? bookingNote.trim().length > 0 : true)
+    const editValid = parseAmount(editAmount) > 0 && (editIsExpense ? editNote.trim().length > 0 : true)
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
@@ -933,6 +991,19 @@ export function TreasuryPage() {
                         value={editDirection}
                         onChange={v => setEditDirection(v as 'in' | 'out')}/>
 
+                    {editTarget?.kind === 'payment' && editDirection === 'in' && editPayCanExpense && (
+                        <label className="flex items-start gap-2 text-sm cursor-pointer">
+                            <input type="checkbox" className="mt-1" checked={editAsExpense}
+                                   onChange={e => setEditAsExpense(e.target.checked)}/>
+                            <span>
+                                <span className="font-bold">{t('treasury.booking.asExpense')}</span>
+                                <span className="block text-xs text-muted">{t('treasury.booking.asExpenseHint')}</span>
+                            </span>
+                        </label>
+                    )}
+
+                    {editIsExpense && <ReceiptField draft={editReceipt} onView={viewEditReceipt}/>}
+
                     {/* Amount */}
                     <Field label={t('treasury.payment.amount')}>
                         <div className="flex items-center gap-2">
@@ -956,18 +1027,11 @@ export function TreasuryPage() {
                                onChange={e => setEditDate(e.target.value)}/>
                     </Field>
 
-                    {editTarget?.kind === 'payment' && editDirection === 'in' && editPayCanExpense && (
-                        <label className="flex items-start gap-2 text-sm cursor-pointer">
-                            <input type="checkbox" className="mt-1" checked={editAsExpense}
-                                   onChange={e => setEditAsExpense(e.target.checked)}/>
-                            <span>
-                                <span className="font-bold">{t('treasury.booking.asExpense')}</span>
-                                <span className="block text-xs text-muted">{t('treasury.booking.asExpenseHint')}</span>
-                            </span>
-                        </label>
+                    {editIsExpense && !(editTarget?.kind === 'expense' && editDirection === 'in') && (
+                        <CategoryField value={editCategory} onChange={setEditCategory}/>
                     )}
 
-                    {(editTarget?.kind === 'expense' || (editTarget?.kind === 'payment' && editAsExpense && editDirection === 'in')) && (
+                    {editIsExpense && (
                         <TripPicker trips={trips as ClubTrip[]} value={editTrip} onChange={setEditTrip}/>
                     )}
 
@@ -977,6 +1041,8 @@ export function TreasuryPage() {
                     </Button>
                 </div>
             </Sheet>
+
+            <ReceiptSheet target={receiptTarget} onClose={() => setReceiptTarget(null)}/>
 
             {/* Guest cost transfer sheet */}
             <Sheet open={!!transferGuest} onClose={() => setTransferGuest(null)} title={t('treasury.transfer.title')} onSubmit={submitTransfer}>
@@ -1087,6 +1153,20 @@ export function TreasuryPage() {
                         value={bookingDirection}
                         onChange={v => setBookingDirection(v as 'in' | 'out')}/>
 
+                    {/* Member paid a club cost out of pocket → also book a linked club expense */}
+                    {showAsExpense && (
+                        <label className="flex items-start gap-2 text-sm cursor-pointer">
+                            <input type="checkbox" className="mt-1" checked={bookingAsExpense}
+                                   onChange={e => setBookingAsExpense(e.target.checked)}/>
+                            <span>
+                                <span className="font-bold">{t('treasury.booking.asExpense')}</span>
+                                <span className="block text-xs text-muted">{t('treasury.booking.asExpenseHint')}</span>
+                            </span>
+                        </label>
+                    )}
+
+                    {bookingIsExpense && <ReceiptField draft={bookingReceipt}/>}
+
                     {/* Amount */}
                     <Field label={t('treasury.payment.amount')}>
                         <div className="flex items-center gap-2">
@@ -1104,19 +1184,11 @@ export function TreasuryPage() {
                                placeholder={isClubBooking ? t('treasury.expense.descPlaceholder') : t('treasury.payment.notePlaceholder')}/>
                     </Field>
 
-                    {/* Member paid a club cost out of pocket → also book a linked club expense */}
-                    {showAsExpense && (
-                        <label className="flex items-start gap-2 text-sm cursor-pointer">
-                            <input type="checkbox" className="mt-1" checked={bookingAsExpense}
-                                   onChange={e => setBookingAsExpense(e.target.checked)}/>
-                            <span>
-                                <span className="font-bold">{t('treasury.booking.asExpense')}</span>
-                                <span className="block text-xs text-muted">{t('treasury.booking.asExpenseHint')}</span>
-                            </span>
-                        </label>
+                    {bookingIsExpense && !(isClubBooking && bookingDirection === 'in') && (
+                        <CategoryField value={bookingCategory} onChange={setBookingCategory}/>
                     )}
 
-                    {(isClubBooking || (showAsExpense && bookingAsExpense)) && (
+                    {bookingIsExpense && (
                         <TripPicker trips={trips as ClubTrip[]} value={bookingTrip} onChange={setBookingTrip}/>
                     )}
 

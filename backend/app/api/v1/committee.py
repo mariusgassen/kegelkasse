@@ -23,6 +23,7 @@ from models.penalty import PenaltyLog
 from models.schedule import RsvpStatus, ScheduledEvening
 from models.user import User, UserRole
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
+from services.receipts import check_category, current_receipts, serialize_receipt, update_category
 
 logger = logging.getLogger(__name__)
 
@@ -290,6 +291,7 @@ def list_trip_expenses(tid: int, db: Session = Depends(get_db), user: User = Dep
             MemberPayment.is_deleted == False,  # noqa: E712
         ).all()
         payers = {g: (mid, nick or name) for g, mid, nick, name in rows}
+    receipts = current_receipts(db, user.club_id, [e.id for e in expenses])
     by_payer: dict[int, dict] = {}
     for e in expenses:
         mid, name = payers.get(e.transfer_group_id, (None, None)) if e.transfer_group_id else (None, None)
@@ -302,7 +304,8 @@ def list_trip_expenses(tid: int, db: Session = Depends(get_db), user: User = Dep
         # Out-of-pocket outlays per person; expenses the club paid directly have no payer
         "by_payer": sorted(by_payer.values(), key=lambda r: (-r["total"], r["name"])),
         "expenses": [{
-            "id": e.id, "description": e.description, "amount": e.amount,
+            "id": e.id, "category": e.category, "receipt": serialize_receipt(receipts.get(e.id), user),
+            "description": e.description, "amount": e.amount,
             "date": _expense_day(e),
             "paid_by_member_id": payers[e.transfer_group_id][0] if e.transfer_group_id in payers else None,
             "paid_by_name": payers[e.transfer_group_id][1] if e.transfer_group_id in payers else None,
@@ -315,6 +318,7 @@ class TripExpenseCreate(TrimmedModel):
     amount: float
     description: str
     date: Optional[str] = None  # ISO date YYYY-MM-DD
+    category: Optional[str] = None  # one of EXPENSE_CATEGORIES
 
 
 @router.post("/trips/{tid}/expenses", status_code=201)
@@ -352,6 +356,7 @@ def add_trip_expense(tid: int, data: TripExpenseCreate, db: Session = Depends(ge
     exp = ClubExpense(
         club_id=user.club_id, amount=amount, description=data.description, created_by=user.id,
         date=booked, transfer_group_id=group_id, trip_id=trip.id,
+        category=check_category(data.category, amount),
     )
     db.add(mp)
     db.add(exp)
@@ -384,7 +389,8 @@ def add_trip_expense(tid: int, data: TripExpenseCreate, db: Session = Depends(ge
     )
     db.commit()
     logger.info("Trip %d: expense %.2f paid by member=%d booked by user=%d", trip.id, amount, member.id, user.id)
-    return list_trip_expenses(tid, db, user)
+    # The client attaches the receipt to the new expense right after
+    return {**list_trip_expenses(tid, db, user), "created_id": exp.id}
 
 
 class TripExpenseUpdate(TrimmedModel):
@@ -392,6 +398,7 @@ class TripExpenseUpdate(TrimmedModel):
     amount: Optional[float] = None
     description: Optional[str] = None
     date: Optional[str] = None  # ISO date, "" clears
+    category: Optional[str] = None  # sent as null clears it; omitted leaves it
 
 
 def _trip_expense_pair(db: Session, user: User, tid: int, eid: int):
@@ -434,6 +441,7 @@ def update_trip_expense(tid: int, eid: int, data: TripExpenseUpdate, db: Session
                 expense.date = date_type.fromisoformat(data.date[:10])
             except ValueError:
                 raise HTTPException(400, "Ungültiges Datum")
+    update_category(expense, "category" in data.model_fields_set, data.category)
     if data.paid_by_member_id is not None:
         if not twin:
             raise HTTPException(400, "Ausgabe wurde direkt aus der Kasse bezahlt")
