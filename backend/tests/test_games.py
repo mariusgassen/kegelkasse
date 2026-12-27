@@ -1080,6 +1080,22 @@ class TestPresidentGame:
         db.refresh(president_pin)
         assert (president_pin.holder_regular_member_id, president_pin.assigned_at) == (None, None)
 
+    def test_deleting_the_only_president_game_returns_the_pin_to_who_had_it(
+            self, client: TestClient, db, club, evening, player, president_pin, auth_headers):
+        before = RegularMember(club_id=club.id, name="Grete")
+        db.add(before)
+        db.flush()
+        president_pin.holder_regular_member_id, president_pin.holder_name = before.id, before.name
+        president_pin.assigned_at = datetime(2025, 1, 10, 22, tzinfo=UTC)
+        db.commit()
+        gid = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()))
+        db.refresh(president_pin)
+        assert [(h.name, h.start.isoformat()) for h in president_pin.past_holders] == [("Grete", "2025-01-10")]
+        client.delete(f"/api/v1/evening/{evening.id}/games/{gid}", headers=auth_headers)
+        db.refresh(president_pin)
+        assert (president_pin.holder_regular_member_id, president_pin.assigned_at.date().isoformat()) == (before.id, "2025-01-10")
+        assert president_pin.past_holders == []
+
     def test_deleting_keeps_a_pin_moved_by_hand(self, client: TestClient, db, club, evening, player,
                                                 president_pin, auth_headers):
         gid = self._finish(client, evening, auth_headers, f"p:{player.id}", int(_ts()))

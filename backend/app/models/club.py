@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, DateTime, JSON, ForeignKey
+from sqlalchemy import Boolean, Column, Date, Integer, String, DateTime, JSON, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import expression, func
 
@@ -45,6 +45,7 @@ class ClubPin(Base):
     club_id = Column(Integer, ForeignKey("club.id", ondelete="CASCADE"), nullable=False)
     name = Column(String, nullable=False)
     icon = Column(String, nullable=False, default="📌")
+    description = Column(String, nullable=True)  # what it is given for
     holder_regular_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="SET NULL"), nullable=True)
     holder_name = Column(String, nullable=True)  # denormalized
     assigned_at = Column(DateTime(timezone=True), nullable=True)
@@ -52,3 +53,19 @@ class ClubPin(Base):
     is_president_pin = Column(Boolean, default=False, nullable=False, server_default=expression.false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     club = relationship("Club", back_populates="pins")
+    holder = relationship("RegularMember")
+    past_holders = relationship("ClubPinHolder", cascade="all, delete-orphan", passive_deletes=True,
+                                order_by="ClubPinHolder.id")
+
+
+class ClubPinHolder(Base):
+    """Somebody who had a pin before today's holder. See services/pins.py."""
+    __tablename__ = "club_pin_holder"
+    id = Column(Integer, primary_key=True)
+    pin_id = Column(Integer, ForeignKey("club_pin.id", ondelete="CASCADE"), nullable=False, index=True)
+    # Empty for people who are not in the app
+    regular_member_id = Column(Integer, ForeignKey("regular_member.id", ondelete="SET NULL"), nullable=True)
+    name = Column(String, nullable=False)
+    start = Column(Date, nullable=True)  # None: unknown
+    end = Column(Date, nullable=True)
+    member = relationship("RegularMember")

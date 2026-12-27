@@ -1039,6 +1039,21 @@ describe('StatsPage — Königs-Tippspiel leaderboard', () => {
         expect(board).toHaveTextContent('+3')
     })
 
+    it('shows what the pins are for and who had them', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.listPins).mockResolvedValue([{
+            id: 1, name: 'Pechvogel', icon: '🐦', holder_regular_member_id: null, holder_name: null, assigned_at: null,
+            description: 'Für die meisten Pudel',
+            past_holders: [{ regular_member_id: 8, name: 'Heinz', from: '2024-01-05', to: '2025-01-10' }],
+        }])
+        await renderStatsPage('year')
+        const list = await screen.findByTestId('pin-history')
+        expect(list).toHaveTextContent('pin.noHolder')
+        fireEvent.click(within(list).getByRole('button'))
+        expect(list).toHaveTextContent('Für die meisten Pudel')
+        expect(list).toHaveTextContent('Heinz05.01.2024 – 10.01.2025')
+    })
+
     it('lists the presidents, newest first and marked as current', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getPresidentHistory).mockResolvedValue([

@@ -965,6 +965,30 @@ describe('ClubAdminPage — pins tab', () => {
             expect(screen.getByTestId('sheet')).toBeInTheDocument()
         })
     })
+
+    it('edits what the pin is for and who had it before', async () => {
+        const { api } = await import('@/api/client.ts')
+        const heinz = { regular_member_id: null, name: 'Heinz', from: null, to: '2020-01-03' }
+        vi.mocked(api.listPins).mockResolvedValue([{ ...PINS[0], past_holders: [heinz] }] as any)
+        vi.mocked(api.listRegularMembers).mockResolvedValue(REGULAR_MEMBERS as any)
+        vi.mocked(api.updatePin).mockResolvedValue({} as any)
+        await renderClubAdminPage()
+        await waitFor(() => screen.getByText('Silbernadel'))
+        await clickCardAction('action.edit', 0)
+        fireEvent.change(await screen.findByLabelText('pin.description'), { target: { value: 'Für Treue' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updatePin).toHaveBeenCalledTimes(1))
+        expect(vi.mocked(api.updatePin).mock.calls[0][1]).toMatchObject({ description: 'Für Treue' })
+        expect(vi.mocked(api.updatePin).mock.calls[0][1]).not.toHaveProperty('past_holders')
+
+        await clickCardAction('action.edit', 0)
+        fireEvent.click(await screen.findByText('pin.addPastHolder'))
+        fireEvent.change(screen.getByLabelText('pin.pastHolder 2: pin.personName'), { target: { value: 'Udo' } })
+        fireEvent.click(screen.getByText('submit-sheet'))
+        await waitFor(() => expect(api.updatePin).toHaveBeenCalledTimes(2))
+        expect(vi.mocked(api.updatePin).mock.calls[1][1].past_holders).toEqual([
+            heinz, { regular_member_id: null, name: 'Udo', from: null, to: null }])
+    })
 })
 
 describe('ClubAdminPage — old members link', () => {

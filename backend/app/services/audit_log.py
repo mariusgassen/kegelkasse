@@ -220,6 +220,9 @@ def snapshot_club_pin(pin: ClubPin) -> dict[str, Any]:
         "holder_regular_member_id": pin.holder_regular_member_id,
         "holder_name": pin.holder_name,
         "is_president_pin": bool(getattr(pin, "is_president_pin", False)),
+        "description": pin.description,
+        "past_holders": [{"name": h.name, "from": h.start and h.start.isoformat(), "to": h.end and h.end.isoformat()}
+                         for h in pin.past_holders],
     }
 
 

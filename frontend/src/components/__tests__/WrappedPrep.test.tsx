@@ -59,8 +59,8 @@ const FACTS = {
     },
     trips: [{destination: 'Pilsen', from: '2026-06-05', to: '2026-06-07', participants: ['Tina', 'Vera']}],
     pins: [
-        {name: 'Präsident', icon: '🎩', president: true, holder: 'Tina', since: '2026-01-09'},
-        {name: 'Pechvogel', icon: '🐦', president: false, holder: null, since: null},
+        {name: 'Präsident', icon: '🎩', president: true, holder: 'Tina', since: '2026-01-09', description: 'Für ein Jahr im Amt', past_holders: [{name: 'Karl', from: null, to: '2026-01-09'}]},
+        {name: 'Pechvogel', icon: '🐦', president: false, holder: null, since: null, description: null, past_holders: []},
     ],
     polls: [],
 }
@@ -114,6 +114,8 @@ describe('WrappedPrep', () => {
         expect(screen.getByText(/treasury\.category\.lane/)).toBeInTheDocument()
         fireEvent.click(button(/pin\.title/))
         expect(screen.getByText(/Tina \(wrapped\.prep\.since\)/)).toBeInTheDocument()
+        expect(screen.getByText('Für ein Jahr im Amt')).toBeInTheDocument()
+        expect(screen.getByText('pin.pastHolders: Karl (pin.until 09.01.2026)')).toBeInTheDocument()
         expect(screen.getByText('wrapped.prep.noHolder')).toBeInTheDocument()
         fireEvent.click(button(/Pilsen/))
         expect(screen.getByText('Tina, Vera')).toBeInTheDocument()

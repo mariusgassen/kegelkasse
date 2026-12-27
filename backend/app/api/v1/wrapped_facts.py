@@ -28,6 +28,7 @@ from models.game import Game
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, RsvpStatus
 from services.membership import memberships
+from services.pins import past_holders
 from services.treasury import club_guest_cap, counted_logs as _logs
 
 
@@ -215,11 +216,15 @@ def _trips(db: Session, club_id: int, year: int, evenings: list[Evening],
 
 
 def _pins(db: Session, club_id: int, members: dict[int, RegularMember]) -> list[dict]:
-    """The club's pins and who has them today: earlier holders are not kept."""
+    """The club's pins, what they are for, who has them today and who had them before."""
     return [{
-        "name": pin.name, "icon": pin.icon, "president": pin.is_president_pin,
+        "name": pin.name, "icon": pin.icon, "description": pin.description, "president": pin.is_president_pin,
         "holder": _alias(members.get(pin.holder_regular_member_id), pin.holder_name) if pin.holder_regular_member_id else None,
         "since": pin.assigned_at.date().isoformat() if pin.assigned_at else None,
+        "past_holders": [{
+            "name": _alias(h.member, h.name),
+            "from": h.start.isoformat() if h.start else None, "to": h.end.isoformat() if h.end else None,
+        } for h in past_holders(pin)],
     } for pin in db.query(ClubPin).filter(ClubPin.club_id == club_id).order_by(ClubPin.is_president_pin.desc(), ClubPin.id)]
 
 
