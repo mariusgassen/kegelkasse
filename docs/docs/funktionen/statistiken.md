@@ -223,7 +223,9 @@ Abwesenheitsbeitrag rechnet mit den vollen Strafen der Gäste; wie viel mehr die
 steht unter **Verein im Detail**.
 
 Strafarten, die als [Nachtrag oder Korrektur](strafen#nachtrag-oder-korrektur) markiert sind, stehen bei
-jedem Abend getrennt.
+jedem Abend getrennt. Besteht ein Abend außer Abwesenheiten nur aus Nachträgen, ist er als unvollständig gekennzeichnet,
+auch für die KI: Dann sind nur die Strafen-Summen vom Papier in der App. Passen die Summen von Verein, Personen,
+Abenden und Strafarten einmal nicht zusammen, steht über den Zahlen ein Hinweis.
 
 Alles speichert sich von selbst. Oben tippst du auf den Namen des Entwurfs, um weitere **Entwürfe**
 anzulegen, zu wechseln, umzubenennen, zu duplizieren oder zu löschen. Jeder Entwurf hat sein eigenes

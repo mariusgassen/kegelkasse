@@ -961,6 +961,8 @@ export interface WrappedPrepEvening {
     /** Without the absences and `correction_total`. */
     penalty_total: number
     absence_total: number
+    /** Kept on paper: only the sums per person were entered, games in part at best. */
+    only_sums: boolean
     /** Sums carried over or corrected that were only entered on this evening. */
     correction_total: number
     /** What the absent paid more together because guests' fines count in full towards the average. */
@@ -976,7 +978,11 @@ export interface WrappedPrepEvening {
 export interface WrappedPrep {
     facts: {
         year: number
+        /** The same penalties added up in four ways: they have to agree. */
+        sums: Record<'club' | 'members_and_guests' | 'evenings' | 'types', number>
         club: ClubWrappedStats & {
+            /** `penalty_total` after the guest cap. */
+            pays_total: number
             president: string | null
             absence_total: number
             absence_count: number

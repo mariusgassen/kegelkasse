@@ -178,7 +178,7 @@ class TestFigures:
             {"name": "Gustav", "evenings": ["2026-03-10"], "penalty_total": 0.0, "pays_total": 0.0}]
 
     def test_absences_are_told_apart(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
-        eileen = RegularMember(club_id=club.id, name="Eileen Neu", joined_at=datetime(2026, 4, 1))
+        eileen = RegularMember(club_id=club.id, name="Eileen Neu", joined_at=datetime(2026, 2, 1))
         db.add(eileen)
         db.flush()
         april = Evening(club_id=club.id, date=datetime(2026, 4, 14, 20, tzinfo=timezone.utc), is_closed=True)
@@ -194,7 +194,7 @@ class TestFigures:
         facts = client.get(URL, headers=treasurer).json()["facts"]
         row = next(m for m in facts["members"] if m["name"] == "Eileen")
         assert (row["memberships"], row["absence_total"], row["absence_count"],
-                row["penalties_by_type"]) == ([{"from": "2026-04-01", "to": None}], 1.25, 1, [])
+                row["penalties_by_type"]) == ([{"from": "2026-02-01", "to": None}], 1.25, 1, [])
         assert next(m for m in facts["members"] if m["name"] == "Tina")["memberships"] == [
             {"from": None, "to": None}]
         assert (facts["club"]["absence_total"], facts["club"]["penalty_total"]) == (1.25, 3.75)

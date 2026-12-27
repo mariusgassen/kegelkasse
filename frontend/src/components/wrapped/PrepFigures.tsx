@@ -32,6 +32,7 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
         ...(club.guest_cap !== null ? [
             [t('wrapped.prep.guestCap'), fe(club.guest_cap)],
             [t('wrapped.prep.guestsWaived'), fe(club.guests_waived)],
+            [t('wrapped.prep.paysTotal'), fe(club.pays_total)],
             [t('wrapped.prep.absenceExtra'), fe(club.absence_extra)],
         ] as Row[] : []),
         [t('wrapped.prep.drinks'), `🍺 ${club.total_beers} · 🥃 ${club.total_shots}`],
@@ -52,6 +53,9 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
     ]
     return (
         <div className="flex flex-col gap-2">
+            {new Set(Object.values(facts.sums)).size > 1 && (
+                <p className="text-sm text-danger-fg" role="alert">⚠️ {t('wrapped.prep.sumsMismatch')}</p>
+            )}
             <div className="grid grid-cols-3 gap-2">
                 <StatTile value={String(club.evening_count)} label={t('stats.evenings')}/>
                 <StatTile value={fe(club.penalty_total)} label={t('member.totalPenalties')}/>
@@ -133,6 +137,7 @@ function EveningFigures({e}: {e: WrappedPrepEvening}) {
     const paid = useGuestAmount()
     const lines = [
         [e.venue, e.trip && `🚌 ${e.trip}`, `${e.player_count} ${t('wrapped.prep.players')}`].filter(Boolean).join(' · '),
+        e.only_sums && `⚠️ ${t('wrapped.prep.onlySums')}`,
         e.correction_total !== 0 && `📄 ${t('wrapped.prep.corrections')} ${fe(e.correction_total)}`,
         e.players.map(p => `${p.name}${p.guest ? ` (${t('wrapped.prep.guest')})` : ''} ${paid(p.penalties, p.pays)}`).join(', '),
         e.absences.length > 0 && `🏠 ${e.absences.map(a => `${a.name} ${fe(a.amount)}`).join(', ')}`,

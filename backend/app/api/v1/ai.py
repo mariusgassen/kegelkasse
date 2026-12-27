@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from api.deps import can_manage_treasury, require_club_admin, require_club_member, require_it_admin
 from api.v1.audit import _is_auditor
 from api.v1.stats import _penalty_euro
+from services.treasury import counted_logs
 from core.ai import AIUnavailable, ai_enabled, generate_json
 from core.config import settings
 from core.database import get_db
@@ -217,7 +218,7 @@ def _is_guest(p) -> bool:
 def _evening_facts(e: Evening) -> dict:
     players = {p.id: p for p in e.players}
     name = {pid: _alias(p.regular_member, p.name) for pid, p in players.items()}
-    logs = [l for l in e.penalty_log if not l.is_deleted]
+    logs = counted_logs(e)
 
     per_player: dict = defaultdict(lambda: {"euro": 0.0, "count": 0, "types": Counter()})
     for l in logs:
@@ -296,7 +297,7 @@ def _history_facts(db: Session, e: Evening, facts: dict) -> dict | None:
         return None
 
     def total(ev: Evening) -> float:
-        return sum(_penalty_euro(l) for l in ev.penalty_log if not l.is_deleted)
+        return sum(_penalty_euro(l) for l in counted_logs(ev))
 
     def present(ev: Evening) -> set:
         return {p.regular_member_id for p in ev.players if p.regular_member_id}
@@ -541,8 +542,8 @@ def suggest_nickname(member_id: int, data: Optional[NicknameRequest] = None, db:
             continue
         stats["abende"] += 1
         stats["koenig"] += int(bool(me.is_king))
-        for l in e.penalty_log:
-            if l.player_id == me.id and not l.is_deleted:
+        for l in counted_logs(e):
+            if l.player_id == me.id:
                 stats["strafen_euro"] += _penalty_euro(l)
                 types[l.penalty_type_name] += 1
         for g in e.games:

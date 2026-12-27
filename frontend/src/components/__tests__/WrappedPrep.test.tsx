@@ -31,6 +31,7 @@ import {WrappedPrep} from '../WrappedPrep'
 import type {WrappedSlide} from '@/types.ts'
 
 const CLUB = {
+    pays_total: 893,
     year: 2026, evening_count: 20, avg_players: 8.5, guest_count: 3, penalty_total: 900, penalty_count: 400,
     top_penalty_type: null, game_count: 60, king_count: 7, total_beers: 200, total_shots: 40,
     total_pins: 0, throw_count: 0, sticker_count: 0, sticker_places: [], trip_destination: 'Pilsen', president: 'Tina',
@@ -38,7 +39,7 @@ const CLUB = {
     drink_varieties: {}, prediction_tips: 0,
 }
 const FACTS = {
-    year: 2026, club: CLUB, previous_year: {...CLUB, game_count: 55},
+    year: 2026, sums: {club: 900, members_and_guests: 900, evenings: 900, types: 900}, club: CLUB, previous_year: {...CLUB, game_count: 55},
     members: [{
         id: 1, name: 'Pudelkönig', status: 'member', memberships: [{from: '2026-04-01', to: null}], absence_total: 5, absence_count: 1,
         penalties_by_type: [], evenings_attended: 18, attendance_pct: 90, penalty_total: 120, penalty_count: 50,
@@ -48,7 +49,7 @@ const FACTS = {
     }],
     guests: [{name: 'Vera', evenings: ['2026-03-10'], penalty_total: 12, pays_total: 5}],
     evenings: [{
-        date: '2026-03-10', venue: null, trip: null, player_count: 1, king: 'Tina', penalty_total: 40, absence_total: 0, correction_total: 0,
+        date: '2026-03-10', venue: null, trip: null, player_count: 1, king: 'Tina', penalty_total: 40, absence_total: 0, correction_total: 0, only_sums: false,
         players: [{name: 'Vera', guest: true, penalties: 2, beers: 0, shots: 0, wins: 0}], absences: [],
         games: [{name: 'Fuchsjagd', winners: ['Tina'], team: null, scores: {}, minutes: null}], tips: [], highlights: ['Alle Neune'],
     }],
@@ -109,6 +110,27 @@ describe('WrappedPrep', () => {
         expect(screen.getByText(/treasury\.category\.lane/)).toBeInTheDocument()
         fireEvent.click(button(/Pilsen/))
         expect(screen.getByText('Tina, Vera')).toBeInTheDocument()
+    })
+
+    it('says which evenings are incomplete and when the totals disagree', async () => {
+        await openPrep()
+        fireEvent.click(button('wrapped.prep.tab.figures'))
+        fireEvent.click(button(/stats\.evenings/))
+        expect(screen.queryByText(/wrapped.prep.onlySums/)).toBeNull()
+        expect(screen.queryByRole('alert')).toBeNull()
+        cleanup()
+        FACTS.evenings[0].only_sums = true
+        FACTS.sums.types = 890
+        try {
+            await openPrep()
+            fireEvent.click(button('wrapped.prep.tab.figures'))
+        fireEvent.click(button(/stats\.evenings/))
+            expect(screen.getByText(/wrapped.prep.onlySums/)).toBeInTheDocument()
+            expect(screen.getByRole('alert')).toHaveTextContent('wrapped.prep.sumsMismatch')
+        } finally {
+            FACTS.evenings[0].only_sums = false
+            FACTS.sums.types = 900
+        }
     })
 
     it('starts a first draft', async () => {
