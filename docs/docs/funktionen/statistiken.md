@@ -178,7 +178,7 @@ Highlights des Jahres:
 - Gesamte Strafen und Anzahl
 - Teuerste Einzelstrafe des Jahres
 - Lieblingsstrafe (häufigster Straftyp)
-- Wie oft König, Tippspiel-Extrapunkte (falls dein Verein tippt) und wie viele Spielsiege
+- Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
 - Getränkerunden (Bier & Schnaps)
 - Geklebte Sticker und ihre Orte
 - Was die Kegelfahrt pro Kopf gekostet hat: die mit der Fahrt verknüpften Vereinsausgaben geteilt durch
