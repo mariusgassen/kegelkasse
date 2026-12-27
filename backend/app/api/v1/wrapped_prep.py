@@ -291,7 +291,13 @@ _CONTEXT = (
     "- prediction_tips 0 im Verein heißt, dass niemand beim Königstipp mitgemacht hat. previous_year null heißt, "
     "dass aus dem Vorjahr keine Abende in der App sind. Unter 50 Würfen im Jahr (throw_count) sagt avg_pins nichts "
     "aus.\n"
-    "- treasury ist die Vereinskasse des Jahres, open_now die heute offenen Beträge aller zusammen.\n\n"
+    "- treasury ist die Vereinskasse des Jahres, open_now die heute offenen Beträge aller zusammen.\n"
+    "- pins sind die Vereinsnadeln mit dem heutigen Träger (holder) und seit wann er sie hat (since); frühere Träger "
+    "sind nicht gespeichert. Der Pin mit president true gehört dem Präsidenten. club.president ist, wer das "
+    "Präsidentenspiel des Jahres gewonnen hat; ist es leer, gilt der Träger des Präsidenten-Pins. Beim ersten Kegeln des "
+    "neuen Jahres werden alle Pins neu vergeben und ein neuer Präsident ausgekegelt. Wer sie jetzt hat, gibt sie dort "
+    "also ab: Das passt zu einem Rückblick auf die Amtszeit und als Überleitung zur Neuvergabe. Die Nachfolger stehen "
+    "noch nicht fest. Liegt since schon im neuen Jahr, ist der Pin bereits neu vergeben, und der Träger ist der neue.\n\n"
 )
 
 _SUGGEST_RULES = (

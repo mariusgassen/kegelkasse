@@ -14,7 +14,7 @@ from api.v1.wrapped_slides import tv_channel
 from core.config import settings
 from core.events import event_bus
 from core.security import create_access_token, get_password_hash
-from models.club import Club, ClubSettings
+from models.club import Club, ClubPin, ClubSettings
 from models.committee import ClubAnnouncement, ClubPoll, ClubTrip, PollOption, TripRsvp
 from models.evening import Evening, EveningHighlight, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
@@ -293,6 +293,22 @@ class TestFigures:
         assert treasury["open_now"] == 0.5  # Karl's penalty
         assert [(tr["destination"], tr["participants"]) for tr in facts["trips"]] == [("Pilsen", ["Tina"])]
         assert facts["polls"] == [{"question": "Wohin?", "closed": False, "results": {"Pilsen": 0}}]
+
+    def test_pins(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
+        karl = db.query(RegularMember).filter_by(name="Karl Mustermann").one()
+        pins = [ClubPin(club_id=club.id, name="Pechvogel", icon="🐦"),
+                ClubPin(club_id=club.id, name="Präsident", icon="🎩", is_president_pin=True, holder_regular_member_id=karl.id,
+                        holder_name=karl.name, assigned_at=datetime(2026, 1, 9, 20, tzinfo=timezone.utc))]
+        db.add_all(pins)
+        db.commit()
+        try:
+            assert client.get(URL, headers=treasurer).json()["facts"]["pins"] == [
+                {"name": "Präsident", "icon": "🎩", "president": True, "holder": "Pudelkönig", "since": "2026-01-09"},
+                {"name": "Pechvogel", "icon": "🐦", "president": False, "holder": None, "since": None}]
+        finally:
+            for pin in pins:
+                db.delete(pin)
+            db.commit()
 
     def test_king_tips(self, client: TestClient, db: Session, club: Club, treasurer, year_2026):
         karl, tina = (db.query(RegularMember).filter_by(name=n).one() for n in ("Karl Mustermann", "Tina Beispiel"))

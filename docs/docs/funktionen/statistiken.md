@@ -226,7 +226,8 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit vier Reite
 - **Folien:** was die anderen beim Vortrag sehen, siehe [Vortragen](#vortragen).
 - **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
-  Siegern und Königstipps, dazu Kasse, Kegelfahrt und Umfragen.
+  Siegern und Königstipps, dazu Kasse, Kegelfahrt, Umfragen und die
+  [Pins](pins.md) mit ihren heutigen Trägern.
 
 Wer im Laufe des Jahres ausgetreten ist, steht mit seiner Mitgliedszeit bei den Mitgliedern. Bei Gästen
 steht neben dem gebuchten Betrag, was sie wegen des Gästedeckels tatsächlich zahlen. Der

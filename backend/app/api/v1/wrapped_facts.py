@@ -21,6 +21,7 @@ from api.v1.stats import (
     club_wrapped,
     evenings_of_year,
 )
+from models.club import ClubPin
 from models.committee import ClubPoll, ClubTrip, PollOption, PollVote, TripRsvp
 from models.evening import Evening, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
@@ -213,6 +214,15 @@ def _trips(db: Session, club_id: int, year: int, evenings: list[Evening],
     return rows
 
 
+def _pins(db: Session, club_id: int, members: dict[int, RegularMember]) -> list[dict]:
+    """The club's pins and who has them today: earlier holders are not kept."""
+    return [{
+        "name": pin.name, "icon": pin.icon, "president": pin.is_president_pin,
+        "holder": _alias(members.get(pin.holder_regular_member_id), pin.holder_name) if pin.holder_regular_member_id else None,
+        "since": pin.assigned_at.date().isoformat() if pin.assigned_at else None,
+    } for pin in db.query(ClubPin).filter(ClubPin.club_id == club_id).order_by(ClubPin.is_president_pin.desc(), ClubPin.id)]
+
+
 def _polls(db: Session, club_id: int, year: int) -> list[dict]:
     """The year's polls with their results, without who voted for what."""
     votes = dict(db.query(PollVote.option_id, func.count(PollVote.id)).join(
@@ -300,5 +310,6 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
         "evenings": rows,
         "treasury": _treasury(db, club_id, year),
         "trips": _trips(db, club_id, year, evenings, roster),
+        "pins": _pins(db, club_id, roster),
         "polls": _polls(db, club_id, year),
     }

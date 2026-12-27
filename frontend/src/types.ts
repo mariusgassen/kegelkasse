@@ -1011,6 +1011,8 @@ export interface WrappedPrep {
             open_now: number
         }
         trips: { destination: string; from: string; to: string; participants: string[] }[]
+        /** The president's first. `holder` is today's. */
+        pins: { name: string; icon: string; president: boolean; holder: string | null; since: string | null }[]
         polls: { question: string; closed: boolean; results: Record<string, number> }[]
     }
     drafts: WrappedDraft[]
