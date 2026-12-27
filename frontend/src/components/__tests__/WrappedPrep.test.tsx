@@ -477,6 +477,13 @@ describe('arranging slides', () => {
         expect(manuscript()).toHaveValue('# Strafen\nTeures Jahr\n\n# Rekorde\n\n# Ende\nProst')
     })
 
+    it('leads from a slide to its heading in the manuscript', async () => {
+        await openSlides([slide()])
+        menu('Ende', 'presentation.toManuscript')
+        const field = screen.getByLabelText<HTMLTextAreaElement>('wrapped.prep.manuscript')
+        expect(field.value.slice(field.selectionStart)).toBe('# Ende\nProst')
+    })
+
     it('starts without a manuscript', async () => {
         await openSlides([], '')
         fireEvent.click(button('presentation.add'))

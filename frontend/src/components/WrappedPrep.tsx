@@ -110,7 +110,8 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
     const [busy, setBusy] = useState(false)
     // Kept here: Claude may still be at it when the tab is left
     const [talk, setTalk] = useState<SlideTalk>({busy: false, note: null})
-    const [slide, setSlide] = useState<number | null>(null)
+    /** The section to go to when the manuscript or the slides open. */
+    const [goal, setGoal] = useState<number | null>(null)
     const [draftsOpen, setDraftsOpen] = useState(false)
     const [presenting, setPresenting] = useState<PresentMode | null>(null)
     const outdated = countOutdated(drafts.current.text, drafts.current.slides)
@@ -138,7 +139,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
 
             <div className="flex border-b border-line px-4">
                 {tabs.map(id => (
-                    <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setPicked(id); setSlide(null) }}
+                    <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setPicked(id); setGoal(null) }}
                             className={`min-h-11 flex-1 border-b-2 text-sm font-bold transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-muted'}`}>
                         {t(`wrapped.prep.tab.${id}`)}{id === 'slides' && outdated > 0 && ` (${outdated})`}
                     </button>
@@ -151,9 +152,10 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                     <PrepChat key={drafts.current.id} year={year} drafts={drafts} onBusy={setBusy}/>
                 </div>
             )}
-            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={() => setPresenting('notes')}
-                                                    onSlides={i => { setPicked('slides'); setSlide(i ?? null) }}/>}
-            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} start={slide}
+            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} start={goal} onPresent={() => setPresenting('notes')}
+                                                    onSlides={i => { setPicked('slides'); setGoal(i ?? null) }}/>}
+            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} start={goal}
+                                            onManuscript={i => { setPicked('manuscript'); setGoal(i) }}
                                             talk={talk} onTalk={setTalk} onPresent={setPresenting}/>}
             {tab === 'figures' && (
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">

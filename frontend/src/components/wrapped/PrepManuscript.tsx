@@ -1,9 +1,9 @@
-import {useState} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
 import {ChevronRight} from 'lucide-react'
 import type {WrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
-import {acceptedSlide, countOutdated, matchSlides, sectionTexts, splitSections} from '@/lib/presentation.ts'
+import {acceptedSlide, countOutdated, matchSlides, sectionStart, sectionTexts, splitSections} from '@/lib/presentation.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
@@ -12,10 +12,12 @@ import {PrepPublish} from '@/components/wrapped/PrepPublish.tsx'
 const TEXT_MAX = 20000
 
 /** The text for presenting: written here, read from here on the evening. */
-export function PrepManuscript({year, drafts, ai, onPresent, onSlides}: {
+export function PrepManuscript({year, drafts, ai, start, onPresent, onSlides}: {
     year: number
     drafts: WrappedDrafts
     ai: boolean
+    /** The section to be edited right away. */
+    start: number | null
     onPresent: () => void
     /** Goes to the slides, and right into one of them if given. */
     onSlides: (index?: number) => void
@@ -28,9 +30,22 @@ export function PrepManuscript({year, drafts, ai, onPresent, onSlides}: {
     const summary: [TranslationKey, number][] = [['presentation.count', bySection.length],
         ...(plain ? [['presentation.countPlain', plain] as [TranslationKey, number]] : []),
         ...(outdated ? [['presentation.countOutdated', outdated] as [TranslationKey, number]] : [])]
-    const [mode, setMode] = useState(text ? 'read' : 'write')
+    const [mode, setMode] = useState(text && start === null ? 'read' : 'write')
     // Shown here: the view covers the island that renders toasts
     const [note, setNote] = useState<{text: string; failed?: boolean} | null>(null)
+
+    const field = useRef<HTMLTextAreaElement>(null)
+
+    // Brings the section to the top. The keyboard stays away until the text is tapped
+    useLayoutEffect(() => {
+        const el = field.current
+        if (!el || start === null) return
+        const at = sectionStart(el.value, start)
+        el.setSelectionRange(at, at)
+        el.scrollTop = heightUpTo(el, at)
+        // Only on opening: later on, the text may have changed
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     async function copy() {
         try {
@@ -48,7 +63,7 @@ export function PrepManuscript({year, drafts, ai, onPresent, onSlides}: {
                 {value: 'read', label: t('wrapped.prep.read')},
             ]}/>
             {mode === 'write' ? (
-                <textarea className="kce-input min-h-0 w-full flex-1 resize-none leading-relaxed" maxLength={TEXT_MAX} value={text}
+                <textarea ref={field} className="kce-input min-h-0 w-full flex-1 resize-none leading-relaxed" maxLength={TEXT_MAX} value={text}
                           readOnly={drafts.merging} aria-label={t('wrapped.prep.manuscript')} placeholder={t(ai ? 'wrapped.prep.empty' : 'wrapped.prep.emptyNoAi')}
                           onChange={e => drafts.write(e.target.value)}/>
             ) : (
@@ -88,4 +103,17 @@ export function PrepManuscript({year, drafts, ai, onPresent, onSlides}: {
             {(text || drafts.current.post) && <PrepPublish year={year} drafts={drafts}/>}
         </div>
     )
+}
+
+/** How far down the line at a position is: a copy of the field with only the text before it tells. */
+function heightUpTo(field: HTMLTextAreaElement, at: number): number {
+    if (at === 0) return 0
+    const copy = field.cloneNode() as HTMLTextAreaElement
+    copy.value = field.value.slice(0, at)
+    Object.assign(copy.style, {position: 'absolute', visibility: 'hidden', flex: 'none', height: '0', width: `${field.offsetWidth}px`})
+    field.after(copy)
+    const {paddingTop, paddingBottom, lineHeight} = getComputedStyle(copy)
+    const height = copy.scrollHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - parseFloat(lineHeight)
+    copy.remove()
+    return height
 }

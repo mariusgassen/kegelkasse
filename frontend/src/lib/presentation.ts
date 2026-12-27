@@ -38,6 +38,17 @@ export function sectionTexts(text: string): string[] {
     return splitParts(text).map(p => p.raw)
 }
 
+/** Where a section starts in the manuscript, counted in characters with plain line breaks. */
+export function sectionStart(text: string, index: number): number {
+    const plain = text.replace(/\r\n?/g, '\n')
+    let [start, end] = [0, 0]
+    for (const part of sectionTexts(text).slice(0, index + 1)) {
+        start = plain.indexOf(part, end)
+        end = start + part.length
+    }
+    return start
+}
+
 /** The list with one entry moved to another place. */
 export function moved<T>(list: T[], from: number, to: number): T[] {
     const rest = list.filter((_, i) => i !== from)

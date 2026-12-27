@@ -274,6 +274,8 @@ Es gilt das [Modell der KI-Funktionen](ki.md#einstellungen-im-verein) des Verein
 viele das betrifft, steht am Reiter. **Claude Folien angleichen lassen** schlägt dafür neue vor, mit **Folie passt noch**
 behältst du die alte.
 
+**Text im Manuskript bearbeiten** im Menü (⋮) einer Folie springt zu ihrer Überschrift im Manuskript.
+
 Folien ordnen:
 
 - **Neue Folie** legt im Manuskript eine neue Überschrift an und öffnet die Folie dazu. **Neue Folie danach** im Menü

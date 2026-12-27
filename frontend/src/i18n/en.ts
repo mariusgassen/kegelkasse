@@ -1276,6 +1276,7 @@ export const en = {
     "presentation.wishFor": "Only slide {n}: {name}",
     "presentation.wishAll": "All slides again",
     "presentation.askClaude": "Let Claude change it",
+    "presentation.toManuscript": "Edit the text in the script",
     "presentation.add": "New slide",
     "presentation.addAfter": "New slide after this",
     "presentation.addHint": "Adds a new heading to the script. Then you design the slide or leave only the heading.",
