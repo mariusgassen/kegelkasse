@@ -19,6 +19,7 @@ vi.mock('@/store/app.ts', () => ({
         return sel ? sel(state) : state
     },
     isAdmin: () => false,
+    isTreasurer: () => false,
     isSuperadmin: (u: {role?: string} | null) => u?.role === 'superadmin',
 }))
 vi.mock('@/api/client.ts', () => ({

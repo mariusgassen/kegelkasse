@@ -226,7 +226,7 @@ def send_debt_day_of_reminders(db: Session, club: Club, settings: dict, today: d
 
 
 def send_payment_request_nudge(db: Session, club: Club, settings: dict, today: date) -> int:
-    """Admin nudge — remind admins if payment requests have been pending too long."""
+    """Remind the Kassenwart and the admins if payment requests have been pending too long."""
     cfg = settings.get("payment_request_nudge", {})
     if not cfg.get("enabled"):
         return 0

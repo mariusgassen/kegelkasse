@@ -315,7 +315,7 @@ def push_to_club_admins(db: Session, club_id: int, title: str, body: str,
     ).all()
     recipients = [
         u for u in users
-        if u.is_admin or (category == "payments" and u.is_treasurer)
+        if u.is_admin or (category in ("payments", "reminder_payments") and u.is_treasurer)
     ]
     email_cache: dict = {}
     for user in recipients:

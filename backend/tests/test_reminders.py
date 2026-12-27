@@ -584,6 +584,23 @@ class TestSendPaymentRequestNudge:
         # Requests are answered on the Kassenwart page
         assert mock_push.call_args.args[4] == "/#treasury:treasurer"
 
+    def test_reaches_admins_and_the_treasurer_but_no_member(self, db: Session, club: Club):
+        for role in ("admin", "treasurer", "member"):
+            db.add(User(club_id=club.id, email=f"{role}-reminder@test.de", name=role, hashed_password="x",
+                        role=role, is_active=True))
+        member = _make_member(db, club, "Payer")
+        db.add(PaymentRequest(club_id=club.id, regular_member_id=member.id, amount=10.0,
+                              status=PaymentRequestStatus.pending,
+                              created_at=datetime.now(timezone.utc) - timedelta(days=5)))
+        db.commit()
+
+        settings = {"payment_request_nudge": {"enabled": True, "days_pending": 3}}
+        with patch("core.push.notify_user") as mock_notify:
+            send_payment_request_nudge(db, club, settings, date.today())
+        notified = {c.args[1].email for c in mock_notify.call_args_list}
+        assert {"admin-reminder@test.de", "treasurer-reminder@test.de"} <= notified
+        assert "member-reminder@test.de" not in notified
+
     def test_ignores_recent_requests(self, db: Session, club: Club, user: User):
         member = _make_member(db, club, "RecentPayer")
         req = PaymentRequest(
