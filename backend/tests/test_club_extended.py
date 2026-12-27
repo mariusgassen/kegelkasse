@@ -1222,6 +1222,33 @@ class TestClubPins:
         assert give(regular_member, "2026-01-09")["past_holders"] == [first]
         assert len(give(None, None)["past_holders"]) == 2
 
+    def test_passing_on_and_correcting(self, client: TestClient, admin_headers: dict, regular_member: RegularMember,
+                                       db: Session, club: Club):
+        heir = RegularMember(club_id=club.id, name="Erika Erbin")
+        db.add(heir)
+        db.commit()
+        url = f"/api/v1/club/pins/{client.post('/api/v1/club/pins', headers=admin_headers, json={'name': 'Wanderpin'}).json()['id']}"
+
+        def put(member, day, handover):
+            pin = client.put(url, headers=admin_headers, json={
+                "holder_regular_member_id": member and member.id, "handover": handover,
+                **({"assigned_at": day} if day else {})}).json()
+            return (pin["holder_regular_member_id"], (pin["assigned_at"] or "")[:10],
+                    [(h["regular_member_id"], h["from"], h["to"]) for h in pin["past_holders"]])
+
+        put(regular_member, "2025-01-10", True)
+        # Wrong person recorded: replaced, whatever the date
+        assert put(heir, None, False) == (heir.id, "2025-01-10", [])
+        assert put(regular_member, "2025-02-01", False) == (regular_member.id, "2025-02-01", [])
+        # Passed on: in the history, even on the same day
+        first = (regular_member.id, "2025-02-01", "2025-02-01")
+        assert put(heir, "2025-02-01", True) == (heir.id, "2025-02-01", [first])
+        # Given back: until the day that was entered
+        second = (heir.id, "2025-02-01", "2025-03-01")
+        assert put(None, "2025-03-01", True) == (None, "", [second, first])
+        put(heir, "2025-04-01", True)
+        assert put(None, None, False) == (None, "", [second, first])
+
     def test_former_members_stay_in_the_history(self, client: TestClient, admin_headers: dict, auth_headers: dict,
                                                 regular_member: RegularMember, db: Session, club: Club):
         pin = ClubPin(club_id=club.id, name="Goldnadel", holder_regular_member_id=regular_member.id,

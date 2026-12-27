@@ -41,7 +41,7 @@ from services.audit_log import (
     snapshot_game_template,
     snapshot_penalty_type,
 )
-from services.pins import hand_over, past_holders
+from services.pins import correct_holder, hand_over, past_holders
 
 logger = logging.getLogger(__name__)
 
@@ -1134,6 +1134,9 @@ class PinUpdate(TrimmedModel):
     past_holders: Optional[list[PastPinHolder]] = Field(None, max_length=100)  # replaces all of them
     holder_regular_member_id: Optional[int] = None  # None = clear holder
     assigned_at: Optional[str] = None  # ISO date string to override assignment date
+    # A new holder: true = the pin was passed on, false = the entry was wrong and is replaced without
+    # a trace in the history. Missing (apps before this field): passed on, unless it was the same day
+    handover: Optional[bool] = None
     is_president_pin: Optional[bool] = None
 
 
@@ -1183,15 +1186,21 @@ def update_pin(pid: int, data: PinUpdate, db: Session = Depends(get_db),
     payload = data.model_dump(exclude_unset=True)
     if "holder_regular_member_id" in payload:
         mid = payload["holder_regular_member_id"]
-        if mid is None:
-            hand_over(pin, None, None)
-        elif mid != pin.holder_regular_member_id:
+        member = None
+        if mid is not None and mid != pin.holder_regular_member_id:
             member = db.query(RegularMember).filter(
                 RegularMember.id == mid, RegularMember.club_id == user.club_id
             ).first()
             if not member:
                 raise HTTPException(404, "Mitglied nicht gefunden")
-            hand_over(pin, member, given_at or datetime.now(timezone.utc))
+        if mid is None or member:
+            if data.handover is False:
+                correct_holder(pin, member)
+                if member and pin.assigned_at is None:
+                    pin.assigned_at = datetime.now(timezone.utc)
+            else:
+                at = given_at or (datetime.now(timezone.utc) if member else None)
+                hand_over(pin, member, at, always_remember=data.handover is True)
     if given_at and pin.holder_regular_member_id is not None:
         pin.assigned_at = given_at
     db.flush()

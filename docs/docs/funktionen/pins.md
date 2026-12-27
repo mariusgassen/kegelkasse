@@ -31,17 +31,21 @@ Navigiere zu **Verein** → **Nadeln**-Tab.
 
 Mit dem Schalter **PräsidentInnen-Pin** im Formular geht die Nadel automatisch an den Gewinner jedes [PräsidentInnenspiels](praesidenten.md). Nur eine Nadel im Verein kann PräsidentInnen-Pin sein; markierst du eine andere, verliert die bisherige die Markierung. Das Icon dieser Nadel steht in der App auch für den Präsidenten, zum Beispiel vor PräsidentInnenspielen.
 
+### Nadel weitergeben
+
+Bekommt jemand anderes die Nadel, wähle in ihrem Menü **Pin weitergeben** (ohne bisherige TrägerIn: **TrägerIn zuweisen**), dann die neue TrägerIn und den Tag der Übergabe. Mit **Keine TrägerIn** geht die Nadel an den Verein zurück.
+
 ### Frühere TrägerInnen
 
-Wechselt die Nadel, merkt sich die App von selbst, wer sie bis dahin hatte. Das gilt auch, wenn jemand austritt oder der PräsidentInnen-Pin durch ein Spiel weitergeht. Eine Änderung am Tag der Übergabe zählt als Korrektur und kommt nicht in den Verlauf.
+Gibst du die Nadel weiter, merkt sich die App von selbst, wer sie bis dahin hatte. Das gilt auch, wenn jemand austritt oder der PräsidentInnen-Pin durch ein Spiel weitergeht.
 
-Unter **Frühere TrägerInnen** im Formular trägst du Ältere nach, auch Ausgetretene. Wer nicht in der Liste steht, bekommt über **Nicht in der Liste** einfach einen Namen. Unbekannte Daten bleiben leer. Vorhandene Einträge lassen sich dort korrigieren und löschen.
+Unter **Frühere TrägerInnen** im Menü der Nadel trägst du Ältere nach, auch Ausgetretene. Wer nicht in der Liste steht, bekommt über **Nicht in der Liste** einfach einen Namen. Unbekannte Daten bleiben leer. Vorhandene Einträge lassen sich dort korrigieren und löschen.
 
 Beim Einführen des Verlaufs hat die App frühere TrägerInnen aus dem Änderungsprotokoll übernommen, soweit sie dort standen. Als Datum gilt dabei der Tag, an dem die Änderung eingetragen wurde.
 
 ### Nadel bearbeiten oder löschen
 
-Tippe auf eine Nadel in der Liste, um sie zu bearbeiten oder zu löschen. Mit der Nadel verschwindet auch ihr Verlauf.
+Über das Menü einer Nadel kannst du sie bearbeiten oder löschen. **Bearbeiten** korrigiert den aktuellen Eintrag: Änderst du dort TrägerIn oder Datum, kommt nichts in den Verlauf. Mit der Nadel verschwindet auch ihr Verlauf.
 
 ## Verlauf ansehen
 

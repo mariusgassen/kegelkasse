@@ -1163,6 +1163,8 @@ export const api = {
         icon?: string;
         holder_regular_member_id?: number | null;
         assigned_at?: string | null;
+        /** A new holder: true = passed on (goes into the history), false = the entry was wrong */
+        handover?: boolean;
         description?: string;
         past_holders?: import('../types').PastPinHolder[];
         is_president_pin?: boolean
