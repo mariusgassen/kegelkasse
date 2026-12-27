@@ -179,7 +179,7 @@ Wenn der Admin einen PayPal.me-Link hinterlegt hat:
 1. Tippe auf **Jetzt per PayPal überweisen**
 2. Du wirst zu PayPal weitergeleitet
 3. Tippe danach auf **Zahlung gemeldet**
-4. Der Kassenwart bestätigt sie, sobald das Geld da ist. Dann ändert sich dein Saldo
+4. Der Kassenwart oder ein Admin bestätigt sie, sobald das Geld da ist. Dann ändert sich dein Saldo
 
 ### Per Überweisung bezahlen (GiroCode)
 

@@ -141,7 +141,8 @@ Bei einer Strafe im Anzahl-Modus kommt mit einem anderen Strafentyp auch dessen 
 **Individuell** gibst du ihn selbst ein.
 
 Nach dem Ende des Abends ändern, löschen und ergänzen nur noch **Admins und Kassenwarte** Strafen, und zwar
-[direkt in der Historie](./historie#strafen-korrigieren).
+[direkt in der Historie](./historie#strafen-korrigieren). Nach der bestätigten
+[Kassenprüfung](kasse-fuehren#jahr-abschließen) sind sie gesperrt.
 
 ## Strafe löschen
 

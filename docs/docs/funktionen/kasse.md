@@ -10,7 +10,7 @@ Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonte
 
 Navigiere zu **Kasse** (💰) in der Navigation.
 
-Du bist Kassenwart oder Admin? Wie du Zahlungen bestätigst, buchst und Fehler korrigierst, steht unter [Kasse führen](kasse-fuehren).
+Du bist Kassenwart oder Admin? Wie du Zahlungen bestätigst, buchst und Fehler korrigierst, steht unter [Kasse führen](kasse-fuehren). Was auf dieser Seite der Kassenwart tun kann, können auch die Admins.
 
 ## Tabs
 
@@ -124,7 +124,7 @@ Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet
 
 ## Kassenbericht (Excel / PDF)
 
-Der Kassenwart kann oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
+Kassenwart und Admins können einen vollständigen Kassenbericht herunterladen, auf der Übersicht und auf der Kassenwart-Seite — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
 
 ### Inhalte des Berichts
 
@@ -140,8 +140,8 @@ Der Kassenwart kann oben in der Kasse einen vollständigen Kassenbericht herunte
 
 ### Bericht herunterladen
 
-1. Öffne die **Kasse** (💰)
-2. Tippe oben rechts auf **📊 Export** — öffnet ein Sheet
+1. Öffne **Kasse → Kassenwart**
+2. Tippe beim Kassenbestand auf **Export**
 3. Wähle den **Zeitraum** (ein Jahr oder gesamter Zeitraum). Die Jahresauswahl zeigt nur Jahre, in denen tatsächlich Buchungen (Zahlungen oder Ausgaben) existieren
 4. Wähle das **Format** (Excel oder PDF)
 5. Tippe auf **Herunterladen**
