@@ -678,9 +678,23 @@ export interface ClubPin {
     icon: string
     holder_regular_member_id: number | null
     holder_name: string | null
+    holder_nickname?: string | null
     assigned_at: string | null
     /** Goes to the winner of a president game automatically. */
     is_president_pin?: boolean
+    /** What it is given for. */
+    description?: string | null
+    /** Everybody before today's holder, the latest first. */
+    past_holders?: PastPinHolder[]
+}
+
+export interface PastPinHolder {
+    /** Null for people who are not in the app. */
+    regular_member_id: number | null
+    name: string
+    /** Days (YYYY-MM-DD), null if unknown. */
+    from: string | null
+    to: string | null
 }
 
 /** One finished president game: who won it and when (`GET /stats/presidents`). */
@@ -740,6 +754,7 @@ export interface ClubConfigTeam {
 export interface ClubConfigPin {
     name: string
     icon: string
+    description?: string | null
 }
 
 export interface ClubConfigBundle {
@@ -1012,7 +1027,11 @@ export interface WrappedPrep {
         }
         trips: { destination: string; from: string; to: string; participants: string[] }[]
         /** The president's first. `holder` is today's. */
-        pins: { name: string; icon: string; president: boolean; holder: string | null; since: string | null }[]
+        pins: {
+            name: string; icon: string; description: string | null; president: boolean
+            holder: string | null; since: string | null
+            past_holders: { name: string; from: string | null; to: string | null }[]
+        }[]
         polls: { question: string; closed: boolean; results: Record<string, number> }[]
     }
     drafts: WrappedDraft[]

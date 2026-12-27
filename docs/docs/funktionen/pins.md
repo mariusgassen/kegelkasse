@@ -21,6 +21,7 @@ Navigiere zu **Verein** → **Nadeln**-Tab.
 |------|-------------|
 | **Name** | Bezeichnung der Nadel (z. B. "Goldene Nadel") |
 | **Emoji / Icon** | Visuelles Symbol für die Nadel |
+| **Wofür gibt es den Pin?** | Beschreibung, z. B. „für die meisten Pudel des Jahres“ |
 | **Straftyp** | Welche Strafe bei Trägern ausgelöst wird |
 | **Träger** | Das Mitglied, das die Nadel aktuell trägt |
 
@@ -30,9 +31,21 @@ Navigiere zu **Verein** → **Nadeln**-Tab.
 
 Mit dem Schalter **PräsidentInnen-Pin** im Formular geht die Nadel automatisch an den Gewinner jedes [PräsidentInnenspiels](praesidenten.md). Nur eine Nadel im Verein kann PräsidentInnen-Pin sein; markierst du eine andere, verliert die bisherige die Markierung. Das Icon dieser Nadel steht in der App auch für den Präsidenten, zum Beispiel vor PräsidentInnenspielen.
 
+### Frühere TrägerInnen
+
+Wechselt die Nadel, merkt sich die App von selbst, wer sie bis dahin hatte. Das gilt auch, wenn jemand austritt oder der PräsidentInnen-Pin durch ein Spiel weitergeht. Eine Änderung am Tag der Übergabe zählt als Korrektur und kommt nicht in den Verlauf.
+
+Unter **Frühere TrägerInnen** im Formular trägst du Ältere nach, auch Ausgetretene. Wer nicht in der Liste steht, bekommt über **Nicht in der Liste** einfach einen Namen. Unbekannte Daten bleiben leer. Vorhandene Einträge lassen sich dort korrigieren und löschen.
+
+Beim Einführen des Verlaufs hat die App frühere TrägerInnen aus dem Änderungsprotokoll übernommen, soweit sie dort standen. Als Datum gilt dabei der Tag, an dem die Änderung eingetragen wurde.
+
 ### Nadel bearbeiten oder löschen
 
-Tippe auf eine Nadel in der Liste, um sie zu bearbeiten oder zu löschen.
+Tippe auf eine Nadel in der Liste, um sie zu bearbeiten oder zu löschen. Mit der Nadel verschwindet auch ihr Verlauf.
+
+## Verlauf ansehen
+
+Alle Mitglieder sehen die Nadeln unter **Statistiken → Jahr**: Beschreibung, heutige TrägerIn und wer sie davor hatte. Auch die [Vorbereitung des Jahresrückblicks](statistiken.md#rückblick-vorbereiten-kassenwart) kennt beides.
 
 ## Nadeln am Abend
 

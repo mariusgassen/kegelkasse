@@ -1156,13 +1156,15 @@ export const api = {
 
     // Pins
     listPins: () => request<ClubPin[]>('GET', '/club/pins'),
-    createPin: (d: { name: string; icon?: string; is_president_pin?: boolean }) =>
+    createPin: (d: { name: string; icon?: string; description?: string; is_president_pin?: boolean }) =>
         request<ClubPin>('POST', '/club/pins', d),
     updatePin: (id: number, d: {
         name?: string;
         icon?: string;
         holder_regular_member_id?: number | null;
         assigned_at?: string | null;
+        description?: string;
+        past_holders?: import('../types').PastPinHolder[];
         is_president_pin?: boolean
     }) =>
         request<ClubPin>('PUT', `/club/pins/${id}`, d),

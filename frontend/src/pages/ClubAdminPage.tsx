@@ -31,7 +31,9 @@ import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {todayDateInput, toDateInput} from '@/lib/datetime.ts'
-import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
+import {pastHoldersValid} from '@/lib/pins.ts'
+import {PastHolderFields} from '@/components/PastHolderFields.tsx'
+import type {ClubPin, ClubConfigBundle, GameTemplate, PastPinHolder, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
 import {AuditLogTab} from '@/components/club/AuditLogTab'
 import {Switch} from '@/components/ui/Switch'
 import {MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
@@ -1962,9 +1964,12 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
     const [holderId, setHolderId] = useState<number | null>(null)
     const [pinDate, setPinDate] = useState('')
     const [isPresidentPin, setIsPresidentPin] = useState(false)
+    const [description, setDescription] = useState('')
+    const [pastHolders, setPastHolders] = useState<PastPinHolder[]>([])
 
     function openNew() {
         setEditing(null); setPinName(''); setPinIcon('📌'); setHolderId(null); setIsPresidentPin(false);
+        setDescription(''); setPastHolders([]);
         setPinDate(todayDateInput()); setSheet(true)
     }
 
@@ -1974,18 +1979,24 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
         setPinIcon(p.icon);
         setHolderId(p.holder_regular_member_id);
         setIsPresidentPin(!!p.is_president_pin);
+        setDescription(p.description ?? '');
+        setPastHolders(p.past_holders ?? []);
         setPinDate(p.assigned_at ? toDateInput(p.assigned_at) : todayDateInput());
         setSheet(true)
     }
 
     async function save() {
-        if (!pinName.trim()) return
-        const d = {name: pinName.trim(), icon: pinIcon, is_president_pin: isPresidentPin}
+        if (!pinName.trim() || !pastHoldersValid(pastHolders, todayDateInput())) return
+        const d = {name: pinName.trim(), icon: pinIcon, is_president_pin: isPresidentPin, description: description.trim()}
+        // Only when changed: what another device added in the meantime stays
+        const past = JSON.stringify(pastHolders) === JSON.stringify(editing?.past_holders ?? []) ? {} : {past_holders: pastHolders}
         if (editing) {
-            await api.updatePin(editing.id, {...d, holder_regular_member_id: holderId, assigned_at: holderId ? pinDate || null : null})
+            await api.updatePin(editing.id, {...d, ...past, holder_regular_member_id: holderId, assigned_at: holderId ? pinDate || null : null})
         } else {
             const created = await api.createPin(d)
-            if (holderId !== null) await api.updatePin(created.id, {holder_regular_member_id: holderId, assigned_at: pinDate || null})
+            if (holderId !== null || pastHolders.length) await api.updatePin(created.id, {
+                ...past, ...(holderId !== null && {holder_regular_member_id: holderId, assigned_at: pinDate || null}),
+            })
         }
         await refetch()
         setSheet(false)
@@ -2008,6 +2019,7 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                     <div className="flex-1 min-w-0">
                         <div className="font-bold text-sm">{p.name}</div>
                         {p.is_president_pin && <div className="text-xs text-muted">{t('pin.presidentPin')}</div>}
+                        {p.description && <div className="text-sm text-muted">{p.description}</div>}
                         <div className="text-xs mt-0.5">
                             {holderDisplayName
                                 ? <span className="text-accent-fg font-bold">📌 {holderDisplayName}</span>
@@ -2045,6 +2057,10 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                                    placeholder="z.B. Vereinsnadel"/>
                         </Field>
                     </div>
+                    <Field label={t('pin.description')} htmlFor="pin-description">
+                        <textarea id="pin-description" className="kce-input" rows={3} maxLength={500} value={description}
+                                  placeholder={t('pin.descriptionHint')} onChange={e => setDescription(e.target.value)}/>
+                    </Field>
                     <Field label={t('pin.assignHolder')}>
                         <select className="kce-input" value={holderId ?? ''} onChange={e => setHolderId(e.target.value ? Number(e.target.value) : null)}>
                             <option value="">{t('pin.noHolder')}</option>
@@ -2063,6 +2079,7 @@ function PinsTab({regularMembers}: { regularMembers: RegularMemberType[] }) {
                                    onChange={e => setPinDate(e.target.value)} style={{width: 'auto'}}/>
                         </Field>
                     )}
+                    <PastHolderFields value={pastHolders} members={regularMembers} onChange={setPastHolders}/>
                     <Button type="submit" variant="primary" block>{t('action.save')}</Button>
                 </div>
             </Sheet>

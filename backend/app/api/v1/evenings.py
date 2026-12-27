@@ -36,6 +36,7 @@ from services.king_predictions import (
 )
 from services.audit_lock import covers, ensure_unlocked, locked_periods
 from services.membership import was_guest
+from services.pins import hand_over, take_back
 from services.treasury import CENT, ZERO, penalty_euro, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -1273,9 +1274,7 @@ def _hand_president_pin(e: Evening, g: Game, db: Session):
         if player and player.regular_member_id else None
     if not member or member.is_guest:  # guests cannot hold a pin, as in the pin admin
         return
-    pin.holder_regular_member_id = member.id
-    pin.holder_name = member.name
-    pin.assigned_at = _as_utc(g.finished_at)
+    hand_over(pin, member, _as_utc(g.finished_at))
 
 
 def _won_by(g: Game) -> Optional[int]:
@@ -1307,7 +1306,7 @@ def _take_back_crown(e: Evening, g: Game, db: Session):
 
 def _take_back_president_pin(e: Evening, g: Game, db: Session):
     """A deleted president game gives back the pin it handed over: to the winner of the latest remaining
-    president game, else nobody holds it. A pin moved by hand since then stays where it is."""
+    president game, else to whoever had it before, unless they left. A pin moved by hand since then stays where it is."""
     winner_pid = _won_by(g) if g.is_president_game else None
     if winner_pid is None:
         return
@@ -1322,11 +1321,12 @@ def _take_back_president_pin(e: Evening, g: Game, db: Session):
         Evening.club_id == e.club_id, Game.is_president_game == True,
         Game.status == "finished", Game.is_deleted == False,
     ).order_by(Game.finished_at.desc()).first()
-    pin.holder_regular_member_id = None
-    pin.holder_name = None
-    pin.assigned_at = None
+    before = take_back(pin)
     if previous:
         _hand_president_pin(previous.evening, previous, db)
+    elif before and before.member and not before.member.is_guest:
+        start = datetime(before.start.year, before.start.month, before.start.day, tzinfo=UTC) if before.start else None
+        hand_over(pin, before.member, start)
 
 
 @router.post("/{eid}/games/{gid}/finish")

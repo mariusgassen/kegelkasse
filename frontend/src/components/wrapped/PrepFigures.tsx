@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
 import {euro as fe} from '@/lib/format.ts'
+import {pastHolderLabel} from '@/lib/pins.ts'
 import {formatMemberships} from '@/lib/membership.ts'
 import type {WrappedPenaltyType, WrappedPrep as Prep, WrappedPrepEvening, WrappedPrepMember} from '@/types.ts'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
@@ -88,8 +89,18 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
             ))}
             {pins.length > 0 && (
                 <Section title={`${t('pin.title')} (${pins.length})`}>
-                    <Rows rows={pins.map(p => [`${p.icon} ${p.name}`, p.holder
-                        ? `${p.holder}${p.since ? ` (${t('wrapped.prep.since').replace('{date}', day(p.since))})` : ''}` : t('wrapped.prep.noHolder')])}/>
+                    <ul className="flex flex-col gap-4">
+                        {pins.map((p, i) => (
+                            <li key={i} className="text-sm">
+                                <Rows rows={[[`${p.icon} ${p.name}`, p.holder
+                                    ? `${p.holder}${p.since ? ` (${t('wrapped.prep.since').replace('{date}', day(p.since))})` : ''}` : t('wrapped.prep.noHolder')]]}/>
+                                {p.description && <p className="text-muted">{p.description}</p>}
+                                {p.past_holders.length > 0 && (
+                                    <p className="text-muted">{t('pin.pastHolders')}: {p.past_holders.map(h => pastHolderLabel(h, t)).join(', ')}</p>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
                 </Section>
             )}
             {polls.length > 0 && (

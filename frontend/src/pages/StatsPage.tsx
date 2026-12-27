@@ -21,6 +21,7 @@ import {CommentThread} from '@/components/ui/CommentThread.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
 import {StatTile} from '@/components/ui/StatTile.tsx'
+import {PinHistory} from '@/components/PinHistory.tsx'
 import {MemberBadges, MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {ZoomableImage} from '@/components/ui/ZoomableImage.tsx'
 import type {Evening, EveningPlayer, Game, PenaltyLogEntry} from '@/types.ts'
@@ -1740,6 +1741,7 @@ export function StatsPage() {
                             </div>
                         </div>
                     )}
+                    {pins.length > 0 && <PinHistory pins={pins} myMemberId={user?.regular_member_id}/>}
                 </>
             )}
             </>

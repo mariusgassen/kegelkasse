@@ -27,7 +27,7 @@ Unter **Verein** → **Nadeln** markiert der Admin einen Pin als **PräsidentInn
 - Wird ein PräsidentInnenspiel mit einem Mitglied als Gewinner beendet, geht der Pin an dieses Mitglied. Als Datum der Übergabe gilt das Spielende.
 - Gewinnt ein Gast, bleibt der Pin bei der bisherigen Person.
 - Wird ein älteres PräsidentInnenspiel nachträglich bearbeitet, bleibt der Pin beim Gewinner des neuesten Spiels.
-- Wird ein PräsidentInnenspiel gelöscht, geht der Pin an den Gewinner des nun neuesten PräsidentInnenspiels zurück; gibt es keins mehr, hat ihn niemand. Wurde der Pin inzwischen von Hand vergeben, bleibt er, wo er ist.
+- Wird ein PräsidentInnenspiel gelöscht, geht der Pin an den Gewinner des nun neuesten PräsidentInnenspiels zurück; gibt es keins mehr, bekommt ihn, wer ihn davor hatte. Wurde der Pin inzwischen von Hand vergeben, bleibt er, wo er ist.
 - Der Pin lässt sich wie jeder andere Pin weiterhin von Hand vergeben, etwa für Präsidenten aus der Zeit vor der App.
 
 Das Icon des PräsidentInnen-Pins kennzeichnet in der App alles, was mit dem Präsidenten zu tun hat. Ohne PräsidentInnen-Pin erscheint 🎯.

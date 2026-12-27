@@ -5,11 +5,12 @@ Read operations available to all club members.
 """
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, UploadFile, File
 from core.schemas import TrimmedModel
+from pydantic import ConfigDict, Field
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -20,11 +21,12 @@ from api.deps import (
 )
 from api.v1.app_icon import serialize_app_icon
 from api.v1.stickers import CARTO_STYLES, DEFAULT_MAP_STYLE
+from core.clubtime import wall_now
 from core.database import get_db
 from core.iban import is_valid_iban, normalize_iban
 from core.reminders import DEFAULT_REMINDER_SETTINGS, merge_reminder_settings
 from core.storage import get_storage, key_from_url, url_for_key
-from models.club import Club, ClubSettings, ClubPin
+from models.club import Club, ClubPin, ClubPinHolder, ClubSettings
 from models.evening import RegularMember, ClubTeam
 from models.game import GameTemplate, WinnerType
 from models.penalty import PenaltyType, SOUND_PRESET_KEYS
@@ -39,6 +41,7 @@ from services.audit_log import (
     snapshot_game_template,
     snapshot_penalty_type,
 )
+from services.pins import hand_over, past_holders
 
 logger = logging.getLogger(__name__)
 
@@ -1046,10 +1049,18 @@ def _pin_dict(p: ClubPin) -> dict:
         "id": p.id,
         "name": p.name,
         "icon": p.icon,
+        "description": p.description,
         "holder_regular_member_id": p.holder_regular_member_id,
         "holder_name": p.holder_name,
+        "holder_nickname": p.holder.nickname if p.holder else None,
         "assigned_at": p.assigned_at.isoformat() if p.assigned_at else None,
         "is_president_pin": p.is_president_pin,
+        "past_holders": [{
+            "regular_member_id": h.regular_member_id,
+            "name": (h.member.nickname or h.member.name) if h.member else h.name,
+            "from": h.start.isoformat() if h.start else None,
+            "to": h.end.isoformat() if h.end else None,
+        } for h in past_holders(p)],
     }
 
 
@@ -1067,9 +1078,13 @@ def list_pins(db: Session = Depends(get_db), user: User = Depends(require_club_m
     return [_pin_dict(p) for p in pins]
 
 
+PIN_DESCRIPTION_MAX = 500
+
+
 class PinCreate(TrimmedModel):
     name: str
     icon: Optional[str] = "📌"
+    description: Optional[str] = Field(None, max_length=PIN_DESCRIPTION_MAX)
     is_president_pin: bool = False
 
 
@@ -1080,6 +1095,7 @@ def create_pin(data: PinCreate, db: Session = Depends(get_db),
         club_id=user.club_id,
         name=data.name,
         icon=data.icon or "📌",
+        description=data.description or None,
     )
     db.add(pin)
     db.flush()
@@ -1102,12 +1118,40 @@ def create_pin(data: PinCreate, db: Session = Depends(get_db),
     return _pin_dict(pin)
 
 
+class PastPinHolder(TrimmedModel):
+    """Somebody who had the pin before. People who are not in the app only have a name."""
+    model_config = ConfigDict(populate_by_name=True)
+    regular_member_id: Optional[int] = None
+    name: str = Field("", max_length=100)
+    start: Optional[date] = Field(None, alias="from")  # None: unknown
+    end: Optional[date] = Field(None, alias="to")
+
+
 class PinUpdate(TrimmedModel):
     name: Optional[str] = None
     icon: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=PIN_DESCRIPTION_MAX)  # empty: none
+    past_holders: Optional[list[PastPinHolder]] = Field(None, max_length=100)  # replaces all of them
     holder_regular_member_id: Optional[int] = None  # None = clear holder
     assigned_at: Optional[str] = None  # ISO date string to override assignment date
     is_president_pin: Optional[bool] = None
+
+
+def _set_past_holders(pin: ClubPin, holders: list[PastPinHolder], db: Session) -> None:
+    ids = {h.regular_member_id for h in holders if h.regular_member_id is not None}
+    members = {m.id: m for m in db.query(RegularMember).filter(
+        RegularMember.club_id == pin.club_id, RegularMember.id.in_(ids))}
+    if ids - members.keys():
+        raise HTTPException(404, "Mitglied nicht gefunden")
+    today = wall_now().date()
+    for h in holders:
+        if h.regular_member_id is None and not h.name:
+            raise HTTPException(400, "Bei früheren TrägerInnen fehlt der Name")
+        if (h.start and h.end and h.end < h.start) or any(d and d > today for d in (h.start, h.end)):
+            raise HTTPException(400, "Die Zeiten früherer TrägerInnen passen nicht")
+    pin.past_holders = [ClubPinHolder(
+        regular_member_id=h.regular_member_id, start=h.start, end=h.end,
+        name=members[h.regular_member_id].name if h.regular_member_id is not None else h.name) for h in holders]
 
 
 @router.put("/pins/{pid}")
@@ -1121,33 +1165,35 @@ def update_pin(pid: int, data: PinUpdate, db: Session = Depends(get_db),
         pin.name = data.name
     if data.icon is not None:
         pin.icon = data.icon
+    if data.description is not None:
+        pin.description = data.description or None
+    if data.past_holders is not None:
+        _set_past_holders(pin, data.past_holders, db)
     if data.is_president_pin is True:
         _make_president_pin(pin, db)
     elif data.is_president_pin is False:
         pin.is_president_pin = False
+    given_at = None
+    if data.assigned_at is not None:
+        try:
+            given_at = datetime.fromisoformat(data.assigned_at).replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
     # Assign / clear holder (explicit None clears, missing key = no change)
     payload = data.model_dump(exclude_unset=True)
     if "holder_regular_member_id" in payload:
         mid = payload["holder_regular_member_id"]
-        if mid is not None:
+        if mid is None:
+            hand_over(pin, None, None)
+        elif mid != pin.holder_regular_member_id:
             member = db.query(RegularMember).filter(
                 RegularMember.id == mid, RegularMember.club_id == user.club_id
             ).first()
             if not member:
                 raise HTTPException(404, "Mitglied nicht gefunden")
-            pin.holder_regular_member_id = mid
-            pin.holder_name = member.name
-            pin.assigned_at = datetime.now(timezone.utc)
-        else:
-            pin.holder_regular_member_id = None
-            pin.holder_name = None
-            pin.assigned_at = None
-    # Allow explicit override of assigned_at date
-    if data.assigned_at is not None and pin.holder_regular_member_id is not None:
-        try:
-            pin.assigned_at = datetime.fromisoformat(data.assigned_at).replace(tzinfo=timezone.utc)
-        except ValueError:
-            pass
+            hand_over(pin, member, given_at or datetime.now(timezone.utc))
+    if given_at and pin.holder_regular_member_id is not None:
+        pin.assigned_at = given_at
     db.flush()
     record_audit(
         db,
@@ -1228,6 +1274,7 @@ class ConfigTeam(TrimmedModel):
 class ConfigPin(TrimmedModel):
     name: str
     icon: str = "📌"
+    description: Optional[str] = None
     is_president_pin: bool = False
 
 
@@ -1306,7 +1353,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
             for gt in game_templates
         ],
         teams=[ConfigTeam(name=t.name, sort_order=t.sort_order) for t in teams],
-        pins=[ConfigPin(name=p.name, icon=p.icon, is_president_pin=p.is_president_pin) for p in pins],
+        pins=[ConfigPin(name=p.name, icon=p.icon, description=p.description, is_president_pin=p.is_president_pin) for p in pins],
     )
 
 
@@ -1369,7 +1416,7 @@ def import_club_config(data: ClubConfigBundle, db: Session = Depends(get_db),
         db.add(ClubTeam(club_id=user.club_id, name=t.name, sort_order=t.sort_order))
     president_pin_set = False
     for p in data.pins:
-        db.add(ClubPin(club_id=user.club_id, name=p.name, icon=p.icon or "📌",
+        db.add(ClubPin(club_id=user.club_id, name=p.name, icon=p.icon or "📌", description=p.description or None,
                        is_president_pin=p.is_president_pin and not president_pin_set))
         president_pin_set = president_pin_set or p.is_president_pin
 

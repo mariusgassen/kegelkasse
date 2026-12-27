@@ -22,7 +22,7 @@ from core.clubtime import wall_now
 from core.database import get_db
 from core.email import normalize_contact_email, set_person_email
 from models.bowling import BowlingScore
-from models.club import ClubPin
+from models.club import ClubPin, ClubPinHolder
 from models.committee import TripRsvp
 from models.evening import RegularMember, EveningPlayer, Evening
 from models.payment import MemberPayment, PaymentRequest
@@ -31,6 +31,7 @@ from models.schedule import MemberRsvp, ScheduledEveningGuest
 from models.user import User, UserRole, InviteToken, CLUB_ASSIGNABLE_ROLES, normalize_roles
 from services.audit_log import eur, record_audit, snapshot_payment, snapshot_regular_member
 from services.membership import memberships, set_memberships
+from services.pins import hand_over
 from services.treasury import compute_single_member_balance
 
 logger = logging.getLogger(__name__)
@@ -584,9 +585,7 @@ def _remove_member(db: Session, mid: int, left_on: Optional[date], user: User) -
         # Exit date: the guest cap applies from here on
         m.deactivated_at = _parse_optional_dt(left_on.isoformat()) if left_on else datetime.now(timezone.utc)
     for pin in db.query(ClubPin).filter(ClubPin.holder_regular_member_id == mid).all():
-        pin.holder_regular_member_id = None
-        pin.holder_name = None
-        pin.assigned_at = None
+        hand_over(pin, None, m.deactivated_at)
     if linked_user:
         linked_user.is_active = False
         linked_user.set_roles([UserRole.member])
@@ -753,6 +752,8 @@ def merge_regular_members(discard_id: int, keep_id: int, db: Session = Depends(g
     # Re-attribute pins
     db.query(ClubPin).filter(ClubPin.holder_regular_member_id == discard_id).update(
         {ClubPin.holder_regular_member_id: keep_id})
+    db.query(ClubPinHolder).filter(ClubPinHolder.regular_member_id == discard_id).update(
+        {ClubPinHolder.regular_member_id: keep_id})
     # Re-attribute mini-bowling scores
     db.query(BowlingScore).filter(BowlingScore.regular_member_id == discard_id).update(
         {BowlingScore.regular_member_id: keep_id})

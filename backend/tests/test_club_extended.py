@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from core.security import create_access_token, get_password_hash
 from models.bowling import BowlingScore
-from models.club import Club, ClubSettings, ClubPin
+from models.club import Club, ClubSettings, ClubPin, ClubPinHolder
 from models.evening import RegularMember, EveningPlayer, Evening, ClubTeam
 from models.game import GameTemplate
 from models.payment import MemberPayment, ClubExpense, PaymentRequest, PaymentRequestStatus
@@ -25,6 +25,7 @@ from models.user import User, UserRole, InviteToken
 @pytest.fixture(autouse=True)
 def cleanup(db: Session, club: Club):
     yield
+    db.query(ClubPinHolder).delete()
     db.query(ClubPin).filter(ClubPin.club_id == club.id).delete(synchronize_session=False)
     db.query(PaymentRequest).filter(PaymentRequest.club_id == club.id).delete(synchronize_session=False)
     db.query(MemberPayment).filter(MemberPayment.club_id == club.id).delete(synchronize_session=False)
@@ -503,6 +504,7 @@ class TestMergeRegularMembers:
         penalty = PenaltyLog(evening_id=ev.id, regular_member_id=discard.id, amount=2.0,
                              player_name="Discard Me", penalty_type_name="Abwesenheit", client_timestamp=100.0)
         pin = ClubPin(club_id=club.id, name="Krone", holder_regular_member_id=discard.id)
+        pin.past_holders = [ClubPinHolder(regular_member_id=discard.id, name="Alt")]
         score = BowlingScore(club_id=club.id, regular_member_id=discard.id, player_name="Discard Me", score=18)
         db.add_all([guest, payment, pay_req, penalty, pin, score])
         db.commit()
@@ -525,6 +527,7 @@ class TestMergeRegularMembers:
         assert pay_req.regular_member_id == keep.id
         assert penalty.regular_member_id == keep.id
         assert pin.holder_regular_member_id == keep.id
+        assert pin.past_holders[0].regular_member_id == keep.id
         assert score.regular_member_id == keep.id
         assert discard.is_active is False
 
@@ -1198,6 +1201,56 @@ class TestClubPins:
         assert resp.status_code == 201
         assert resp.json()["name"] == "Gold Pin"
 
+    def test_remembers_who_had_it(self, client: TestClient, admin_headers: dict, regular_member: RegularMember,
+                                  db: Session, club: Club):
+        heir = RegularMember(club_id=club.id, name="Erika Erbin", nickname="Kugelblitz")
+        db.add(heir)
+        db.commit()
+        url = f"/api/v1/club/pins/{client.post('/api/v1/club/pins', headers=admin_headers, json={'name': 'Wanderpin'}).json()['id']}"
+
+        def give(member, day):
+            return client.put(url, headers=admin_headers, json={
+                "holder_regular_member_id": member and member.id, "assigned_at": day}).json()
+
+        give(regular_member, "2025-01-10")
+        assert give(regular_member, "2025-01-11")["past_holders"] == []  # only the date corrected
+        first = {"regular_member_id": regular_member.id, "name": regular_member.nickname or regular_member.name,
+                 "from": "2025-01-11", "to": "2026-01-09"}
+        pin = give(heir, "2026-01-09")
+        assert (pin["holder_nickname"], pin["past_holders"]) == ("Kugelblitz", [first])
+        # Given to the wrong person: nobody had it for a day
+        assert give(regular_member, "2026-01-09")["past_holders"] == [first]
+        assert len(give(None, None)["past_holders"]) == 2
+
+    def test_former_members_stay_in_the_history(self, client: TestClient, admin_headers: dict, auth_headers: dict,
+                                                regular_member: RegularMember, db: Session, club: Club):
+        pin = ClubPin(club_id=club.id, name="Goldnadel", holder_regular_member_id=regular_member.id,
+                      holder_name=regular_member.name, assigned_at=datetime(2024, 1, 1, tzinfo=UTC))
+        db.add(pin)
+        db.commit()
+        client.delete(f"/api/v1/club/regular-members/{regular_member.id}?left_on=2025-06-30", headers=admin_headers)
+        shown = next(p for p in client.get("/api/v1/club/pins", headers=auth_headers).json() if p["id"] == pin.id)
+        assert shown["holder_name"] is None
+        assert [(h["regular_member_id"], h["from"], h["to"]) for h in shown["past_holders"]] == [
+            (regular_member.id, "2024-01-01", "2025-06-30")]
+
+    def test_description_and_earlier_holders_by_hand(self, client: TestClient, admin_headers: dict,
+                                                     regular_member: RegularMember):
+        pin = client.post("/api/v1/club/pins", headers=admin_headers,
+                          json={"name": "Pudel", "description": "Für die meisten Pudel"}).json()
+        assert pin["description"] == "Für die meisten Pudel"
+        url = f"/api/v1/club/pins/{pin['id']}"
+        old = {"regular_member_id": None, "name": "Opa Heinz", "from": None, "to": "2019-01-04"}
+        r = client.put(url, headers=admin_headers, json={"description": "", "past_holders": [
+            old, {"regular_member_id": regular_member.id, "from": "2019-01-04"}]}).json()
+        assert r["description"] is None
+        assert [h["from"] for h in r["past_holders"]] == [None, "2019-01-04"]
+        assert r["past_holders"][0] == old
+        assert len(client.put(url, headers=admin_headers, json={"past_holders": [old]}).json()["past_holders"]) == 1
+        for wrong, status in [({"name": ""}, 400), ({"regular_member_id": 999999}, 404),
+                              ({"name": "X", "from": "2020-01-02", "to": "2020-01-01"}, 400), ({"name": "X", "to": "2999-01-01"}, 400)]:
+            assert client.put(url, headers=admin_headers, json={"past_holders": [wrong]}).status_code == status
+
     def test_only_one_president_pin(self, client: TestClient, admin_headers: dict):
         first = client.post("/api/v1/club/pins", headers=admin_headers,
                             json={"name": "Präsident", "is_president_pin": True}).json()
@@ -1744,7 +1797,7 @@ class TestExportClubConfig:
                              is_opener=True, default_loser_penalty=1.0, per_point_penalty=0,
                              sort_order=0))
         db.add(ClubTeam(club_id=club.id, name="Team A", sort_order=0))
-        db.add(ClubPin(club_id=club.id, name="Vereinsnadel", icon="📌"))
+        db.add(ClubPin(club_id=club.id, name="Vereinsnadel", icon="📌", description="Für Treue"))
         db.commit()
 
         resp = client.get("/api/v1/club/config/export", headers=it_admin_headers)
@@ -1770,6 +1823,7 @@ class TestExportClubConfig:
         assert len(data["teams"]) == 1
         assert len(data["pins"]) == 1
         assert data["pins"][0]["name"] == "Vereinsnadel"
+        assert data["pins"][0]["description"] == "Für Treue"
         assert "holder_regular_member_id" not in data["pins"][0]
 
     def test_export_omits_inactive_entries(self, client: TestClient, it_admin_headers: dict,
