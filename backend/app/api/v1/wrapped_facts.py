@@ -115,8 +115,8 @@ def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingP
     return {
         "date": e.date.date().isoformat(),
         "venue": e.venue,
-        # Kept on paper: the penalties were entered as sums, the games not at all
-        "only_sums": bool(corrections) and not games,
+        # Kept on paper: all penalties were entered as sums. Games may be there, but not all of them
+        "only_sums": bool(corrections) and all(_is_absence(log) for log in logs),
         "trip": trips.get(e.trip_id),
         "player_count": len(players),
         "king": next((_alias(p.regular_member, p.name) for p in e.players if p.is_king), None),

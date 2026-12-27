@@ -1325,7 +1325,7 @@ export const de = {
     "wrapped.prep.booked": "gebucht",
     "wrapped.prep.guestCap": "Gästedeckel pro Abend",
     "wrapped.prep.paysTotal": "Strafen nach Gästedeckel",
-    "wrapped.prep.onlySums": "Auf Papier: nur Strafen-Summen, Spiele und Einzelstrafen fehlen",
+    "wrapped.prep.onlySums": "Auf Papier: nur Strafen-Summen, Einzelstrafen fehlen, Spiele evtl. unvollständig",
     "wrapped.prep.sumsMismatch": "Die Summen von Verein, Personen, Abenden und Strafarten passen nicht zusammen.",
     "wrapped.prep.guestsWaived": "Gästen über dem Deckel erlassen",
     "wrapped.prep.absenceExtra": "Mehrkosten für Abwesende dadurch",

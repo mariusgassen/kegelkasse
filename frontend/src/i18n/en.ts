@@ -1325,7 +1325,7 @@ export const en = {
     "wrapped.prep.booked": "booked",
     "wrapped.prep.guestCap": "Guest cap per evening",
     "wrapped.prep.paysTotal": "Penalties after the guest cap",
-    "wrapped.prep.onlySums": "Kept on paper: only penalty sums, games and single penalties are missing",
+    "wrapped.prep.onlySums": "Kept on paper: only penalty sums, single penalties are missing, games may be incomplete",
     "wrapped.prep.sumsMismatch": "The totals of club, people, evenings and penalty types do not match.",
     "wrapped.prep.guestsWaived": "Waived for guests above the cap",
     "wrapped.prep.absenceExtra": "Extra cost for absent members",

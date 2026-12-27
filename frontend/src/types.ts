@@ -961,7 +961,7 @@ export interface WrappedPrepEvening {
     /** Without the absences and `correction_total`. */
     penalty_total: number
     absence_total: number
-    /** Kept on paper: only the sums per person were entered, no games. */
+    /** Kept on paper: only the sums per person were entered, games in part at best. */
     only_sums: boolean
     /** Sums carried over or corrected that were only entered on this evening. */
     correction_total: number

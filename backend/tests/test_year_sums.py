@@ -120,10 +120,11 @@ class TestYearSums:
         assert _facts(client, treasurer)["club"]["pays_total"] == report["summary"]["total_penalties"]
 
     def test_marks_evenings_kept_on_paper(self, client: TestClient, db: Session, treasurer, year):
-        assert [e["only_sums"] for e in _facts(client, treasurer)["evenings"]] == [True, False, False]
-        db.add(Game(evening_id=year.february.id, name="Fuchsjagd", status="finished", client_timestamp=1))
+        """A correction next to ordinary penalties does not make one, and a game does not unmake it."""
+        year.book(year.march, year.tina, 30, "Nachtrag")
+        db.add(Game(evening_id=year.march.id, name="Fuchsjagd", status="finished", client_timestamp=1))
         db.commit()
-        assert [e["only_sums"] for e in _facts(client, treasurer)["evenings"]] == [False, False, False]
+        assert [e["only_sums"] for e in _facts(client, treasurer)["evenings"]] == [False, True, False]
 
     def test_opening_balances_dated_the_year_before(self, client: TestClient, db: Session, club: Club, treasurer, year):
         eve = date(2025, 12, 31)
