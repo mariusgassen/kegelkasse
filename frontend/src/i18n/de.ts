@@ -2305,7 +2305,7 @@ export const de = {
     "ai.settings.receipts": "Belege auslesen",
     "ai.settings.receiptsHint": "Schlägt Betrag, Datum, Beschreibung und Kategorie vor. Das Foto oder PDF geht dafür an Anthropic. Gebucht wird erst beim Speichern.",
     "ai.settings.search": "KI-Suche (Fragen zu Verein & App)",
-    "ai.settings.searchHint": "Antworten aus Vereinsdaten und Doku, ohne Kontostände Einzelner.",
+    "ai.settings.searchHint": "Antworten aus Vereinsdaten und Doku. Bei Fragen zur Kasse gehen Buchungen und Kontostände mit Kegelnamen, sonst Vornamen, an Anthropic.",
     "ai.search.ask": "KI fragen: „{q}“",
     "ai.search.thinking": "Claude denkt nach…",
     "ai.search.answerTitle": "Antwort",

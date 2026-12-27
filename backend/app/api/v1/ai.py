@@ -15,7 +15,8 @@
   prefill the expense form. Suggestions only; a person checks and books.
 
 Privacy: only what a feature needs leaves the server. Members appear by Kegelname (or
-first name when they have none), guests by first name; no e-mails, no account balances.
+first name when they have none), guests by first name; no e-mails. Account balances go out only
+when somebody asks the search about the treasury.
 """
 import re
 import statistics

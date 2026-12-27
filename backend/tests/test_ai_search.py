@@ -3,7 +3,7 @@
 The Anthropic API is never called: ``core.ai._create_message`` is replaced by a fake.
 """
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,13 +12,14 @@ from sqlalchemy.orm import Session
 
 import core.ai as core_ai
 from api.v1 import ai as ai_api
+from api.v1.treasury_facts import NameFilter, parse_period
 from core.config import settings
 from core.docs_index import build_index, get_index, heading_anchor, tokenize
 from core.security import create_access_token, get_password_hash
 from models.club import Club, ClubSettings
 from models.committee import ClubAnnouncement
 from models.evening import Evening, EveningPlayer, RegularMember
-from models.payment import MemberPayment
+from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog, PenaltyType
 from models.schedule import ScheduledEvening
 from models.user import User, UserRole
@@ -36,6 +37,7 @@ def cleanup(db: Session, club: Club):
     db.query(ScheduledEvening).filter(ScheduledEvening.club_id == club.id).delete(synchronize_session=False)
     db.query(ClubAnnouncement).filter(ClubAnnouncement.club_id == club.id).delete(synchronize_session=False)
     db.query(MemberPayment).filter(MemberPayment.club_id == club.id).delete(synchronize_session=False)
+    db.query(ClubExpense).filter(ClubExpense.club_id == club.id).delete(synchronize_session=False)
     db.query(PenaltyType).filter(PenaltyType.club_id == club.id).delete(synchronize_session=False)
     db.query(User).filter(User.club_id == club.id).update({User.regular_member_id: None}, synchronize_session=False)
     db.query(RegularMember).filter(RegularMember.club_id == club.id).delete(synchronize_session=False)
@@ -46,12 +48,14 @@ def cleanup(db: Session, club: Club):
 class FakeClaude:
     def __init__(self):
         self.payload = {"answer": "ok"}
+        self.payloads: list[dict] = []  # answers for the first requests, then ``payload``
         self.calls: list[dict] = []
 
     def __call__(self, **kwargs):
         self.calls.append(kwargs)
+        payload = self.payloads.pop(0) if self.payloads else self.payload
         return SimpleNamespace(stop_reason="end_turn",
-                               content=[SimpleNamespace(type="text", text=json.dumps(self.payload))])
+                               content=[SimpleNamespace(type="text", text=json.dumps(payload))])
 
     @property
     def data(self) -> dict:
@@ -299,3 +303,106 @@ def test_sticker_links_are_validated(db, client, auth_headers, club, claude):
         db.query(Sticker).filter(Sticker.club_id == club.id).delete()
         db.commit()
 
+
+
+# --- treasury questions --------------------------------------------------------
+
+@pytest.fixture()
+def treasury(db: Session, club: Club):
+    """October and November 2025 with a payment each, an expense and a write-off."""
+    nick = RegularMember(club_id=club.id, name="Thomas Meyer", nickname="Ratte")
+    plain = RegularMember(club_id=club.id, name="Sabine von Winterfeld")
+    db.add_all([nick, plain])
+    db.flush()
+    db.add_all([
+        MemberPayment(club_id=club.id, regular_member_id=nick.id, amount=100, date=date(2025, 10, 3)),
+        MemberPayment(club_id=club.id, regular_member_id=plain.id, amount=50, date=date(2025, 11, 5),
+                      note="Auch für Thomas Meyer, thomas@example.org, DE89 3704 0044 0532 0130 00"),
+        MemberPayment(club_id=club.id, regular_member_id=nick.id, amount=7, date=date(2025, 11, 6), is_writeoff=True),
+        MemberPayment(club_id=club.id, regular_member_id=nick.id, amount=999, date=date(2025, 11, 7), is_deleted=True),
+        MemberPayment(club_id=club.id, regular_member_id=nick.id, amount=33, date=date(2025, 8, 1)),
+        ClubExpense(club_id=club.id, amount=40, description="Bahn, ausgelegt von Winterfeld",
+                    category="lane", date=date(2025, 11, 9)),
+    ])
+    db.commit()
+
+
+def test_treasury_question_gets_bookings_of_the_period(client, auth_headers, treasury, claude):
+    claude.payloads = [{"answer": "", "kasse_von": "2025-11", "kasse_bis": "2025-11"}]
+    claude.payload = {"answer": "Die Bahnmiete. [Kassenbuch](app:treasury.bookings)"}
+    r = _ask(client, auth_headers, "Wieso sind im November nur 10 € mehr in der Kasse? Liegt es an Thomas?")
+    assert r.status_code == 200
+    assert r.json()["answer"].startswith("Die Bahnmiete")
+    assert r.json()["links"][0]["href"] == "app:treasury.bookings"
+    assert len(claude.calls) == 2
+    assert claude.data["frage"].endswith("Liegt es an Ratte?")
+
+    kasse = claude.data["kasse"]
+    november = next(m for m in kasse["monate"] if m["monat"] == "2025-11")
+    assert (november["einzahlungen"], november["ausgaben"]) == (50, 40)
+    assert november["ausgaben_nach_kategorie"] == {"Bahnmiete": 40}
+    assert (november["kassenbestand_veraenderung"], november["kassenbestand_monatsende"]) == (10, 143)
+    # All money paid in is member credit here, so only the expense touches the club's net assets
+    assert november["guthaben_mitglieder_monatsende"] == 190
+    assert november["vereinsvermoegen_monatsende"] == -47
+    assert [m["monat"] for m in kasse["monate"][:4]] == ["2025-08", "2025-09", "2025-10", "2025-11"]
+    # The month before is there to compare with, August is not
+    assert kasse["zeitraum_buchungen"] == {"von": "2025-10-01", "bis": "2025-11-30"}
+    assert [(b["art"], b["betrag"], b.get("person")) for b in kasse["buchungen"]] == [
+        ("ausgabe", 40, None), ("abschreibung", 7, "Ratte"), ("einzahlung", 50, "Sabine"), ("einzahlung", 100, "Ratte")]
+    assert {k["person"]: k["saldo"] for k in kasse["konten_heute"]} == {"Ratte": 140, "Sabine": 50}
+
+
+def test_treasury_question_sends_no_real_names(client, auth_headers, treasury, claude):
+    claude.payloads = [{"answer": "", "kasse_von": "2025-11", "kasse_bis": "2025-11"}]
+    assert _ask(client, auth_headers, "Wer hat im November eingezahlt?").status_code == 200
+    raw = json.dumps(claude.data, ensure_ascii=False)
+    for secret in ("Meyer", "Thomas", "thomas", "Winterfeld", "example.org", "DE89"):
+        assert secret not in raw
+    assert "Auch für Ratte" in raw and "ausgelegt von Sabine" in raw
+
+
+def test_other_questions_get_no_treasury(client, auth_headers, treasury, claude):
+    claude.payload = {"answer": "ok", "kasse_von": "", "kasse_bis": ""}
+    assert _ask(client, auth_headers, "Wann ist der nächste Termin?").status_code == 200
+    assert len(claude.calls) == 1
+    assert "kasse" not in claude.data
+
+
+def test_treasury_of_other_clubs_stays_out(client, db, auth_headers, treasury, claude):
+    other = Club(name="Fremd", slug="fremd-ai-search")
+    db.add(other)
+    db.flush()
+    db.add(ClubExpense(club_id=other.id, amount=5, description="Fremdes Geld", date=date(2025, 11, 1)))
+    db.commit()
+    try:
+        claude.payloads = [{"answer": "", "kasse_von": "2025-11", "kasse_bis": "2025-11"}]
+        assert _ask(client, auth_headers, "Was haben wir ausgegeben?").status_code == 200
+        assert "Fremdes Geld" not in json.dumps(claude.data, ensure_ascii=False)
+    finally:
+        db.query(ClubExpense).filter(ClubExpense.club_id == other.id).delete()
+        db.delete(other)
+        db.commit()
+
+
+def test_treasury_question_in_an_empty_club(client, auth_headers, claude):
+    claude.payloads = [{"answer": "", "kasse_von": "quatsch", "kasse_bis": ""}]
+    assert _ask(client, auth_headers, "Was ist in der Kasse?").status_code == 200
+    assert claude.data["kasse"]["monate"] == []
+
+
+def test_parse_period(monkeypatch):
+    monkeypatch.setattr("api.v1.treasury_facts.club_today", lambda: date(2026, 12, 27))
+    assert parse_period("2026-01", "2026-02") == (date(2025, 12, 1), date(2026, 2, 28))
+    assert parse_period("2026-02", "2026-01") == parse_period("2026-01", "2026-02")
+    assert parse_period("0001-01", "9999-12") == (date(1970, 1, 1), date(2026, 12, 31))
+    assert parse_period("kaputt", "") == (date(2025, 12, 1), date(2026, 12, 31))
+
+
+def test_name_filter():
+    clean = NameFilter([RegularMember(name="Karl Otto", nickname="Karl der Große"),
+                        RegularMember(name="Uwe Schmidt"), RegularMember(name="Petra Schmidt")])
+    assert clean("Karls Bier für Karl der Große") == "Karl der Großes Bier für Karl der Große"
+    assert clean("Uwe Schmidt und SCHMIDT") == "Uwe und jemand"
+    assert clean("Kartoffelsalat") == "Kartoffelsalat"
+    assert clean(None) is None

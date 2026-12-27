@@ -1,6 +1,6 @@
 """AI search ("✨ Frag die Kegelkasse"): answer a member's question about the club or the app.
 
-One request per question. Claude gets
+One request per question, two when it is about the club's money. Claude gets
 - the question,
 - a compact snapshot of club data the asking member can already see in the app (upcoming
   dates, recent evenings, the penalty catalogue, news, the roster by Kegelname),
@@ -14,9 +14,11 @@ and ``docs:<path>[#anchor]`` (open the documentation). The server validates ever
 against the catalogue, the ids it sent and the docs index; anything else is turned back into
 plain text, so the model can't point a member at a page they can't open or at an invented URL.
 
-Privacy: aliases (Kegelname or first name) only, no e-mails, and no per-person money at all —
-no balances, debts or penalty totals per member. Questions about those get a link to the
-Kasse instead of a number.
+Questions about the money: the first answer only names the months it needs. The second request adds
+the treasury for them (``api/v1/treasury_facts.py``), so bookings and balances leave the server
+only when somebody asks about them.
+
+Privacy: aliases (Kegelname or first name) only, no surnames and no e-mails.
 """
 import re
 from dataclasses import dataclass
@@ -30,6 +32,7 @@ from api.deps import require_club_member
 from api.v1.ai import _alias, _require_ai, _run
 from api.v1.audit import _is_admin, _is_auditor
 from api.v1.stats import _penalty_euro
+from api.v1.treasury_facts import parse_period, treasury_facts
 from services.treasury import counted_logs
 from core.clubtime import wall_now
 from core.database import get_db
@@ -229,7 +232,7 @@ def _snip(text: str | None, n: int = 300) -> str | None:
 
 def club_snapshot(db: Session, user: User) -> tuple[dict, dict[str, set[int]]]:
     """What the asking member may see anyway, as compact facts — plus the ids it contains, so
-    links to an item can be checked. No e-mails and no money per person."""
+    links to an item can be checked. No e-mails and no money per person: see treasury_facts."""
     cid = user.club_id
     now = wall_now()
     ids: dict[str, set[int]] = {k: set() for k in ("termin", "abend", "ankuendigung", "fahrt", "umfrage", "sticker")}
@@ -389,17 +392,48 @@ _TASK = (
     "Um auf die Doku zu verweisen, nutze das link-Feld eines Abschnitts aus dokumentation, "
     "z. B. [Doku: Kasse](docs:funktionen/kasse). Erfinde keine anderen Links und keine URLs. Biete nur "
     "Aktionen an, die zur rolle in ich passen: Admin-Funktionen nur für Admins; ein Mitglied verweist "
-    "du für Admin-Aufgaben an einen Admin. Datenschutz: Nenne niemals Geldbeträge einzelner Personen "
-    "(Kontostände, Schulden, Guthaben, Strafensummen pro Person) — die stehen nicht in den Daten. "
-    "Fragt jemand danach, verweise auf [Mein Konto](app:treasury.my_account) bzw. die Kasse."
+    "du für Admin-Aufgaben an einen Admin. "
 )
 
+_ROUTE_TASK = (
+    "Geht es in der frage um das Geld des Vereins oder eines Mitglieds (Kassenbestand, Vereinsvermögen, "
+    "Buchungen, Einzahlungen, Ausgaben, Schulden, Guthaben, Konten, Strafensummen einer Person), brauchst "
+    "du die Kasse. Sie steht noch nicht in <daten>. Setze dann answer auf einen leeren Text und kasse_von "
+    "und kasse_bis auf den ersten und letzten Monat, um den es geht (JJJJ-MM, ausgehend von heute; ein "
+    "Monat ohne Jahr ist der letzte vergangene oder laufende). Ist kein Zeitraum genannt, nimm die letzten "
+    "zwölf Monate. Bei allen anderen Fragen, auch zur Bedienung der Kasse und zu den Beträgen im "
+    "Strafenkatalog, bleiben kasse_von und kasse_bis leer und du antwortest."
+)
+
+_TREASURY_TASK = (
+    "Die frage betrifft die Kasse, ihre Zahlen stehen in <daten> unter kasse, alle Beträge in Euro. "
+    "monate enthält alle Monate mit fertigen Summen: Nimm diese, statt selbst zu addieren. "
+    "Kassenbestand ist das Geld, das wirklich da ist. Vereinsvermögen ist Kassenbestand plus offene "
+    "Forderungen minus Guthaben der Mitglieder und die große Zahl in der Kasse. Nennt die frage einen "
+    "Betrag, prüf, zu welcher der beiden Zahlen er passt; passt er zu keiner, sag das und nenne die "
+    "richtigen Zahlen. Der laufende Monat ist noch nicht vorbei. buchungen und kegelabende gibt es nur für "
+    "zeitraum_buchungen. Strafen erhöhen das Vereinsvermögen, der Kassenbestand steigt erst mit der "
+    "Einzahlung. Eine abschreibung bewegt kein Geld. "
+    "Fragt jemand nach dem Warum, erklär es mit den größten Posten samt Betrag und dem Vergleich zum "
+    "Vormonat oder zum üblichen Monat. Behaupte keine Gründe, die nicht aus den Zahlen folgen. "
+    "Nenne Personen so, wie sie in den Daten stehen, und bleib sachlich: Stell niemanden wegen Schulden bloß."
+)
+
+_ANSWER = {"type": "string", "description": "Die Antwort, Markdown, mit app:/docs:-Links"}
 _ANSWER_SCHEMA = {
     "type": "object",
-    "properties": {
-        "answer": {"type": "string", "description": "Die Antwort, Markdown, mit app:/docs:-Links"},
-    },
+    "properties": {"answer": _ANSWER},
     "required": ["answer"],
+    "additionalProperties": False,
+}
+_ROUTE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kasse_von": {"type": "string", "description": "JJJJ-MM oder leer"},
+        "kasse_bis": {"type": "string", "description": "JJJJ-MM oder leer"},
+        "answer": _ANSWER,
+    },
+    "required": ["kasse_von", "kasse_bis", "answer"],
     "additionalProperties": False,
 }
 
@@ -425,8 +459,15 @@ def ask(data: AskRequest, db: Session = Depends(get_db), user: User = Depends(re
             for k, t in targets.items()
         ],
     }
-    result = _run(SYSTEM_PROMPT, payload, _ANSWER_SCHEMA, task=_TASK, model=cfg["search_model"], user=user,
-                  effort="low", max_tokens=2000)
+    result = _run(SYSTEM_PROMPT, payload, _ROUTE_SCHEMA, task=f"{_TASK}\n\n{_ROUTE_TASK}",
+                  model=cfg["search_model"], user=user, effort="low", max_tokens=2000)
+    start, end = result.get("kasse_von"), result.get("kasse_bis")
+    if start or end:
+        kasse, clean = treasury_facts(db, user, *parse_period(start or end, end or start))
+        # The data knows members by Kegelname, so a real name in the question has to match it
+        payload = {**payload, "frage": clean(data.question), "kasse": kasse}
+        result = _run(SYSTEM_PROMPT, payload, _ANSWER_SCHEMA, task=f"{_TASK}\n\n{_TREASURY_TASK}",
+                      model=cfg["search_model"], user=user, effort="medium", max_tokens=4000)
     answer, links = validate_links(str(result.get("answer", "")).strip(), targets, ids, user)
     return {
         "answer": answer,

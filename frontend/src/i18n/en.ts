@@ -2305,7 +2305,7 @@ export const en = {
     "ai.settings.receipts": "Read receipts",
     "ai.settings.receiptsHint": "Suggests amount, date, description and category. The photo or PDF is sent to Anthropic for this. Nothing is booked until you save.",
     "ai.settings.search": "AI search (questions about club & app)",
-    "ai.settings.searchHint": "Answers from club data and docs, never individual balances.",
+    "ai.settings.searchHint": "Answers from club data and docs. Questions about the treasury send bookings and balances to Anthropic, with bowling names or else first names.",
     "ai.search.ask": "Ask AI: “{q}”",
     "ai.search.thinking": "Claude is thinking…",
     "ai.search.answerTitle": "Answer",
