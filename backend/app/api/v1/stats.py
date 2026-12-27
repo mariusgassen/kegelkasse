@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, extract, or_
 from sqlalchemy.orm import Session
 
-from api.deps import require_club_member
+from api.deps import require_club_member, require_king_tips
 from core.database import get_db
 from core.clubtime import wall_now
 from models.committee import ClubTrip, TripRsvp
@@ -20,7 +20,11 @@ from models.schedule import RsvpStatus
 from models.sticker import Sticker
 from models.user import User
 from services.audit_lock import covers, locked_periods
-from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
+from services.king_predictions import (
+    compute_king_prediction_leaderboard,
+    compute_member_prediction_stats,
+    king_tips_enabled,
+)
 from services.membership import was_guest
 from services.treasury import counted_logs, penalty_euro as _penalty_euro
 
@@ -287,11 +291,12 @@ def _longest_run(flags: list[bool]) -> int:
 
 
 def _compute_achievements(evenings: list, member_id: int,
-                          predictions: Iterable[KingPrediction] = ()) -> list[dict]:
+                          predictions: Iterable[KingPrediction] | None = None) -> list[dict]:
     """Career-wide badge set for a member, derived purely from evening data.
 
     Evenings may be passed in any order; sorted chronologically here so that
     streak / hattrick badges are computed against the real timeline.
+    Without ``predictions`` (None: the club does not play the Königs-Tippspiel) its badges are left out.
     """
     ordered = sorted(evenings, key=lambda e: e.date)
 
@@ -356,7 +361,7 @@ def _compute_achievements(evenings: list, member_id: int,
     longest_attendance_streak = _longest_run(attendance_flags)
     longest_king_streak = _longest_run(king_flags)
     evenings_by_id = {e.id: e for e in ordered}
-    pred_stats = compute_member_prediction_stats(predictions, evenings_by_id, member_id)
+    pred_stats = compute_member_prediction_stats(predictions or (), evenings_by_id, member_id)
 
     def badge(key: str, icon: str, state: dict) -> dict:
         return {"key": key, "icon": icon, **state}
@@ -367,8 +372,10 @@ def _compute_achievements(evenings: list, member_id: int,
         badge("streak", "🔥", _tiered(longest_attendance_streak, (3, 5, 10))),
         badge("king", "👑", _tiered(king_count, (1, 5, 10))),
         badge("hattrick", "🃏", _binary(longest_king_streak >= 3)),
-        badge("king_tipper", "🔮", _tiered(pred_stats["hits"], (1, 5, 10))),
-        badge("oracle_streak", "✨", _binary(pred_stats["longest_streak"] >= 3)),
+        *([
+            badge("king_tipper", "🔮", _tiered(pred_stats["hits"], (1, 5, 10))),
+            badge("oracle_streak", "✨", _binary(pred_stats["longest_streak"] >= 3)),
+        ] if predictions is not None else []),
         badge("president", "🎯", _binary(won_president)),
         badge("champion", "🏆", _tiered(game_wins, (10, 25, 50))),
         badge("allnine", "9️⃣", _binary(threw_all_nine)),
@@ -379,7 +386,10 @@ def _compute_achievements(evenings: list, member_id: int,
     ]
 
 
-def _member_predictions(db: Session, club_id: int, member_id: int) -> list[KingPrediction]:
+def _member_predictions(db: Session, club_id: int, member_id: int) -> list[KingPrediction] | None:
+    """The member's king tips, None while the club does not play the Königs-Tippspiel."""
+    if not king_tips_enabled(db, club_id):
+        return None
     return db.query(KingPrediction).filter(
         KingPrediction.club_id == club_id,
         KingPrediction.predictor_member_id == member_id,
@@ -388,7 +398,7 @@ def _member_predictions(db: Session, club_id: int, member_id: int) -> list[KingP
 
 def _compute_wrapped(evenings: list, member_id: int, year: int,
                      year_penalty_by_member: dict,
-                     predictions: Iterable[KingPrediction] = ()) -> dict:
+                     predictions: Iterable[KingPrediction] | None = None) -> dict:
     """Personal 'Kegel-Wrapped' year recap for a member — funny derived stats.
 
     ``year_penalty_by_member`` maps regular_member_id → penalty € total for the
@@ -485,7 +495,7 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     attendance_pct = round(100 * attended / total_evenings) if total_evenings else 0
     avg_pins = round(total_pins / throw_count, 1) if throw_count > 0 else None
     evenings_by_id = {e.id: e for e in ordered}
-    pred_stats = compute_member_prediction_stats(predictions, evenings_by_id, member_id)
+    pred_stats = compute_member_prediction_stats(predictions or (), evenings_by_id, member_id)
 
     # Derived "personality" title — returned as a stable key the frontend localizes.
     if penalty_rank == 1 and penalty_total > 0:
@@ -780,7 +790,7 @@ def get_president_history(db: Session = Depends(get_db), user: User = Depends(re
 def get_king_prediction_leaderboard(
     year: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     """Yearly club ranking for Königs-Tippspiel bonus points."""
     evenings = db.query(Evening).filter(
@@ -797,10 +807,10 @@ def get_king_prediction_leaderboard(
 def get_my_achievements(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     """Career badge shelf for the current user."""
     mid = user.regular_member_id
+    preds = _member_predictions(db, user.club_id, mid or 0)
     if not mid:
-        return {"regular_member_id": None, "achievements": _compute_achievements([], 0)}
+        return {"regular_member_id": None, "achievements": _compute_achievements([], 0, preds)}
     evenings = db.query(Evening).filter(Evening.club_id == user.club_id).all()
-    preds = _member_predictions(db, user.club_id, mid)
     return {"regular_member_id": mid, "achievements": _compute_achievements(evenings, mid, preds)}
 
 

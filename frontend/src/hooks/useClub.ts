@@ -6,7 +6,7 @@
  */
 import {useQuery} from '@tanstack/react-query'
 import {api} from '@/api/client'
-import {throwTrackingEnabled, audioCalloutsEnabled, captureHoldMs} from '@/lib/clubSettings'
+import {throwTrackingEnabled, kingTipsEnabled, audioCalloutsEnabled, captureHoldMs} from '@/lib/clubSettings'
 import type {Club} from '@/types'
 
 export function useClub() {
@@ -20,6 +20,12 @@ export function useClub() {
 export function useThrowTracking(): boolean {
     const {data: club} = useClub()
     return throwTrackingEnabled(club?.settings)
+}
+
+/** Whether the club plays the Königs-Tippspiel. `false` while the club is still loading. */
+export function useKingTips(): boolean {
+    const {data: club} = useClub()
+    return kingTipsEnabled(club?.settings)
 }
 
 /**

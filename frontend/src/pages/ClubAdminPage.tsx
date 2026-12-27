@@ -213,6 +213,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
     const [pinPenalty, setPinPenalty] = useState(club?.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
     const [defaultEveningTime, setDefaultEveningTime] = useState(club?.settings?.default_evening_time || '20:00')
     const [throwTracking, setThrowTracking] = useState(club?.settings?.throw_tracking_enabled !== false)
+    const [kingTips, setKingTips] = useState(club?.settings?.king_tips_enabled === true)
     const [audioCallouts, setAudioCallouts] = useState(club?.settings?.audio_callouts_enabled !== false)
     const [captureHoldSeconds, setCaptureHoldSeconds] = useState(
         String(Math.round(captureHoldMs(club?.settings) / 1000)),
@@ -255,6 +256,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
         setPinPenalty(club.settings?.pin_penalty != null ? String(club.settings.pin_penalty) : '')
         setDefaultEveningTime(club.settings?.default_evening_time || '20:00')
         setThrowTracking(club.settings?.throw_tracking_enabled !== false)
+        setKingTips(club.settings?.king_tips_enabled === true)
         setAudioCallouts(club.settings?.audio_callouts_enabled !== false)
         setCaptureHoldSeconds(String(Math.round(captureHoldMs(club.settings) / 1000)))
         setPublicSchedule(club.settings?.public_schedule_enabled === true)
@@ -347,6 +349,7 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
                 pin_penalty: pinP,
                 default_evening_time: defaultEveningTime || undefined,
                 throw_tracking_enabled: throwTracking,
+                king_tips_enabled: kingTips,
                 audio_callouts_enabled: audioCallouts,
                 capture_hold_seconds: holdSec,
                 public_schedule_enabled: publicSchedule,
@@ -354,6 +357,8 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             applyClubTheme({settings: {primary_color: color1, secondary_color: color2, bg_color: bgColor}})
             // the icon variants are derived from the palette (#102)
             qc.invalidateQueries({queryKey: ['app-icon-settings']})
+            // the tips are part of appointments, badges and year reviews
+            if (kingTips !== (club?.settings?.king_tips_enabled === true)) qc.invalidateQueries()
             setGuestPenaltyCap(cap)
             onSaved()
         } catch (e) {
@@ -567,6 +572,12 @@ function ClubSettingsTab({club, onSaved}: { club: any; onSaved: () => void }) {
             <div className="kce-card p-4">
                 <div className="sec-heading mb-3">{t('club.settings.throwTracking')}</div>
                 <Switch checked={throwTracking} onChange={setThrowTracking} label={t('club.throwTracking.label')} hint={t('club.throwTracking.hint')}/>
+            </div>
+
+            {/* ── Königs-Tippspiel ── */}
+            <div className="kce-card p-4">
+                <div className="sec-heading mb-3">{t('kingTip.title')}</div>
+                <Switch checked={kingTips} onChange={setKingTips} label={t('club.kingTips.label')} hint={t('club.kingTips.hint')}/>
             </div>
 
             {/* ── Audio-Ansagen ── */}

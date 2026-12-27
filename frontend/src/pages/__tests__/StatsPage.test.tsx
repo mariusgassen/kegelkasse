@@ -58,7 +58,9 @@ vi.mock('@/utils/error.ts', () => ({
 }))
 
 const throwTrackingMock = vi.fn(() => true)
+const kingTipsMock = vi.fn(() => true)
 vi.mock('@/hooks/useClub.ts', () => ({
+    useKingTips: () => kingTipsMock(),
     useThrowTracking: () => throwTrackingMock(),
 }))
 
@@ -1037,6 +1039,20 @@ describe('StatsPage — Königs-Tippspiel leaderboard', () => {
         expect(board).toHaveTextContent('+6')
         expect(board).toHaveTextContent('Hans')
         expect(board).toHaveTextContent('+3')
+    })
+
+    it('does not ask for the leaderboard while the club does not play it', async () => {
+        const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getKingPredictionLeaderboard).mockClear()
+        kingTipsMock.mockReturnValue(false)
+        try {
+            await renderStatsPage('year')
+            expect(await screen.findByRole('button', { name: /stats\.pickYear/ })).toBeInTheDocument()
+            expect(api.getKingPredictionLeaderboard).not.toHaveBeenCalled()
+            expect(screen.queryByTestId('king-prediction-leaderboard')).toBeNull()
+        } finally {
+            kingTipsMock.mockReturnValue(true)
+        }
     })
 
     it('shows what the pins are for and who had them', async () => {

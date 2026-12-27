@@ -22,7 +22,7 @@ Die Einstellungen unter **Verein → Einstellungen** sind nach Rolle gegliedert:
   - **Vereinsname** und **Spiellokal** (Standardveranstaltungsort) festlegen
   - **Vereinsfarben** (Primär-, Sekundär- und Hintergrundfarbe) sowie **Vereinslogo** anpassen
   - **Vereinslogo als App-Icon** für alle Mitglieder einschalten ([App-Icon](../funktionen/app-icon))
-  - **Sonderstrafen & Limits** (Gästestrafen-Limit, Nicht-Absage-Strafe, Nadelstrafe), **Wurf-Erfassung**, **Audio-Ansagen**, **öffentliche Termine**, **PayPal.me-Link** und **Bankverbindung** konfigurieren
+  - **Sonderstrafen & Limits** (Gästestrafen-Limit, Nicht-Absage-Strafe, Nadelstrafe), **Wurf-Erfassung**, **[Königs-Tippspiel](../funktionen/abende#königs-tippspiel-)**, **Audio-Ansagen**, **öffentliche Termine**, **PayPal.me-Link** und **Bankverbindung** konfigurieren
 - **Benachrichtigungen & Integrationen (IT-Admin)**:
   - **E-Mail (SMTP)** und **Telegram-Bot** einrichten und per Testnachricht prüfen
   - **KI-Assistent** (Modelle, Limits, eigene Prompts für Rückblicke) konfigurieren
@@ -37,7 +37,7 @@ des Vereins als JSON-Datei sichern oder in einen anderen Verein übernehmen — 
 Test- oder Staging-Verein mit derselben Einrichtung wie der Live-Verein zu starten.
 
 **Enthalten:** Strafenarten, Spielvorlagen, Vereinsteams, Vereinsnadeln sowie die Grundeinstellungen
-(Spiellokal, Vereinsfarben, Gästestrafen-Limit, Sonderstrafen, Standard-Startzeit, Wurf-Erfassung,
+(Spiellokal, Vereinsfarben, Gästestrafen-Limit, Sonderstrafen, Standard-Startzeit, Wurf-Erfassung, Königs-Tippspiel,
 Audio-Ansagen).
 
 **Nicht enthalten:** Mitglieder, Kegelabende, Zahlungen, das hochgeladene Logo, der PayPal.me-Handle, die Bankverbindung

@@ -256,6 +256,16 @@ describe('SchedulePage — basic rendering', () => {
         await waitFor(() => {
             expect(screen.getByText(/Kneipe A/)).toBeInTheDocument()
         })
+        expect(screen.queryByText('kingTip.title')).toBeNull()
+    })
+
+    it('offers the king tip when the club plays it', async () => {
+        const { api } = await import('@/api/client.ts')
+        await setupDefaultMocks()
+        vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {king_tips_enabled: true} } as any)
+        vi.mocked(api.listScheduledEvenings).mockResolvedValue(UPCOMING_SCHEDULE as any)
+        await renderSchedulePage()
+        expect((await screen.findAllByText('kingTip.title')).length).toBeGreaterThan(0)
     })
 })
 

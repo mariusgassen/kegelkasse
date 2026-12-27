@@ -38,7 +38,7 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
         ] as Row[] : []),
         [t('wrapped.prep.drinks'), `🍺 ${club.total_beers} · 🥃 ${club.total_shots}`],
         ...(club.throw_count ? [[t('wrapped.prep.throws'), String(club.throw_count)] as Row] : []),
-        [t('wrapped.prep.tips'), String(club.prediction_tips)],
+        ...(club.prediction_tips != null ? [[t('wrapped.prep.tips'), String(club.prediction_tips)] as Row] : []),
         ...(club.president ? [[t('wrapped.prep.president'), club.president] as Row] : []),
     ]
     const categoryLabel = (c: string) => c === 'uncategorised'

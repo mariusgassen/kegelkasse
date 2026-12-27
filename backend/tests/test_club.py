@@ -221,6 +221,18 @@ class TestUpdateClubSettings:
         verify = client.get("/api/v1/club/", headers=admin_headers)
         assert verify.json()["settings"]["throw_tracking_enabled"] is True
 
+    def test_king_tips_are_opt_in(self, client: TestClient, auth_headers: dict, admin_headers: dict,
+                                  club_with_settings: Club):
+        def enabled() -> bool:
+            return client.get("/api/v1/club/", headers=auth_headers).json()["settings"]["king_tips_enabled"]
+
+        assert enabled() is False
+        assert client.patch("/api/v1/club/settings", headers=auth_headers,
+                            json={"king_tips_enabled": True}).status_code == 403
+        assert client.patch("/api/v1/club/settings", headers=admin_headers,
+                            json={"king_tips_enabled": True}).status_code == 200
+        assert enabled() is True
+
     def test_audio_callouts_defaults_enabled(self, client: TestClient, auth_headers: dict, club_with_settings: Club):
         verify = client.get("/api/v1/club/", headers=auth_headers)
         assert verify.json()["settings"]["audio_callouts_enabled"] is True

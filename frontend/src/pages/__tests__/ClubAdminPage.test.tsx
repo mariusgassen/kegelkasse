@@ -376,6 +376,20 @@ describe('ClubAdminPage — settings tab', () => {
         })
     })
 
+    it('leaves the king tips off until an admin switches them on', async () => {
+        const { api } = await import('@/api/client.ts')
+        await renderClubAdminPage('operations')
+        const toggle = await screen.findByRole('switch', {name: 'club.kingTips.label'})
+        expect(toggle).toHaveAttribute('aria-checked', 'false')
+        fireEvent.click(toggle)
+        fireEvent.click(screen.getAllByText('action.save')[0])
+        await waitFor(() => {
+            expect(vi.mocked(api.updateClubSettings)).toHaveBeenCalledWith(
+                expect.objectContaining({king_tips_enabled: true}),
+            )
+        })
+    })
+
     it('defaults the audio-callouts switch on and saves it off when toggled', async () => {
         const { api } = await import('@/api/client.ts')
         await renderClubAdminPage('operations')

@@ -74,6 +74,8 @@ export interface ClubSettings {
     scoreboard_token: string | null
     // Camera-based pin/throw tracking (#33). Defaults to true when the club predates the setting.
     throw_tracking_enabled?: boolean
+    // Königs-Tippspiel. Opt-in, defaults to false.
+    king_tips_enabled?: boolean
     // Audio call-outs (0-pin buzzer + per-PenaltyType sounds). Defaults to true when the club
     // predates the setting — plays on the logging device, so this is a club-level master switch.
     audio_callouts_enabled?: boolean
@@ -719,6 +721,7 @@ export interface ClubConfigSettings {
     pin_penalty: number | null
     default_evening_time: string | null
     throw_tracking_enabled: boolean | null
+    king_tips_enabled?: boolean | null
     audio_callouts_enabled: boolean | null
     capture_hold_seconds?: number | null
 }
@@ -1003,7 +1006,8 @@ export interface WrappedPrep {
             absence_count: number
             penalties_by_type: WrappedPenaltyType[]
             drink_varieties: Record<string, number>
-            prediction_tips: number
+            // null: the club does not play the Königs-Tippspiel
+            prediction_tips: number | null
             /** What a guest pays per evening at most; null without a cap. */
             guest_cap: number | null
             /** What was booked for guests beyond the cap. */

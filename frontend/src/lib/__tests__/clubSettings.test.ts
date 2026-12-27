@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest'
-import {throwTrackingEnabled, audioCalloutsEnabled, captureHoldMs} from '../clubSettings'
+import {throwTrackingEnabled, kingTipsEnabled, audioCalloutsEnabled, captureHoldMs} from '../clubSettings'
 import {HOLD_MS} from '@/lib/capture'
 import type {ClubSettings} from '@/types'
 
@@ -58,5 +58,14 @@ describe('captureHoldMs', () => {
         expect(captureHoldMs(settings({capture_hold_seconds: 3}))).toBe(3000)
         expect(captureHoldMs(settings({capture_hold_seconds: 0}))).toBe(2000)
         expect(captureHoldMs(settings({capture_hold_seconds: 99}))).toBe(15000)
+    })
+})
+
+describe('kingTipsEnabled', () => {
+    it('is off unless the club switched it on', () => {
+        expect(kingTipsEnabled(undefined)).toBe(false)
+        expect(kingTipsEnabled(settings())).toBe(false)
+        expect(kingTipsEnabled(settings({king_tips_enabled: false}))).toBe(false)
+        expect(kingTipsEnabled(settings({king_tips_enabled: true}))).toBe(true)
     })
 })

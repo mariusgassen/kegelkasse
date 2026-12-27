@@ -3,6 +3,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Check, Crown, Lock, Sparkles, X} from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
+import {useKingTips} from '@/hooks/useClub.ts'
 import {useAppStore} from '@/store/app'
 import {Button} from '@/components/ui/Button.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
@@ -272,17 +273,19 @@ function PredictionResultsList({ctx}: { ctx: KingPredictionContext }) {
 
 /**
  * Compact card embedded in the live evening view and games tab.
+ * Only shown when the club plays it.
  * Lets members pick a king before the opening game starts and reveals everyone's picks afterward.
  */
 export function KingPredictionCard({evening}: { evening: Evening }) {
     const t = useT()
+    const kingTips = useKingTips()
     const [sheetOpen, setSheetOpen] = useState(false)
     const {query} = useKingPredictionQuery({
         eveningId: evening.id,
-        enabled: evening.id > 0,
+        enabled: kingTips && evening.id > 0,
     })
     const ctx = query.data
-    if (!ctx) return null
+    if (!kingTips || !ctx) return null
 
     // If the evening already finished/locked with 0 tips placed, stay out of the way.
     if (ctx.locked && ctx.total_tips === 0) return null

@@ -144,7 +144,7 @@ Im **Profil** (Profilsymbol oben rechts) sind die eigenen Jahresstatistiken eins
 
 Im **Profil** sammelt jedes Mitglied automatisch Auszeichnungen – rein aus den
 bereits erfassten Abend-, Spiel-, Strafen- und Getränkedaten sowie Tippspiel-Treffern
-berechnet, ohne zusätzlichen Aufwand. Die Badge-Wand zeigt oben, wie viele der 14
+berechnet, ohne zusätzlichen Aufwand. Die Badge-Wand zeigt oben, wie viele der
 möglichen Auszeichnungen bereits freigeschaltet sind; freigeschaltete Badges leuchten in
 ihrer Stufenfarbe, gesperrte sind ausgegraut und zeigen einen Fortschrittsbalken
 bis zur nächsten Stufe.
@@ -158,8 +158,8 @@ Mehrstufige Badges haben **Bronze / Silber / Gold**-Stufen:
 | 🔥 Serientäter | 3 / 5 / 10 Abende in Folge dabei |
 | 👑 König | 1 / 5 / 10 Mal König geworden |
 | 🃏 König-Hattrick | 3 Abende in Folge König |
-| 🔮 Hellseher | 1 / 5 / 10 Mal den Kegelkönig richtig getippt |
-| ✨ Königs-Orakel | 3 Abende in Folge den Kegelkönig richtig getippt |
+| 🔮 Hellseher | 1 / 5 / 10 Mal den Kegelkönig richtig getippt (nur mit [Königs-Tippspiel](abende#königs-tippspiel-)) |
+| ✨ Königs-Orakel | 3 Abende in Folge den Kegelkönig richtig getippt (nur mit Königs-Tippspiel) |
 | 🎯 Präsident | Ein Präsidentenspiel gewonnen |
 | 🏆 Seriensieger | 10 / 25 / 50 Spiele gewonnen |
 | 9️⃣ Alle Neune | Einen Wurf mit allen neun Kegeln |

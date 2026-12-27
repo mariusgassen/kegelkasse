@@ -12,7 +12,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 from starlette import status
 
-from api.deps import require_club_member, require_club_admin
+from api.deps import require_club_member, require_club_admin, require_king_tips
 from core.events import event_bus
 from core.push import push_to_regular_member, push_to_club
 from core.security import decode_token
@@ -1667,7 +1667,7 @@ class KingPredictionSet(TrimmedModel):
 def get_evening_king_predictions(
     eid: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     e = get_club_evening(eid, user, db)
     return build_prediction_context(
@@ -1681,7 +1681,7 @@ def set_evening_king_prediction(
     data: KingPredictionSet,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     e = get_club_evening(eid, user, db)
     res = upsert_king_prediction(
@@ -1701,7 +1701,7 @@ def delete_evening_king_prediction(
     eid: int,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     e = get_club_evening(eid, user, db)
     res = remove_king_prediction(

@@ -15,6 +15,18 @@ from models.user import User, UserRole
 
 
 @pytest.fixture(autouse=True)
+def king_tips_on(db: Session, club: Club, cleanup_king_predictions):
+    """The game is opt-in, so every test here plays in a club that switched it on."""
+    db.add(ClubSettings(club_id=club.id, extra={"king_tips_enabled": True}))
+    db.commit()
+
+
+def _switch_off(db: Session, club: Club) -> None:
+    db.query(ClubSettings).filter(ClubSettings.club_id == club.id).one().extra = {}
+    db.commit()
+
+
+@pytest.fixture(autouse=True)
 def cleanup_king_predictions(db: Session, club: Club):
     yield
     db.query(KingPrediction).delete(synchronize_session=False)
@@ -606,3 +618,42 @@ class TestKingPredictionStatsAndAchievements:
         ach = {b["key"]: b for b in client.get("/api/v1/stats/me/achievements", headers=h_bob).json()["achievements"]}
         assert ach["king_tipper"]["progress"] == 3
         assert ach["oracle_streak"]["earned"] is False
+
+
+class TestSwitchedOff:
+    def test_nothing_shows_and_nobody_can_tip(self, client: TestClient, db: Session, club: Club):
+        alice = _make_member(db, club.id, "Alice")
+        user, headers = _make_user_for_member(db, club.id, alice, "alice@off.de")
+        year = 2026
+        for day in (1, 2, 3):
+            ev, players, _ = _create_evening_with_opener(
+                db, club_id=club.id, created_by=user.id, members=[alice], date=datetime(year, 3, day, tzinfo=UTC),
+                with_opener=False)
+            players[alice.id].is_king = True
+            db.add(KingPrediction(club_id=club.id, evening_id=ev.id,
+                                  predictor_member_id=alice.id, predicted_member_id=alice.id))
+        se = ScheduledEvening(club_id=club.id, scheduled_at=datetime(year, 12, 1, 20, tzinfo=UTC), created_by=user.id)
+        db.add(se)
+        db.commit()
+        db.add(KingPrediction(club_id=club.id, scheduled_evening_id=se.id,
+                              predictor_member_id=alice.id, predicted_member_id=alice.id))
+        db.commit()
+
+        def seen() -> tuple:
+            wrapped = client.get(f"/api/v1/stats/me/wrapped/{year}", headers=headers).json()
+            badges = client.get("/api/v1/stats/me/achievements", headers=headers).json()["achievements"]
+            row = next(s for s in client.get("/api/v1/schedule/", headers=headers).json() if s["id"] == se.id)
+            return (wrapped["prediction_hits"], {b["key"] for b in badges} & {"king_tipper", "oracle_streak"},
+                    row["king_tip_count"], row["my_king_prediction"] is not None, row["king_prediction_locked"])
+
+        assert seen() == (3, {"king_tipper", "oracle_streak"}, 1, True, False)
+        _switch_off(db, club)
+        assert seen() == (0, set(), 0, False, True)
+
+        for url in (f"/api/v1/evening/{ev.id}/king-prediction", f"/api/v1/schedule/{se.id}/king-prediction"):
+            assert client.get(url, headers=headers).status_code == 404
+            assert client.put(url, headers=headers, json={"predicted_member_id": alice.id}).status_code == 404
+            assert client.delete(url, headers=headers).status_code == 404
+        assert client.get(f"/api/v1/stats/king-predictions/{year}", headers=headers).status_code == 404
+        # The tips are kept for when the club switches the game back on
+        assert db.query(KingPrediction).filter(KingPrediction.club_id == club.id).count() == 4
