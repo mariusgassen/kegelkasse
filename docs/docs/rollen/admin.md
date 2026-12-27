@@ -10,7 +10,7 @@ Die Vereinsverwaltung ist in Kegelkasse klar nach Verantwortlichkeiten aufgeteil
 
 - **🔑 Vereins-Admin (`admin`)**: Fachliche Vereinseinstellungen, Regelkatalog (Strafentypen, Spielvorlagen, Teams, Nadeln), Mitgliederverwaltung, Rollenvergabe sowie offizielle Beschlussdokumente (Satzung & Geschäftsordnung).
 - **🛠️ IT-Admin (`it_admin`)**: Technische Einstellungen und Integrationen (SMTP/E-Mail, Telegram-Bot, KI-Konfiguration, JSON-Konfigurations-Export/Import sowie Erneuerung von iCal- und TV-Scoreboard-Tokens).
-- **💰 Kassenwart (`treasurer`)**: Buchungen (Ein-/Auszahlungen, Vereinsausgaben), Zahlungsanfragen, Zahlungserinnerungen, Jahre sperren, Berichtsexport und Einfrieren von Kassenprüfungen. *(Solange im Verein noch kein Kassenwart ernannt ist, übernimmt der Vereins-Admin diese Aufgaben kommissarisch.)*
+- **💰 Kassenwart (`treasurer`)**: Buchungen (Ein-/Auszahlungen, Vereinsausgaben), Zahlungsanfragen, Zahlungserinnerungen, Berichtsexport und Anlegen von Kassenprüfungen. Admins dürfen das alles auch.
 
 ---
 
@@ -102,7 +102,7 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 Unter **Verein → Audit-Log** (nur für **Vereins-Admins** sichtbar) protokolliert Kegelkasse automatisch und unveränderlich (append-only), **wer wann welche Buchung, Strafe, Vereinseinstellung oder Mitgliederänderung vorgenommen hat**:
 
 - **Erfasste Bereiche:**
-  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge sowie Saisonabschlüsse und Wiedereröffnungen.
+  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge.
   - **Strafen:** Angelegte, geänderte und stornierte Strafen (inkl. Spielstrafen, Abwesenheitsstrafen, Bereinigung seit Deaktivierung und Offline-Sync) sowie Änderungen/Löschungen an Abenden.
   - **Einstellungen:** Vereinseinstellungen, Strafentypen, Spielvorlagen, Vereinsteams, Vereinsnadeln, Erinnerungs-, E-Mail- und Telegram-Einstellungen, Token-Rotationen sowie Konfigurations-Importe *(Passwörter, Bot-Tokens, SMTP-Zugangsdaten und geheime Links werden dabei niemals im Klartext protokolliert)*.
   - **Mitglieder:** Rollenänderungen (inkl. Kassenprüfer), Einladungslinks, Anlegen/Bearbeiten, Sperren/Entsperren des App-Zugangs, Austritt und Zusammenführen von Mitgliedern.
@@ -194,12 +194,10 @@ Beim Erstellen eines Abends können diese Teams als Startvorlage geladen werden.
 
 ## Mitgliedskonten & Zahlungen
 
-Die Kasse führt der **Kassenwart**. Solange keiner ernannt ist, übernehmen das die Admins. Wie du Zahlungen
+Die Kasse führt der **Kassenwart**. Als Admin kannst du unter **Kasse → Kassenwart** alles genauso erledigen. Wie du Zahlungen
 buchst, korrigierst und Mitglieder erinnerst, steht unter [Kasse führen](../funktionen/kasse-fuehren).
 
-Gibt es einen Kassenwart, siehst du unter **Kasse → Kassenwart** weiterhin alles, auch gemeldete Zahlungen.
-Bestätigen und buchen kann nur er. Bei dir bleiben zwei Fälle: der Eintrittsbeitrag bei **Zu Mitglied machen** und
-**Jetzt abrechnen** beim Austritt.
+Nur Admins können ein Mitglied aufnehmen (**Zu Mitglied machen**) und einen Austritt eintragen.
 
 ---
 
@@ -242,5 +240,5 @@ auf dem Kontoauszug eindeutig zuordnen.
 
 ## Zahlungsanfragen bestätigen
 
-Meldet ein Mitglied eine Zahlung, erscheint sie unter **Kasse → Kassenwart**. Der Kassenwart bestätigt sie, sobald
-das Geld da ist, oder lehnt sie ab. Ohne Kassenwart machen das die Admins.
+Meldet ein Mitglied eine Zahlung, erscheint sie unter **Kasse → Kassenwart**. Der Kassenwart oder ein Admin
+bestätigt sie, sobald das Geld da ist, oder lehnt sie ab.

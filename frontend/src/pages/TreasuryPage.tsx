@@ -1,7 +1,7 @@
 import {clubEventsFromBookings, monthlyStatements} from '@/lib/balanceHistory.ts'
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {isAdmin, isAuditor, isTreasurer, useAppStore} from '@/store/app.ts'
+import {isAuditor, useAppStore} from '@/store/app.ts'
 import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -54,14 +54,12 @@ export function TreasuryPage() {
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const regularMembers = useAppStore(s => s.regularMembers)
-    const admin = canManageTreasury(user, regularMembers)
-    // Admins keep an eye on the Kassenwart's page even where they may not book themselves
-    const seesDesk = isAdmin(user) || isTreasurer(user)
+    const admin = canManageTreasury(user)
 
     // Übersicht is the glance level (one card per core question); Analyse is the drill-in
     // destination that owns the player filter, the itemized money flow and the history graph.
     const [openTab, setTab] = useHashTab<'overview' | 'treasurer' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'>('overview', ['overview', 'treasurer', 'analysis', 'charts', 'accounts', 'bookings', 'audit'])
-    const tab = openTab === 'treasurer' && !seesDesk ? 'overview' : openTab
+    const tab = openTab === 'treasurer' && !admin ? 'overview' : openTab
     const [showExportSheet, setShowExportSheet] = useState(false)
 
     // Club data (for PayPal handle and bank account)
@@ -264,7 +262,7 @@ export function TreasuryPage() {
     const {data: paymentRequests = [], refetch: refetchPaymentRequests} = useQuery({
         queryKey: ['payment-requests'],
         queryFn: api.getPaymentRequests,
-        enabled: seesDesk,
+        enabled: admin,
         staleTime: 1000 * 30,
     })
 
@@ -618,11 +616,11 @@ export function TreasuryPage() {
     const myDebtAmount = myBalanceEntry && myBalanceEntry.balance < -0.005 ? Math.abs(myBalanceEntry.balance) : 0
     const hasPendingMyRequest = myPaymentRequests.some((r: any) => r.status === 'pending')
 
-    const pendingRequestCount = seesDesk ? paymentRequests.length : 0
+    const pendingRequestCount = admin ? paymentRequests.length : 0
     const isMoreTab = (id: string) => id === 'analysis' || id === 'charts' || id === 'audit'
     const TABS = [
         {id: 'overview', label: t('treasury.tab.overview')},
-        ...(seesDesk ? [{id: 'treasurer', label: t('role.treasurer') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : '')}] as const : []),
+        ...(admin ? [{id: 'treasurer', label: t('role.treasurer') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : '')}] as const : []),
         {id: 'analysis', label: t('treasury.tab.analysis')},
         {id: 'charts', label: t('treasury.tab.charts')},
         {id: 'accounts', label: t('treasury.tab.accounts')},
@@ -762,7 +760,7 @@ export function TreasuryPage() {
         ? new Date(iso).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'}) : ''
 
     /** Payments members reported that wait for the treasurer. */
-    const pendingRequests = seesDesk && paymentRequests.length > 0 && (
+    const pendingRequests = admin && paymentRequests.length > 0 && (
         <div className="mb-3">
             {paymentRequests.map(r => (
                 <div key={r.id} className={`mb-2 rounded-xl bg-surface p-3.5 ${deepLinkRid === r.id ? 'ring-2 ring-accent' : ''}`}>
@@ -772,17 +770,15 @@ export function TreasuryPage() {
                     <p className="text-sm text-muted">
                         {[r.note, requestDate(r.created_at), t('paymentRequest.waiting')].filter(Boolean).join(' · ')}
                     </p>
-                    {admin && (
-                        <div className="mt-3 flex gap-2">
-                            <Button variant="primary" className="flex-1 !min-h-12"
-                                    onClick={() => confirmRequest(r.id, r.regular_member_id)}>
-                                {t('paymentRequest.confirmPayment')}
-                            </Button>
-                            <Button variant="secondary" className="!min-h-12" onClick={() => rejectRequest(r.id)}>
-                                {t('paymentRequest.reject')}
-                            </Button>
-                        </div>
-                    )}
+                    <div className="mt-3 flex gap-2">
+                        <Button variant="primary" className="flex-1 !min-h-12"
+                                onClick={() => confirmRequest(r.id, r.regular_member_id)}>
+                            {t('paymentRequest.confirmPayment')}
+                        </Button>
+                        <Button variant="secondary" className="!min-h-12" onClick={() => rejectRequest(r.id)}>
+                            {t('paymentRequest.reject')}
+                        </Button>
+                    </div>
                 </div>
             ))}
         </div>
@@ -909,7 +905,7 @@ export function TreasuryPage() {
             {/* ── Übersicht ── */}
             {tab === 'overview' && (
                 <OverviewNew
-                    requests={admin && pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
                     netAssets={summary.cashOnHand}
                     flow={<TreasuryFlow summary={summary} expenses={expenses as any[]} years={bookingYears}
                                         onAnalysis={() => setTab('analysis')}/>}
@@ -934,11 +930,12 @@ export function TreasuryPage() {
             {/* ── Kassenwart ── */}
             {tab === 'treasurer' && (
                 <TreasurerDesk
-                    requests={pendingRequests} canManage={admin} members={regularMembers}
+                    requests={pendingRequests} members={regularMembers}
                     cashBalance={summary.cashBalance} debtors={debtors} guests={guestDebtors} balances={balances}
                     loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     onBook={openBookingSheet} onExport={() => setShowExportSheet(true)}
-                    onAccounts={() => setTab('accounts')} onRemind={remindDebtors} reminding={remindingDebtors}/>
+                    onAccounts={() => setTab('accounts')} onAudits={() => setTab('audit')}
+                    onRemind={remindDebtors} reminding={remindingDebtors}/>
             )}
 
             {/* ── Analyse ── */}
@@ -949,7 +946,7 @@ export function TreasuryPage() {
             {/* ── Konten ── */}
             {tab === 'accounts' && (
                 <AccountsNew
-                    requests={admin && pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
                     totals={balances.length > 0
                         ? {open: totalOutstanding, paid: totalPaidMembers, credit: totalSurplus, debtors: debtors.length}
                         : null}

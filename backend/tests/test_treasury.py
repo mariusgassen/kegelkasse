@@ -1456,7 +1456,7 @@ class TestGuestCostTransfer:
 
 
 class TestAdminBesideTreasurer:
-    """With a Kassenwart in the club, an admin sees the requests and settles exits, but does not book."""
+    """An admin runs the treasury just like the Kassenwart."""
 
     @pytest.fixture()
     def treasurer_headers(self, db, club):
@@ -1475,11 +1475,12 @@ class TestAdminBesideTreasurer:
         db.commit()
         return req
 
-    def test_admin_sees_requests_but_cannot_answer(self, client, treasurer_headers, admin_headers, auth_headers, request_row):
+    def test_admin_answers_requests(self, client, treasurer_headers, admin_headers, auth_headers, request_row):
         assert len(client.get("/api/v1/club/payment-requests", headers=admin_headers).json()) == 1
         assert client.get("/api/v1/club/payment-requests", headers=auth_headers).status_code == 403
         url = f"/api/v1/club/payment-requests/{request_row.id}/confirm"
-        assert client.patch(url, headers=admin_headers).status_code == 403
+        assert client.patch(url, headers=auth_headers).status_code == 403
+        assert client.patch(url, headers=admin_headers).status_code == 200
 
     def test_confirmed_payment_has_the_day_it_was_reported(self, client, db, treasurer_headers, request_row):
         url = f"/api/v1/club/payment-requests/{request_row.id}/confirm"
@@ -1487,11 +1488,9 @@ class TestAdminBesideTreasurer:
         # 23:30 UTC is already the next day where the club is
         assert db.query(MemberPayment).one().date.isoformat() == "2026-02-04"
 
-    def test_admin_books_only_the_entry_fee(self, client, treasurer_headers, admin_headers, regular_member):
-        fee = {"regular_member_id": regular_member.id, "amount": -30, "note": "Eintrittsbeitrag"}
-        url = "/api/v1/club/member-payments"
-        assert client.post(url, headers=admin_headers, json=fee).status_code == 403
-        assert client.post(url, headers=admin_headers, json={**fee, "as_club_income": True}).status_code == 201
+    def test_admin_books(self, client, treasurer_headers, admin_headers, regular_member):
+        payment = {"regular_member_id": regular_member.id, "amount": 30}
+        assert client.post("/api/v1/club/member-payments", headers=admin_headers, json=payment).status_code == 201
 
     def test_debt_is_written_off(self, client, db, club, treasurer_headers, admin_headers, regular_member):
         db.add(MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=-7))

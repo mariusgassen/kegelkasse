@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from api.deps import (
     ensure_club_retains_admin,
     require_club_member,
-    require_admin_or_treasurer,
+    require_treasurer,
     require_club_admin,
 )
 from core.clubtime import wall_now
@@ -612,7 +612,7 @@ class SettleAccountBody(TrimmedModel):
 
 @router.post("/regular-members/{mid}/settle")
 def settle_account(mid: int, data: SettleAccountBody, db: Session = Depends(get_db),
-                   user: User = Depends(require_admin_or_treasurer)):
+                   user: User = Depends(require_treasurer)):
     """Close the account of somebody who leaves: write off what is open, pay out the credit, make them a guest.
 
     One transaction, so nobody ends up removed with an account that was never settled. The Kassenwart settles

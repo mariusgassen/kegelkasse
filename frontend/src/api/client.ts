@@ -70,7 +70,6 @@ import {
     ClubPoll,
     AdoptableEvening,
     EveningSeries,
-    SeasonSnapshot,
     BowlingLeaderboardEntry,
     BowlingSubmitResult,
     ClubConfigBundle,
@@ -1406,14 +1405,6 @@ export const api = {
     listZeugwarte: () => request<{ id: number; name: string; nickname: string | null }[]>('GET', '/inventory/keepers'),
     setZeugwart: (memberId: number, isZeugwart: boolean) =>
         request<{ id: number; is_zeugwart: boolean }>('PATCH', `/inventory/keepers/${memberId}`, {is_zeugwart: isZeugwart}),
-
-    // Locking past years (Kassenwart)
-    listSeasonAvailableYears: () => request<number[]>('GET', '/season/available-years'),
-    listSeasonSnapshots: () => request<SeasonSnapshot[]>('GET', '/season/snapshots'),
-    getSeasonSnapshot: (year: number) => request<SeasonSnapshot>('GET', `/season/snapshots/${year}`),
-    closeSeason: (year: number, notes?: string) =>
-        request<SeasonSnapshot>('POST', '/season/close', {year, notes}),
-    deleteSeasonSnapshot: (year: number) => request<void>('DELETE', `/season/snapshots/${year}`),
 
     // Bowling mini-game (Easter egg) — club-wide leaderboard
     getBowlingLeaderboard: () => request<BowlingLeaderboardEntry[]>('GET', '/bowling/leaderboard'),

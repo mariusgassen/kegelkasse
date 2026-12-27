@@ -728,7 +728,7 @@ _REVIEW_SYSTEM = (
 @router.post("/booking-review")
 def booking_review(data: BookingReviewRequest, db: Session = Depends(get_db),
                    user: User = Depends(require_club_member)):
-    if not (can_manage_treasury(user, db) or _is_auditor(db, user)):
+    if not (can_manage_treasury(user) or _is_auditor(db, user)):
         raise HTTPException(status_code=403, detail="Treasurer, admin or auditor required")
     today = datetime.now(timezone.utc).date()
     start = data.start or date(today.year, 1, 1)

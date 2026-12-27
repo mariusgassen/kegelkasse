@@ -1244,20 +1244,6 @@ export interface PgBackrestStanza {
 }
 
 
-export interface SeasonSnapshot {
-    id: number
-    year: number
-    closed_at: string
-    closed_by_name: string | null
-    member_count: number
-    evening_count: number
-    carry_over_count: number
-    total_penalties: number
-    total_payments: number
-    ranking_data: Record<string, unknown>[] | null
-    notes: string | null
-}
-
 export interface BowlingLeaderboardEntry {
     rank: number
     player_name: string
@@ -1393,6 +1379,8 @@ export interface TreasuryAudit {
     created_at: string | null
     created_by_name: string | null
     status: TreasuryAuditStatus
+    /** Last day that is locked once the audit is approved; null when there is nothing to lock. */
+    locks_until?: string | null
     signed_by_me: boolean
     signatures: TreasuryAuditSignature[]
     summary: TreasuryAuditSummary & { edited_count: number; cancelled_count: number; receipts_changed_after_signature?: number }

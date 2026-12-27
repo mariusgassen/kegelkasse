@@ -12,7 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import AwareDatetime, Field
 from sqlalchemy.orm import Session
 
-from api.deps import require_treasurer
+from api.deps import require_year_review_host
 from api.v1.ai import SYSTEM_PROMPT, _require_ai, _run
 from api.v1.audit import _user_names
 from api.v1.comments import _as_utc
@@ -99,7 +99,7 @@ def _adopt(draft: WrappedDraft, user: User) -> None:
 
 
 @router.get("/{year}")
-def get_prep(year: int, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+def get_prep(year: int, db: Session = Depends(get_db), user: User = Depends(require_year_review_host)):
     """The year's figures in detail and the drafts so far, the latest first."""
     facts = _facts_or_404(db, user.club_id, year)
     drafts = db.query(WrappedDraft).filter(
@@ -137,7 +137,7 @@ def _checked(slides: list[Slide], club_id: int) -> list[dict]:
 
 @router.post("/{year}/drafts")
 def create_draft(year: int, data: DraftCreate, db: Session = Depends(get_db),
-                 user: User = Depends(require_treasurer)):
+                 user: User = Depends(require_year_review_host)):
     _check_year(year)
     draft = WrappedDraft(club_id=user.club_id, year=year, title=data.title, text=data.text, messages=[],
                          slides=_checked(data.slides, user.club_id), created_by=user.id)
@@ -148,7 +148,7 @@ def create_draft(year: int, data: DraftCreate, db: Session = Depends(get_db),
 
 @router.patch("/drafts/{draft_id}")
 def update_draft(draft_id: int, data: DraftUpdate, db: Session = Depends(get_db),
-                 user: User = Depends(require_treasurer)):
+                 user: User = Depends(require_year_review_host)):
     draft = _draft_or_404(db, user.club_id, draft_id)
     _adopt(draft, user)
     if data.title is not None:
@@ -170,7 +170,7 @@ def update_draft(draft_id: int, data: DraftUpdate, db: Session = Depends(get_db)
 
 
 @router.delete("/drafts/{draft_id}", status_code=204)
-def delete_draft(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+def delete_draft(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_year_review_host)):
     draft = _draft_or_404(db, user.club_id, draft_id)
     _withdraw(db, draft)
     db.delete(draft)
@@ -192,7 +192,7 @@ class PostRequest(TrimmedModel):
 
 @router.put("/drafts/{draft_id}/post")
 def post_draft(draft_id: int, data: PostRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
-               user: User = Depends(require_treasurer)):
+               user: User = Depends(require_year_review_host)):
     """Make this draft the final one: it goes out as a post, at once or at a set time.
 
     Until then the post follows the manuscript. Only one draft of a year can be waiting.
@@ -222,7 +222,7 @@ def post_draft(draft_id: int, data: PostRequest, background_tasks: BackgroundTas
 
 
 @router.delete("/drafts/{draft_id}/post")
-def withdraw_post(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+def withdraw_post(draft_id: int, db: Session = Depends(get_db), user: User = Depends(require_year_review_host)):
     """Not final after all: the post does not go out."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     _withdraw(db, draft)
@@ -338,7 +338,7 @@ def _ai_data(facts: dict, draft: WrappedDraft) -> dict:
 
 
 @router.post("/drafts/{draft_id}/ask")
-def ask(draft_id: int, data: AskRequest, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+def ask(draft_id: int, data: AskRequest, db: Session = Depends(get_db), user: User = Depends(require_year_review_host)):
     """One turn of the conversation. It never touches the manuscript: the presenter takes texts over."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     facts = _facts_or_404(db, user.club_id, draft.year)
@@ -386,7 +386,7 @@ _MERGE_TASK = (
 
 
 @router.post("/drafts/{draft_id}/merge")
-def merge(draft_id: int, data: MergeRequest, db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+def merge(draft_id: int, data: MergeRequest, db: Session = Depends(get_db), user: User = Depends(require_year_review_host)):
     """The manuscript with a text worked into it. Nothing is saved: the app does that and offers to undo it."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     if not draft.text.strip():
@@ -404,7 +404,7 @@ def merge(draft_id: int, data: MergeRequest, db: Session = Depends(get_db), user
 
 @router.post("/drafts/{draft_id}/suggestions")
 def more_suggestions(draft_id: int, data: SuggestRequest, db: Session = Depends(get_db),
-                     user: User = Depends(require_treasurer)):
+                     user: User = Depends(require_year_review_host)):
     """Further ideas for what to ask, other than the ones already shown."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     facts = _facts_or_404(db, user.club_id, draft.year)
@@ -430,7 +430,7 @@ class SlidesRequest(TrimmedModel):
 
 @router.post("/drafts/{draft_id}/slides/suggest")
 def suggest_slides(draft_id: int, data: SlidesRequest, db: Session = Depends(get_db),
-                   user: User = Depends(require_treasurer)):
+                   user: User = Depends(require_year_review_host)):
     """Slides Claude would show with these sections, or how it would change them to meet a wish.
 
     Nothing is saved: the presenter accepts each one.
@@ -454,7 +454,7 @@ def suggest_slides(draft_id: int, data: SlidesRequest, db: Session = Depends(get
 
 @router.put("/drafts/{draft_id}/tv", status_code=204)
 def show_on_tv(draft_id: int, view: TvView, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
-               user: User = Depends(require_treasurer)):
+               user: User = Depends(require_year_review_host)):
     """Put a view on the club's TV board, in place of the evening. Sent again every minute to stay there."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     for url in (view.media_url, *view.preload):
@@ -469,7 +469,7 @@ def show_on_tv(draft_id: int, view: TvView, background_tasks: BackgroundTasks, d
 
 @router.delete("/drafts/{draft_id}/tv", status_code=204)
 def leave_tv(draft_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db),
-             user: User = Depends(require_treasurer)):
+             user: User = Depends(require_year_review_host)):
     """The board returns to the evening."""
     draft = _draft_or_404(db, user.club_id, draft_id)
     draft.on_tv = draft.on_tv_at = None

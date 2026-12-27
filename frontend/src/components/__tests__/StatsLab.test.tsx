@@ -11,7 +11,6 @@ vi.mock('@/i18n', () => ({
 vi.mock('@/api/client', () => ({
     api: {
         getClubRecords: vi.fn(),
-        listSeasonSnapshots: vi.fn(),
     },
 }))
 
@@ -40,8 +39,8 @@ const RECORDS: ClubRecordsResponse = {
         },
     ],
     seasons: [
-        {year: 2025, evening_count: 9, penalty_total: 91, drink_count: 30, player_count: 7, season_closed: true},
         {year: 2026, evening_count: 4, penalty_total: 55.5, drink_count: 15, player_count: 6, season_closed: false},
+        {year: 2025, evening_count: 9, penalty_total: 91, drink_count: 30, player_count: 7, season_closed: true},
     ],
 }
 
@@ -63,13 +62,6 @@ beforeEach(() => {
     vi.clearAllMocks()
     throwTracking.mockReturnValue(true)
     vi.mocked(api.getClubRecords).mockResolvedValue(RECORDS)
-    vi.mocked(api.listSeasonSnapshots).mockResolvedValue([
-        {
-            id: 1, year: 2025, closed_at: '2026-01-02T10:00:00Z', closed_by_name: 'Admin',
-            member_count: 7, evening_count: 9, carry_over_count: 0, total_penalties: 91,
-            total_payments: 91, ranking_data: null, notes: null,
-        },
-    ])
 })
 
 describe('ClubRecords', () => {

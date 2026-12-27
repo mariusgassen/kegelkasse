@@ -277,12 +277,11 @@ describe('EveningIsland', () => {
         expect(screen.queryByRole('button', {name: /paymentRequest\.pendingTitle/})).toBeNull()
     })
 
-    it('leaves the payment requests to the Kassenwart where there is one', async () => {
-        useAppStore.setState({user: {...mockUser, role: 'admin'}, regularMembers: [{id: 9, is_treasurer: true}] as any})
+    it('shows open payment requests to the Kassenwart', async () => {
+        useAppStore.setState({user: {...mockUser, roles: ['member', 'treasurer']}})
         renderIsland(undefined, null, (qc) => qc.setQueryData(['payment-requests'], [{id: 42, regular_member_id: 3, member_name: 'Max', amount: 15, note: null, status: 'pending', created_at: null, resolved_at: null}]))
         await act(async () => {})
-        expect(screen.queryByRole('button', {name: /paymentRequest\.pendingTitle/})).toBeNull()
-        useAppStore.setState({regularMembers: []})
+        expect(screen.getByRole('button', {name: /paymentRequest\.pendingTitle: Max/})).toBeTruthy()
     })
 
     it('shows an upload activity while a media file is uploading', async () => {

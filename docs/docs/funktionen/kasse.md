@@ -10,7 +10,7 @@ Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonte
 
 Navigiere zu **Kasse** (💰) in der Navigation.
 
-Du bist Kassenwart? Wie du Zahlungen bestätigst, buchst und Fehler korrigierst, steht unter [Kasse führen](kasse-fuehren).
+Du bist Kassenwart oder Admin? Wie du Zahlungen bestätigst, buchst und Fehler korrigierst, steht unter [Kasse führen](kasse-fuehren).
 
 ## Tabs
 
@@ -19,7 +19,7 @@ Die Kasse ist in Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei 
 | Tab | Inhalt |
 |-----|--------|
 | **Übersicht** | Mein Konto, Vereinsvermögen und Kassenbestand (gesamt oder pro Jahr), wer schuldet noch |
-| **Kassenwart** | Nur für Kassenwart und Admins: gemeldete Zahlungen, Kassenbestand, offene Beträge und gesperrte Jahre ([Anleitung](kasse-fuehren)) |
+| **Kassenwart** | Nur für Kassenwart und Admins: gemeldete Zahlungen, Kassenbestand, offene Beträge und die letzte Kassenprüfung ([Anleitung](kasse-fuehren)) |
 | **Konten** | Mitgliedssalden — wer hat noch Schulden? |
 | **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
 | **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
@@ -34,7 +34,7 @@ Die Übersicht beantwortet auf einen Blick drei Fragen: *Was schulde ich?*, *Was
 
 Die Übersicht zeigt dabei **immer die echten Vereinszahlen** — der Spieler-Filter der Analyse wirkt sich nie auf sie aus.
 
-Oben stehen für Kassenwarte offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann das Vereinsvermögen und wer noch schuldet; bei Kassenwarten steht das eigene Konto unter dem Vereinsvermögen.
+Oben stehen für Kassenwart und Admins offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann das Vereinsvermögen und wer noch schuldet; bei Kassenwart und Admins steht das eigene Konto unter dem Vereinsvermögen.
 
 ### Mein Konto
 
@@ -197,7 +197,7 @@ Der **Konten**-Tab zeigt den aktuellen Saldo jedes Mitglieds.
 - **Rot (Schulden)**: Das Mitglied hat noch ausstehende Beträge
 - Das eigene Konto erscheint immer ganz oben
 
-Der Kassenwart kann hier Zahlungen erfassen, siehe [Kasse führen](kasse-fuehren#was-buche-ich-wie).
+Kassenwart und Admins können hier Zahlungen erfassen, siehe [Kasse führen](kasse-fuehren#was-buche-ich-wie).
 
 Auch unter **Mein Konto** in der Übersicht lässt sich die eigene Buchungshistorie aufklappen, ohne in den Konten-Tab zu wechseln.
 
@@ -274,13 +274,13 @@ Ohne KI oder ohne Netz füllst du das Formular wie gewohnt von Hand aus; zum Spe
 Im Kassenbuch steht die Kategorie unter der Ausgabe, und 📎 zeigt, dass es einen Beleg gibt. Die Suche findet auch Kategorien. Über **⋮ → Bearbeiten** lässt sich ein Beleg nachträglich anhängen, ersetzen oder entfernen.
 
 - **Ansehen** können Belege nur **Kassenwart, Admin und Kassenprüfer**, denn darauf können private Angaben stehen. Alle anderen sehen nur, dass es einen gibt.
-- **Anhängen und ändern** kann, wer die Ausgabe verwalten darf: der Kassenwart (oder kommissarisch der Admin), bei Ausgaben einer Kegelfahrt auch der Vergnügungsausschuss und Admins.
+- **Anhängen und ändern** kann, wer die Ausgabe verwalten darf: Kassenwart und Admins, bei Ausgaben einer Kegelfahrt auch der Vergnügungsausschuss.
 - **Nichts verschwindet:** Ein ersetzter oder entfernter Beleg wird als abgelöst markiert (wer, wann) und bleibt unter **Beleg ansehen → Alle Belege dieser Ausgabe** erhalten.
 - Bei Fotos werden Ort und andere Kameradaten vor dem Speichern entfernt.
 
 ### Buchung bearbeiten oder löschen
 
-Der Kassenwart kann jede Buchung über **⋮** nachträglich korrigieren oder entfernen, solange ihr Jahr nicht [gesperrt](kasse-fuehren#jahr-sperren) ist:
+Kassenwart und Admins können jede Buchung über **⋮** nachträglich korrigieren oder entfernen, solange ihr Zeitraum nicht [geprüft und gesperrt](kasse-fuehren#jahr-abschließen) ist:
 
 - **✏️ Bearbeiten** öffnet ein Sheet mit den aktuellen Werten: Richtung, Betrag, Notiz/Beschreibung und Datum lassen sich ändern — sowohl bei Vereinsbuchungen als auch bei Mitglieder-Zahlungen. Bearbeitete Buchungen tragen im Kassenbuch den Zusatz **Bearbeitet**; das betroffene Mitglied erhält bei einer Betragsänderung eine Push-Benachrichtigung.
 - **🗑️ Löschen** entfernt die Buchung (Soft-Delete mit optionalem Grund) — sie bleibt für die Nachvollziehbarkeit in der Datenbank erhalten, zählt aber nicht mehr zu Salden, Kassenbestand und Vereinsvermögen.
@@ -294,10 +294,14 @@ Bearbeiten ist auch in der Zahlungs-Historie eines Mitgliedskontos (Tab **Konten
 Im Tab **Prüfung** prüfen die Kassenprüfer die Kasse und zeichnen sie ab.
 
 1. Ein Admin benennt unter **Kassenprüfer festlegen** ein oder mehrere Mitglieder als Kassenprüfer (Gäste nicht).
-2. Der Kassenwart (Admin) oder ein Kassenprüfer legt eine **Neue Prüfung** für einen Zeitraum an. Eine Vorschau zeigt vorab Anfangs- und Endbestand.
+2. Der Kassenwart, ein Admin oder ein Kassenprüfer legt eine **Neue Prüfung** für einen Zeitraum an. Eine Vorschau zeigt vorab Anfangs- und Endbestand.
 3. Beim Anlegen werden die Zahlen **eingefroren**: Anfangsbestand, Einzahlungen, Auszahlungen, Ausgaben, sonstige Einnahmen, Endbestand, alle Buchungen des Zeitraums, nachträglich bearbeitete und stornierte Buchungen sowie die Kontostände. Spätere Änderungen an Buchungen ändern die Prüfung nicht — unterschrieben ist, was geprüft wurde. Die übrigen Kassenprüfer bekommen eine Benachrichtigung.
 4. Jeder Kassenprüfer **bestätigt** die Kasse oder meldet einen **Einwand** (mit Pflicht-Begründung). Die Admins werden benachrichtigt. Eine Unterschrift lässt sich zurückziehen, z. B. nachdem eine Frage geklärt wurde.
 5. Status: **Offen** (noch keine Unterschrift), **Bestätigt** (nur Bestätigungen), **Einwand** (mindestens ein Einwand).
+
+**Bestätigt heißt gesperrt:** Abende, Strafen und Buchungen des Zeitraums lassen sich dann nicht mehr ändern. Bei einer Prüfung im laufenden Jahr reicht die Sperre bis zum Tag vor dem Anlegen; das Datum steht in der Prüfung. Zieht der Kassenprüfer seine Unterschrift zurück oder meldet ein anderer einen Einwand, ist der Zeitraum wieder offen.
+
+Wurden seit dem Anlegen Buchungen geändert, lässt sich die Prüfung nicht mehr bestätigen. Legt dann eine neue an. So schließt ihr auch [das Jahr ab](kasse-fuehren#jahr-abschließen).
 
 Zu jeder Ausgabe zeigt die Prüfung die Kategorie und den **Beleg, der beim Anlegen galt**; Kassenprüfer können ihn direkt öffnen. Wird danach ein Beleg hinzugefügt, ausgetauscht oder entfernt, steht das unter **Geänderte Belege**. Geschah es **nach einer Unterschrift**, ist es rot hervorgehoben, auch in der Liste der Prüfungen.
 

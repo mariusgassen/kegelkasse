@@ -632,7 +632,7 @@ function PaymentRequestActivity() {
     const [busyId, setBusyId] = useState<number | null>(null)
 
     // Driven by the open requests themselves, not by a notification. Only for whoever may answer them.
-    const canAnswer = canManageTreasury(user, useAppStore(s => s.regularMembers))
+    const canAnswer = canManageTreasury(user)
     const {data: requests} = useQuery({
         queryKey: ['payment-requests'],
         queryFn: api.getPaymentRequests,

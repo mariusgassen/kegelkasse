@@ -935,8 +935,8 @@ class TestMemberPayments:
         assert resp.status_code == 200
         assert isinstance(resp.json(), list)
 
-    def test_treasurer_blocks_plain_admin_when_assigned(self, client: TestClient, db: Session, club: Club,
-                                                        admin_headers: dict, regular_member: RegularMember):
+    def test_admin_books_beside_a_treasurer(self, client: TestClient, db: Session, club: Club,
+                                            admin_headers: dict, regular_member: RegularMember):
         treasurer = User(
             email="treasurer_ext@test.de",
             name="Kassenwart Ext",
@@ -950,12 +950,10 @@ class TestMemberPayments:
         db.refresh(treasurer)
         treasurer_headers = {"Authorization": f"Bearer {create_access_token({'sub': str(treasurer.id)})}"}
 
-        # Once a treasurer exists in the club, plain admin is blocked from treasury mutations
         resp_admin = client.post("/api/v1/club/member-payments", headers=admin_headers,
                                  json={"regular_member_id": regular_member.id, "amount": 5.0})
-        assert resp_admin.status_code == 403
+        assert resp_admin.status_code == 201
 
-        # Treasurer can book payment
         resp_tr = client.post("/api/v1/club/member-payments", headers=treasurer_headers,
                               json={"regular_member_id": regular_member.id, "amount": 5.0})
         assert resp_tr.status_code == 201

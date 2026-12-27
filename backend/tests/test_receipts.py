@@ -244,11 +244,12 @@ class TestReceipt:
     def test_who_may_change(self, client, treasurer, admin, auditor, committee, member, foreign):
         eid = _expense(client, treasurer)
         _upload(client, treasurer, eid)
-        # The club has a treasurer, so its admin does not book either
-        for headers, status in ((admin, 403), (auditor, 403), (committee, 403), (member, 403), (foreign, 404), (None, 401)):
+        for headers, status in ((auditor, 403), (committee, 403), (member, 403), (foreign, 404), (None, 401)):
             assert _upload(client, headers, eid, _image(), "x.jpg", "image/jpeg").status_code == status
             assert client.delete(f"{BASE}/expenses/{eid}/receipt", headers=headers).status_code == status
         assert _upload(client, treasurer, 999999).status_code == 404
+        # An admin books beside the treasurer
+        assert _upload(client, admin, eid, _image(), "x.jpg", "image/jpeg").status_code == 201
 
     def test_committee_attaches_to_trip_expenses_only(self, client, treasurer, committee, admin, trip):
         eid = _expense(client, treasurer, trip_id=trip.id)

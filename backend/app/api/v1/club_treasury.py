@@ -14,7 +14,7 @@ from core.schemas import TrimmedModel
 from sqlalchemy import or_, and_
 from sqlalchemy.orm import Session
 
-from api.deps import can_manage_treasury, require_admin_or_treasurer, require_club_member, require_treasurer
+from api.deps import require_club_member, require_treasurer
 from core.database import get_db
 from core.push import push_to_regular_member, push_to_club_admins
 from models.club import Club
@@ -22,7 +22,7 @@ from models.committee import ClubTrip
 from models.evening import RegularMember, EveningPlayer, Evening
 from models.payment import MemberPayment, ClubExpense, PaymentRequest, PaymentRequestStatus
 from models.penalty import PenaltyLog
-from models.user import User, UserRole
+from models.user import User
 from services.audit_log import (
     eur,
     record_audit,
@@ -33,7 +33,7 @@ from services.audit_log import (
 )
 from services.receipts import check_category, current_receipts, serialize_receipt, update_category
 from services.membership import was_guest
-from services.season import booking_day, ensure_year_open, season_closed
+from services.audit_lock import booking_day, ensure_unlocked, is_locked
 from services.treasury import (
     compute_guest_balances,
     compute_member_balances,
@@ -239,11 +239,7 @@ def _payment_dict(p: MemberPayment, expense_id: Optional[int] = None) -> dict:
 @router.post("/member-payments", status_code=201)
 def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks,
                            db: Session = Depends(get_db),
-                           user: User = Depends(require_club_member)):
-    # The entry fee belongs to taking in a member, which is the admin's to do
-    entry_fee = data.as_club_income and user.has_role(UserRole.admin)
-    if not entry_fee and not can_manage_treasury(user, db):
-        raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
+                           user: User = Depends(require_treasurer)):
     if data.amount == 0:
         raise HTTPException(400, "Betrag darf nicht 0 sein")
     if data.idempotency_key:
@@ -283,7 +279,7 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         group_id = str(uuid.uuid4())
     if data.is_writeoff and (data.amount < 0 or data.as_club_expense):
         raise HTTPException(400, "Abschreibung muss ein positiver Betrag sein")
-    ensure_year_open(db, user.club_id, parsed_date)
+    ensure_unlocked(db, user.club_id, parsed_date)
     trip_id = _check_trip(db, user.club_id, data.trip_id)
     category = check_category(data.category, data.amount)
     payment = MemberPayment(
@@ -361,7 +357,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
-    ensure_year_open(db, user.club_id, booking_day(p))
+    ensure_unlocked(db, user.club_id, booking_day(p))
     before_payment = snapshot_payment(p)
     old_amount = p.amount
     transfer = _transfer_twin(db, p)
@@ -383,7 +379,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
             except ValueError:
                 raise HTTPException(400, "Ungültiges Datum")
     if data.date:
-        ensure_year_open(db, user.club_id, p.date)
+        ensure_unlocked(db, user.club_id, p.date)
     p.updated_at = datetime.now(timezone.utc)
     p.updated_by = user.id
     if transfer:
@@ -514,7 +510,7 @@ def delete_member_payment(pid: int, background_tasks: BackgroundTasks, reason: O
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
-    ensure_year_open(db, user.club_id, booking_day(p))
+    ensure_unlocked(db, user.club_id, booking_day(p))
     before_payment = snapshot_payment(p)
     transfer = _transfer_twin(db, p)
     before_transfer = snapshot_payment(transfer) if transfer else None
@@ -969,7 +965,7 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
             parsed_date = date_type.fromisoformat(data.date)
         except ValueError:
             raise HTTPException(400, "Ungültiges Datum")
-    ensure_year_open(db, user.club_id, parsed_date)
+    ensure_unlocked(db, user.club_id, parsed_date)
     expense = ClubExpense(
         club_id=user.club_id,
         amount=data.amount,
@@ -1007,7 +1003,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     ).first()
     if not expense:
         raise HTTPException(404)
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     old_amount = expense.amount
     if data.amount is not None:
@@ -1027,7 +1023,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
             except ValueError:
                 raise HTTPException(400, "Ungültiges Datum")
     if data.date:
-        ensure_year_open(db, user.club_id, expense.date)
+        ensure_unlocked(db, user.club_id, expense.date)
     if "trip_id" in data.model_fields_set:
         expense.trip_id = _check_trip(db, user.club_id, data.trip_id)
     update_category(expense, "category" in data.model_fields_set, data.category)
@@ -1083,7 +1079,7 @@ def delete_expense(eid: int, reason: Optional[str] = None, db: Session = Depends
     ).first()
     if not expense:
         raise HTTPException(404)
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     expense.is_deleted = True
     expense.deleted_at = datetime.now(timezone.utc)
@@ -1152,8 +1148,8 @@ def _fmt_request(r: PaymentRequest, member_name: str) -> dict:
 
 
 @router.get("/payment-requests")
-def list_payment_requests(db: Session = Depends(get_db), user: User = Depends(require_admin_or_treasurer)):
-    """All pending payment requests. An admin always sees them, only the Kassenwart answers them."""
+def list_payment_requests(db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
+    """All pending payment requests."""
     rows = (
         db.query(PaymentRequest, RegularMember)
         .join(RegularMember, RegularMember.id == PaymentRequest.regular_member_id)
@@ -1245,7 +1241,7 @@ def confirm_payment_request(rid: int, background_tasks: BackgroundTasks,
     before_req = snapshot_payment_request(req)
     # The money moved when the member reported it, not when it was confirmed
     paid_on = club_day(req.created_at) if req.created_at else None
-    if paid_on and season_closed(db, user.club_id, paid_on.year):
+    if paid_on and is_locked(db, user.club_id, paid_on):
         paid_on = None
     payment = MemberPayment(
         club_id=user.club_id,

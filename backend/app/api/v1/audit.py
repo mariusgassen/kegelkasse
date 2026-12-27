@@ -3,7 +3,8 @@
 German clubs elect Kassenprüfer at the AGM who check the treasurer's books once a year.
 This module gives them a record to sign: an admin or auditor freezes the bookings of a
 period into a snapshot (opening/closing cash, every booking, every edit and cancellation,
-open balances), and each auditor approves it or raises an objection with a remark.
+open balances), and each auditor approves it or raises an objection with a remark. Once
+approved, the period is locked against changes (services/audit_lock.py).
 
 The treasury itself is already readable by every member, so being an auditor grants
 two extra rights: signing, and opening the receipts of the club's expenses.
@@ -23,9 +24,9 @@ from models.audit import TreasuryAudit, TreasuryAuditSignature
 from models.evening import RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
+from services.audit_lock import booking_day, lock_end
 from services.audit_log import record_audit
 from services.receipts import current_receipts, receipt_changes, receipts_by_expense, snapshot_receipt
-from services.season import booking_day
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +207,14 @@ def _status(signatures: list[TreasuryAuditSignature]) -> str:
     return "approved"
 
 
+def _bookings_changed(db: Session, audit: TreasuryAudit) -> bool:
+    """Whether the bookings to be locked are still those the auditor sees."""
+    def facts(snapshot: dict) -> list[tuple]:
+        return sorted((b["kind"], b["id"], b["date"], b["amount"]) for b in snapshot["bookings"]
+                      if b["date"] <= lock_end(audit).isoformat())
+    return facts(audit.snapshot) != facts(compute_audit_snapshot(db, audit.club_id, audit.period_start, audit.period_end))
+
+
 def _serialize(db: Session, audit: TreasuryAudit, user: User, full: bool,
                receipts: Optional[dict] = None) -> dict:
     sigs = db.query(TreasuryAuditSignature).filter(
@@ -222,6 +231,7 @@ def _serialize(db: Session, audit: TreasuryAudit, user: User, full: bool,
         "created_at": audit.created_at.isoformat() if audit.created_at else None,
         "created_by_name": _user_names(db, {audit.created_by}).get(audit.created_by),
         "status": _status(sigs),
+        "locks_until": end.isoformat() if (end := lock_end(audit)) >= audit.period_start else None,
         "signed_by_me": any(s.user_id == user.id for s in sigs),
         "signatures": [{
             "id": s.id, "signer_name": s.signer_name, "approved": s.approved, "note": s.note,
@@ -298,7 +308,7 @@ def list_audits(db: Session = Depends(get_db), user: User = Depends(require_club
     ).order_by(TreasuryAudit.period_end.desc(), TreasuryAudit.id.desc()).all()
     receipts = receipts_by_expense(db, user.club_id)
     return {
-        "can_create": can_manage_treasury(user, db) or _is_auditor(db, user),
+        "can_create": can_manage_treasury(user) or _is_auditor(db, user),
         "can_sign": _is_auditor(db, user),
         "audits": [_serialize(db, a, user, full=False, receipts=receipts) for a in audits],
     }
@@ -330,7 +340,7 @@ class AuditCreate(TrimmedModel):
 def create_audit(data: AuditCreate, background_tasks: BackgroundTasks,
                  db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     from api.deps import can_manage_treasury, list_regular_members_with_role
-    if not (can_manage_treasury(user, db) or _is_auditor(db, user)):
+    if not (can_manage_treasury(user) or _is_auditor(db, user)):
         raise HTTPException(403, "Kassenwart or auditor required")
     start = _parse_date(data.period_start, "period_start")
     end = _parse_date(data.period_end, "period_end")
@@ -395,6 +405,8 @@ def sign_audit(aid: int, data: AuditSign, background_tasks: BackgroundTasks,
         raise HTTPException(400, "Already signed")
     if not data.approved and not data.note:
         raise HTTPException(400, "An objection needs a remark")
+    if data.approved and _bookings_changed(db, audit):
+        raise HTTPException(400, "Seit dem Anlegen wurden Buchungen geändert. Bitte eine neue Prüfung anlegen.")
     name = _display_name(db, user)
     sig = TreasuryAuditSignature(
         audit_id=audit.id, user_id=user.id, signer_name=name,

@@ -78,7 +78,7 @@ Auch unterwegs fallen Strafen und Getränke an. Vom Tag der Abfahrt bis zum letz
 
 ### Einen vorhandenen Abend verknüpfen
 
-Für eine frühere Fahrt gibt es schon einen Abend? VGA-Mitglieder und Admins wählen an der Fahrt **⋮ → Abend verknüpfen** und dann den Abend aus. Wer an dem Abend dabei war, wird als Mitfahrer eingetragen, und die Abwesenheitsstrafen dieses Abends werden entfernt. Ist das Jahr schon [gesperrt](kasse-fuehren#jahr-sperren), muss der Kassenwart es dafür erst entsperren. Mit **Kein Abend** löst du die Verknüpfung wieder.
+Für eine frühere Fahrt gibt es schon einen Abend? VGA-Mitglieder und Admins wählen an der Fahrt **⋮ → Abend verknüpfen** und dann den Abend aus. Wer an dem Abend dabei war, wird als Mitfahrer eingetragen, und die Abwesenheitsstrafen dieses Abends werden entfernt. Ist der Tag des Abends schon [geprüft und gesperrt](kasse-fuehren#jahr-abschließen), muss dafür erst der Kassenprüfer seine Unterschrift zurückziehen. Mit **Kein Abend** löst du die Verknüpfung wieder.
 
 ## Ausgaben der Fahrt (💶)
 

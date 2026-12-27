@@ -19,17 +19,17 @@ Alle Berechtigungen in Kegelkasse werden über **Benutzerrollen** (`User.roles`)
 | **Kegelfahrten & Fahrtkosten verwalten** | 🔒 | ✅ | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Ankündigungen & Umfragen moderieren** | 🔒 | ✅ | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Vereinsmaterial & Bestandsbewegungen** | 🔒 | 🔒 | ✅ | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
-| **Zahlungen, Ausgaben, Jahre sperren & Export** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
-| **Jahresrückblick ab Dezember vorbereiten** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
+| **Zahlungen, Ausgaben & Export** | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ | 🔒 | ✅ |
+| **Jahresrückblick ab Dezember vorbereiten** | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | 🔒* | 🔒 | ✅ |
 | **Belege zu Ausgaben ansehen** | 🔒 | 🔒 | 🔒 | ✅ | ✅ | ✅ | 🔒 | ✅ |
-| **Kassenprüfung einfrieren** | 🔒 | 🔒 | 🔒 | ✅* | ✅ | 🔒* | 🔒 | ✅ |
+| **Kassenprüfung anlegen** | 🔒 | 🔒 | 🔒 | ✅ | ✅ | ✅ | 🔒 | ✅ |
 | **Kassenprüfung gegenzeichnen (Vier-Augen-Prinzip)** | 🔒 | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | 🔒 | 🔒 |
 | **Vereinseinstellungen, Regelkatalog & Rollenvergabe** | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Satzung & Geschäftsordnung hochladen** | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Technische Einstellungen (SMTP, Telegram, KI, Export/Import, Tokens)** | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | ✅ | ✅ |
 | **Alle Vereine, globale Benutzerverwaltung & Backups** | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | ✅ |
 
-*\* Solange im Verein noch kein Kassenwart ernannt ist, übernimmt der Vereins-Admin kommissarisch die Kassenwart-Rechte.*
+*\* Der Rückblick soll für die anderen eine Überraschung bleiben. Nur wenn der Verein keinen Kassenwart hat, bereiten ihn die Admins vor.*
 
 ## Rollen im Detail
 
@@ -58,16 +58,16 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 
 - Einzahlungen, Auszahlungen und Vereinsausgaben buchen
 - Gemeldete Zahlungsanfragen bestätigen oder ablehnen und Schuldner erinnern
-- Vergangene Jahre sperren, Berichte exportieren und Kassenprüfungen vorbereiten
+- Berichte exportieren und Kassenprüfungen vorbereiten
 - Konten ausgetretener Mitglieder abrechnen
 
-Alles dafür liegt unter **Kasse → Kassenwart**. Admins sehen die Seite ebenfalls.
+Alles dafür liegt unter **Kasse → Kassenwart**. Admins können dort dasselbe.
 
 → [Anleitung: Kasse führen](/funktionen/kasse-fuehren)
 
 ### 🔍 Kassenprüfer (`auditor`)
 
-- Eingefrorene Kassenprüfungen prüfen und nach dem Vier-Augen-Prinzip bestätigen oder beanstanden (nicht automatisch in `admin` oder `superadmin` (Betreiber) enthalten)
+- Eingefrorene Kassenprüfungen prüfen und nach dem Vier-Augen-Prinzip bestätigen oder beanstanden. Mit der Bestätigung ist der Zeitraum gesperrt (nicht automatisch in `admin` oder `superadmin` (Betreiber) enthalten)
 
 ### 🔑 Vereins-Admin (`admin`)
 

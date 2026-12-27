@@ -50,10 +50,7 @@ vi.mock('@/api/client.ts', () => ({
         removeReceipt: vi.fn(),
         listReceipts: vi.fn(),
         getReceiptFile: vi.fn(),
-        listSeasonAvailableYears: vi.fn().mockResolvedValue([]),
-        listSeasonSnapshots: vi.fn().mockResolvedValue([]),
-        closeSeason: vi.fn(),
-        deleteSeasonSnapshot: vi.fn(),
+        listTreasuryAudits: vi.fn().mockResolvedValue({can_create: true, can_sign: false, audits: []}),
     },
 }))
 
@@ -2826,31 +2823,25 @@ describe('TreasuryPage — Kassenwart tab', () => {
         await setupWithData()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getPaymentRequests).mockResolvedValue([REQUEST] as any)
-        vi.mocked(api.listSeasonAvailableYears).mockResolvedValue([2025])
-        vi.mocked(api.listSeasonSnapshots).mockResolvedValue([])
         await renderTreasuryPage()
         return api
     }
 
-    it('gathers requests, booking, open amounts and years for whoever runs the till', async () => {
+    it('gathers requests, booking, open amounts and the audit for whoever runs the till', async () => {
         const api = await open()
         fireEvent.click(await screen.findByRole('button', { name: 'paymentRequest.confirmPayment' }))
         await waitFor(() => expect(api.confirmPaymentRequest).toHaveBeenCalledWith(3))
         expect(screen.getByRole('button', { name: 'role.treasurer (1)' })).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /^desk\.member/ }))
         expect(setTab).toHaveBeenCalledWith('accounts')
-        fireEvent.click(await screen.findByRole('button', { name: /2025/ }))
-        fireEvent.click(screen.getByText('yearLock.lock'))
-        await waitFor(() => expect(api.closeSeason).toHaveBeenCalledWith(2025))
+        fireEvent.click(await screen.findByRole('button', { name: 'audit.empty' }))
+        expect(setTab).toHaveBeenCalledWith('audit')
     })
 
-    it('only shows it to an admin beside a Kassenwart', async () => {
+    it('gives an admin the same rights beside a Kassenwart', async () => {
         await open({members: [...REGULAR_MEMBERS, {id: 7, name: 'Karl', nickname: 'Kalle', is_treasurer: true}]})
-        expect(await screen.findByText('paymentRequest.reports')).toBeInTheDocument()
-        expect(await screen.findByText('2025')).toBeInTheDocument()
-        expect(screen.getByText('desk.readOnly')).toBeInTheDocument()
-        for (const name of ['paymentRequest.confirmPayment', 'treasury.booking.add', 'treasury.remindDebtors', /2025/]) {
-            expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        for (const name of ['paymentRequest.confirmPayment', 'treasury.booking.add', 'treasury.remindDebtors']) {
+            expect(await screen.findByRole('button', { name })).toBeInTheDocument()
         }
     })
 

@@ -107,9 +107,9 @@ export function ClubAdminPage() {
     useEffect(() => {
         if (tab === 'members') router.navigate({to: '/members', replace: true}).catch(() => {})
     }, [tab])
-    // Locking a year belongs to the Kassenwart's page
+    // A year is closed by the audit in the treasury
     useEffect(() => {
-        if (tab === 'season') router.navigate({to: '/treasury', search: {tab: 'treasurer'}, replace: true}).catch(() => {})
+        if (tab === 'season') router.navigate({to: '/treasury', search: {tab: 'audit'}, replace: true}).catch(() => {})
     }, [tab])
 
     return (

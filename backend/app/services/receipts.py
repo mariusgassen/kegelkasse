@@ -63,16 +63,16 @@ def can_view_receipts(user: User) -> bool:
     return user.has_role(UserRole.treasurer, UserRole.admin) or user.is_auditor
 
 
-def can_book_any_expense(db: Session, user: User) -> bool:
+def can_book_any_expense(user: User) -> bool:
     """Whether there is any expense this user may book: the club's, or those of a Kegelfahrt."""
-    return can_manage_treasury(user, db) or user.has_role(UserRole.committee, UserRole.admin)
+    return can_manage_treasury(user) or user.has_role(UserRole.committee)
 
 
-def can_edit_receipt(db: Session, user: User, expense: ClubExpense) -> bool:
+def can_edit_receipt(user: User, expense: ClubExpense) -> bool:
     """Same people who may edit the expense itself (see club_treasury.py and committee.py)."""
-    if can_manage_treasury(user, db):
+    if can_manage_treasury(user):
         return True
-    return expense.trip_id is not None and user.has_role(UserRole.committee, UserRole.admin)
+    return expense.trip_id is not None and user.has_role(UserRole.committee)
 
 
 # ── Lookup ───────────────────────────────────────────────────────────────────

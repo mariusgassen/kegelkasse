@@ -6,18 +6,17 @@ sidebar_label: Kasse führen
 
 # Kasse führen
 
-Diese Anleitung ist für den **Kassenwart**. Gibt es im Verein keinen, führt ein Admin die Kasse. Was die
+Diese Anleitung ist für den **Kassenwart** und die **Admins**. Beide dürfen in der Kasse dasselbe. Was die
 einzelnen Ansichten zeigen, steht unter [Kasse](kasse).
 
 Alles Nötige findest du unter **Kasse → Kassenwart**: gemeldete Zahlungen, den Kassenbestand, offene
-Beträge, ausgetretene Mitglieder ohne Abrechnung und die gesperrten Jahre. Admins sehen die Seite auch, wenn
-es einen Kassenwart gibt. Bestätigen und buchen kann dann nur der Kassenwart.
+Beträge, ausgetretene Mitglieder ohne Abrechnung und die letzte Kassenprüfung.
 
 Zum Buchen brauchst du eine Internetverbindung.
 
 ## Nach jedem Abend
 
-1. **Abend prüfen.** Stimmen die Strafen? Du und die Admins könnt sie auch nach dem Abend noch
+1. **Abend prüfen.** Stimmen die Strafen? Du kannst sie auch nach dem Abend noch
    [korrigieren](historie). Die Strafen stehen von selbst auf den Konten, du buchst sie nicht.
 2. **Zahlungen bestätigen.** Hat jemand eine Zahlung gemeldet, steht sie oben auf der Kassenwart-Seite. Schau
    zuerst in PayPal oder auf das Vereinskonto. Ist das Geld da, tippe auf **Zahlung bestätigen**, sonst auf
@@ -114,16 +113,20 @@ Tippe darauf und wähle bei der Person **Konto abrechnen**:
 Danach steht die Person unter **Bekannte Gäste**. Zahlt sie ihre Schulden noch, buche die Zahlung **vor** dem
 Abrechnen.
 
-## Jahr sperren
+## Jahr abschließen
 
-Unter **Jahre** kannst du ein vergangenes Jahr sperren. Danach lassen sich seine Abende, Strafen und Buchungen
-nicht mehr ändern. Das gilt auch für Belege und Fahrtkosten. Gebucht wird dabei nichts, offene Beträge und
-Guthaben laufen einfach weiter.
+Ein Jahr schließt ihr mit der [Kassenprüfung](kasse#kassenprüfung--prüfung) ab. Einen eigenen Jahresabschluss
+gibt es nicht mehr.
 
-Das Sperren ist freiwillig. Sinnvoll ist es, sobald die [Kassenprüfung](kasse#kassenprüfung--prüfung)
-unterschrieben ist. Muss doch noch etwas geändert werden, entsperrst du das Jahr an derselben Stelle.
+1. Buche alles, was zum alten Jahr gehört, und vergleiche den Kassenbestand mit PayPal, Bank und Barkasse.
+2. Lege unter **Kasse → Mehr → Prüfung** eine **Neue Prüfung** an. Bis Ende Juni ist das Vorjahr schon eingestellt.
+3. Die Kassenprüfer sehen sie durch und bestätigen sie.
 
-:::info Früher: Saisonabschluss
-Der Saisonabschluss glich die Konten mit eigenen Buchungen aus. Das gibt es nicht mehr. Entsperrst du ein Jahr,
-das noch so abgeschlossen wurde, werden diese Ausgleichsbuchungen gelöscht.
-:::
+Mit der Bestätigung ist der Zeitraum **gesperrt**: Seine Abende, Strafen, Buchungen, Belege und Fahrtkosten
+lassen sich nicht mehr ändern. Gebucht wird dabei nichts, offene Beträge und Guthaben laufen einfach weiter.
+
+### Doch noch etwas ändern
+
+1. Der Kassenprüfer zieht seine Unterschrift zurück. Haben mehrere bestätigt, müssen es alle tun.
+2. Du korrigierst die Buchung.
+3. Du legst eine neue Prüfung an. Die alte lässt sich nicht mehr bestätigen, weil ihre Zahlen nicht mehr stimmen.

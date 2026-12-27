@@ -27,7 +27,7 @@ from services.receipts import (
     can_book_any_expense, can_edit_receipt, can_view_receipts, current_receipts, read_receipt,
     serialize_receipt, sha256_hex, snapshot_receipt,
 )
-from services.season import booking_day, ensure_year_open
+from services.audit_lock import booking_day, ensure_unlocked
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ def _valid_description(value) -> Optional[str]:
 def analyze_receipt(file: UploadFile = File(...), db: Session = Depends(get_db),
                     user: User = Depends(require_club_member)):
     """Suggest amount, date, purpose and category from a receipt. Stores and books nothing."""
-    if not can_book_any_expense(db, user):
+    if not can_book_any_expense(user):
         raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
     data, content_type = read_receipt(file)
     cfg = _require_ai(db, user, "receipts")
@@ -133,16 +133,16 @@ def analyze_receipt(file: UploadFile = File(...), db: Session = Depends(get_db),
 
 def _editable_expense(db: Session, eid: int, user: User) -> ClubExpense:
     """The live expense, locked so that two uploads at once cannot both become the current receipt."""
-    if not can_book_any_expense(db, user):
+    if not can_book_any_expense(user):
         raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
     expense = db.query(ClubExpense).filter(
         ClubExpense.id == eid, ClubExpense.club_id == user.club_id, ClubExpense.is_deleted == False,
     ).with_for_update().first()
     if not expense:
         raise HTTPException(404, "Expense not found")
-    if not can_edit_receipt(db, user, expense):
+    if not can_edit_receipt(user, expense):
         raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     return expense
 
 

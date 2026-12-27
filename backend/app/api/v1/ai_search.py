@@ -106,7 +106,7 @@ TARGETS: dict[str, Target] = {
     "club.pins": Target("/club", (("tab", "pins"),), "Verwaltung → Nadeln", admin=True),
     "club.committee": Target("/club", (("tab", "committee"),), "Verwaltung → VGA-Verwaltung", admin=True),
     "treasury.treasurer": Target("/treasury", (("tab", "treasurer"),),
-                                 "Kasse → Kassenwart (Anfragen, Erinnern, Jahr sperren)", admin=True),
+                                 "Kasse → Kassenwart (Anfragen, Erinnern, offene Beträge)", admin=True),
 }
 
 _LINK = re.compile(r"\[([^\]\n]{1,80})\]\(([^)\s]{1,200})\)")

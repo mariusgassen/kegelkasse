@@ -25,9 +25,9 @@ from models.schedule import RsvpStatus, ScheduledEvening
 from models.season import WrappedDraft
 from models.user import User, UserRole
 from services.announcements import push_announcement, release
+from services.audit_lock import booking_day, ensure_unlocked
 from services.audit_log import actor_display_name, eur, record_audit, snapshot_expense, snapshot_payment
 from services.receipts import check_category, current_receipts, serialize_receipt, update_category
-from services.season import booking_day, ensure_year_open, season_closed
 
 logger = logging.getLogger(__name__)
 
@@ -401,7 +401,7 @@ def add_trip_expense(tid: int, data: TripExpenseCreate, db: Session = Depends(ge
             booked = date_type.fromisoformat(data.date[:10])
         except ValueError:
             raise HTTPException(400, "Ungültiges Datum")
-    ensure_year_open(db, user.club_id, booked)
+    ensure_unlocked(db, user.club_id, booked)
     group_id = str(uuid.uuid4())
     amount = round(data.amount, 2)
     mp = MemberPayment(
@@ -478,7 +478,7 @@ def update_trip_expense(tid: int, eid: int, data: TripExpenseUpdate, db: Session
                         user: User = Depends(require_committee_or_admin)):
     """Edit a trip expense; the payer's linked credit follows amount, description, date and payer."""
     expense, twin = _trip_expense_pair(db, user, tid, eid)
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     before_pay = snapshot_payment(twin) if twin else None
     if data.amount is not None:
@@ -507,7 +507,7 @@ def update_trip_expense(tid: int, eid: int, data: TripExpenseUpdate, db: Session
         if not member:
             raise HTTPException(400, "Unbekanntes Mitglied")
         twin.regular_member_id = member.id
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     now = datetime.now(UTC)
     expense.updated_at, expense.updated_by = now, user.id
     if twin:
@@ -552,7 +552,7 @@ def delete_trip_expense(tid: int, eid: int, db: Session = Depends(get_db),
                         user: User = Depends(require_committee_or_admin)):
     """Cancel a trip expense (soft delete) together with the payer's linked credit."""
     expense, twin = _trip_expense_pair(db, user, tid, eid)
-    ensure_year_open(db, user.club_id, booking_day(expense))
+    ensure_unlocked(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     before_pay = snapshot_payment(twin) if twin else None
     now = datetime.now(UTC)
@@ -828,9 +828,8 @@ def link_trip_evening(tid: int, data: TripEveningLink, background_tasks: Backgro
             PenaltyLog.evening_id == evening.id, PenaltyLog.penalty_type_name == "Abwesenheit",
             PenaltyLog.player_id.is_(None), PenaltyLog.is_deleted == False,  # noqa: E712
         ).count()
-        if removed and season_closed(db, evening.club_id, evening.date.year):
-            db.rollback()
-            raise HTTPException(400, f"Season {evening.date.year} is closed. Reopen the season first.")
+        if removed:
+            ensure_unlocked(db, evening.club_id, evening.date.date())
         evening.trip_id = trip.id
         db.flush()
         _do_calculate_absence_penalties(evening, background_tasks, db, user.id, notify=False, commit=False)
@@ -859,7 +858,7 @@ def start_trip_evening(tid: int, data: StartEveningBody, db: Session = Depends(g
         raise HTTPException(400, "Für diese Kegelfahrt gibt es schon einen Abend")
     if trip.first_day > wall_now().date():
         raise HTTPException(400, "Der Abend lässt sich erst am Tag der Abfahrt starten")
-    ensure_can_open_evening(trip.club_id, trip.first_day.year, db)
+    ensure_can_open_evening(trip.club_id, trip.first_day, db)
     evening = Evening(club_id=trip.club_id, date=trip.date, venue=trip.destination, trip_id=trip.id,
                       created_by=user.id)
     db.add(evening)

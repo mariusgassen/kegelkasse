@@ -976,11 +976,11 @@ describe('ClubAdminPage — old members link', () => {
         await setupAsAdmin()
     })
 
-    it('sends old links to the season close to the Kassenwart page', async () => {
+    it('sends old links to the season close to the audit', async () => {
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue(['season', vi.fn()] as any)
         await renderClubAdminPage()
-        await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/treasury', search: { tab: 'treasurer' }, replace: true }))
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/treasury', search: { tab: 'audit' }, replace: true }))
     })
 
     it('sends old links to the members page', async () => {

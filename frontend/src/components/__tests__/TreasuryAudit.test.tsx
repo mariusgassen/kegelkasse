@@ -146,10 +146,13 @@ describe('TreasuryAudit', () => {
 
     it('opens an audit and lets an auditor approve it', async () => {
         const api = await setup(AUDITOR, { can_sign: true, audits: [audit()] })
+        vi.mocked(api.getTreasuryAudit).mockResolvedValue(audit({ locks_until: '2026-06-30' }) as any)
         vi.mocked(api.signTreasuryAudit).mockResolvedValue(audit() as any)
         fireEvent.click(await screen.findByTestId('audit-row'))
         expect(await screen.findByTestId('audit-detail')).toBeInTheDocument()
+        expect(screen.queryByText('audit.lockHint')).not.toBeInTheDocument()
         fireEvent.click(screen.getByText('audit.approve', {exact: false}))
+        expect(screen.getByText('audit.lockHint')).toBeInTheDocument()
         fireEvent.click(screen.getByText('audit.submit'))
         await waitFor(() => expect(api.signTreasuryAudit).toHaveBeenCalledWith(7, { approved: true, note: undefined }))
     })
@@ -168,7 +171,7 @@ describe('TreasuryAudit', () => {
     it('hides the sign form from non-auditors and offers withdraw after signing', async () => {
         const api = await setup(AUDITOR, { can_sign: true, audits: [audit()] })
         vi.mocked(api.getTreasuryAudit).mockResolvedValue(audit({
-            signed_by_me: true, status: 'approved',
+            signed_by_me: true, status: 'approved', locks_until: '2026-06-30',
             signatures: [{ id: 1, signer_name: 'Bernie', approved: true, note: null, signed_at: '2026-07-01T10:00:00', is_me: true }],
         }) as any)
         fireEvent.click(await screen.findByTestId('audit-row'))

@@ -2,16 +2,14 @@
  * 📊 Saison-Vergleich — one row per season, derived from the `seasons` rollup of
  * `GET /stats/records` (#68).
  *
- * The rollup is computed from evenings rather than only from `season_snapshot` rows, so the
- * comparison also works for clubs that have never run a season close (#39); seasons that *were*
- * closed are marked with their close date from the snapshot.
+ * Years the auditors have approved are marked.
  */
 import {useQuery} from '@tanstack/react-query'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
-import {mergeSeasons, seasonPenaltyPerEvening} from '@/lib/statsLab.ts'
+import {seasonPenaltyPerEvening} from '@/lib/statsLab.ts'
 import {euro as fe} from '@/lib/format.ts'
 
 export function SeasonComparison({selectedYear, onSelectYear}: {
@@ -24,15 +22,10 @@ export function SeasonComparison({selectedYear, onSelectYear}: {
         queryFn: api.getClubRecords,
         staleTime: 1000 * 60 * 5,
     })
-    const {data: snapshots = []} = useQuery({
-        queryKey: ['season-snapshots'],
-        queryFn: api.listSeasonSnapshots,
-        staleTime: 1000 * 60 * 5,
-    })
 
     if (isLoading && !data) return <SkeletonRows rows={3}/>
 
-    const seasons = mergeSeasons(data?.seasons ?? [], snapshots)
+    const seasons = data?.seasons ?? []
     if (seasons.length === 0) return <Empty text={t('stats.seasons.empty')}/>
 
     const maxPenalty = Math.max(...seasons.map(s => s.penalty_total), 0.01)

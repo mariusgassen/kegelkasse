@@ -2,7 +2,7 @@
 import asyncio
 import logging
 from contextlib import contextmanager
-from datetime import datetime, UTC
+from datetime import date, datetime, UTC
 from typing import Optional, List
 
 from babel.dates import format_datetime
@@ -25,7 +25,6 @@ from models.evening import Evening, EveningPlayer, Team, ClubTeam, RegularMember
 from models.game import Game, WinnerType, GameThrowLog
 from models.penalty import PenaltyLog, PenaltyMode
 from models.schedule import ScheduledEvening, MemberRsvp, RsvpStatus
-from models.season import SeasonSnapshot
 from models.user import RefreshToken, User, UserRole
 from decimal import ROUND_HALF_UP
 from services.celebrations import celebrations_for_evening
@@ -35,8 +34,8 @@ from services.king_predictions import (
     remove_king_prediction,
     upsert_king_prediction,
 )
+from services.audit_lock import covers, ensure_unlocked, locked_periods
 from services.membership import was_guest
-from services.season import season_closed
 from services.treasury import CENT, ZERO, penalty_euro, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -53,13 +52,12 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
 
 def require_penalty_access(e: Evening, user: User, db: Session) -> None:
     """While an evening runs, every member books penalties. Once it has ended, only an admin or
-    treasurer corrects them, and nobody does after its season has been closed."""
+    treasurer corrects them, and nobody does once the auditors have approved its period."""
     if not e.is_closed:
         return
     if not user.has_role(UserRole.admin, UserRole.treasurer):
         raise HTTPException(403, "Admin or treasurer required to change penalties of a closed evening")
-    if season_closed(db, e.club_id, e.date.year):
-        raise HTTPException(400, f"Season {e.date.year} is closed. Reopen the season first.")
+    ensure_unlocked(db, e.club_id, e.date.date())
 
 
 def _average_penalty(e: Evening, db: Session):
@@ -158,12 +156,11 @@ def _parse_date(s: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def ensure_can_open_evening(club_id: int, year: int, db: Session) -> None:
-    """Only one evening of a club is open at a time, and none in a closed season."""
+def ensure_can_open_evening(club_id: int, day: date, db: Session) -> None:
+    """Only one evening of a club is open at a time, and none in an approved period."""
     if db.query(Evening).filter(Evening.club_id == club_id, Evening.is_closed == False).first():  # noqa: E712
         raise HTTPException(400, "Another evening is already active")
-    if season_closed(db, club_id, year):
-        raise HTTPException(400, f"Season {year} is closed")
+    ensure_unlocked(db, club_id, day)
 
 
 def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
@@ -220,12 +217,10 @@ def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
 @router.get("/")
 def list_evenings(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     items = db.query(Evening).filter(Evening.club_id == user.club_id).order_by(Evening.date.desc()).all()
-    closed_years = {
-        s.year for s in db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == user.club_id).all()
-    }
+    locked = locked_periods(db, user.club_id)
     return [{"id": e.id, "date": e.date.isoformat() if e.date else None, "venue": e.venue,
              "is_closed": e.is_closed, "trip_id": e.trip_id, "player_count": len(e.players),
-             "season_closed": e.date is not None and e.date.year in closed_years} for e in items]
+             "season_closed": e.date is not None and covers(locked, e.date.date())} for e in items]
 
 
 class EveningCreate(TrimmedModel):
@@ -239,7 +234,7 @@ def create_evening(data: EveningCreate, db: Session = Depends(get_db),
                    user: User = Depends(require_club_member)):
     payload = data.model_dump()
     payload["date"] = _parse_date(payload["date"])
-    ensure_can_open_evening(user.club_id, payload["date"].year, db)
+    ensure_can_open_evening(user.club_id, payload["date"].date(), db)
     e = Evening(club_id=user.club_id, created_by=user.id, **payload)
     db.add(e)
     db.commit()
@@ -278,9 +273,7 @@ def update_evening(eid: int,
     updates = data.model_dump(exclude_none=True)
     # Reopening: ensure no other evening is currently open for this club
     if updates.get("is_closed") is False and e.is_closed:
-        year = e.date.year
-        if season_closed(db, e.club_id, year):
-            raise HTTPException(400, f"Season {year} is closed. Reopen the season first.")
+        ensure_unlocked(db, e.club_id, e.date.date())
         other_open = db.query(Evening).filter(
             Evening.club_id == e.club_id,
             Evening.id != e.id,
@@ -295,6 +288,8 @@ def update_evening(eid: int,
             raise HTTPException(400, "Finish running games before closing the evening")
     if "date" in updates:
         updates["date"] = _parse_date(updates["date"])
+        if updates["date"].date() != e.date.date():
+            ensure_unlocked(db, e.club_id, e.date.date(), updates["date"].date())
     if "ended_at" in updates:
         updates["ended_at"] = _parse_date(updates["ended_at"])
     for k, v in updates.items(): setattr(e, k, v)
@@ -353,6 +348,7 @@ def update_evening(eid: int,
 def delete_evening(eid: int, db: Session = Depends(get_db),
                    user: User = Depends(require_club_admin)):
     e = get_club_evening(eid, user, db)
+    ensure_unlocked(db, e.club_id, e.date.date())
     before_ev = {
         "id": e.id,
         "date": e.date.isoformat() if e.date else None,

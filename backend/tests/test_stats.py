@@ -1500,8 +1500,9 @@ class TestClubRecords:
     @pytest.fixture(autouse=True)
     def snapshot_cleanup(self, db: Session, club: Club):
         yield
-        from models.season import SeasonSnapshot
-        db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == club.id).delete(
+        from models.audit import TreasuryAudit, TreasuryAuditSignature
+        db.query(TreasuryAuditSignature).delete(synchronize_session=False)
+        db.query(TreasuryAudit).filter(TreasuryAudit.club_id == club.id).delete(
             synchronize_session=False
         )
         db.commit()
@@ -1639,9 +1640,9 @@ class TestClubRecords:
     def test_seasons_rollup_and_closed_flag(self, client: TestClient, member_headers: dict,
                                             db: Session, club: Club, member: RegularMember,
                                             member_user: User):
-        from datetime import datetime
+        from datetime import date, datetime
         from models.penalty import PenaltyMode
-        from models.season import SeasonSnapshot
+        from models.audit import TreasuryAudit, TreasuryAuditSignature
         for year, amount in ((2024, 3.0), (2025, 7.0)):
             e = Evening(club_id=club.id, date=datetime(year, 5, 5), is_closed=True)
             db.add(e)
@@ -1654,9 +1655,10 @@ class TestClubRecords:
             db.add(PenaltyLog(evening_id=e.id, player_id=p.id, player_name="Statsy",
                               penalty_type_name="P", amount=amount, mode=PenaltyMode.euro,
                               client_timestamp=time.time() * 1000))
-        db.add(SeasonSnapshot(club_id=club.id, year=2024, closed_by_id=member_user.id,
-                              member_count=1, evening_count=1, carry_over_count=0,
-                              total_penalties=3.0, total_payments=0.0))
+        audit = TreasuryAudit(club_id=club.id, period_start=date(2024, 1, 1), period_end=date(2025, 6, 30), snapshot={})
+        db.add(audit)
+        db.flush()
+        db.add(TreasuryAuditSignature(audit_id=audit.id, user_id=member_user.id, signer_name="P", approved=True))
         db.commit()
 
         seasons = client.get("/api/v1/stats/records", headers=member_headers).json()["seasons"]

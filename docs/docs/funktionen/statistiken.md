@@ -97,7 +97,7 @@ Verglichen werden für die gewählte Saison: Abende, Strafen gesamt, Ø Strafe p
 
 ### 📊 Saison-Vergleich
 
-Eine Zeile pro Saison mit Strafensumme, Anzahl Abende, Anzahl Spieler, Getränken und Ø Strafe pro Abend; der Balken vergleicht die Strafensummen der Saisons untereinander. Die Werte werden aus den Kegelabenden berechnet — dadurch erscheinen auch **laufende** Saisons, nicht nur gesperrte. [Gesperrte Jahre](kasse-fuehren#jahr-sperren) sind mit ✅ markiert. Ein Tipp auf eine Saison stellt den Jahresauswähler auf dieses Jahr um.
+Eine Zeile pro Saison mit Strafensumme, Anzahl Abende, Anzahl Spieler, Getränken und Ø Strafe pro Abend; der Balken vergleicht die Strafensummen der Saisons untereinander. Die Werte werden aus den Kegelabenden berechnet — dadurch erscheinen auch **laufende** Saisons, nicht nur geprüfte. Jahre mit bestätigter [Kassenprüfung](kasse-fuehren#jahr-abschließen) sind mit ✅ markiert. Ein Tipp auf eine Saison stellt den Jahresauswähler auf dieses Jahr um.
 
 ## Abend-Detail
 
