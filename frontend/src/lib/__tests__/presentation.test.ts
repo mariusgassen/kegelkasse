@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import type {WrappedSlide} from '@/types.ts'
-import {matchSlides, splitSections, stepCount, viewAt} from '../presentation'
+import {carrySlides, countLost, fingerprint, insertSection, matchSlides, moveSection, splitSections, stepCount, viewAt} from '../presentation'
 
 const slide = (over: Partial<WrappedSlide> = {}): WrappedSlide => ({
     heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, basis: '', suggested: false, replaces: null, ...over,
@@ -26,6 +26,50 @@ describe('matchSlides', () => {
     it('tells equal headings apart by their place', () => {
         const [first, second] = [slide({value: '1'}), slide({value: '2', position: 1})]
         expect(matchSlides(splitSections('# A\n# A'), [second, first]).bySection).toEqual([first, second])
+    })
+})
+
+describe('carrySlides', () => {
+    const places = (slides: WrappedSlide[]) => slides.map(s => [s.value, s.heading, s.position])
+
+    it('follows a heading that is reworded, along with a title that repeats it', () => {
+        const [next] = carrySlides('# A\nx\n# B', '# Neu\nx\n# B', [slide({title: 'A'})])
+        expect(next).toMatchObject({heading: 'Neu', position: 0, title: 'Neu'})
+    })
+
+    it('leaves the next section alone when one is deleted, and finds the slide when it is pasted again', () => {
+        const cut = carrySlides('# A\n# B\n# C', '# A\n# C', [slide({heading: 'B', position: 1})])
+        expect(countLost(cut)).toBe(1)
+        expect(matchSlides(splitSections('# A\n# C'), cut).bySection).toEqual([undefined, undefined])
+        const back = carrySlides('# A\n# C', '# A\n# C\n# B', cut)
+        expect(places(back)).toEqual([['1', 'B', 2]])
+    })
+
+    it('goes by the text when everything else changes', () => {
+        const next = carrySlides('# A\nText eins\n# B', '# Start\n# B\n# Neu\nText eins', [slide({basis: fingerprint('Text eins')})])
+        expect(places(next)).toEqual([['1', 'Neu', 2]])
+    })
+
+    it('tells equal headings apart when they move', () => {
+        const slides = [slide({value: '1', basis: fingerprint('eins')}), slide({value: '2', position: 1, basis: fingerprint('zwei')})]
+        expect(places(carrySlides('# A\neins\n# A\nzwei', '# X\n# A\neins\n# A\nzwei', slides))).toEqual([['1', 'A', 1], ['2', 'A', 2]])
+    })
+
+    it('never gives a detached slide to a section', () => {
+        const next = carrySlides('# A', '# A\nx', [slide({detached: true})])
+        expect(matchSlides(splitSections('# A\nx'), next).bySection).toEqual([undefined])
+    })
+})
+
+describe('changing sections', () => {
+    it('moves one with its text', () => {
+        expect(moveSection('Hallo\n# A\na\n\n# B\nb', 2, 1)).toBe('Hallo\n\n# B\nb\n\n# A\na')
+    })
+
+    it('inserts one with a heading like the others', () => {
+        expect(insertSection('# Jahr\n## A\na\n## B', 2, 'Neu')).toBe('# Jahr\n\n## A\na\n\n## Neu\n\n## B')
+        expect(insertSection('', 0, 'Neu')).toBe('# Neu')
+        expect(insertSection('Hallo', 1, 'Neu')).toBe('Hallo\n\n# Neu')
     })
 })
 

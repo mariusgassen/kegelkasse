@@ -494,7 +494,7 @@ class TestSlides:
     def test_saves_and_copies(self, client: TestClient, treasurer, year_2026, draft):
         saved = client.patch(draft, headers=treasurer, json={"slides": [_slide()]}).json()["slides"]
         assert saved == [{**_slide(), "caption": "", "rows": [], "media_url": None, "suggested": False,
-                          "basis": "", "replaces": None}]
+                          "basis": "", "replaces": None, "detached": False}]
         assert client.patch(draft, headers=treasurer, json={"text": "Neu"}).json()["slides"] == saved
         copy = client.post(f"{URL}/drafts", headers=treasurer, json={"title": "Kopie", "slides": saved}).json()
         assert copy["slides"] == saved
@@ -519,7 +519,7 @@ class TestSlides:
     def test_claude_suggests_without_saving(self, client: TestClient, treasurer, year_2026, draft, claude):
         def raw(section, kind, **kw):
             return {"section": section, "kind": kind, "title": "T", "value": "", "caption": "", "rows": [], "photo": None, **kw}
-        claude.payload = {"slides": [
+        claude.payload = {"reply": "", "slides": [
             raw(1, "question", value="Tina", rows=[{"name": "Wann?", "value": "Mai"}, {"name": "Wo?", "value": ""}]),
             raw(1, "number", value="7"),  # one per section
             raw(0, "ranking", rows=[{"name": "Tina", "value": "2 €"}]),
@@ -533,6 +533,19 @@ class TestSlides:
         assert "Strafen" in json.dumps(claude.calls[0]["messages"], ensure_ascii=False)
         drafts = client.get(URL, headers=treasurer).json()["drafts"]
         assert drafts[0]["slides"] == []
+
+    def test_claude_changes_slides_on_request(self, client: TestClient, treasurer, year_2026, draft, claude):
+        claude.payload = {"reply": "Jetzt als Frage.", "slides": [
+            {"section": 0, "kind": "question", "title": "Wie viele Pudel?", "value": "90", "caption": "", "rows": [], "photo": None}]}
+        r = client.post(f"{draft}/slides/suggest", headers=treasurer, json={
+            "sections": [{**SECTION, "slide": _slide()}], "wish": "Mach eine Ratefrage daraus"})
+        assert r.json()["reply"] == "Jetzt als Frage."
+        assert [(s["heading"], s["kind"], s["suggested"]) for s in r.json()["slides"]] == [(SECTION["heading"], "question", True)]
+        sent = json.dumps(claude.calls[0]["messages"], ensure_ascii=False)
+        assert "Mach eine Ratefrage daraus" in sent
+        assert "Pudel" in sent
+        too_long = {"sections": [SECTION], "wish": "x" * 1501}
+        assert client.post(f"{draft}/slides/suggest", headers=treasurer, json=too_long).status_code == 422
 
 
 class TestTv:

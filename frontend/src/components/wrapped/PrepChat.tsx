@@ -1,7 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
-import {Check, ChevronDown, Copy, NotebookPen, Send, Sparkles, Undo2} from 'lucide-react'
+import {Check, ChevronDown, Copy, NotebookPen, Sparkles, Undo2} from 'lucide-react'
 import {api} from '@/api/client.ts'
-import {useMediaQuery} from '@/hooks/useMediaQuery.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
 import type {WrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
 import {useT} from '@/i18n'
@@ -9,8 +8,8 @@ import type {TranslationKey} from '@/i18n/de'
 import {aiErrorKey} from '@/lib/aiErrors.ts'
 import type {WrappedMessage} from '@/types.ts'
 import {Markdown} from '@/components/ui/Markdown.tsx'
+import {PromptForm} from '@/components/wrapped/PromptForm.tsx'
 
-const MESSAGE_MAX = 1500
 const STARTERS: TranslationKey[] = [
     'wrapped.prep.starter.funFacts', 'wrapped.prep.starter.surprises', 'wrapped.prep.starter.compare',
     'wrapped.prep.starter.titles', 'wrapped.prep.starter.draft',
@@ -27,7 +26,6 @@ interface PrepChatProps {
 export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     const t = useT()
     const online = useOnline()
-    const mouse = useMediaQuery('(pointer: fine)')
     const {current: draft, patch, write, flush, take, replace, markTaken, merging} = drafts
     const {messages} = draft
     const [message, setMessage] = useState('')
@@ -41,7 +39,6 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
     const [taking, setTaking] = useState<number | null>(null)
     const logRef = useRef<HTMLDivElement>(null)
     const chipsRef = useRef<HTMLDivElement>(null)
-    const inputRef = useRef<HTMLTextAreaElement>(null)
 
     const latest = messages[messages.length - 1]?.suggestions
     const suggestions = [...extra, ...(latest?.length ? latest : STARTERS.map(k => t(k)))]
@@ -54,14 +51,6 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
         const question = log.querySelector<HTMLElement>('[data-latest-question]')
         log.scrollTop = question ? question.offsetTop - 12 : log.scrollHeight
     }, [messages.length, pending])
-
-    // The field grows with its text
-    useEffect(() => {
-        const el = inputRef.current
-        if (!el) return
-        el.style.height = 'auto'
-        el.style.height = `${Math.min(el.scrollHeight, 140)}px`
-    }, [message])
 
     function fail(e: unknown) {
         const tooLong = e instanceof Error && e.message === 'manuscript_too_long'
@@ -168,21 +157,7 @@ export function PrepChat({year, drafts, onBusy}: PrepChatProps) {
                                 onClick={() => void ask(s)}>{s}</button>
                     ))}
                 </div>
-                <form className="flex items-end gap-2 px-4" onSubmit={e => { e.preventDefault(); void ask(message) }}>
-                    <textarea ref={inputRef} rows={1} maxLength={MESSAGE_MAX} value={message}
-                              className="kce-input min-h-11 flex-1 resize-none" aria-label={t('wrapped.prep.ask')}
-                              placeholder={t('wrapped.prep.ask')} onChange={e => setMessage(e.target.value)}
-                              onKeyDown={e => {
-                                  // On a phone, Enter starts a new line
-                                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || !mouse) return
-                                  e.preventDefault()
-                                  void ask(message)
-                              }}/>
-                    <button type="submit" aria-label={t('wrapped.prep.send')} disabled={blocked || !message.trim()}
-                            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity active:opacity-70 disabled:opacity-40">
-                        <Send size={18} aria-hidden="true"/>
-                    </button>
-                </form>
+                <PromptForm value={message} onChange={setMessage} onSend={() => void ask(message)} disabled={blocked} label={t('wrapped.prep.ask')}/>
                 <p className="px-4 pt-1.5 text-center text-xs text-muted">{t('ai.search.disclaimer')}</p>
             </div>
         </div>

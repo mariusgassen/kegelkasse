@@ -16,7 +16,7 @@ import {PrepDrafts} from '@/components/wrapped/PrepDrafts.tsx'
 import {PrepFigures} from '@/components/wrapped/PrepFigures.tsx'
 import {PrepManuscript} from '@/components/wrapped/PrepManuscript.tsx'
 import {type PresentMode, Presenter} from '@/components/wrapped/Presenter.tsx'
-import {PrepSlides} from '@/components/wrapped/PrepSlides.tsx'
+import {PrepSlides, type SlideTalk} from '@/components/wrapped/PrepSlides.tsx'
 
 type Tab = 'chat' | 'manuscript' | 'slides' | 'figures'
 
@@ -108,6 +108,9 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
     const drafts = useWrappedDrafts(year, prep.drafts)
     const [picked, setPicked] = useState<Tab | null>(null)
     const [busy, setBusy] = useState(false)
+    // Kept here: Claude may still be at it when the tab is left
+    const [talk, setTalk] = useState<SlideTalk>({busy: false, note: null})
+    const [slide, setSlide] = useState<number | null>(null)
     const [draftsOpen, setDraftsOpen] = useState(false)
     const [presenting, setPresenting] = useState<PresentMode | null>(null)
     const outdated = countOutdated(drafts.current.text, drafts.current.slides)
@@ -118,7 +121,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
         <>
             {head && createPortal(
                 <div className="flex min-w-0 items-center gap-2 text-sm">
-                    <button type="button" disabled={busy || drafts.merging} onClick={() => setDraftsOpen(true)}
+                    <button type="button" disabled={busy || talk.busy || drafts.merging} onClick={() => setDraftsOpen(true)}
                             className="flex min-w-0 items-center gap-1 font-bold text-accent-fg active:opacity-60 disabled:opacity-50">
                         <span className="truncate">{drafts.current.title}</span>
                         <ChevronDown size={16} aria-hidden="true" className="flex-shrink-0"/>
@@ -135,7 +138,7 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
 
             <div className="flex border-b border-line px-4">
                 {tabs.map(id => (
-                    <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setPicked(id)}
+                    <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setPicked(id); setSlide(null) }}
                             className={`min-h-11 flex-1 border-b-2 text-sm font-bold transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-muted'}`}>
                         {t(`wrapped.prep.tab.${id}`)}{id === 'slides' && outdated > 0 && ` (${outdated})`}
                     </button>
@@ -148,8 +151,10 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
                     <PrepChat key={drafts.current.id} year={year} drafts={drafts} onBusy={setBusy}/>
                 </div>
             )}
-            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={() => setPresenting('notes')}/>}
-            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} onPresent={setPresenting}/>}
+            {tab === 'manuscript' && <PrepManuscript key={drafts.current.id} year={year} drafts={drafts} ai={ai} onPresent={() => setPresenting('notes')}
+                                                    onSlides={i => { setPicked('slides'); setSlide(i ?? null) }}/>}
+            {tab === 'slides' && <PrepSlides key={drafts.current.id} year={year} drafts={drafts} photos={prep.photos} ai={ai} start={slide}
+                                            talk={talk} onTalk={setTalk} onPresent={setPresenting}/>}
             {tab === 'figures' && (
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
                     <p className="text-sm text-muted">{t('wrapped.prep.hint')}</p>

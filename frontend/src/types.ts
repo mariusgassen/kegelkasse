@@ -1043,6 +1043,8 @@ export interface WrappedSlide {
     suggested: boolean
     /** The slide a suggestion would take the place of. */
     replaces: WrappedSlide | null
+    /** Taken off its section by hand: it waits to be given to another one. */
+    detached?: boolean
 }
 
 /** What everybody may see of a slide at this moment. */

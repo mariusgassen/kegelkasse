@@ -334,12 +334,12 @@ const lastSlides = () => vi.mocked(api.updateWrappedDraft).mock.lastCall![1].sli
 describe('slides', () => {
     it('takes over what Claude suggests only on request', async () => {
         vi.mocked(api.suggestWrappedSlides).mockResolvedValue({slides: [
-            slide({suggested: true}), slide({heading: 'Ende', position: 1, kind: 'number', value: '20', rows: [], suggested: true})] as any})
+            slide({suggested: true}), slide({heading: 'Ende', position: 1, kind: 'number', value: '20', rows: [], suggested: true})] as any, reply: ''})
         await openPrep([draft(1, {text: SCRIPT})])
         fireEvent.click(button('wrapped.prep.tab.slides'))
         fireEvent.click(button('presentation.suggest'))
         const [first, second] = await screen.findAllByRole('button', {name: 'presentation.accept'})
-        expect(api.suggestWrappedSlides).toHaveBeenCalledWith(1, [{heading: 'Strafen', position: 0}, {heading: 'Ende', position: 1}])
+        expect(api.suggestWrappedSlides).toHaveBeenCalledWith(1, [{heading: 'Strafen', position: 0}, {heading: 'Ende', position: 1}], undefined)
         expect(second).toBeInTheDocument()
         fireEvent.click(first)
         fireEvent.click(button('presentation.discard'))
@@ -348,12 +348,12 @@ describe('slides', () => {
 
     it('notices when the text changes, and keeps the old slide until a new one is accepted', async () => {
         const old = slide({basis: 'old'})
-        vi.mocked(api.suggestWrappedSlides).mockResolvedValue({slides: [slide({title: 'Neu', suggested: true})] as any})
+        vi.mocked(api.suggestWrappedSlides).mockResolvedValue({slides: [slide({title: 'Neu', suggested: true})] as any, reply: ''})
         await openPrep([draft(1, {text: SCRIPT, slides: [old, slide({heading: 'Ende', position: 1})]})])
         fireEvent.click(button('wrapped.prep.tab.slides (1)'))
         fireEvent.click(button('presentation.refresh'))
         await waitFor(() => expect(lastSlides()![0]).toMatchObject({title: 'Neu', suggested: true, replaces: old}))
-        expect(api.suggestWrappedSlides).toHaveBeenCalledWith(1, [{heading: 'Strafen', position: 0}])
+        expect(api.suggestWrappedSlides).toHaveBeenCalledWith(1, [{heading: 'Strafen', position: 0}], undefined)
         fireEvent.click(button('presentation.discard'))
         await waitFor(() => expect(lastSlides()![0]).toEqual({...old, ...SAVED}))
         expect(button('wrapped.prep.tab.slides')).toBeInTheDocument()
@@ -362,14 +362,14 @@ describe('slides', () => {
     it('takes several questions, and drops them with the kind', async () => {
         await openPrep([draft(1, {text: SCRIPT, slides: [slide({kind: 'question', title: 'Wer?', value: 'Eva', rows: []})]})])
         fireEvent.click(button('wrapped.prep.tab.slides'))
-        fireEvent.click(button(/Strafen/))
+        fireEvent.click(button(/1\. Strafen/))
         fireEvent.click(button('presentation.addQuestion'))
         fireEvent.change(screen.getByLabelText('presentation.question 2'), {target: {value: 'Wann?'}})
         expect(button('action.save')).toBeDisabled() // no answer yet
         fireEvent.change(screen.getByLabelText('presentation.answerField 2'), {target: {value: 'Mai'}})
         fireEvent.click(button('action.save'))
         await waitFor(() => expect(lastSlides()![0]).toMatchObject({title: 'Wer?', value: 'Eva', rows: [{name: 'Wann?', value: 'Mai'}]}))
-        fireEvent.click(button(/Strafen/))
+        fireEvent.click(button(/1\. Strafen/))
         fireEvent.change(screen.getByLabelText('presentation.kind'), {target: {value: 'number'}})
         fireEvent.click(button('action.save'))
         await waitFor(() => expect(lastSlides()![0]).toMatchObject({kind: 'number', rows: []}))
@@ -378,15 +378,128 @@ describe('slides', () => {
     it('edits a slide by hand and drops what belongs to another kind', async () => {
         await openPrep([draft(1, {text: SCRIPT, slides: [slide()]})])
         fireEvent.click(button('wrapped.prep.tab.slides'))
-        fireEvent.click(button(/Strafen/))
+        fireEvent.click(button(/1\. Strafen/))
         fireEvent.change(screen.getByLabelText('presentation.kind'), {target: {value: 'photo'}})
         expect(button('action.save')).toBeDisabled()
         fireEvent.click(button(/Pokal/))
         fireEvent.click(button('action.save'))
         await waitFor(() => expect(lastSlides()).toEqual([slide({kind: 'photo', rows: [], media_url: '/uploads/media/a.jpg', ...SAVED})]))
-        fireEvent.click(button(/Strafen/))
+        fireEvent.click(button(/1\. Strafen/))
         fireEvent.click(button('presentation.remove'))
         await waitFor(() => expect(lastSlides()).toEqual([]))
+    })
+})
+
+describe('arranging slides', () => {
+    const lastChange = () => vi.mocked(api.updateWrappedDraft).mock.lastCall![1]
+    async function openSlides(slides: unknown[], text = SCRIPT) {
+        await openPrep([draft(1, {text, slides})])
+        fireEvent.click(button(/^wrapped\.prep\.tab\.slides/))
+    }
+    function menu(name: string, action: string) {
+        fireEvent.click(button(`action.more: ${name}`))
+        fireEvent.click(button(action))
+    }
+
+    it('changes slides on request, one or all of them', async () => {
+        vi.mocked(api.suggestWrappedSlides).mockResolvedValue({
+            slides: [slide({kind: 'number', value: '140 €', rows: [], suggested: true})] as any, reply: 'Jetzt eine Zahl.'})
+        await openSlides([slide()])
+        menu('Strafen', 'presentation.askClaude')
+        const field = screen.getByLabelText('presentation.wishOne')
+        fireEvent.change(field, {target: {value: 'Lieber eine Zahl'}})
+        fireEvent.keyDown(field, {key: 'Enter'})
+        expect(await screen.findByText('Jetzt eine Zahl.')).toBeInTheDocument()
+        expect(api.suggestWrappedSlides).toHaveBeenLastCalledWith(1, [{heading: 'Strafen', position: 0, slide: slide()}], 'Lieber eine Zahl')
+        expect(lastSlides()![0]).toMatchObject({kind: 'number', suggested: true, replaces: slide()})
+        fireEvent.change(screen.getByLabelText('presentation.wish'), {target: {value: 'Mehr Witz'}})
+        fireEvent.click(screen.getAllByRole('button', {name: 'wrapped.prep.send'})[1]) // the first is the chat's
+        await waitFor(() => expect(vi.mocked(api.suggestWrappedSlides).mock.lastCall![1]).toHaveLength(2))
+    })
+
+    it('keeps the wish when Claude fails', async () => {
+        vi.mocked(api.suggestWrappedSlides).mockRejectedValue(new Error('ai_unavailable:api_error'))
+        await openSlides([])
+        fireEvent.change(screen.getByLabelText('presentation.wish'), {target: {value: 'Mehr Witz'}})
+        fireEvent.click(screen.getAllByRole('button', {name: 'wrapped.prep.send'})[1]) // the first is the chat's
+        expect(await screen.findByRole('alert')).toHaveTextContent('ai.error.unavailable')
+        expect(screen.getByLabelText('presentation.wish')).toHaveValue('Mehr Witz')
+    })
+
+    it('keeps what was written while Claude was thinking', async () => {
+        let answer = (_: unknown) => {}
+        vi.mocked(api.suggestWrappedSlides).mockReturnValue(new Promise(r => { answer = r }) as any)
+        await openSlides([])
+        fireEvent.click(button('presentation.suggest'))
+        await waitFor(() => expect(api.suggestWrappedSlides).toHaveBeenCalled())
+        fireEvent.change(manuscript(), {target: {value: '# Neu\n# Bußgelder\nTeures Jahr\n# Ende'}})
+        answer({slides: [slide({suggested: true})], reply: ''})
+        await waitFor(() => expect(lastSlides()).toMatchObject([{heading: 'Bußgelder', position: 1, suggested: true}]))
+        expect(screen.getByLabelText('wrapped.prep.manuscript')).toHaveValue('# Neu\n# Bußgelder\nTeures Jahr\n# Ende')
+    })
+
+    it('moves a slide to another heading', async () => {
+        await openSlides([slide()])
+        menu('Strafen', 'presentation.moveTo')
+        fireEvent.click(within(screen.getByRole('dialog', {name: 'Teuerste Kegler'})).getByRole('button', {name: /2\. Ende/}))
+        await waitFor(() => expect(lastSlides()).toEqual([slide({heading: 'Ende', position: 1, detached: false, ...SAVED})]))
+    })
+
+    it('detaches a slide and gives it to another heading, whose slide is detached then', async () => {
+        const other = slide({heading: 'Ende', position: 1, title: 'Andere'})
+        await openSlides([slide(), other])
+        menu('Strafen', 'presentation.detach')
+        await waitFor(() => expect(lastSlides()).toMatchObject([{title: 'Andere'}, {title: 'Teuerste Kegler', detached: true}]))
+        fireEvent.click(button('presentation.assign'))
+        fireEvent.click(within(screen.getByRole('dialog', {name: 'Teuerste Kegler'})).getByRole('button', {name: /2\. Ende/}))
+        await waitFor(() => expect(lastSlides()).toMatchObject([
+            {title: 'Teuerste Kegler', heading: 'Ende', detached: false}, {title: 'Andere', detached: true}]))
+    })
+
+    it('moves a section with its text and slide', async () => {
+        await openSlides([slide()])
+        menu('Strafen', 'presentation.down')
+        await waitFor(() => expect(lastChange()).toMatchObject({
+            text: '# Ende\nProst\n\n# Strafen\nTeures Jahr', slides: [{heading: 'Strafen', position: 1, title: 'Teuerste Kegler'}]}))
+    })
+
+    it('creates a slide as a new heading, whose title it shows without one of its own', async () => {
+        await openSlides([slide({heading: 'Ende', position: 1})])
+        menu('Strafen', 'presentation.addAfter')
+        fireEvent.change(screen.getByLabelText('presentation.heading'), {target: {value: '# Rekorde'}})
+        fireEvent.click(button('presentation.create'))
+        const sheet = within(await screen.findByRole('dialog', {name: 'Rekorde'}))
+        expect(sheet.getByLabelText('presentation.heading')).toHaveAttribute('placeholder', 'Rekorde')
+        fireEvent.change(sheet.getByLabelText('presentation.kind.number'), {target: {value: '9'}})
+        fireEvent.click(sheet.getByRole('button', {name: 'action.save'}))
+        await waitFor(() => expect(lastSlides()).toMatchObject([
+            {heading: 'Rekorde', position: 1, title: '', value: '9'}, {heading: 'Ende', position: 2}]))
+        expect(manuscript()).toHaveValue('# Strafen\nTeures Jahr\n\n# Rekorde\n\n# Ende\nProst')
+    })
+
+    it('starts without a manuscript', async () => {
+        await openSlides([], '')
+        fireEvent.click(button('presentation.add'))
+        fireEvent.change(screen.getByLabelText('presentation.heading'), {target: {value: 'Los'}})
+        fireEvent.click(button('presentation.create'))
+        await waitFor(() => expect(lastChange()).toEqual({text: '# Los'}))
+    })
+
+    it('keeps the slide while its heading is retyped in the manuscript', async () => {
+        await openPrep([draft(1, {text: SCRIPT, slides: [slide({basis: 'old'}), slide({heading: 'Ende', position: 1})]})])
+        const field = manuscript()
+        for (const line of ['# S', '# ', '# B', '# Bußen']) fireEvent.change(field, {target: {value: SCRIPT.replace('# Strafen', line)}})
+        fireEvent.click(button(/^wrapped\.prep\.tab\.slides/))
+        expect(screen.queryByText('presentation.loose')).toBeNull()
+        await waitFor(() => expect(lastSlides()).toMatchObject([{heading: 'Bußen', position: 0}, {heading: 'Ende', position: 1}]), {timeout: 2000})
+    })
+
+    it('shows in the manuscript what each heading puts on a slide, and leads there', async () => {
+        await openPrep([draft(1, {text: SCRIPT, slides: [slide()]})])
+        fireEvent.click(button('wrapped.prep.tab.manuscript'))
+        expect(button(/presentation\.slide.*presentation\.kind\.title/)).toBeInTheDocument()
+        fireEvent.click(button(/presentation\.slide.*presentation\.kind\.ranking/))
+        expect(screen.getByRole('dialog', {name: 'Strafen'})).toBeInTheDocument()
     })
 })
 

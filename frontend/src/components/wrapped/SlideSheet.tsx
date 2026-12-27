@@ -3,13 +3,13 @@ import {Plus, X} from 'lucide-react'
 import {useI18n, useT} from '@/i18n'
 import {formatShortDate} from '@/lib/datetime.ts'
 import {thumbUrl} from '@/lib/mediaUrl.ts'
+import {TITLE_MAX} from '@/lib/presentation.ts'
 import type {WrappedPhoto, WrappedSlide} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
 import {MediaUploadButton} from '@/components/ui/MediaUploadButton.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 
-const TITLE_MAX = 120
 const VALUE_MAX = 60
 const CAPTION_MAX = 240
 const ROWS_MAX = 8
@@ -19,9 +19,11 @@ const EMPTY: WrappedSlide = {
 }
 
 /** Edits the slide of a section. Without one, the section shows its heading. */
-export function SlideSheet({slide, section, photos, onSave, onClose}: {
+export function SlideSheet({slide, section, fallback, photos, onSave, onClose}: {
     slide: WrappedSlide | undefined
     section: string
+    /** Shown on the slide when it has no title of its own. */
+    fallback: string
     photos: WrappedPhoto[]
     /** With undefined the slide goes. */
     onSave: (slide: WrappedSlide | undefined) => void
@@ -37,8 +39,8 @@ export function SlideSheet({slide, section, photos, onSave, onClose}: {
     const trimmed = (list: typeof more) => list.map(r => ({name: r.name.trim(), value: r.value.trim()}))
     const rows = trimmed(form.rows).filter(r => r.name)
     const questions = trimmed(more).filter(q => q.name || q.value)
-    const ready = kind === 'photo' ? !!form.media_url : !!form.title.trim() && (kind === 'ranking' ? rows.length > 0 : !!form.value.trim())
-        && (kind !== 'question' || questions.every(q => q.name && q.value))
+    const ready = kind === 'photo' ? !!form.media_url : (kind === 'ranking' ? rows.length > 0 : !!form.value.trim())
+        && (kind !== 'question' || !!form.title.trim() && questions.every(q => q.name && q.value))
 
     function submit() {
         if (!ready) return
@@ -60,7 +62,7 @@ export function SlideSheet({slide, section, photos, onSave, onClose}: {
                     </select>
                 </Field>
                 <Field label={t(kind === 'question' ? 'presentation.question' : 'presentation.heading')} htmlFor="slide-title">
-                    <input id="slide-title" className="kce-input" maxLength={TITLE_MAX} value={form.title} onChange={e => patch({title: e.target.value})}/>
+                    <input id="slide-title" className="kce-input" maxLength={TITLE_MAX} placeholder={kind === 'question' ? undefined : fallback} value={form.title} onChange={e => patch({title: e.target.value})}/>
                 </Field>
                 {(kind === 'number' || kind === 'question') && (
                     <Field label={t(kind === 'question' ? 'presentation.answerField' : 'presentation.kind.number')} htmlFor="slide-value">
