@@ -48,6 +48,12 @@ export function TreasuryDevelopment({year}: { year: number | null }) {
     const stepLabel = (start: number) => new Date(start).toLocaleDateString('de-DE',
         unit === 'year' ? {year: 'numeric'} : year === null ? {month: 'short', year: '2-digit'} : {month: 'short'})
 
+    // The chosen chip may have scrolled out of sight, so the statement names its period itself
+    const statementTitle = selected !== null
+        ? new Date(selected).toLocaleDateString('de-DE', unit === 'year' ? {year: 'numeric'} : {month: 'long', year: 'numeric'})
+        : year === null ? t('treasury.flow.allYears')
+            : fill(t(past ? 'treasury.flow.yearRange' : 'treasury.flow.yearSoFar'), {year})
+
     return (
         <div data-testid="treasury-development">
             {heading}
@@ -79,6 +85,7 @@ export function TreasuryDevelopment({year}: { year: number | null }) {
                     </div>
                 </>
             )}
+            <p className="pb-2 text-sm font-bold" data-testid="development-period">{statementTitle}</p>
             <FlowStatement period={steps.find(s => s.start === selected)?.period ?? total}/>
             <button type="button" onClick={() => { router.navigate({to: '/treasury', search: {tab: 'bookings'}} as never).catch(() => {}) }}
                     className="flex min-h-11 w-full items-center justify-end gap-0.5 border-t border-line/70 text-sm font-bold text-accent-fg">

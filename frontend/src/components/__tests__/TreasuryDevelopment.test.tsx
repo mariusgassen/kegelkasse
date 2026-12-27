@@ -52,6 +52,7 @@ describe('TreasuryDevelopment', () => {
     it('switches the statement to a month and back', async () => {
         renderIt(YEAR)
         fireEvent.click(await screen.findByRole('button', {name: month(2)}))
+        expect(screen.getByTestId('development-period')).toHaveTextContent(`März ${YEAR}`)
         // The figures count up to their new value
         await waitFor(() => expect(amount('opening')).toHaveTextContent('250,00 €'))
         await waitFor(() => expect(amount('paidIn')).toHaveTextContent('+0,00 €'))
