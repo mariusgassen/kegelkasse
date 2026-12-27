@@ -148,7 +148,7 @@ export function SeasonSection() {
                     </Caption>
                     <div className="flex items-center justify-between mb-3">
                         <span className="text-xs text-muted">{t('profile.balance')}</span>
-                        <span className={`font-display font-bold text-xl ${myBalance.balance < -0.01 ? 'text-danger-fg' : myBalance.balance > 0.01 ? 'text-positive-fg' : 'text-muted'}`}>
+                        <span className={`font-display font-bold text-xl ${myBalance.balance < -0.005 ? 'text-danger-fg' : myBalance.balance > 0.005 ? 'text-positive-fg' : 'text-muted'}`}>
                             {fe(myBalance.balance)}
                         </span>
                     </div>

@@ -201,8 +201,8 @@ export type BalanceState = 'owed' | 'credit' | 'settled'
  */
 export function balanceState(balance: number | null | undefined): BalanceState {
     if (balance == null) return 'settled'
-    if (balance < -0.01) return 'owed'
-    if (balance > 0.01) return 'credit'
+    if (balance < -0.005) return 'owed'
+    if (balance > 0.005) return 'credit'
     return 'settled'
 }
 

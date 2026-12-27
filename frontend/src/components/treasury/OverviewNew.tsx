@@ -83,8 +83,8 @@ export function OverviewNew({
             <LedgerHeading title={t('treasury.position')}/>
             <LedgerRow title={t('treasury.my.title')} subtitle={totals(mine)} expanded={myDetailsOpen}
                        onClick={onToggleMyDetails}
-                       value={<span className={mine.balance < -0.01 ? 'text-danger-fg' : mine.balance > 0.01 ? 'text-positive-fg' : ''}>
-                           {mine.balance > 0.01 ? '+' : ''}{money(mine.balance)}
+                       value={<span className={mine.balance < -0.005 ? 'text-danger-fg' : mine.balance > 0.005 ? 'text-positive-fg' : ''}>
+                           {mine.balance > 0.005 ? '+' : ''}{money(mine.balance)}
                        </span>}/>
             {myPayment}
             {myDetailsOpen && <div className="py-2">{myDetails}</div>}

@@ -212,7 +212,7 @@ def send_debt_day_of_reminders(db: Session, club: Club, settings: dict, today: d
     sent = 0
     for m in members:
         balance = balances.get(m.id, 0.0)
-        if balance < -0.01:
+        if balance < -0.005:
             debt_str = f"{abs(balance):.2f}".replace('.', ',')
             push_to_regular_member(
                 db, m.id,

@@ -292,11 +292,11 @@ export function MembersPage() {
         if (request !== leaveRequest.current) return
         setLeaveBalance(balance)
         // Only a real credit is paid out. Money already used up by penalties is not refunded.
-        if (balance !== null && balance > 0.01) setLeavePayout(balance.toFixed(2))
+        if (balance !== null && balance > 0.005) setLeavePayout(balance.toFixed(2))
     }
 
     const settleOnly = !!leaving?.deactivated_at
-    const accountEven = typeof leaveBalance === 'number' && Math.abs(leaveBalance) <= 0.01
+    const accountEven = typeof leaveBalance === 'number' && Math.abs(leaveBalance) <= 0.005
     const settleNow = typeof leaveBalance === 'number' && (settleOnly || accountEven || leaveSettle === 'now')
 
     async function leave(m: RegularMember) {
@@ -318,7 +318,7 @@ export function MembersPage() {
     async function settleAndRemove(m: RegularMember, balance: number) {
         await api.deleteRegularMember(m.id, m.deactivated_at ? undefined : leaveDate)
         // Write off the open debt so the balance reaches zero — not a deposit, no cash moves
-        if (balance < -0.01) {
+        if (balance < -0.005) {
             await api.createMemberPayment({
                 regular_member_id: m.id,
                 amount: Math.round(-balance * 100) / 100,
@@ -796,7 +796,7 @@ export function MembersPage() {
                                 </p>
                             </>}
                     </div>
-                    {settleNow && leaveBalance > 0.01 && (
+                    {settleNow && leaveBalance > 0.005 && (
                         <Field label={t('member.payoutLabel')} htmlFor="leave-payout">
                             <div className="flex items-center gap-2">
                                 <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">€</span>

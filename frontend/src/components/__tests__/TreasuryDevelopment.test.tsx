@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 
@@ -12,6 +12,7 @@ vi.mock('@/api/client.ts', () => ({
 }))
 
 import {api} from '@/api/client.ts'
+import {useEffectsStore} from '@/store/effects'
 import {router} from '@/router'
 import {TreasuryDevelopment} from '../treasury/TreasuryDevelopment.tsx'
 import {tappedIndex} from '../treasury/MonthlyStatementsChart.tsx'
@@ -27,6 +28,8 @@ function renderIt(year: number | null) {
 describe('TreasuryDevelopment', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        // Without the count-up the figures are there at once
+        useEffectsStore.setState({effectsEnabled: false})
         vi.mocked(api.getMemberBalances).mockResolvedValue([] as any)
         vi.mocked(api.getGuestBalances).mockResolvedValue([] as any)
         vi.mocked(api.getExpenses).mockResolvedValue([
@@ -38,6 +41,8 @@ describe('TreasuryDevelopment', () => {
         ] as any)
         vi.mocked(api.getTreasuryDebtTimeline).mockResolvedValue([{ts: `${YEAR}-04-01T12:00:00`, total_debt: 5}] as any)
     })
+
+    afterEach(() => useEffectsStore.setState({effectsEnabled: true}))
 
     it('shows where the year ended, what changed and its statement', async () => {
         renderIt(YEAR)
@@ -53,7 +58,6 @@ describe('TreasuryDevelopment', () => {
         renderIt(YEAR)
         fireEvent.click(await screen.findByRole('button', {name: month(2)}))
         expect(screen.getByTestId('development-period')).toHaveTextContent(`März ${YEAR}`)
-        // The figures count up to their new value
         await waitFor(() => expect(amount('opening')).toHaveTextContent('250,00 €'))
         await waitFor(() => expect(amount('paidIn')).toHaveTextContent('+0,00 €'))
         await waitFor(() => expect(amount('netAssets')).toHaveTextContent('= 220,00 €'))

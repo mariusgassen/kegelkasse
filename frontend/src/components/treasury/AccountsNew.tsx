@@ -50,12 +50,12 @@ export function AccountsNew({
 }) {
     const t = useT()
     const name = (b: OverviewBalance) => b.nickname || b.name
-    const owes = (b: OverviewBalance) => b.balance < -0.01
+    const owes = (b: OverviewBalance) => b.balance < -0.005
 
     const account = (b: OverviewBalance, guest: boolean) => {
         const isOpen = expanded === b.regular_member_id
         const isMe = !guest && b.regular_member_id === myMemberId
-        const credit = b.balance > 0.01
+        const credit = b.balance > 0.005
         // Within a cent either way counts as settled, and never reads "-0,00 €"
         const balance = owes(b) || credit ? b.balance : 0
         return (
