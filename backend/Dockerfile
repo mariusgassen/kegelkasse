@@ -21,7 +21,7 @@ COPY docker/claude-code/package.json docker/claude-code/package-lock.json ./
 RUN npm ci
 
 # Stage 4: Backend
-FROM python:3.14-slim
+FROM python:3.15-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential postgresql-client fonts-liberation && rm -rf /var/lib/apt/lists/*
 COPY backend/build-requirements/requirements.txt /tmp/build-requirements.txt
