@@ -121,7 +121,7 @@ export function MyBalanceSparkline({memberId}: { memberId: number }) {
                               activeDot={SPARK_ACTIVE_DOT} {...chartAnimation()}/>
                         {selectedPoint && (
                             <ReferenceDot x={selectedPoint.ts} y={selectedPoint.balance} r={4}
-                                          fill={selectedPoint.balance < -0.01 ? 'var(--danger-fg)' : 'var(--positive-fg)'}
+                                          fill={selectedPoint.balance < -0.005 ? 'var(--danger-fg)' : 'var(--positive-fg)'}
                                           stroke="var(--canvas)" strokeWidth={2}/>
                         )}
                     </AreaChart>
@@ -131,7 +131,7 @@ export function MyBalanceSparkline({memberId}: { memberId: number }) {
                 <div className="flex items-center justify-between text-xs mt-1 px-2 py-1 rounded-lg bg-surface-2 border border-line"
                      data-testid="sparkline-selected">
                     <span className="text-muted">{dayLabel(selectedPoint.ts)}</span>
-                    <span className="font-bold" style={{color: selectedPoint.balance < -0.01 ? 'var(--danger-fg)' : 'var(--positive-fg)'}}>
+                    <span className="font-bold" style={{color: selectedPoint.balance < -0.005 ? 'var(--danger-fg)' : 'var(--positive-fg)'}}>
                         {fe(selectedPoint.balance)}
                     </span>
                 </div>

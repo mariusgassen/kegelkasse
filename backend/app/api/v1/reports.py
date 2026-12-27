@@ -119,9 +119,9 @@ def _member_snapshot_before(
         pen = float(pen_by_member.get(m.id, 0.0))
         pay = pay_by_member.get(m.id, 0.0)
         bal = round(pay - pen, 2)
-        if not m.is_guest and bal > 0.01:
+        if not m.is_guest and bal > 0.005:
             credit += bal
-        elif bal < -0.01:
+        elif bal < -0.005:
             outstanding += abs(bal)
     return round(credit, 2), round(outstanding, 2)
 
@@ -333,7 +333,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
                 bal
                 for m in regular_members
                 for bal in [round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)]
-                if bal > 0.01
+                if bal > 0.005
             ),
             2,
         )
@@ -342,7 +342,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
                 abs(bal)
                 for m in members
                 for bal in [round(payments_by_member.get(m.id, 0.0) - member_penalty_total(m.id), 2)]
-                if bal < -0.01
+                if bal < -0.005
             ),
             2,
         )

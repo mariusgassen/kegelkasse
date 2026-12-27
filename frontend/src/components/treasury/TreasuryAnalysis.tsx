@@ -211,7 +211,7 @@ export function TreasuryAnalysis() {
         .map(b => ({id: b.regular_member_id, label: b.nickname || b.name, amount: cashPaidIn(b)}))
         .sort((a, b) => b.amount - a.amount)
     const creditBreakdown = effectiveBalances
-        .filter(b => b.balance > 0.01)
+        .filter(b => b.balance > 0.005)
         .map(b => ({id: b.regular_member_id, label: b.nickname || b.name, amount: b.balance}))
         .sort((a, b) => b.amount - a.amount)
     const expensesBreakdown = (expenses as Expense[])
@@ -223,7 +223,7 @@ export function TreasuryAnalysis() {
         .map(e => ({id: e.id, label: e.description, amount: Math.abs(e.amount), date: e.date ?? e.created_at}))
         .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     const outstandingBreakdown = allBalancesForFlow
-        .filter(b => b.balance < -0.01)
+        .filter(b => b.balance < -0.005)
         .map(b => ({id: b.regular_member_id, label: b.nickname || b.name, amount: Math.abs(b.balance)}))
         .sort((a, b) => b.amount - a.amount)
 

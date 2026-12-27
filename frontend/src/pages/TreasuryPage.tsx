@@ -546,11 +546,11 @@ export function TreasuryPage() {
     const maxAccountPenalty = balances.reduce((m, b) => Math.max(m, b.penalty_total), 0)
     // Debtor / credit / settled splits — the "Wer schuldet noch?" card and the Konten tab
     // both read the whole club, so one unfiltered derivation serves both.
-    const debtors = [...balances].filter(b => b.balance < -0.01).sort((a, b) => a.balance - b.balance)
-    const credits = balances.filter(b => b.balance > 0.01).sort((a, b) => b.balance - a.balance)
-    const exactlySettled = balances.filter(b => b.balance >= -0.01 && b.balance <= 0.01)
+    const debtors = [...balances].filter(b => b.balance < -0.005).sort((a, b) => a.balance - b.balance)
+    const credits = balances.filter(b => b.balance > 0.005).sort((a, b) => b.balance - a.balance)
+    const exactlySettled = balances.filter(b => b.balance >= -0.005 && b.balance <= 0.005)
 
-    const guestDebtors = (guestBalances as Balance[]).filter(b => b.balance < -0.01)
+    const guestDebtors = (guestBalances as Balance[]).filter(b => b.balance < -0.005)
         .sort((a, b) => a.balance - b.balance)
 
     // Merged bookings for Buchungen tab — sorted by effective date desc
@@ -605,7 +605,7 @@ export function TreasuryPage() {
     const bankAccount = clubBankAccount(club?.settings)
     const myRegularMemberId = user?.regular_member_id
     const myBalanceEntry = balances.find(b => b.regular_member_id === myRegularMemberId)
-    const myDebtAmount = myBalanceEntry && myBalanceEntry.balance < -0.01 ? Math.abs(myBalanceEntry.balance) : 0
+    const myDebtAmount = myBalanceEntry && myBalanceEntry.balance < -0.005 ? Math.abs(myBalanceEntry.balance) : 0
     const hasPendingMyRequest = myPaymentRequests.some((r: any) => r.status === 'pending')
 
     const pendingRequestCount = admin ? paymentRequests.length : 0

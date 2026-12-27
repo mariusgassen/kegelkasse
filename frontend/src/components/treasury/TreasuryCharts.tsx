@@ -196,7 +196,7 @@ const TrendCard = memo(function TrendCard({
                               activeDot={TREND_ACTIVE_DOT} {...chartAnimation()}/>
                         {selectedPoint && (
                             <ReferenceDot x={selectedPoint.ts} y={selectedPoint.value} r={5}
-                                          fill={selectedPoint.value < -0.01 ? C.danger : C.positive}
+                                          fill={selectedPoint.value < -0.005 ? C.danger : C.positive}
                                           stroke="var(--canvas)" strokeWidth={2}/>
                         )}
                     </AreaChart>

@@ -88,8 +88,16 @@ describe('treasurySummary', () => {
         expect(s.creditCount).toBe(1)
     })
 
-    it('ignores balances within the ±0.01 epsilon', () => {
-        const s = treasurySummary([bal(-0.01, 5, 5.01), bal(0.01, 5.01, 5)], [], [])
+    it('counts a single cent, so it can be settled', () => {
+        const s = treasurySummary([bal(-0.01, 68.62, 68.63), bal(0.01, 5.01, 5)], [], [])
+        expect(s.outstanding).toBe(0.01)
+        expect(s.outstandingCount).toBe(1)
+        expect(s.credit).toBe(0.01)
+        expect(s.creditCount).toBe(1)
+    })
+
+    it('ignores float noise below half a cent', () => {
+        const s = treasurySummary([bal(-0.004, 5, 5.004), bal(0.004, 5.004, 5)], [], [])
         expect(s.outstanding).toBe(0)
         expect(s.outstandingCount).toBe(0)
         expect(s.credit).toBe(0)
