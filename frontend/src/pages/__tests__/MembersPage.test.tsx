@@ -802,6 +802,7 @@ describe('MembersPage — guest members actions', () => {
                 regular_member_id: 3,
                 amount: -100,
                 note: 'member.entryFeeNote',
+                as_club_income: true,
             })
         })
     })

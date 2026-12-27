@@ -333,7 +333,7 @@ export function TreasuryPage() {
         setEditAmount(Math.abs(p.amount).toFixed(2))
         setEditNote(p.note ?? '')
         setEditDate(p.date ?? (p.created_at ? p.created_at.slice(0, 10) : ''))
-        setEditAsExpense(!!p.club_expense)
+        setEditAsExpense(!!p.club_expense && p.amount > 0)
         setEditPayCanExpense(!p.is_writeoff)
         // Trip, category and receipt belong to the linked expense
         const linked = p.expense_id != null ? (expenses as Expense[]).find(e => e.id === p.expense_id) : undefined

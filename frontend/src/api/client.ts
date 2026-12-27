@@ -1027,7 +1027,7 @@ export const api = {
         amount: number; note: string | null; created_at: string | null; updated_at: string | null; date: string | null;
         is_writeoff?: boolean
     }[]>('GET', '/club/member-payments'),
-    createMemberPayment: (d: { regular_member_id: number; amount: number; note?: string; date?: string; as_club_expense?: boolean; trip_id?: number; category?: ExpenseCategory; is_writeoff?: boolean }) =>
+    createMemberPayment: (d: { regular_member_id: number; amount: number; note?: string; date?: string; as_club_expense?: boolean; as_club_income?: boolean; trip_id?: number; category?: ExpenseCategory; is_writeoff?: boolean }) =>
         request<{
             id: number;
             amount: number;

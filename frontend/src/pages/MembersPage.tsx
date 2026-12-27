@@ -340,7 +340,7 @@ export function MembersPage() {
 
     // Member status and join date change capped balances everywhere in the treasury.
     function invalidateBalances() {
-        for (const key of ['member-balances', 'guest-balances', 'all-payments', 'treasury-debt-timeline', 'member-penalties', 'my-balance',
+        for (const key of ['member-balances', 'guest-balances', 'all-payments', 'club-expenses', 'treasury-debt-timeline', 'member-penalties', 'my-balance',
             'season-balance-preview', 'treasury-audit-preview']) {
             void qc.invalidateQueries({queryKey: [key]})
         }
@@ -379,11 +379,12 @@ export function MembersPage() {
             await api.reactivateRegularMember(m.id, isNewMember(m) || m.deactivated_at ? promoteJoinDate || undefined : undefined)
             const feeAmt = parseAmount(promoteEntryFee)
             if (feeAmt > 0) {
-                // Negative payment = debt the new member owes the club
+                // Negative payment = debt the new member owes the club, linked to the club's income
                 await api.createMemberPayment({
                     regular_member_id: m.id,
                     amount: -feeAmt,
                     note: t('member.entryFeeNote'),
+                    as_club_income: true,
                 })
             }
             await Promise.all([refetchRoster(), refetchUsers()])
