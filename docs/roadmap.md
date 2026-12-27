@@ -11,18 +11,17 @@ Unter **`/roadmap`** können Mitglieder und Admins:
 2. **Mit einem Klick abstimmen (Upvote):** Jedes Mitglied kann für seine Lieblingsfeatures voten.
 3. **Kommentieren & Diskutieren:** Direkt neben dem Upvote-Button können Mitglieder und Admins Ideen diskutieren, Fragen stellen und Feedback austauschen (mit Bildern, Antworten und Reaktionen).
 4. **Eigene Ideen einreichen:** Über den Button *„Idee vorschlagen"* direkt aus der App mit Titel, Beschreibung, Kategorie und Tags. Vorschläge starten im Ideenpool und können sofort von der Community hochgevotet werden.
-5. **Admin- und Produktmanager-Moderation:** 
+5. **Moderation (Betreiber & Vereins-Admins):** 
    - Status verschieben (*In Arbeit*, *Geplant*, *Abgeschlossen*, *Verworfen*, *Duplikat*) — beim Verwerfen ist eine Begründung über die Moderationsnotiz (`admin_notes`) erforderlich; beim Abschließen wird automatisch der Erledigt-Zeitpunkt (`completed_at`) gespeichert
    - Ideen mit Tags versehen und Kategorien verwalten
    - Wichtige Meilensteine oben anpinnen (`is_pinned`)
    - Duplikate verknüpfen (`duplicate_of_id`) mit Verweis auf das Hauptfeature
    - Entwicklungs- und Admin-Notizen für die Community hinterlegen
-6. **Rollenmanagement:** Superadmins können direkt über die Roadmap oder die Vereinsverwaltung neue Produktmanager (`product_manager`) oder weitere Superadmins ernennen.
 
 ## Regeln
 
 - **Sichtbarkeit:** Die Roadmap ist vereinsübergreifend global: alle Mitglieder sehen und unterstützen alle Ideen, damit Wünsche nicht doppelt gestellt werden. Moderation bleibt beim eigenen Verein (siehe unten).
-- **Moderation:** Status, Pin, Duplikat, Notizen und Zielversion ändern Produktmanager, Superadmins und Admins des eigenen Vereins (bei dessen Ideen). Offizielle Einträge nur Produktmanager und Superadmins.
+- **Moderation:** Status, Pin, Duplikat, Notizen und Zielversion ändern Betreiber und Admins des eigenen Vereins (bei dessen Ideen). Offizielle Einträge nur Betreiber.
 - **Eigene Ideen** bearbeitet der Einreicher, solange sie im Ideenpool stehen. Danach nur noch die Moderation.
 - **Abstimmen** geht nicht bei verworfenen Ideen und Duplikaten (die Stimme zurücknehmen schon). Stimmen von Duplikaten zählen für das Hauptfeature, jede Person nur einmal.
 - **Grenzen:** Titel 200, Beschreibung 4000 Zeichen, bis zu 8 Tags (je 30 Zeichen), höchstens 10 neue Ideen pro Stunde und Person.

@@ -493,9 +493,9 @@ const NAVIGATION_CATALOG: NavCatalogEntry[] = [
     {
         id: 31,
         kind: 'navigation',
-        title: {de: 'Betreiber → Rollen & Produktmanager', en: 'Operator → Roles & product managers'},
+        title: {de: 'Betreiber → Personen & Rollen', en: 'Operator → People & roles'},
         subtitle: {de: 'Globale Rollen', en: 'Global roles'},
-        keywords: ['betreiber', 'rollen', 'superadmin', 'produktmanager', 'globale rollen', 'operator', 'roles'],
+        keywords: ['betreiber', 'rollen', 'personen', 'superadmin', 'globale rollen', 'operator', 'roles'],
         nav: {to: '/operator', search: {tab: 'roles'}},
         visible: isNavSuperadmin,
     },
