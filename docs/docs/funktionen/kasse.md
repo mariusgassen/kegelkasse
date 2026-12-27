@@ -16,7 +16,7 @@ Die Kasse ist in vier Reiter unterteilt — **Übersicht** ist die Blick-Ebene (
 
 | Tab | Inhalt |
 |-----|--------|
-| **Übersicht** | Mein Konto, Kassenstand, wer schuldet noch |
+| **Übersicht** | Mein Konto, Vereinsvermögen und Kassenbestand (gesamt oder pro Jahr), wer schuldet noch |
 | **Konten** | Mitgliedssalden — wer hat noch Schulden? |
 | **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
 | **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
@@ -31,7 +31,7 @@ Die Übersicht beantwortet auf einen Blick drei Fragen: *Was schulde ich?*, *Was
 
 Die Übersicht zeigt dabei **immer die echten Vereinszahlen** — der Spieler-Filter der Analyse wirkt sich nie auf sie aus.
 
-Oben stehen für Kassenwarte offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann Kassenstand und wer noch schuldet; bei Kassenwarten steht das eigene Konto unter dem Kassenstand.
+Oben stehen für Kassenwarte offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann das Vereinsvermögen und wer noch schuldet; bei Kassenwarten steht das eigene Konto unter dem Vereinsvermögen.
 
 ### Mein Konto
 
@@ -44,22 +44,29 @@ Die Zeile **Mein Konto** zeigt deinen Kontostand (rot = offen, grün = Guthaben)
 
 Bei offenem Betrag (und hinterlegtem PayPal-Handle oder Bankkonto) kannst du direkt per PayPal oder [GiroCode](#überweisen-mit-girocode) bezahlen und die Zahlung melden
 
-### Kassenstand mit Geldfluss
+### Kassenbestand und Vereinsvermögen
 
-Der Kassenstand zeigt nicht nur die große Zahl, sondern auch, wie sie zustande kommt:
+Zwei Zahlen sagen, wie es um die Kasse steht:
+
+- **Kassenbestand**: das Geld, das wirklich da ist. Dieser Betrag muss auf dem Vereinskonto (z. B. PayPal) und in der Barkasse liegen.
+- **Vereinsvermögen**: was dem Verein gehört. Das ist der Kassenbestand plus offene Forderungen minus Guthaben der Mitglieder. Es ist die große Zahl oben.
+
+Darunter steht Zeile für Zeile, wie beide zustande kommen. Jede Zeile hat einen Balken, der dort beginnt, wo der vorige aufhört: Grün kommt dazu, Rot geht ab, die dunklen Balken sind die Stände. Ein Tipp auf das **ⓘ** neben einem Begriff erklärt ihn.
 
 | Zeile | Bedeutung |
 |-------|-----------|
-| **Eingezahlt (Mitglieder + Gäste)** | Alles, was je real eingezahlt wurde |
-| **Mitgliederguthaben** | Nur sichtbar, wenn vorhanden — Vorauszahlungen auf Mitgliedskonten (gehören noch den Mitgliedern) |
-| **Ausgaben** | Echte Vereinsausgaben (Bahnmiete, Vereinsfahrt, …) |
-| **Sonstige Einnahmen** | Nur sichtbar, wenn vorhanden — Einnahmen, die über das Ausgaben-Konto verbucht wurden (z. B. Sponsoring, Zuschuss), statt als Mitgliedseinzahlung |
-| **Offen** | Offene Schulden (Mitglieder + Gäste) — gehören bereits zum Kassenstand |
-| **Kassenstand** | Eingezahlt minus Mitgliederguthaben minus Ausgaben plus Sonstige plus Offen — aufgeteilt in Barbestand und offene Schulden |
+| **Anfangsbestand** | Nur bei einem einzelnen Jahr: der Kassenbestand zu Jahresbeginn |
+| **Einzahlungen** | Was Mitglieder und Gäste eingezahlt haben, abzüglich Auszahlungen an sie |
+| **Sonstige Einnahmen** | Nur sichtbar, wenn vorhanden: Einnahmen des Vereins, z. B. Sponsoring, Zuschuss oder Eintrittsbeiträge |
+| **Ausgaben** | Vereinsausgaben (Bahnmiete, Vereinsfahrt, …) |
+| **= Kassenbestand** | Das Geld, das wirklich da ist |
+| **Offene Forderungen** | Nur sichtbar, wenn vorhanden: was Mitglieder und Gäste noch schulden |
+| **Guthaben der Mitglieder** | Nur sichtbar, wenn vorhanden: was der Verein seinen Mitgliedern schuldet, weil sie mehr bezahlt haben als nötig |
+| **= Vereinsvermögen** | Was dem Verein gehört |
 
-Unter der großen Zahl fasst ein **Balken** das Ganze zusammen: was ausgegeben wurde, was in der Kasse liegt und was noch offen ist. Antippen öffnet die Analyse.
+**Pro Jahr:** Über den Zeilen wählst du **Gesamt** oder ein einzelnes Jahr. Ein Jahr beginnt mit seinem Anfangsbestand und endet mit den Ständen am 31.12., das laufende Jahr mit den Ständen von heute. Die große Zahl oben zeigt immer den Stand von heute.
 
-Die Zeilen nennen hier nur die Beträge. Wer wie viel eingezahlt hat und welche einzelnen Posten die Summen ergeben, steht unter **Mehr → Analyse**.
+Wer wie viel eingezahlt hat und welche einzelnen Posten die Summen ergeben, steht unter **Einzelne Posten ansehen** (**Mehr → Analyse**).
 
 ### Offen, Guthaben und Gäste
 
@@ -82,17 +89,17 @@ Ganz oben im Analyse-Reiter steht **🔍 Nach Spielern filtern** — direkt geö
    - **Nur Auswahl anzeigen**: reine Ansichts-Einschränkung — die Zahlen darunter beziehen sich ausschließlich auf die ausgewählten Mitglieder
    - Andernfalls simuliert der Filter, dass die Auswahl den Verein verlässt. Die Optionen dafür stehen eingeklappt hinter **Erweitert** — dort steht auch **Nur Auswahl anzeigen**; erst nach dem Aufklappen sind die Häkchen sichtbar:
      - Die offenen Strafen der Auswahl werden dabei immer abgeschrieben (bereits Bezahltes bleibt); optional sind nur:
-     - **Eingezahltes abziehen**: das bereits eingezahlte Geld der Auswahl wird zurückgezahlt und aus dem Kassenstand entfernt (senkt „Eingezahlt")
-     - **Anteil verrechnen**: anteiliger Ausgleich von 1/n der sonstigen Einnahmen minus 1/n der Ausgaben je ausgewähltem Mitglied (n = Anzahl der Mitgliedskonten) — erscheint als eigene Zeile **Anteil Auswahl** im Kassenstand-Geldfluss
+     - **Einzahlungen abziehen**: das eingezahlte Geld der Auswahl wird zurückgezahlt, auch ihr Guthaben (senkt „Einzahlungen" und den Kassenbestand)
+     - **Anteil verrechnen**: anteiliger Ausgleich von 1/n der sonstigen Einnahmen minus 1/n der Ausgaben je ausgewähltem Mitglied (n = Anzahl der Mitgliedskonten) — erscheint als eigene Zeile **Anteil Auswahl** im Geldfluss
 
 
 Ein Zähl-Badge neben dem Titel zeigt an, wie viele Mitglieder ausgewählt sind; ein **Zurücksetzen**-Knopf leert die Auswahl und stellt die Standard-Optionen wieder her.
 
-Der Filter steht bewusst **vor** allem, was er beeinflusst: die Geldfluss-Karte darunter (Eingezahlt, Ausgaben, Sonstige, Offen, Kassenstand-Projektion) und — im 🏛️ Kasse-Modus — die „Tatsächlich"-Linie im Verlauf-Graph. **Außerhalb des Analyse-Reiters wirkt er nicht**: Übersicht, Konten und Kassenbuch zeigen immer die vollständigen Vereinszahlen. Gäste sind nie Teil der Auswahl. Die „Inkl. Schulden"-Verlaufslinie bleibt immer clubweit (ein clubweiter Zeitstrahl, der sich nicht auf einzelne Mitglieder herunterbrechen lässt). Bei aktiver Auswahl blendet die „Tatsächlich"-Linie zusätzlich die nicht mitgliedsgebundenen Vereinsausgaben/-einnahmen aus — sie zeigt dann nur die Zahlungen der ausgewählten Mitglieder.
+Der Filter steht bewusst **vor** allem, was er beeinflusst: die Geldfluss-Karte darunter (Einzahlungen bis Vereinsvermögen) und — im 🏛️ Kasse-Modus — die Linie **Kassenbestand** im Verlauf-Graph. **Außerhalb des Analyse-Reiters wirkt er nicht**: Übersicht, Konten und Kassenbuch zeigen immer die vollständigen Vereinszahlen. Gäste sind nie Teil der Auswahl. Die offenen Forderungen in der Linie **Vereinsvermögen** bleiben immer clubweit. Mit **Nur Auswahl anzeigen** blendet die Linie **Kassenbestand** zusätzlich die nicht mitgliedsgebundenen Vereinsausgaben/-einnahmen aus — sie zeigt dann nur die Zahlungen der ausgewählten Mitglieder.
 
 ### Geldfluss im Detail
 
-Darunter steht derselbe Geldfluss wie auf der Übersicht — hier aber **aufklappbar**: Jede Zeile (Eingezahlt, Ausgaben, Sonstige, Offen) lässt sich antippen und zeigt die zugrunde liegenden Einzelbuchungen (Mitglied bzw. Ausgaben-Beschreibung mit Datum und Betrag), ohne in den Kassenbuch-Tab wechseln zu müssen. Die große Zahl oben ist der Kassenstand, den die Zeilen ergeben
+Darunter steht derselbe Geldfluss wie auf der Übersicht — hier aber **aufklappbar**: Jede Zeile lässt sich antippen und zeigt die zugrunde liegenden Einzelbuchungen (Mitglied bzw. Ausgaben-Beschreibung mit Datum und Betrag), ohne in den Kassenbuch-Tab wechseln zu müssen. Die große Zahl oben ist das Vereinsvermögen, das die Zeilen ergeben
 
 ---
 
@@ -100,27 +107,27 @@ Darunter steht derselbe Geldfluss wie auf der Übersicht — hier aber **aufklap
 
 **Insights** (unter **Mehr**) zeigt die Kasse als Bilder. Jedes Diagramm lässt sich antippen und zeigt dann den genauen Betrag.
 
-- **Kassenstand-Wasserfall:** Eingezahlt abzüglich Mitgliederguthaben und Ausgaben zuzüglich offener Schulden ergibt den Kassenstand. Darüber ein kleiner Verlauf des Kassenstands.
+- **So setzt sich das Vereinsvermögen zusammen:** ein Wasserfall aus Einzahlungen, Guthaben der Mitglieder, Ausgaben, sonstigen Einnahmen und offenen Forderungen. Darüber ein kleiner Verlauf des Vereinsvermögens.
 - **Wer schuldet wie viel?** Eine Treemap: je größer die Kachel, desto höher die offene Schuld. Dein eigenes Konto ist umrandet.
 - **Strafen pro Kegelabend:** Säulen für jeden Abend des laufenden Jahres, damit Ausreißer auffallen.
-- **Geldfluss:** Ein Sankey-Diagramm von Eingezahlt und sonstigen Einnahmen zu Ausgaben, Mitgliederguthaben und dem Kassenstand (bar + offen).
+- **Geldfluss:** Ein Sankey-Diagramm von Einzahlungen, sonstigen Einnahmen und offenen Forderungen zu Ausgaben, Guthaben der Mitglieder und dem Vereinsvermögen.
 - **Bezahlt gegen offen:** Ein Donut mit dem Anteil aller Strafen, der schon bezahlt ist.
 
 **Antippen führt weiter:** Eine Kachel der Treemap öffnet das Konto des Mitglieds, ein Balken bei „Strafen pro Kegelabend“ den Abend, Wasserfall-Schritte und Sankey-Knoten für Einzahlungen und Ausgaben den Buchungen-Tab, offene Beträge und der Donut den Konten-Tab.
 
-**Zeitraum:** Die Chips oben (dieses Jahr, letztes Jahr, Alle) gelten für den Kassenverlauf und die Abende. Die übrigen Diagramme zeigen den aktuellen Stand.
+**Zeitraum:** Die Chips oben (dieses Jahr, letztes Jahr, Alle) gelten für den Vermögensverlauf und die Abende. Die übrigen Diagramme zeigen den aktuellen Stand.
 
 Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet wird. Diagramme und Balken bauen sich beim Öffnen kurz auf. Wer das nicht mag, schaltet es mit **🎉 Feier-Effekte** im Profil oder der Systemeinstellung „Bewegung reduzieren“ ab.
 
 ## Kassenbericht (Excel / PDF)
 
-Admins können oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). Der **Kassenstand** im Bericht ist derselbe wie in der Kasse: bar eingezahlt minus Mitgliederguthaben minus Ausgaben plus offene Schulden (Guthaben auf Mitgliedskonten und Abschreibungen erhöhen den Kassenstand nicht). Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
+Admins können oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
 
 ### Inhalte des Berichts
 
 | Blatt / Abschnitt | Inhalt |
 |---|---|
-| **Übersicht** | Vereinsname, Zeitraum, Strafen-/Zahlungs-/Guthaben-/Ausgaben-Summe, Kassenstand, Abend- und Mitgliederanzahl |
+| **Übersicht** | Vereinsname, Zeitraum, Strafen, Einzahlungen, sonstige Einnahmen, Ausgaben, Kassenbestand, offene Forderungen, Guthaben der Mitglieder, Vereinsvermögen, Abend- und Mitgliederanzahl |
 | **Mitglieder-Konten** | Pro Mitglied: Strafen, Einzahlungen, Saldo |
 | **Buchungen** | Alle Zahlungen und Ausgaben chronologisch, Ausgaben mit Kategorie |
 | **Ausgaben nach Kategorie** | Anzahl und Summe je Kategorie; Ausgaben ohne Kategorie und sonstige Einnahmen stehen getrennt |
@@ -144,9 +151,9 @@ In **Verein → Einstellungen → Automatische Erinnerungen** kann konfiguriert 
 
 ## Stichtag & Monatsstände
 
-Unter dem Verlauf-Graph zeigt die Karte **🗓️ Stichtag & Monatsstände** nicht nur Ein- und Auszahlungen, sondern deren Wirkung auf den Stand: Mit dem Datumsfeld **Kassenstand zum Stichtag** siehst du den Stand an einem beliebigen Tag (einmal real, einmal projiziert inklusive offener Beträge). Darunter steht pro Kalendermonat (auch ruhige Monate ohne Buchungen) Anfang, Eingezahlt, Ausgaben und Ende. Jeder Monat ist aufklappbar, der neueste ist offen; angezeigt werden die letzten 6 Monate, ältere erscheinen über „Ältere Monate anzeigen“. Über der Liste zeigt ein **Diagramm** die letzten 12 Monate: Einzahlungen als grüne Säule nach oben, Ausgaben als rote Säule nach unten und den Stand am Monatsende als Linie. Der Umschalter des Verlaufs (Kasse / Mitglied) gilt auch hier — im Mitglied-Modus siehst du dieselben Monatsstände für ein einzelnes Konto.
+Unter dem Verlauf-Graph zeigt die Karte **🗓️ Stichtag & Monatsstände** nicht nur Ein- und Auszahlungen, sondern deren Wirkung auf den Stand: Mit dem Datumsfeld **Stand zum Stichtag** siehst du Vereinsvermögen und Kassenbestand an einem beliebigen Tag. Darunter steht pro Kalendermonat (auch ruhige Monate ohne Buchungen) Anfangsbestand, Einzahlungen, Auszahlungen, Endbestand und das Vereinsvermögen. Bestände sind hier das echte Geld, wie im Kassenbuch. Jeder Monat ist aufklappbar, der neueste ist offen; angezeigt werden die letzten 6 Monate, ältere erscheinen über „Ältere Monate anzeigen“. Über der Liste zeigt ein **Diagramm** die letzten 12 Monate: Einzahlungen als grüne Säule nach oben, Auszahlungen als rote Säule nach unten und den Endbestand als Linie. Der Umschalter des Verlaufs (Kasse / Mitglied) gilt auch hier — im Mitglied-Modus siehst du dieselben Monatsstände für ein einzelnes Konto.
 
-Im **Kassenbuch** trennt eine Zeile pro Monat die Buchungen und zeigt Eingezahlt, Ausgaben und den Kassensaldo am Monatsende.
+Im **Kassenbuch** trennt eine Zeile pro Monat die Buchungen und zeigt, was hereinkam und hinausging, und den Kassenbestand am Monatsende.
 
 ## Verlauf (Saldo-Graph)
 
@@ -156,10 +163,10 @@ Unter **Mehr → Analyse** zeigt der Abschnitt **📈 Verlauf** den Saldo-Verlau
 - **Monat / Jahr / Alle** — drei Zeit-Ansichten. Bei Monat/Jahr blättern Pfeile (‹ ›) zum vorherigen/nächsten Zeitraum (deaktiviert am Rand der verfügbaren Daten). Bei „Alle" ist das Diagramm horizontal scrollbar, die Y-Achse bleibt fixiert. Bei Monat/Jahr zeigt die Y-Achse jetzt ebenfalls €-Beschriftungen (vorher nur bei „Alle" sichtbar).
 - **X-Achse geclustert statt zeitproportional:** In der Monats-Ansicht werden Punkte auf den jeweiligen Kalendertag (= Kegelabend) gruppiert und die aktiven Tage gleichmäßig über die Breite verteilt, statt proportional zur verstrichenen Zeit im Monat — bei wenigen Buchungen in einem Monat verteilten sich Punkte vorher stark ungleichmäßig (großer Leerraum um vereinzelte Ereignisse). In der Jahres-Ansicht wird analog auf den Kalendermonat geclustert (bis zu 12 gleichmäßige Stützpunkte); die X-Achsen-Beschriftung zeigt dort den Kurznamen des Monats statt des Tagesdatums. **Auch die „Alle"-Ansicht clustert jetzt pro Kalendertag** (gleichmäßig verteilte, horizontal scrollbare Spalten) statt zeitproportional — vorher stapelte eine kontinuierliche Zeitachse alle Buchungen mit gleichem Zeitstempel (z. B. ein Saisonabschluss) auf eine einzige X-Position („ein Bucket").
 - Beim **Kasse**-Modus laufen zwei Linien parallel, beim **Mitglied**-Modus drei:
-  - **Kasse:** „Tatsächlich" (durchgezogen) — die real gebuchten Zahlungen/Ausgaben; „Inkl. Schulden" (gestrichelt) — zusätzlich die zum jeweiligen Zeitpunkt offenen Schulden, zeigt den „virtuellen" Saldo, wenn alles bezahlt wäre.
-  - **Mitglied:** drei Linien — „Eingezahlt" (die Summe der geleisteten Zahlungen, steigend), „Strafen" (die kumuliert verbuchten Strafen, steigend) und „Saldo" (= Eingezahlt − Strafen, der hervorgehobene Kontostand). Der Abstand zwischen Eingezahlt- und Strafen-Linie ist der Saldo; laufen sie zusammen, ist alles bezahlt. Vorher zeigte die Mitglied-Ansicht nur zwei Linien („Eingezahlt"/„Saldo"), ohne die aufgelaufenen Strafen sichtbar zu machen. **Bei Gästen** berücksichtigen Strafen- und Saldo-Linie den **Gäste-Deckel pro Abend**: die Strafen eines Gastes an einem Abend überschreiten den konfigurierten Höchstbetrag nie, und Abwesenheitsstrafen zählen bei Gästen nicht mit — die Linie stimmt damit exakt mit dem tatsächlichen Gäste-Saldo überein statt die ungedeckelte Rohsumme zu zeigen.
+  - **Kasse:** **Kassenbestand** (durchgezogen) — das echte Geld; **Vereinsvermögen** (gestrichelt) — zusätzlich mit den zum jeweiligen Zeitpunkt offenen Forderungen und ohne das Guthaben der Mitglieder.
+  - **Mitglied:** drei Linien — „Einzahlungen" (die Summe der geleisteten Zahlungen, steigend), „Strafen" (die kumuliert verbuchten Strafen, steigend) und „Saldo" (= Einzahlungen − Strafen, der hervorgehobene Kontostand). Der Abstand zwischen Einzahlungs- und Strafen-Linie ist der Saldo; laufen sie zusammen, ist alles bezahlt. **Bei Gästen** berücksichtigen Strafen- und Saldo-Linie den **Gäste-Deckel pro Abend**: die Strafen eines Gastes an einem Abend überschreiten den konfigurierten Höchstbetrag nie, und Abwesenheitsstrafen zählen bei Gästen nicht mit — die Linie stimmt damit exakt mit dem tatsächlichen Gäste-Saldo überein statt die ungedeckelte Rohsumme zu zeigen.
 - Die kumulative Kurve ist durchgehend: Blättern zwischen Monaten/Jahren setzt den Saldo nie auf Null zurück.
-- **Punkte antippen** zeigt Datum, Art (💰 Zahlung, 💸 Ausgabe, ⚠️ Strafe, 📉 Offene Schulden) und Betrag der zugrunde liegenden Buchung, sowie darunter den daraus resultierenden Saldo (im Mitglied-Modus alle drei Werte). **Auch die „Inkl. Schulden"-Stützpunkte sind antippbar** — sie zeigen die Veränderung der offenen Gesamtschuld zum jeweiligen Zeitpunkt und den daraus resultierenden virtuellen Saldo. **Im Kasse-Modus sind diese Schulden-Punkte jetzt dem Mitglied zugeordnet, dessen offener Betrag sich geändert hat** (der Name steht in der Detailzeile), sodass sich die clubweite Schulden-Linie punktgenau einem Spieler zuschreiben lässt. Alle Punkte haben eine großzügige, unsichtbare Tap-Fläche, sodass sich die kleinen Kreise leicht treffen lassen.
+- **Punkte antippen** zeigt Datum, Art (💰 Zahlung, 💸 Ausgabe, ⚠️ Strafe, 📉 Offene Forderungen, Guthaben) und Betrag der zugrunde liegenden Buchung, sowie darunter den daraus resultierenden Saldo (im Mitglied-Modus alle drei Werte). **Auch die Punkte der Linie Vereinsvermögen sind antippbar**: Sie zeigen, wie sich offene Forderungen oder Guthaben geändert haben. **Im Kasse-Modus sind diese Schulden-Punkte jetzt dem Mitglied zugeordnet, dessen offener Betrag sich geändert hat** (der Name steht in der Detailzeile), sodass sich die clubweite Schulden-Linie punktgenau einem Spieler zuschreiben lässt. Alle Punkte haben eine großzügige, unsichtbare Tap-Fläche, sodass sich die kleinen Kreise leicht treffen lassen.
 - **X-Achsen-Beschriftung pro Bucket:** In der Monats-/Jahres-Ansicht bekommt jeder Bucket (Tag bzw. Monat) eine eigene Datums-Beschriftung; bei sehr vielen Buckets wird gleichmäßig ausgedünnt. Vorher wurden Beschriftungen rein nach Punkt-Index gesetzt und konnten deshalb bei mehreren Buchungen im selben Bucket ganze Spalten ohne Datum lassen.
 - **Geclusterte Punkte:** Fallen mehrere Buchungen auf denselben Zeitbucket (z. B. zwei Zahlungen am selben Kegelabend in der Monats-Ansicht), verschmelzen sie zu **einem** Punkt (mit „×N"-Markierung) statt sich als übereinanderliegende, gegenseitig blockierende Kreise darzustellen, von denen vorher nur der oberste antippbar war. Antippen zeigt alle zugrunde liegenden Buchungen des Buckets untereinander in der Detailansicht; bei sehr vielen Einträgen in einem Bucket wird die Detailliste scrollbar, statt die Seite zu sprengen.
 
@@ -202,8 +209,8 @@ Im Kassenbuch und in der Konten-Historie sind die Monate einklappbar: Nur der ne
 
 Bei Gästen zählt pro Abend der gedeckelte Betrag, der tatsächlich im Saldo landet.
 
-:::info Guthaben zählt nicht zum Kassenstand
-Hat ein Mitglied Guthaben (mehr eingezahlt als Strafen), liegt dieses Geld zwar physisch mit auf dem Konto bzw. in der Kasse, gehört aber noch dem Mitglied und zählt **nicht** zum **Kassenstand** der Vereinskasse. Es wird automatisch mit künftigen Strafen verrechnet (und fließt erst dadurch in den Kassenstand) bzw. bei Austritt ausgezahlt.
+:::info Guthaben zählt nicht zum Vereinsvermögen
+Hat ein Mitglied Guthaben (mehr eingezahlt als Strafen), liegt dieses Geld auf dem Vereinskonto und steckt damit im **Kassenbestand**. Es gehört aber noch dem Mitglied und zählt **nicht** zum **Vereinsvermögen**. Es wird automatisch mit künftigen Strafen verrechnet (und gehört erst dadurch dem Verein) bzw. bei Austritt ausgezahlt.
 :::
 
 ### Übersicht & Anteil pro Spieler
@@ -233,7 +240,7 @@ Admins erfassen neue Posten über **+ Buchung**: Ziel wählen (🏛️ Verein od
 
 ### Mitten im Betrieb anfangen (Anfangsstand)
 
-Startet ihr mit einer laufenden Kasse, bucht den Kassenstand sowie Guthaben (Einzahlung) und alte Schulden
+Startet ihr mit einer laufenden Kasse, bucht den Kassenbestand sowie Guthaben (Einzahlung) und alte Schulden
 (Auszahlung) der Mitglieder mit dem Datum **31.12. des Vorjahres**. Kassenprüfung und Jahresrückblick zählen sie dann
 zum Anfangsbestand und nicht zu den Einnahmen des neuen Jahres. Die Kontostände der Mitglieder bleiben gleich.
 Der Kassenbericht für ein einzelnes Jahr zeigt nur, was sich in diesem Jahr geändert hat. Den vollen Stand
@@ -241,7 +248,7 @@ zeigt der Bericht über den **gesamten Zeitraum**.
 
 ### Auslage für den Verein (verknüpfte Buchung)
 
-Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenstand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Betrag und Datum werden beim Bearbeiten, Stornieren beim Löschen auf beiden Buchungen mitgeführt. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Der **Saldo** über dem Kassenbuch ist der aktuelle Kassenstand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
+Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenbestand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Betrag und Datum werden beim Bearbeiten, Stornieren beim Löschen auf beiden Buchungen mitgeführt. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Über dem Kassenbuch stehen Vereinsvermögen und Kassenbestand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
 
 ### Kategorie und Beleg
 
@@ -265,7 +272,7 @@ Im Kassenbuch steht die Kategorie unter der Ausgabe, und 📎 zeigt, dass es ein
 Admins können jede Buchung nachträglich korrigieren oder entfernen:
 
 - **✏️ Bearbeiten** öffnet ein Sheet mit den aktuellen Werten: Richtung, Betrag, Notiz/Beschreibung und Datum lassen sich ändern — sowohl bei Vereinsbuchungen als auch bei Mitglieder-Zahlungen. Bearbeitete Buchungen sind im Kassenbuch mit einem kleinen ✏️ neben dem Datum markiert; das betroffene Mitglied erhält bei einer Betragsänderung eine Push-Benachrichtigung.
-- **✕ Stornieren** entfernt die Buchung (Soft-Delete mit optionalem Grund) — sie bleibt für die Nachvollziehbarkeit in der Datenbank erhalten, zählt aber nicht mehr zu Salden und Kassenstand.
+- **✕ Stornieren** entfernt die Buchung (Soft-Delete mit optionalem Grund) — sie bleibt für die Nachvollziehbarkeit in der Datenbank erhalten, zählt aber nicht mehr zu Salden, Kassenbestand und Vereinsvermögen.
 
 Bearbeiten ist auch in der Zahlungs-Historie eines Mitgliedskontos (Tab **Konten**, Zeile aufklappen) möglich.
 
@@ -316,4 +323,4 @@ Eine Überweisung bucht sich nicht von selbst: Auch hier meldet das Mitglied die
 
 ## Austritt: Abschreibung statt Einzahlung
 
-Rechnest du das Konto eines ausgetretenen Mitglieds ab (**Verein → Mitglieder → Austritt …** oder später **Konto abrechnen**), wird nur die **noch offene** Schuld abgeschrieben. Die Abschreibung steht im Kassenbuch als 🧾 *Abschreibung*: sie gleicht das Konto auf null aus, zählt aber **nicht** als Einzahlung — weder in „Eingezahlt“ noch im Kassenstand, im Verlauf-Graph oder in der Kassenprüfung, denn es ist kein Geld geflossen. Eine Auszahlung wird nur für echtes Guthaben vorgeschlagen (mehr eingezahlt als Strafen); Eingezahltes, das durch Strafen aufgebraucht wurde, wird nicht zurückgezahlt.
+Rechnest du das Konto eines ausgetretenen Mitglieds ab (**Verein → Mitglieder → Austritt …** oder später **Konto abrechnen**), wird nur die **noch offene** Schuld abgeschrieben. Die Abschreibung steht im Kassenbuch als 🧾 *Abschreibung*: sie gleicht das Konto auf null aus, zählt aber **nicht** als Einzahlung — weder in „Einzahlungen“ noch im Kassenbestand, im Verlauf-Graph oder in der Kassenprüfung, denn es ist kein Geld geflossen. Eine Auszahlung wird nur für echtes Guthaben vorgeschlagen (mehr eingezahlt als Strafen); Eingezahltes, das durch Strafen aufgebraucht wurde, wird nicht zurückgezahlt.

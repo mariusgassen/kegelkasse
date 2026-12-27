@@ -320,7 +320,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     # Negative expenses are other income: with them, the categories add up to ``total_expenses`` again.
     other_income = round(-sum(e.amount for e in expenses if e.amount < 0), 2)
     regular_members = [m for m in members if not m.is_guest]
-    # Prepaid member credits sit on personal accounts, not in the club till; open debts belong to Kassenstand.
+    # Prepaid member credits sit on personal accounts, money the club owes; open debts are money owed to the club.
     # For a single-year report, use the net year-over-year change in cumulative credit and open debt.
     if year is not None:
         credit_start, outstanding_start = _member_snapshot_before(db, user.club_id, members, guest_penalty_cap, year)
@@ -346,7 +346,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             ),
             2,
         )
-    # Same definition as the Kasse: settled club cash (paid in − member credit − expenses) + open debts.
+    # The club's net assets, as in the Kasse: paid in − net expenses (= real money) + open debts − member credit.
     kassenstand = round(total_payments - total_credit + total_outstanding - total_expenses, 2)
 
     # Bookings: payments + expenses merged and sorted by date
@@ -354,10 +354,10 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     for p in payments:
         m = member_by_id.get(p.regular_member_id)
         name = (m.nickname or m.name) if m else f"#{p.regular_member_id}"
-        booking_rows.append((p.date or p.created_at, "Abschreibung" if p.is_writeoff else "Einzahlung", name, p.amount, p.note or "", ""))
+        booking_rows.append((p.date or p.created_at, "Abschreibung" if p.is_writeoff else "Auszahlung" if p.amount < 0 else "Einzahlung", name, p.amount, p.note or "", ""))
     for e in expenses:
         dt = e.date or e.created_at
-        booking_rows.append((dt, "Ausgabe", e.description, -e.amount, "", CATEGORY_LABELS_DE.get(e.category, "")))
+        booking_rows.append((dt, "Einnahme" if e.amount < 0 else "Ausgabe", e.description, -e.amount, "", CATEGORY_LABELS_DE.get(e.category, "")))
     def _to_dt(v):
         if v is None:
             return datetime.min
@@ -583,15 +583,17 @@ def export_report(
     ws1.cell(4, 2, datetime.now().strftime("%d.%m.%Y %H:%M"))
     ws1.cell(5, 1, "")
 
-    credit_label = "Guthaben-Veränderung" if year is not None else "Mitgliederguthaben"
-    outstanding_label = "Offene Schulden-Veränderung" if year is not None else "Offen"
+    # A single year only shows what moved in that year, not the balances themselves.
+    change = "Veränderung " if year is not None else ""
     stats = [
         ("Strafen (gesamt)", _fmt_euro(total_penalties)),
         ("Einzahlungen (gesamt)", _fmt_euro(total_payments)),
-        (credit_label, _fmt_euro(total_credit)),
-        (outstanding_label, _fmt_euro(total_outstanding)),
-        ("Ausgaben (gesamt)", _fmt_euro(total_expenses)),
-        ("Kassenstand", _fmt_euro(kassenstand)),
+        ("Sonstige Einnahmen", _fmt_euro(d.other_income)),
+        ("Ausgaben (gesamt)", _fmt_euro(round(total_expenses + d.other_income, 2))),
+        (f"{change}Kassenbestand", _fmt_euro(round(total_payments - total_expenses, 2))),
+        (f"{change}Offene Forderungen", _fmt_euro(total_outstanding)),
+        (f"{change}Guthaben der Mitglieder", _fmt_euro(total_credit)),
+        (f"{change}Vereinsvermögen", _fmt_euro(kassenstand)),
         ("", ""),
         ("Abende", str(len(evenings))),
         ("Mitglieder (aktiv)", str(sum(1 for m in regular_members if m.deactivated_at is None))),
@@ -600,7 +602,7 @@ def export_report(
         ws1.cell(ri, 1, label).font = Font(bold=True)
         ws1.cell(ri, 2, value)
 
-    ws1.column_dimensions["A"].width = 26
+    ws1.column_dimensions["A"].width = 38
     ws1.column_dimensions["B"].width = 20
 
     # ── Sheet 2: Mitglieder-Konten ────────────────────────────────────────────
@@ -712,7 +714,7 @@ def export_report(
             ws3.cell(ri, 1, label)
             if ym:
                 ws3.cell(ri, 4, _month_net(ym)).number_format = '#,##0.00 "€"'
-                ws3.cell(ri, 5, "Netto bar")
+                ws3.cell(ri, 5, "Veränderung Kassenbestand")
             ri += 1
             prev_ym = ym
         ws3.cell(ri, 1, _fmt_date(dt))
@@ -741,7 +743,7 @@ def export_report(
         ws3b.cell(ri, 2, count)
         ws3b.cell(ri, 3, total).number_format = euro_fmt
     total_row = len(category_rows) + 2
-    for ci, val in enumerate(["GESAMT", "", total_expenses], start=1):
+    for ci, val in enumerate(["Ausgaben abzüglich Einnahmen" if d.other_income else "GESAMT", "", total_expenses], start=1):
         c = ws3b.cell(total_row, ci, val)
         c.font, c.fill = _TOTAL_FONT, _TOTAL_FILL
     ws3b.cell(total_row, 3).number_format = euro_fmt

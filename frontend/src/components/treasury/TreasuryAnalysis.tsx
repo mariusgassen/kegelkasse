@@ -4,6 +4,7 @@ import {useQuery} from '@tanstack/react-query'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
+import {InfoTip} from '@/components/ui/InfoTip.tsx'
 import {api} from '@/api/client.ts'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
@@ -19,7 +20,6 @@ import {
     memberPenaltyEvents,
 } from '@/lib/balanceHistory.ts'
 import {cashPaidIn, refundPaidIn, shareSettlement, treasurySummary, writeOffOutstandingDebt} from '@/lib/treasurySummary.ts'
-import {fill} from '@/lib/treasuryBars.ts'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {euro as fe, MINUS} from '@/lib/format.ts'
 
@@ -200,8 +200,8 @@ export function TreasuryAnalysis() {
     const shareOut = (balanceFilterActive && !balanceOnlySelected && balanceSettleShare)
         ? shareSettlement(summary.otherIncome, summary.expensesGross, balances.length, balanceFilterIds.size)
         : 0
-    const kassenstand = summary.cashOnHand - shareOut
-    const settledCash = summary.settledCash - shareOut
+    const netAssets = summary.cashOnHand - shareOut
+    const cashBalance = summary.cashBalance - shareOut
 
     // Per-row breakdowns — same source data, just grouped/filtered per row
     // instead of netted into a single figure.
@@ -244,11 +244,14 @@ export function TreasuryAnalysis() {
         ? allCreditEvents.filter(e => e.memberId != null && balanceFilterIds.has(e.memberId))
         : allCreditEvents
     const historyActualEvents = historyScope === 'club'
-        ? [...clubEventsFromBookings(filteredClubPayments, filteredClubExpenses), ...filteredCreditEvents].sort((a, b) => a.ts - b.ts)
+        ? clubEventsFromBookings(filteredClubPayments, filteredClubExpenses)
         : memberPaymentEvents(historyMemberPayments as MemberPayment[])
     const historyOverlayEvents = historyScope === 'club'
-        ? debtEventsFromTimeline(debtTimeline)
+        ? [...debtEventsFromTimeline(debtTimeline), ...filteredCreditEvents].sort((a, b) => a.ts - b.ts)
         : memberPenaltyEvents(historyMemberPenalties as any[])
+
+    const actualLabel = historyScope === 'club' ? t('treasury.history.actual') : t('treasury.history.actualMember')
+    const virtualLabel = historyScope === 'club' ? t('treasury.history.virtualClub') : t('treasury.history.virtualMember')
 
     const [asOf, setAsOf] = useState('')
     const asOfTs = asOf ? new Date(`${asOf}T23:59:59`).getTime() : null
@@ -349,13 +352,12 @@ export function TreasuryAnalysis() {
                         <Caption className="mb-0.5">
                             {t('treasury.analysis.flowHeading')}
                         </Caption>
-                        <div className={`font-display font-bold text-2xl ${kassenstand >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}
-                             data-testid="analysis-cash">{fe(kassenstand)}</div>
-                        {summary.outstanding > 0 && (
-                            <div className="text-xs text-muted mt-0.5">
-                                {fill(t('treasury.cashOnHandSplit'), {cash: fe(settledCash), open: fe(summary.outstanding)})}
-                            </div>
-                        )}
+                        <div className={`font-display font-bold text-2xl ${netAssets >= 0 ? 'text-positive-fg' : 'text-danger-fg'}`}
+                             data-testid="analysis-cash">{fe(netAssets)}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                            {t('treasury.cashOnHand')}
+                            <InfoTip term={t('treasury.cashOnHand')} text={t('treasury.flow.netAssetsInfo')}/>
+                        </div>
                     </div>
                 </div>
                 <div className="pt-2 border-t border-line flex flex-col gap-1 text-xs">
@@ -365,20 +367,6 @@ export function TreasuryAnalysis() {
                         items={paidInBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
                         testId="flow-amount-paidIn"
                     />
-                    {summary.credit > 0 && (
-                        <FlowRow label={t('treasury.flow.credit')}
-                            amountLabel={`${MINUS}${fe(summary.credit)}`} colorClass="text-danger-fg"
-                            open={flowDetail === 'credit'} onToggle={() => setFlowDetail(flowDetail === 'credit' ? null : 'credit')}
-                            items={creditBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
-                            testId="flow-amount-credit"
-                        />
-                    )}
-                    <FlowRow label={t('treasury.flow.expenses')}
-                        amountLabel={`${MINUS}${fe(summary.expensesGross)}`} colorClass="text-danger-fg"
-                        open={flowDetail === 'expenses'} onToggle={() => setFlowDetail(flowDetail === 'expenses' ? null : 'expenses')}
-                        items={expensesBreakdown} noEntriesLabel={t('treasury.flow.noEntries')}
-                        testId="flow-amount-expenses"
-                    />
                     {summary.otherIncome > 0 && (
                         <FlowRow label={t('treasury.flow.otherIncome')}
                             amountLabel={`+${fe(summary.otherIncome)}`} colorClass="text-positive-fg"
@@ -387,6 +375,12 @@ export function TreasuryAnalysis() {
                             testId="flow-amount-otherIncome"
                         />
                     )}
+                    <FlowRow label={t('treasury.flow.expenses')}
+                        amountLabel={`${MINUS}${fe(summary.expensesGross)}`} colorClass="text-danger-fg"
+                        open={flowDetail === 'expenses'} onToggle={() => setFlowDetail(flowDetail === 'expenses' ? null : 'expenses')}
+                        items={expensesBreakdown} noEntriesLabel={t('treasury.flow.noEntries')}
+                        testId="flow-amount-expenses"
+                    />
                     {Math.abs(shareOut) >= 0.005 && (
                         <div className="flex items-center justify-between">
                             <span className="text-muted">{t('treasury.flow.shareSettlement')}</span>
@@ -396,12 +390,29 @@ export function TreasuryAnalysis() {
                             </span>
                         </div>
                     )}
+                    <div className="flex items-center justify-between py-1 font-bold">
+                        <span className="flex items-center gap-1.5">
+                            {t('treasury.flow.cashBalance')}
+                            <InfoTip term={t('treasury.flow.cashBalance')} text={t('treasury.flow.cashBalanceInfo')}/>
+                        </span>
+                        <span className={cashBalance < 0 ? 'text-danger-fg' : ''} data-testid="flow-amount-cashBalance">
+                            = {fe(cashBalance)}
+                        </span>
+                    </div>
                     {summary.outstanding > 0 && (
                         <FlowRow label={t('treasury.flow.outstanding')}
                             amountLabel={`+${fe(summary.outstanding)}`} colorClass="text-positive-fg"
                             open={flowDetail === 'outstanding'} onToggle={() => setFlowDetail(flowDetail === 'outstanding' ? null : 'outstanding')}
                             items={outstandingBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
                             testId="flow-amount-outstanding"
+                        />
+                    )}
+                    {summary.credit > 0 && (
+                        <FlowRow label={t('treasury.flow.credit')}
+                            amountLabel={`${MINUS}${fe(summary.credit)}`} colorClass="text-danger-fg"
+                            open={flowDetail === 'credit'} onToggle={() => setFlowDetail(flowDetail === 'credit' ? null : 'credit')}
+                            items={creditBreakdown} myId={myRegularMemberId} noEntriesLabel={t('treasury.flow.noEntries')}
+                            testId="flow-amount-credit"
                         />
                     )}
                 </div>
@@ -443,8 +454,8 @@ export function TreasuryAnalysis() {
                 key={historyScope === 'club' ? 'club' : `member-${effectiveHistoryMemberId}`}
                 actualEvents={historyActualEvents}
                 overlayEvents={historyOverlayEvents}
-                actualLabel={historyScope === 'club' ? t('treasury.history.actual') : t('treasury.history.actualMember')}
-                virtualLabel={historyScope === 'club' ? t('treasury.history.virtualClub') : t('treasury.history.virtualMember')}
+                actualLabel={actualLabel}
+                virtualLabel={virtualLabel}
                 overlayLabel={t('treasury.history.penaltiesMember')}
                 threeLine={historyScope === 'member'}
                 loading={historyLoading}
@@ -458,9 +469,9 @@ export function TreasuryAnalysis() {
                        onChange={e => setAsOf(e.target.value)}/>
                 {asOfActual !== null && asOfOverlay !== null && (
                     <div className="text-sm mb-3" data-testid="statements-asof-result">
-                        <div className="flex justify-between font-bold"><span>{t('treasury.statements.balance')}</span>
+                        <div className="flex justify-between font-bold"><span>{virtualLabel}</span>
                             <span>{fe(asOfActual + asOfOverlay)}</span></div>
-                        <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.settledCash')}</span>
+                        <div className="flex justify-between"><span className="text-muted">{actualLabel}</span>
                             <span className="text-muted">{fe(asOfActual)}</span></div>
                     </div>
                 )}
@@ -479,14 +490,14 @@ export function TreasuryAnalysis() {
                                             defaultOpen={i === 0}
                                             title={<span className="flex justify-between gap-2">
                                                 <span>{new Date(m.start).toLocaleDateString('de-DE', {month: 'long', year: 'numeric'})}</span>
-                                                <span className="font-normal text-muted">{t('treasury.statements.closing')}: <span className="text-ink font-bold">{fe(m.closingVirtual)}</span></span>
+                                                <span className="font-normal text-muted">{virtualLabel}: <span className="text-ink font-bold">{fe(m.closingVirtual)}</span></span>
                                             </span>}>
                                 <div className="pb-2">
                                     <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.opening')}</span><span>{fe(m.opening)}</span></div>
                                     <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.inflow')}</span><span className="text-positive-fg">{fe(m.inflow)}</span></div>
                                     <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.outflow')}</span><span className="text-danger-fg">{fe(m.outflow)}</span></div>
-                                    <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.settledCash')}</span><span>{fe(m.closing)}</span></div>
-                                    <div className="flex justify-between font-bold"><span>{t('treasury.statements.closing')}</span><span>{fe(m.closingVirtual)}</span></div>
+                                    <div className="flex justify-between"><span className="text-muted">{t('treasury.statements.closing')}</span><span>{fe(m.closing)}</span></div>
+                                    <div className="flex justify-between font-bold"><span>{virtualLabel}</span><span>{fe(m.closingVirtual)}</span></div>
                                 </div>
                             </ExpandableCard>
                         ))}

@@ -153,7 +153,7 @@ funktioniert trotzdem.
 - Es gibt vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
   **Analyse**, **Insights** und **Prüfung**
 - Die Übersicht zeigt zuerst offene **Zahlungsanfragen** (für Kassenwarte) mit **Zahlung bestätigen**,
-  dann den **Kassenstand** mit **Export** und den Posten darunter
+  dann das **Vereinsvermögen** mit **Export**, darunter die Posten für alle Jahre oder ein einzelnes Jahr
 - **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
 - Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
   **Begleichen** und **Übertragen** im ⋮-Menü
@@ -165,7 +165,7 @@ funktioniert trotzdem.
 - Bei Gästen mit offenem Betrag stehen auch hier **Begleichen** und **Übertragen** im ⋮-Menü
 - Die Historie ist nach Monaten gegliedert; nur der neueste ist aufgeklappt. Zahlungen ändern oder
   löschen Kassenwarte im ⋮-Menü der Zeile
-- **Kassenbuch** zeigt den Kassenstand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
+- **Kassenbuch** zeigt Vereinsvermögen und Kassenbestand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
   als Zeilen nach Monaten. Bei einer Suche sind alle Monate mit Treffern offen
 
 ## Verein: Neuigkeiten, Mitglieder, Zeugwart und Dokumente

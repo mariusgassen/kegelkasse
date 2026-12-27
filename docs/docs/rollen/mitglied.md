@@ -16,7 +16,7 @@ Diese Bereiche der Navigation sind für alle Mitglieder zugänglich:
 |--------|---------|-------------|
 | 🏠 | **Start** | Dein nächster Termin, dein Konto und Neuigkeiten |
 | 🏆 | **Abend** | Aktiver Kegelabend, nur während er läuft |
-| 💰 | **Kasse** | Kassenstand, Konten und Kassenbuch |
+| 💰 | **Kasse** | Vereinsvermögen, Konten und Kassenbuch |
 | 📅 | **Termine** | Kommende und vergangene Abende |
 | 🤝 | **Verein** | Neuigkeiten, Mitglieder, Statistiken, Sticker, Dokumente und Zeugwart |
 

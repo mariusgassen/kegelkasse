@@ -5,13 +5,11 @@ import {Avatar} from '@/components/ui/Avatar.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {CountUp} from '@/components/ui/CountUp'
+import {InfoTip} from '@/components/ui/InfoTip.tsx'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
-import {ProportionBar} from '@/components/ui/ProportionBar.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
-import {cashFlowSegments, fill} from '@/lib/treasuryBars.ts'
-import type {TreasurySummary} from '@/lib/treasurySummary.ts'
 import {euro as money} from '@/lib/format.ts'
 
 export interface OverviewBalance {
@@ -23,16 +21,15 @@ export interface OverviewBalance {
     balance: number
 }
 
-function Key({color}: { color: string }) {
-    return <span aria-hidden="true" className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-sm" style={{background: color}}/>
-}
-
 interface OverviewNewProps {
     /** Payments waiting for the treasurer; they come first. */
     requests: ReactNode
     admin: boolean
     myMemberId: number | null | undefined
-    summary: TreasurySummary
+    /** The club's net assets today. */
+    netAssets: number
+    /** How they come about, line by line. */
+    flow: ReactNode
     mine: OverviewBalance | undefined
     /** Unfolded below "my account": share paid, trend and history. */
     myDetails: ReactNode
@@ -47,7 +44,6 @@ interface OverviewNewProps {
     loading: boolean
     avatarOf: (memberId: number) => string | null | undefined
     onExport: () => void
-    onAnalysis: () => void
     onSettle: (b: OverviewBalance) => void
     onTransfer: (b: OverviewBalance) => void
     onRemind: () => void
@@ -56,11 +52,10 @@ interface OverviewNewProps {
 
 /** The treasury overview: what waits, the till, your account, who still owes. */
 export function OverviewNew({
-    requests, admin, myMemberId, summary, mine, myDetails, myDetailsOpen, onToggleMyDetails, myPayment,
-    debtors, credits, settled, guests, loading, avatarOf, onExport, onAnalysis, onSettle, onTransfer, onRemind, reminding,
+    requests, admin, myMemberId, netAssets, flow, mine, myDetails, myDetailsOpen, onToggleMyDetails, myPayment,
+    debtors, credits, settled, guests, loading, avatarOf, onExport, onSettle, onTransfer, onRemind, reminding,
 }: OverviewNewProps) {
     const t = useT()
-    const [spent, cash, open] = cashFlowSegments(summary)
     const members = (n: number) => n === 1 ? t('treasury.oneMember') : `${n} ${t('treasury.membersCount')}`
     const name = (b: OverviewBalance) => b.nickname || b.name
     const meFirst = (list: OverviewBalance[]) =>
@@ -81,18 +76,6 @@ export function OverviewNew({
                    value={<span className={tone}>{b.balance > 0 ? '+' : ''}{money(b.balance)}</span>}
                    onClick={onClick} trailing={trailing}/>
     )
-
-    const rows: Array<{ id: string; label: string; value: number; sign: string; color?: string }> = [
-        {id: 'paidIn', label: t('treasury.flow.paidIn'), value: summary.paidIn, sign: '+'},
-        ...(summary.credit > 0
-            ? [{id: 'credit', label: t('treasury.flow.credit'), value: summary.credit, sign: '−', color: 'var(--muted)'}] : []),
-        {id: 'expenses', label: t('treasury.flow.expenses'), value: summary.expensesGross, sign: '−', color: 'var(--muted)'},
-        ...(summary.otherIncome > 0
-            ? [{id: 'otherIncome', label: t('treasury.flow.otherIncome'), value: summary.otherIncome, sign: '+'}] : []),
-        ...(summary.outstanding > 0 ? [
-            {id: 'outstanding', label: t('treasury.flow.outstanding'), value: summary.outstanding, sign: '+', color: 'var(--accent)'},
-        ] : []),
-    ]
 
     // "My account": balance, pay-now actions and the unfoldable history
     const mySection = mine && (
@@ -122,17 +105,11 @@ export function OverviewNew({
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-sm text-muted">
-                            <Key color="var(--positive)"/> {t('treasury.cashOnHand')}
+                            {t('treasury.cashOnHand')}
+                            <InfoTip term={t('treasury.cashOnHand')} text={t('treasury.flow.netAssetsInfo')}/>
                         </p>
-                        <CountUp value={summary.cashOnHand} format={money}
-                                 className={`block font-display text-4xl font-bold ${summary.cashOnHand < 0 ? 'text-danger-fg' : ''}`}/>
-                        {summary.outstanding > 0 ? (
-                            <p className="text-xs text-muted mt-0.5">
-                                {fill(t('treasury.cashOnHandSplit'), {cash: money(summary.settledCash), open: money(summary.outstanding)})}
-                            </p>
-                        ) : summary.credit > 0 ? (
-                            <p className="text-xs text-muted mt-0.5">{t('treasury.cashOnHandHint')}</p>
-                        ) : null}
+                        <CountUp value={netAssets} format={money}
+                                 className={`block font-display text-4xl font-bold ${netAssets < 0 ? 'text-danger-fg' : ''}`}/>
                     </div>
                     {admin && (
                         <Button variant="secondary" onClick={onExport}>
@@ -140,27 +117,7 @@ export function OverviewNew({
                         </Button>
                     )}
                 </div>
-                <button type="button" className="block w-full py-3" onClick={onAnalysis}
-                        aria-label={fill(t('treasury.bar.flowAria'), {spent: money(spent.value), cash: money(cash.value), open: money(open.value)})}>
-                    <ProportionBar data-testid="cash-flow-bar" height={8} ariaLabel=""
-                                   segments={[
-                                       {key: 'expenses', value: spent.value, color: 'var(--muted)'},
-                                       {key: 'cash', value: cash.value, color: 'var(--positive)'},
-                                       {key: 'outstanding', value: open.value, color: 'var(--accent)'},
-                                   ]}/>
-                </button>
-                <dl>
-                    {rows.map(row => (
-                        <div key={row.id} className="flex min-h-11 items-center justify-between gap-3 border-t border-line/70">
-                            <dt className="flex items-center gap-1.5 text-muted">
-                                {row.color && <Key color={row.color}/>} {row.label}
-                            </dt>
-                            <dd className="font-bold" data-testid={`glance-amount-${row.id}`}>
-                                {row.sign}<CountUp value={row.value} format={money}/>
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+                {flow}
             </section>
 
             {admin && mySection}

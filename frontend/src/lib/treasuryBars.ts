@@ -1,27 +1,4 @@
 // Pure segment maths for the small proportion bars that sit next to the Kasse figures.
-import type {TreasurySummary} from '@/lib/treasurySummary.ts'
-
-export interface Segment<K extends string = string> {
-    key: K
-    value: number
-}
-
-/**
- * Where the club's money went: spent, still in the till, and — appended — what is still owed.
- * Member credit (`credit`) sits on personal accounts rather than in the club till, so effective
- * club inflow is `paidIn − credit + otherIncome`. Values are clamped at zero so a till that is in
- * the red simply shows everything as spent.
- */
-export function cashFlowSegments(s: Pick<TreasurySummary, 'paidIn' | 'otherIncome' | 'expensesGross' | 'outstanding'> & { credit?: number }): Segment<'expenses' | 'cash' | 'outstanding'>[] {
-    const inflow = Math.max(0, s.paidIn - (s.credit ?? 0) + s.otherIncome)
-    const spent = Math.min(Math.max(0, s.expensesGross), inflow)
-    return [
-        {key: 'expenses', value: spent},
-        {key: 'cash', value: inflow - spent},
-        {key: 'outstanding', value: Math.max(0, s.outstanding)},
-    ]
-}
-
 /** Largest absolute value in a list — the shared scale for a column of mini bars. */
 export function maxAbs(values: number[]): number {
     return values.reduce((m, v) => Math.max(m, Math.abs(v)), 0)

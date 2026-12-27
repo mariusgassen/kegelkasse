@@ -652,6 +652,27 @@ class TestTreasuryDebtTimeline:
         # Raw sum would be 7.0 — capped at the club's guest_penalty_cap of 5.0.
         assert data[-1]["total_debt"] == 5.0
 
+    def test_evening_entered_after_new_year_counts_in_its_own_year(
+        self, client: TestClient, db, club, regular_member, admin_user, auth_headers,
+    ):
+        evening = Evening(club_id=club.id, date=datetime(2023, 12, 20, tzinfo=timezone.utc))
+        db.add(evening)
+        db.commit()
+        db.refresh(evening)
+        ep = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
+        db.add(ep)
+        db.commit()
+        db.refresh(ep)
+        db.add(PenaltyLog(
+            evening_id=evening.id, player_id=ep.id, player_name=regular_member.name,
+            penalty_type_name="Null", icon="🎳", amount=3.0, mode=PenaltyMode.euro, created_by=admin_user.id,
+            client_timestamp=time.time(), created_at=datetime(2024, 1, 5, tzinfo=timezone.utc),
+        ))
+        db.commit()
+
+        data = client.get("/api/v1/club/treasury-debt-timeline", headers=auth_headers).json()
+        assert [(row["ts"][:10], row["total_debt"]) for row in data] == [("2023-12-20", 3.0)]
+
     def test_tracks_member_credit_and_uses_backdated_payment_date(
         self, client: TestClient, db, club, regular_member, admin_user, auth_headers,
     ):
