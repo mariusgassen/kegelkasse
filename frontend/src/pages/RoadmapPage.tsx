@@ -47,7 +47,6 @@ import {CardActionMenu, type SheetAction} from '@/components/ui/ActionSheet'
 import {CommentThread} from '@/components/ui/CommentThread'
 import {Markdown} from '@/components/ui/Markdown'
 import {MarkdownField} from '@/components/ui/MarkdownField'
-import {SuperadminRolesManager} from '@/components/superadmin/SuperadminRolesManager'
 import type {RoadmapItem, RoadmapSort, RoadmapStatus} from '@/types'
 
 const CATEGORY_PRESETS = [
@@ -82,7 +81,6 @@ export function RoadmapPage() {
 
     // Modals
     const [proposeOpen, setProposeOpen] = useState(false)
-    const [rolesSheetOpen, setRolesSheetOpen] = useState(false)
     const [editingItem, setEditingItem] = useState<RoadmapItem | null>(null)
 
     // Propose form state
@@ -505,19 +503,6 @@ export function RoadmapPage() {
                     </h1>
                 </div>
                 <div className="flex items-center gap-2">
-                    {isSuper && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                haptic('selection')
-                                setRolesSheetOpen(true)
-                            }}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface-2 text-ink border border-line hover:border-accent active:scale-95 transition shadow-sm"
-                        >
-                            <Shield className="w-3.5 h-3.5 text-accent" />
-                            <span>{t('roadmap.manageRoles')}</span>
-                        </button>
-                    )}
                     <button
                         type="button"
                         onClick={() => {
@@ -1073,17 +1058,6 @@ export function RoadmapPage() {
                         </div>
                     </form>
                 )}
-            </Sheet>
-
-            {/* Superadmin Roles Sheet */}
-            <Sheet
-                open={rolesSheetOpen}
-                onClose={() => setRolesSheetOpen(false)}
-                title={t('superadmin.roles.title')}
-            >
-                <div className="pt-2">
-                    <SuperadminRolesManager />
-                </div>
             </Sheet>
         </div>
     )

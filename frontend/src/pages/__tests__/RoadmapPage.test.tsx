@@ -24,8 +24,7 @@ vi.mock('@/store/app.ts', () => ({
     useAppStore: vi.fn((sel: any) => sel(storeState)),
     isAdmin: vi.fn((u: any) => u?.role === 'admin' || u?.role === 'superadmin'),
     isSuperadmin: vi.fn((u: any) => u?.role === 'superadmin'),
-    isProductManager: vi.fn((u: any) => u?.role === 'product_manager'),
-    canManageRoadmap: vi.fn((u: any) => u?.role === 'admin' || u?.role === 'superadmin' || u?.role === 'product_manager'),
+    canManageRoadmap: vi.fn((u: any) => u?.role === 'admin' || u?.role === 'superadmin'),
 }))
 
 vi.mock('@/components/ui/Toast.tsx', () => ({showToast: vi.fn()}))
@@ -35,10 +34,6 @@ vi.mock('@/components/ui/CommentThread', () => ({
     CommentThread: ({parentType, parentId}: any) => (
         <div data-testid={`comment-thread-${parentType}-${parentId}`}>CommentThread Mock</div>
     ),
-}))
-
-vi.mock('@/components/superadmin/SuperadminRolesManager', () => ({
-    SuperadminRolesManager: () => <div data-testid="superadmin-roles-manager">Roles Manager Mock</div>,
 }))
 
 vi.mock('@/api/client.ts', () => ({
@@ -339,15 +334,13 @@ describe('RoadmapPage', () => {
         })
     })
 
-    it('shows role management sheet button for superadmins', async () => {
+    it('does not show role management on the roadmap for superadmins', async () => {
         storeState.user = {id: 1, role: 'superadmin', club_id: null}
         renderPage()
+        await waitFor(() => expect(api.listRoadmap).toHaveBeenCalled())
 
-        const manageRolesBtn = screen.getByText('roadmap.manageRoles')
-        expect(manageRolesBtn).toBeInTheDocument()
-
-        fireEvent.click(manageRolesBtn)
-        expect(screen.getByTestId('superadmin-roles-manager')).toBeInTheDocument()
+        expect(screen.queryByText('roadmap.manageRoles')).not.toBeInTheDocument()
+        expect(screen.queryByText('superadmin.roles.title')).not.toBeInTheDocument()
     })
 
     it('renders Markdown formatting in description and admin notes', async () => {

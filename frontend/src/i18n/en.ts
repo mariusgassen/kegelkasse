@@ -2440,7 +2440,6 @@ export const en = {
     "roadmap.edit.adminNotes.placeholder": "Internal note or feedback for the community…",
     "roadmap.edit.pinned": "Pinned (highlight at top)",
     "roadmap.comments": "Comments",
-    "roadmap.manageRoles": "Roles & Product Managers",
     "roadmap.propose": "Propose Idea",
     "roadmap.propose.title": "Propose a new idea",
     "roadmap.propose.subtitle": "Share your feature idea or feedback for upcoming versions.",
