@@ -5,19 +5,22 @@ import type {WrappedCard} from '@/lib/wrapped'
 import {useClub} from '@/hooks/useClub.ts'
 import {Button} from '@/components/ui/Button'
 import {ModeToggle} from '@/components/ui/ModeToggle'
+import {Switch} from '@/components/ui/Switch'
 import {shareOrDownloadRecapImage} from '@/lib/recapCard'
-import {renderWrappedCardImage, renderWrappedHighlightImage, wrappedTheme, type WrappedFormat} from '@/lib/wrappedCard'
+import {renderWrappedCardImage, renderWrappedHighlightImage, type WrappedFormat} from '@/lib/wrappedCard'
+import {wrappedPaint} from '@/lib/wrappedPaint'
 import {prefersReducedMotion} from '@/lib/motion'
 
 const OVERVIEW = 'overview'
 
 interface WrappedShareProps {
-    /** See the deck: heading, year, whose it is and how the files are called. */
+    /** See the deck: heading, whose it is and how the files are called. */
     title: string
-    year: number
     name: string
     fileName: string
     cards: WrappedCard[]
+    /** The same cards without sums of money. */
+    discreetCards: WrappedCard[]
     /** The card the member was looking at; it is offered first. */
     initialId: string
     onBack: () => void
@@ -31,7 +34,7 @@ type Rendered = {blob: Blob; url: string} | 'failed'
  * The images are drawn ahead, so that the tap on "share" opens the system dialog right away
  * (browsers only allow that shortly after a tap).
  */
-export function WrappedShare({title, year, name, fileName, cards, initialId, onBack}: WrappedShareProps) {
+export function WrappedShare({title, name, fileName, cards, discreetCards, initialId, onBack}: WrappedShareProps) {
     const t = useT()
     const {data: club, isLoading: clubLoading} = useClub()
     const items = useMemo(() => [
@@ -42,7 +45,8 @@ export function WrappedShare({title, year, name, fileName, cards, initialId, onB
     ], [cards, t])
     const [selected, setSelected] = useState(() => Math.max(0, items.findIndex(i => i.id === initialId)))
     const [format, setFormat] = useState<WrappedFormat>('story')
-    // By format and item, see imageKey
+    const [amounts, setAmounts] = useState(true)
+    // By what is picked, see imageKey
     const [images, setImages] = useState<Record<string, Rendered>>({})
     const [sharing, setSharing] = useState(false)
     // Shown here: the deck covers the island that renders toasts
@@ -54,7 +58,8 @@ export function WrappedShare({title, year, name, fileName, cards, initialId, onB
     const urlsRef = useRef<string[]>([])
     const aliveRef = useRef(true)
 
-    const imageKey = (id: string) => `${format}-${id}`
+    const imageKey = (id: string) => `${format}-${amounts}-${id}`
+    const hasAmounts = cards.some(c => c.id === 'penalties' || (c.id === 'trip' && !!c.value))
     const item = items[selected]
     const image = images[imageKey(item.id)]
 
@@ -75,17 +80,19 @@ export function WrappedShare({title, year, name, fileName, cards, initialId, onB
         if (clubLoading) return
         const context = {
             format,
-            theme: wrappedTheme(club?.settings),
-            branding: {clubName: club?.name ?? 'Kegelkasse', logoUrl: club?.settings?.logo_url ?? null},
-            labels: {title, name, year},
+            paint: wrappedPaint(club?.settings),
+            club: club?.name ?? 'Kegelkasse',
+            logoUrl: club?.settings?.logo_url ?? null,
+            title, name,
             t: (key: string) => t(key as never),
         }
         for (const {id} of [items[selected], items[selected + 1], items[selected - 1]].filter(Boolean)) {
             const key = imageKey(id)
             if (startedRef.current.has(key)) continue
             startedRef.current.add(key)
-            const card = cards.find(c => c.id === id)
-            const drawing = card ? renderWrappedHighlightImage(card, context) : renderWrappedCardImage(cards, context)
+            const shown = amounts ? cards : discreetCards
+            const card = shown.find(c => c.id === id)
+            const drawing = card ? renderWrappedHighlightImage(card, context) : renderWrappedCardImage(shown, context)
             drawing.then(blob => {
                 if (!aliveRef.current) return
                 const url = URL.createObjectURL(blob)
@@ -95,7 +102,7 @@ export function WrappedShare({title, year, name, fileName, cards, initialId, onB
                 if (aliveRef.current) setImages(prev => ({...prev, [key]: 'failed'}))
             })
         }
-    }, [selected, format, clubLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [selected, format, amounts, clubLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Keep the picked chip in view
     useEffect(() => {
@@ -163,6 +170,11 @@ export function WrappedShare({title, year, name, fileName, cards, initialId, onB
                     {value: 'story', label: t('wrapped.share.story')},
                     {value: 'square', label: t('wrapped.share.square')},
                 ]}/>
+                {hasAmounts && (
+                    <div className="pt-3">
+                        <Switch checked={amounts} onChange={v => { setAmounts(v); setNote(null) }} label={t('wrapped.share.amounts')}/>
+                    </div>
+                )}
             </div>
 
             <div ref={stripRef} onScroll={onScroll} data-testid="wrapped-share-strip"
