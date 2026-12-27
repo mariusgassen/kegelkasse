@@ -109,9 +109,9 @@ export function debtEventsFromTimeline(checkpoints: DebtCheckpoint[]): BalanceEv
 }
 
 /**
- * Till-level adjustment for member prepaid credit (`total_credit`): when a member builds credit,
- * that money stays on their account instead of entering the club till (negative delta); when
- * penalties consume credit or credit is paid out, `total_credit` drops (positive delta).
+ * Member prepaid credit (`total_credit`) as an overlay on the real money: credit is in the till but
+ * owed to the member, so building it lowers the club's net assets (negative delta); when penalties
+ * consume credit or it is paid out, `total_credit` drops (positive delta).
  */
 export function creditEventsFromTimeline(checkpoints: DebtCheckpoint[]): BalanceEvent[] {
     const events: BalanceEvent[] = []
@@ -230,7 +230,7 @@ export function bucketStart(ts: number, granularity: Granularity): number {
 
 export type PointCluster = {
     key: string
-    /** Whether this cluster's events are drawn on the overlay curve (debt/penalty) rather than the actual curve. */
+    /** Whether this cluster's events are drawn on the overlay curve (debt/credit/penalty) rather than the actual curve. */
     onOverlay: boolean
     /** Chronologically ordered points sharing this cluster's bucket + curve; always non-empty. */
     points: DualPoint[]
@@ -247,7 +247,7 @@ export function clusterPoints(points: DualPoint[], granularity: Granularity): Po
     const clusters = new Map<string, PointCluster>()
     for (const p of points) {
         if (!p.event) continue
-        const onOverlay = p.event.kind === 'debt' || p.event.kind === 'penalty'
+        const onOverlay = p.event.kind !== 'payment' && p.event.kind !== 'expense'
         const key = `${bucketStart(p.ts, granularity)}-${onOverlay}`
         const existing = clusters.get(key)
         if (existing) existing.points.push(p)
@@ -265,7 +265,7 @@ export type MonthStatement = {
     inflow: number
     outflow: number
     closing: number
-    /** Running balance including the overlay (open debts / booked penalties) at month end. */
+    /** Running balance including the overlay (open debts and member credit / booked penalties) at month end. */
     closingVirtual: number
 }
 
@@ -291,22 +291,8 @@ export function monthlyStatements(actualEvents: BalanceEvent[], overlayEvents: B
         const inMonth = actualEvents.filter(e => e.ts >= start && e.ts < end)
         const opening = cumulativeBaseline(actualEvents, start)
         const closing = opening + inMonth.reduce((s, e) => s + e.delta, 0)
-        const rawInflow = inMonth.filter(e => e.kind !== 'credit' && e.delta > 0).reduce((s, e) => s + e.delta, 0)
-        const rawOutflow = inMonth.filter(e => e.kind !== 'credit' && e.delta < 0).reduce((s, e) => s + e.delta, 0)
-        const creditAdj = inMonth.filter(e => e.kind === 'credit').reduce((s, e) => s + e.delta, 0)
-        let inflow = rawInflow
-        let outflow = rawOutflow
-        if (creditAdj < 0) {
-            const net = rawInflow + creditAdj
-            inflow = Math.max(0, net)
-            outflow = rawOutflow + Math.min(0, net)
-        } else if (creditAdj > 0) {
-            // Releasing credit offsets member payouts in the same month before adding net inflow (penalties paid from credit).
-            const paymentOut = inMonth.filter(e => e.kind !== 'expense' && e.kind !== 'credit' && e.delta < 0).reduce((s, e) => s + e.delta, 0)
-            const repay = Math.min(creditAdj, -paymentOut)
-            outflow = rawOutflow + repay
-            inflow = rawInflow + (creditAdj - repay)
-        }
+        const inflow = inMonth.filter(e => e.delta > 0).reduce((s, e) => s + e.delta, 0)
+        const outflow = inMonth.filter(e => e.delta < 0).reduce((s, e) => s + e.delta, 0)
         return {
             start,
             opening,

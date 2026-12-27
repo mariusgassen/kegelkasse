@@ -102,6 +102,8 @@ describe('TreasuryAnalysis', () => {
             expect(screen.getByTestId('flow-amount-credit')).toHaveTextContent('−10,00 €')
             expect(screen.getByTestId('flow-amount-expenses')).toHaveTextContent('−20,00 €')
             expect(screen.getByTestId('flow-amount-outstanding')).toHaveTextContent('+5,50 €')
+            // 10 paid in − 20 spent is the real money; claims and credit lead on to the net assets
+            expect(screen.getByTestId('flow-amount-cashBalance')).toHaveTextContent('−10,00 €')
             expect(screen.getByTestId('analysis-cash')).toHaveTextContent('−14,50 €')
         })
     })

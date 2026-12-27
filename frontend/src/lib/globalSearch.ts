@@ -293,8 +293,8 @@ const NAVIGATION_CATALOG: NavCatalogEntry[] = [
         id: 7,
         kind: 'navigation',
         title: {de: 'Kasse → Übersicht', en: 'Treasury → Overview'},
-        subtitle: {de: 'Kassenstand & Guthaben', en: 'Balance & summary'},
-        keywords: ['kasse', 'übersicht', 'uebersicht', 'kassenstand', 'finanzen', 'guthaben', 'schulden', 'treasury', 'overview'],
+        subtitle: {de: 'Vereinsvermögen & Kassenbestand', en: 'Balance & summary'},
+        keywords: ['kasse', 'übersicht', 'uebersicht', 'kassenstand', 'kassenbestand', 'vereinsvermögen', 'finanzen', 'guthaben', 'schulden', 'treasury', 'overview'],
         nav: {to: '/treasury', search: {tab: 'overview'}},
     },
     {

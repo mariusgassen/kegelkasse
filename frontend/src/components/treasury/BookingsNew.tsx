@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react'
 import {useT} from '@/i18n'
+import {InfoTip} from '@/components/ui/InfoTip.tsx'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {ReceiptButton} from './ReceiptSheet.tsx'
@@ -41,9 +42,9 @@ export interface BookingLine {
 }
 
 /** The cash book: the till, then every booking month by month. */
-export function BookingsNew({cash, bookBalance, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
+export function BookingsNew({cash, cashBalance, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
     cash: number
-    bookBalance?: number
+    cashBalance?: number
     admin: boolean
     onAdd: () => void
     search: string
@@ -96,11 +97,15 @@ export function BookingsNew({cash, bookBalance, admin, onAdd, search, onSearch, 
         <div>
             <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                    <p className="text-sm text-muted">{t('treasury.cashOnHand')}</p>
+                    <p className="flex items-center gap-1.5 text-sm text-muted">
+                        {t('treasury.cashOnHand')}
+                        <InfoTip term={t('treasury.cashOnHand')} text={t('treasury.flow.netAssetsInfo')}/>
+                    </p>
                     <p className={`font-display text-3xl font-bold ${cash < 0 ? 'text-danger-fg' : ''}`}>{money(cash)}</p>
-                    {bookBalance != null && Math.abs(bookBalance - cash) > 0.005 && (
-                        <p className="text-xs text-muted">
-                            {fill(t('treasury.bookings.bookBalance'), {total: money(bookBalance)})}
+                    {cashBalance != null && Math.abs(cashBalance - cash) > 0.005 && (
+                        <p className="flex items-center gap-1.5 text-xs text-muted">
+                            {fill(t('treasury.bookings.bookBalance'), {total: money(cashBalance)})}
+                            <InfoTip term={t('treasury.flow.cashBalance')} text={t('treasury.flow.cashBalanceInfo')}/>
                         </p>
                     )}
                 </div>

@@ -32,15 +32,15 @@ export interface TreasurySummary {
     otherIncome: number
     /** Net club expenses: expensesGross minus otherIncome. Positive = money left the till. */
     expensesNet: number
-    /** Settled club cash currently in the till (excluding member credit and open debts): paidIn − credit − expensesNet. */
-    settledCash: number
-    /** Total club position ("Kassenstand"): settledCash + outstanding. */
+    /** Real money that must be on the club's account ("Kassenbestand"), member credit included: paidIn − expensesNet. */
+    cashBalance: number
+    /** The club's net assets ("Vereinsvermögen"): cashBalance + outstanding − credit. */
     cashOnHand: number
     /** Debts still owed to the till (members + guests with negative balance). */
     outstanding: number
     /** Number of member/guest accounts with outstanding debt. */
     outstandingCount: number
-    /** Prepaid credit held by members (positive balances) — sits on member accounts, not in the till. */
+    /** Prepaid credit held by members (positive balances) — real money in the till that the club still owes its members. */
     credit: number
     /** Number of member accounts holding credit. */
     creditCount: number
@@ -68,15 +68,15 @@ export function treasurySummary(
     const creditors = memberBalances.filter(b => b.balance > CREDIT_EPS)
     const credit = creditors.reduce((s, b) => s + b.balance, 0)
 
-    const settledCash = paidIn - credit - expensesNet
-    const cashOnHand = settledCash + outstanding
+    const cashBalance = paidIn - expensesNet
+    const cashOnHand = cashBalance + outstanding - credit
 
     return {
         paidIn: round2(paidIn),
         expensesGross: round2(expensesGross),
         otherIncome: round2(otherIncome),
         expensesNet: round2(expensesNet),
-        settledCash: round2(settledCash),
+        cashBalance: round2(cashBalance),
         cashOnHand: round2(cashOnHand),
         outstanding: round2(outstanding),
         outstandingCount: debtors.length,

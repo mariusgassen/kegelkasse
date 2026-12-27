@@ -606,7 +606,11 @@ def get_treasury_debt_timeline(db: Session = Depends(get_db), user: User = Depen
         as_guest = bool(m_obj and was_guest(m_obj, evening_date))
         if as_guest and is_absence:
             continue
-        combined.append((_aware_utc(log.created_at), mid, _penalty_euro(log), eid, as_guest))
+        ts = _aware_utc(log.created_at)
+        # An evening entered after the turn of the year still belongs to its own year, as in the report.
+        if evening_date is not None and evening_date.year < ts.year:
+            ts = datetime(evening_date.year, evening_date.month, evening_date.day, tzinfo=timezone.utc)
+        combined.append((ts, mid, _penalty_euro(log), eid, as_guest))
     payment_events = []
     for p in payments:
         ts = _effective_payment_ts(p)

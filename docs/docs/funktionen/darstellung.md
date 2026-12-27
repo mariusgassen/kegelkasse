@@ -39,7 +39,7 @@ wenn er nicht mehr sichtbar auf dem Bildschirm steht.
 
 ## Mitzählende Beträge
 
-Ändert sich ein Geldbetrag — dein Kontostand, der Kassenstand, die Geldfluss-Zeilen der Kasse —
+Ändert sich ein Geldbetrag — dein Kontostand, das Vereinsvermögen, die Geldfluss-Zeilen der Kasse —
 zählt die Zahl auf ihren neuen Wert **hoch bzw. herunter**, statt lautlos umzuspringen. Eine
 gebuchte Zahlung ist dadurch als Vorgang sichtbar und nicht bloß als anderer Wert.
 

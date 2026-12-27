@@ -33,6 +33,7 @@ import {todayDateInput} from '@/lib/datetime.ts'
 import {buildAccountStatement, statementMonths} from '@/lib/accountStatement.ts'
 import type {ClubTrip, ExpenseCategory} from '@/types.ts'
 import {OverviewNew} from '@/components/treasury/OverviewNew.tsx'
+import {TreasuryFlow} from '@/components/treasury/TreasuryFlow.tsx'
 import {AccountsNew} from '@/components/treasury/AccountsNew.tsx'
 import {BookingsNew, type BookingLine} from '@/components/treasury/BookingsNew.tsx'
 import {CategoryField, ReceiptField} from '@/components/treasury/ReceiptField.tsx'
@@ -101,12 +102,12 @@ export function TreasuryPage() {
         staleTime: 1000 * 30,
     })
 
-    // All payments — bookings tab list + the export sheet's year picker. The Analyse tab
+    // All payments — bookings tab list + the year pickers of overview and export sheet. The Analyse tab
     // loads the same query key itself (react-query serves it from cache either way).
     const {data: allPayments = [], refetch: refetchAllPayments, isLoading: allPaymentsLoading} = useQuery({
         queryKey: ['all-payments'],
         queryFn: api.getAllPayments,
-        enabled: tab === 'bookings' || showExportSheet,
+        enabled: tab === 'overview' || tab === 'bookings' || showExportSheet,
         staleTime: 1000 * 30,
     })
 
@@ -178,7 +179,7 @@ export function TreasuryPage() {
     const [exportYear, setExportYear] = useState<number | null>(null)
     const [exportFormat, setExportFormat] = useState<'xlsx' | 'pdf'>('xlsx')
     const [exporting, setExporting] = useState(false)
-    const exportYears = Array.from(new Set(
+    const bookingYears = Array.from(new Set(
         [
             ...(allPayments as Payment[]).map(p => p.date ?? p.created_at),
             ...(expenses as Expense[]).map(e => e.date ?? e.created_at),
@@ -896,7 +897,10 @@ export function TreasuryPage() {
             {tab === 'overview' && (
                 <OverviewNew
                     requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
-                    summary={summary} mine={myBalanceEntry} myDetails={myDetails} myPayment={myPayment}
+                    netAssets={summary.cashOnHand}
+                    flow={<TreasuryFlow summary={summary} expenses={expenses as any[]} years={bookingYears}
+                                        onAnalysis={() => setTab('analysis')}/>}
+                    mine={myBalanceEntry} myDetails={myDetails} myPayment={myPayment}
                     myDetailsOpen={showMyAccount}
                     onToggleMyDetails={() => {
                         if (showMyAccount) {
@@ -908,7 +912,7 @@ export function TreasuryPage() {
                     debtors={debtors} credits={credits} settled={exactlySettled} guests={guestDebtors}
                     loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     avatarOf={id => regularMembers.find(m => m.id === id)?.avatar}
-                    onExport={() => setShowExportSheet(true)} onAnalysis={() => setTab('analysis')}
+                    onExport={() => setShowExportSheet(true)}
                     onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onRemind={remindDebtors} reminding={remindingDebtors}/>
@@ -940,7 +944,7 @@ export function TreasuryPage() {
             {/* ── Buchungen ── */}
             {tab === 'bookings' && (
                 <BookingsNew
-                    cash={summary.cashOnHand} bookBalance={summary.settledCash + summary.credit} admin={admin} onAdd={openBookingSheet}
+                    cash={summary.cashOnHand} cashBalance={summary.cashBalance} admin={admin} onAdd={openBookingSheet}
                     search={bookingSearch} onSearch={setBookingSearch}
                     loading={(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0}
                     lines={bookingLines()} months={monthStatements}
@@ -1214,7 +1218,7 @@ export function TreasuryPage() {
                             onChange={e => setExportYear(e.target.value ? parseInt(e.target.value, 10) : null)}
                             className="kce-input">
                             <option value="">{t('report.yearAll')}</option>
-                            {exportYears.map(y => (
+                            {bookingYears.map(y => (
                                 <option key={y} value={y}>{y}</option>
                             ))}
                         </select>
