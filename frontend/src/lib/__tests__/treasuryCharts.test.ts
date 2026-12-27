@@ -1,41 +1,12 @@
 import {describe, it, expect} from 'vitest'
 import {treasurySummary} from '@/lib/treasurySummary.ts'
 import {
-    cashTrend, debtTiles, eveningBars, eventsInYear, flowTarget, formatTimeAxisTick, nearestTimeIndex,
-    paidOpenSplit, resolveTimeClickIndex, sankeyGraph, timeAxisTicks, waterfallAxisTicks, waterfallSteps, zeroSplitOffset,
+    debtTiles, eveningBars, flowTarget, formatTimeAxisTick, nearestTimeIndex,
+    paidOpenSplit, resolveTimeClickIndex, sankeyGraph, timeAxisTicks, zeroSplitOffset,
 } from '@/lib/treasuryCharts.ts'
 
 const bal = (id: number, penalty: number, paid: number, name = `M${id}`) => ({
     regular_member_id: id, name, nickname: null, penalty_total: penalty, payments_total: paid, balance: paid - penalty,
-})
-
-describe('waterfallSteps', () => {
-    it('chains paid in, expenses, outstanding and cash', () => {
-        const s = treasurySummary([bal(1, 100, 60), bal(2, 50, 50)], [], [{amount: 30}])
-        const steps = waterfallSteps(s)
-        expect(steps.map(x => x.key)).toEqual(['paidIn', 'expenses', 'outstanding', 'cash'])
-        expect(steps[0].range).toEqual([0, 110])
-        expect(steps[1].range).toEqual([0, 30])
-        expect(steps[2].range).toEqual([0, 40])
-        expect(steps[3]).toMatchObject({kind: 'total', amount: 120, range: [0, 120]})
-    })
-    it('skips other income and open debt when zero and keeps negative cash drawable', () => {
-        const s = treasurySummary([bal(1, 10, 10)], [], [{amount: 25}])
-        const steps = waterfallSteps(s)
-        expect(steps.map(x => x.key)).toEqual(['paidIn', 'expenses', 'cash'])
-        expect(steps[2].range).toEqual([-15, 0])
-    })
-    it('adds other income from negative expenses', () => {
-        const s = treasurySummary([bal(1, 10, 10)], [], [{amount: -20}])
-        expect(waterfallSteps(s).map(x => x.key)).toContain('otherIncome')
-    })
-    it('adds a credit deduction step when members hold prepaid credit', () => {
-        const s = treasurySummary([bal(1, 40, 100)], [], [{amount: 10}])
-        const steps = waterfallSteps(s)
-        expect(steps.map(x => x.key)).toEqual(['paidIn', 'credit', 'expenses', 'cash'])
-        expect(steps[1]).toMatchObject({kind: 'out', amount: -60, range: [0, 60]})
-        expect(steps[3]).toMatchObject({kind: 'total', amount: 30, range: [0, 30]})
-    })
 })
 
 describe('debtTiles', () => {
@@ -96,34 +67,14 @@ describe('paidOpenSplit', () => {
     })
 })
 
-describe('cashTrend', () => {
-    it('accumulates in time order', () => {
-        const t = cashTrend([{ts: 3, delta: -5}, {ts: 1, delta: 10}, {ts: 2, delta: 5}])
-        expect(t.map(p => p.value)).toEqual([10, 15, 10])
-    })
-    it('downsamples keeping first and last', () => {
-        const ev = Array.from({length: 200}, (_, i) => ({ts: i, delta: 1}))
-        const t = cashTrend(ev, 20)
-        expect(t).toHaveLength(20)
-        expect(t[0].value).toBe(1)
-        expect(t[19].value).toBe(200)
-    })
-})
-
-describe('flowTarget / eventsInYear', () => {
+describe('flowTarget', () => {
     it('maps flows to the matching Kasse tab', () => {
         expect(flowTarget('paidIn')).toEqual({tab: 'bookings'})
         expect(flowTarget('expenses')).toEqual({tab: 'bookings'})
         expect(flowTarget('credit')).toEqual({tab: 'accounts'})
         expect(flowTarget('outstanding')).toEqual({tab: 'accounts'})
         expect(flowTarget('cash')).toBeNull()
-    })
-    it('filters events by calendar year, null keeps all', () => {
-        const ev = [{ts: new Date(2025, 5, 1).getTime()}, {ts: new Date(2026, 5, 1).getTime()}]
-        expect(eventsInYear(ev, 2026)).toHaveLength(1)
-        expect(eventsInYear(ev, null)).toHaveLength(2)
-    })
-})
+    })})
 
 describe('zeroSplitOffset', () => {
     it('returns solid positive/danger tokens when values stay on one side of zero', () => {
@@ -155,16 +106,6 @@ describe('timeAxisTicks / formatTimeAxisTick', () => {
         const d3 = new Date(2027, 0, 5).getTime()
         expect(formatTimeAxisTick(d1, d1, d2)).toBe('05.01.')
         expect(formatTimeAxisTick(d1, d1, d3)).toBe('05.01.26')
-    })
-})
-
-describe('waterfallAxisTicks', () => {
-    it('returns min, 0, max for mixed ranges and includes midpoint when one-sided', () => {
-        expect(waterfallAxisTicks([[0, 200], [-100, 0]])).toEqual([-100, 0, 200])
-        expect(waterfallAxisTicks([[0, 200], [0, 80]])).toEqual([0, 100, 200])
-        expect(waterfallAxisTicks([[0, 0]])).toEqual([0])
-        // Drops tiny opposite tail that would visually overlap the 0 tick
-        expect(waterfallAxisTicks([[0, 1000], [-5, 0]])).toEqual([0, 500, 1000])
     })
 })
 

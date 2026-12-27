@@ -9,7 +9,7 @@ import {api} from '@/api/client.ts'
 import {ExpandableCard} from '@/components/ui/ExpandableCard.tsx'
 import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {BalanceHistoryChart} from '@/components/treasury/BalanceHistoryChart.tsx'
-import {MonthlyStatementsChart} from '@/components/treasury/MonthlyStatementsChart.tsx'
+import {CHART_MONTHS, MonthlyStatementsChart} from '@/components/treasury/MonthlyStatementsChart.tsx'
 import {
     clubEventsFromBookings,
     creditEventsFromTimeline,
@@ -481,7 +481,9 @@ export function TreasuryAnalysis() {
                     <p className="text-sm text-muted">{t('treasury.statements.empty')}</p>
                 ) : (
                     <>
-                    <MonthlyStatementsChart statements={statements}/>
+                    <MonthlyStatementsChart
+                        points={statements.slice(0, CHART_MONTHS).reverse().map(m => ({...m, virtual: m.closingVirtual}))}
+                        actualLabel={actualLabel} virtualLabel={virtualLabel}/>
                     <div className="text-sm" data-testid="statements-months">
                         {(showAllMonths ? statements : statements.slice(0, MONTHS_SHOWN)).map((m, i) => (
                             <ExpandableCard key={m.start} bare className="border-t border-line"
