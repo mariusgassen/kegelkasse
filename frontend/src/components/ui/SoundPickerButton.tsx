@@ -67,7 +67,7 @@ export function SoundPickerButton({value, onChange}: SoundPickerButtonProps) {
     const portal = open && createPortal(
         <div
             ref={pickerRef}
-            className="kce-card p-1.5 overflow-y-auto"
+            className="kce-popover p-1.5 overflow-y-auto"
             style={{position: 'fixed', top: pos.top, left: pos.left, width: PICKER_W, maxHeight: PICKER_H, zIndex: 9999}}
         >
             <button

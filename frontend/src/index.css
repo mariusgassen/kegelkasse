@@ -492,6 +492,14 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, .16);
     }
 
+    /* Bubbles and menus floating over the page. Not a kce-card: design/new.css makes those see-through. */
+    .kce-popover {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    }
+
     .kce-deeplink-flash {
         animation: deeplink-flash calc(var(--motion-slow) * 5) var(--ease-exit) forwards;
     }

@@ -49,7 +49,7 @@ export function InfoTip({term, text}: { term: string; text: string }) {
                 <Info size={14} strokeWidth={2} aria-hidden="true"/>
             </button>
             {pos && createPortal(
-                <div id={id} role="tooltip" className="kce-card p-3 shadow-lg text-sm text-ink"
+                <div id={id} role="tooltip" className="kce-popover p-3 text-sm text-ink"
                      style={{position: 'fixed', zIndex: 9999, width: WIDTH, ...pos}}>
                     <p className="font-bold">{term}</p>
                     <p className="mt-0.5">{text}</p>
