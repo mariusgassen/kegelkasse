@@ -1,7 +1,8 @@
 FROM python:3.12-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl postgresql-client fonts-liberation && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir poetry==2.5.2 && \
+COPY build-requirements/requirements.txt /tmp/build-requirements.txt
+RUN pip install --no-cache-dir -r /tmp/build-requirements.txt && \
     poetry config virtualenvs.create false
 COPY pyproject.toml poetry.lock ./
 RUN poetry install --no-root --only main

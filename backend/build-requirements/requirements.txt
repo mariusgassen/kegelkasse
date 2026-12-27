@@ -1,0 +1,2 @@
+# Installed by the Dockerfiles. In a folder of its own so that Dependabot updates it.
+poetry==2.5.2

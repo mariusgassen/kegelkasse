@@ -39,6 +39,7 @@ API docs: http://localhost:8000/api/docs. Env: copy `.env.example` to `.env`.
 - Admin guards: `require_club_admin` (backend), `isAdmin(user)` / `<AdminGuard>` (frontend).
 - After changing `backend/pyproject.toml`, run `cd backend && poetry lock` and commit both files.
 - Keep dependencies current; handle Dependabot PRs promptly (merge safe patch/minor, do major migrations immediately). Known caps: `eslint-plugin-react-hooks@7` requires ESLint `^9`; `typescript` stays `^6.x` until `@typescript-eslint` supports TS7.
+- Pinned tools in the Docker images (Claude Code: `docker/claude-code`, Poetry: `backend/build-requirements`) and base images are updated by Dependabot; `docker-build.yml` builds the images. Base image PRs are merged by hand.
 
 **Frontend**
 - i18n: all UI strings via `useT()`; add keys to `de.ts` first, then `en.ts` (keys `scope.sub.key`).

@@ -50,3 +50,41 @@ updates:
     open-pull-requests-limit: 10
     commit-message:
       prefix: "ci"
+
+  # Claude Code in the app image. "build" keeps it out of the changelog and the in-app news.
+  - package-ecosystem: "npm"
+    directory: "/docker/claude-code"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "build"
+
+  # Poetry in the app image.
+  - package-ecosystem: "pip"
+    directory: "/backend/build-requirements"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "build"
+
+  # Base images. A person merges these (autopilot:skip): a new Python counts as a minor update but
+  # has to match the version in the workflows, and db or garage updates interrupt the live app.
+  - package-ecosystem: "docker"
+    directories:
+      - "/backend"
+      - "/docker/db"
+      - "/docker/garage"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+      - "autopilot:skip"
+    commit-message:
+      prefix: "build"
+    ignore:
+      # A new PostgreSQL major version cannot read the existing data directory; it needs a planned migration.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
