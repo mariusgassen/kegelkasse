@@ -1234,7 +1234,7 @@ def remind_debtors(background_tasks: BackgroundTasks, db: Session = Depends(get_
     reminded = 0
     for row in compute_member_balances(db, user.club_id):
         balance = row["balance"]
-        if balance < -0.01:
+        if balance < -0.005:
             debt_str = f"{abs(balance):.2f}".replace('.', ',')
             mid = row["regular_member_id"]
             display_name = row["nickname"] or row["name"]

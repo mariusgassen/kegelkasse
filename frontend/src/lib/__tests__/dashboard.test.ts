@@ -268,6 +268,8 @@ describe('balanceState', () => {
     })
 
     it('treats sub-cent noise as settled', () => {
+        expect(balanceState(-0.01)).toBe('owed')
+        expect(balanceState(0.01)).toBe('credit')
         expect(balanceState(-0.005)).toBe('settled')
         expect(balanceState(0.005)).toBe('settled')
     })

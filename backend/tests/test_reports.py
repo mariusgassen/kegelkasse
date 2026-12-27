@@ -393,6 +393,17 @@ class TestReportDataCapsAndActive:
         assert body["summary"]["total_outstanding"] == 30.0
         assert body["summary"]["kassenstand"] == 50.0
 
+    def test_a_single_open_cent_is_counted(self, client, admin_headers, db, club):
+        from models.payment import MemberPayment
+        m = RegularMember(club_id=club.id, name="Centschuldner", is_active=True)
+        db.add(m)
+        db.flush()
+        self._evening_with_penalties(db, club, m, [68.63])
+        db.add(MemberPayment(club_id=club.id, regular_member_id=m.id, amount=68.62))
+        db.commit()
+        body = client.get("/api/v1/reports/data", headers=admin_headers).json()
+        assert body["summary"]["total_outstanding"] == 0.01
+
     def test_guest_cap_preserved_before_joined_at(self, client, admin_headers, db, club):
         from models.club import ClubSettings
         from models.penalty import PenaltyMode

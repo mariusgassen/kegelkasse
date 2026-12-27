@@ -48,8 +48,9 @@ export interface TreasurySummary {
     projectedCash: number
 }
 
-const DEBT_EPS = -0.01
-const CREDIT_EPS = 0.01
+// Half a cent: hides float noise, but a debt of one cent is still a debt somebody can settle.
+const DEBT_EPS = -0.005
+const CREDIT_EPS = 0.005
 
 export function treasurySummary(
     memberBalances: BalanceLike[],
