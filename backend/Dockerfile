@@ -1,5 +1,5 @@
 # Stage 1: Build frontend
-FROM node:24-slim AS frontend-builder
+FROM node:26-slim AS frontend-builder
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY frontend/ .
 RUN npm run build
 
 # Stage 2: Build docs
-FROM node:24-slim AS docs-builder
+FROM node:26-slim AS docs-builder
 WORKDIR /docs
 COPY docs/package.json docs/package-lock.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ COPY docs/ .
 RUN npm run build
 
 # Stage 3: Claude Code, for the operator's own AI requests (app/core/claude_code.py)
-FROM node:24-slim AS claude-code
+FROM node:26-slim AS claude-code
 WORKDIR /claude-code
 COPY docker/claude-code/package.json docker/claude-code/package-lock.json ./
 RUN npm ci
