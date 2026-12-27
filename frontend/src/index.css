@@ -440,7 +440,7 @@
         .kce-booked-chip,
         .kce-wrapped-line,
         .kce-wrapped-emoji,
-        .kce-wrapped-glow,
+        .kce-scene *,
         .kce-hold {
             animation: none;
         }
@@ -528,14 +528,6 @@
         animation: wrapped-emoji var(--motion-slow) var(--ease-spring) both;
     }
 
-    .kce-wrapped-glow {
-        animation: wrapped-glow var(--motion-slow) var(--ease-standard) both;
-    }
-
-    .kce-wrapped-float {
-        animation: wrapped-float calc(var(--motion-ambient) * 6) linear infinite both;
-    }
-
     @keyframes wrapped-line {
         from { opacity: 0; transform: translateX(var(--wrapped-from)); }
         to   { opacity: 1; transform: none; }
@@ -546,16 +538,46 @@
         to   { opacity: 1; transform: none; }
     }
 
-    @keyframes wrapped-glow {
-        from { opacity: 0; }
-        to   { opacity: 1; }
+    /* Year review: the pictures of the cards (components/wrapped/art). Each plays once when its card
+       appears; without `.kce-scene` around them, as on the shared images, they stand still. */
+    .kce-scene [class^='kce-scene-'] {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: calc(var(--motion-slow) * 1.5) var(--ease-standard) both;
     }
 
-    @keyframes wrapped-float {
-        0%       { opacity: 0; transform: translateY(0) rotate(-15deg); }
-        15%, 70% { opacity: .16; }
-        100%     { opacity: 0; transform: translateY(-85vh) rotate(25deg); }
+    .kce-scene .kce-scene-draw {
+        animation: scene-draw var(--motion-fast) linear both;
+        animation-delay: calc(var(--motion-base) + var(--motion-ambient) * var(--at));
     }
+
+    .kce-scene .kce-scene-roll { animation-name: scene-roll; animation-duration: calc(var(--motion-slow) * 2); animation-timing-function: linear; }
+    .kce-scene .kce-scene-hit { animation-name: scene-hit; animation-delay: calc(var(--motion-slow) * 1.75); }
+    .kce-scene .kce-scene-late { animation-name: scene-late; animation-delay: calc(var(--motion-slow) * 2.5); }
+    .kce-scene .kce-scene-rise { animation-name: scene-rise; }
+    .kce-scene .kce-scene-drop { animation-name: scene-drop; animation-timing-function: var(--ease-spring); }
+    .kce-scene .kce-scene-climb { animation-name: scene-climb; }
+    .kce-scene .kce-scene-slide { animation-name: scene-slide; }
+    .kce-scene .kce-scene-push { animation-name: scene-push; animation-delay: calc(var(--motion-ambient) + var(--motion-base)); }
+    .kce-scene .kce-scene-swing { transform-origin: 50% 0; animation-name: scene-swing; animation-timing-function: var(--ease-spring); }
+    .kce-scene .kce-scene-unroll { transform-origin: 50% 0; animation-name: scene-unroll; }
+    .kce-scene .kce-scene-pop { animation-name: scene-pop; animation-delay: var(--motion-slow); animation-timing-function: var(--ease-spring); }
+    .kce-scene .kce-scene-stick { animation-name: scene-pop; animation-duration: var(--motion-slow); animation-delay: calc(var(--motion-slow) + var(--motion-slow) * 2 * var(--at)); }
+    .kce-scene .kce-scene-burst { animation-name: scene-burst; animation-duration: var(--motion-ambient); animation-delay: var(--motion-slow); }
+
+    @keyframes scene-draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+    @keyframes scene-roll { from { transform: translate(-70px, 430px) scale(3.4) rotate(-500deg); } to { transform: none; } }
+    @keyframes scene-hit { from { transform: translate(var(--x), var(--y)) rotate(var(--turn)); } to { transform: none; } }
+    @keyframes scene-late { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+    @keyframes scene-rise { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+    @keyframes scene-drop { from { transform: translateY(-220px) rotate(-18deg); } to { transform: none; } }
+    @keyframes scene-climb { from { transform: translateY(520px); } to { transform: none; } }
+    @keyframes scene-slide { from { transform: translate(-380px, 60px) rotate(-60deg); } to { transform: none; } }
+    @keyframes scene-push { from { transform: translate(220px, 120px); } to { transform: none; } }
+    @keyframes scene-swing { from { transform: translateY(-560px); } to { transform: none; } }
+    @keyframes scene-unroll { from { transform: scaleY(.04); } to { transform: none; } }
+    @keyframes scene-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+    @keyframes scene-burst { from { opacity: 0; transform: translate(var(--x), var(--y)); } 15%, to { opacity: 1; } to { transform: none; } }
 
     /* Capture: the bar under a selected person drains until the selection lets go.
        Its duration is the hold time itself and is set by the component. */

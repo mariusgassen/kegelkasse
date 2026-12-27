@@ -7,6 +7,7 @@ vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 const throwTrackingMock = vi.fn(() => true)
 vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
+    useClub: () => ({data: {settings: {}}}),
 }))
 vi.mock('@/store/app', () => ({
     useAppStore: () => ({user: {name: 'Account'}, regularMembers: [{id: 1, name: 'Hans', nickname: 'Hansi'}]}),
@@ -92,7 +93,7 @@ describe('WrappedDeck', () => {
         expect(currentHeadline()).toBe('wrapped.card.finale')
 
         // A tap on the card body (advance region in jsdom) past the last card closes it.
-        fireEvent.click(screen.getByText('wrapped.card.finale'))
+        fireEvent.click(screen.getByTestId('wrapped-stage'))
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 
@@ -137,7 +138,7 @@ describe('WrappedDeck', () => {
             flourish.mockReturnValue(false)
             show('wrapped.card.king')
             expect(screen.getByText('3×')).toBeInTheDocument()
-            expect(document.querySelector('.kce-wrapped-float')).toBeNull()
+            expect(document.querySelector('.kce-scene')).toBeNull()
             fireEvent.click(screen.getByRole('button', {name: 'wrapped.card.finale'}))
             expect(burstConfetti).not.toHaveBeenCalled()
         })

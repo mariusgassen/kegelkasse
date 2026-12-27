@@ -9,20 +9,20 @@ vi.mock('@/i18n', () => ({useT: () => t}))
 vi.mock('@/hooks/useClub.ts', () => ({useClub: () => ({data: {name: 'KC Test', settings: {}}, isLoading: false})}))
 vi.mock('@/lib/recapCard', () => ({shareOrDownloadRecapImage: shareImage}))
 vi.mock('@/lib/wrappedCard', () => ({
-    renderWrappedCardImage: overview, renderWrappedHighlightImage: highlight, wrappedTheme: () => ({}),
+    renderWrappedCardImage: overview, renderWrappedHighlightImage: highlight,
 }))
 
 import {WrappedShare} from '../WrappedShare'
 
 const card = (id: string, over: Partial<WrappedCard> = {}): WrappedCard =>
-    ({id, emoji: '🎳', headlineKey: `head.${id}`, value: '1', accent: 'cream', ...over})
+    ({id, emoji: '🎳', headlineKey: `head.${id}`, value: '1', tone: 'cream', art: {kind: 'crown'}, rows: [], ...over})
 const CARDS = [card('intro'), card('king'), card('rank', {shareHeadlineKey: 'neutral.rank'}), card('wins'), card('finale')]
 const OVERVIEW = new Blob(['overview'])
 const HIGHLIGHT = new Blob(['highlight'])
 
 const onBack = vi.fn()
-const open = (initialId = 'intro') => render(
-    <WrappedShare title="Review 2025" year={2025} name="Hansi" fileName="review-2025" cards={CARDS}
+const open = (initialId = 'intro', cards = CARDS, discreetCards = cards) => render(
+    <WrappedShare title="Review 2025" name="Hansi" fileName="review-2025" cards={cards} discreetCards={discreetCards}
                   initialId={initialId} onBack={onBack}/>)
 const shareButton = () => screen.getByRole('button', {name: 'wrapped.share.image'})
 async function share() {
@@ -57,7 +57,7 @@ describe('WrappedShare', () => {
         await share()
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('recap.shared'))
         expect(shareImage).toHaveBeenCalledWith(OVERVIEW, 'review-2025-story.png', 'Review 2025', 'Review 2025')
-        expect(overview.mock.calls[0][1]).toMatchObject({format: 'story', labels: {title: 'Review 2025', name: 'Hansi', year: 2025}})
+        expect(overview.mock.calls[0][1]).toMatchObject({format: 'story', title: 'Review 2025', name: 'Hansi', club: 'KC Test'})
     })
 
     it('starts on the card the member was looking at', async () => {
@@ -82,6 +82,20 @@ describe('WrappedShare', () => {
         fireEvent.click(screen.getByRole('button', {name: 'head.king'}))
         await waitFor(() => expect(highlight.mock.calls.map(c => c[0].id)).toEqual(['king', 'rank']))
         expect(overview).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the amounts out on request', async () => {
+        const discreet = [card('penalties', {value: '4'}), card('finale')]
+        open('intro', [card('penalties', {value: '9 €'}), card('finale')], discreet)
+        await waitFor(() => expect(shareButton()).toBeEnabled())
+        fireEvent.click(screen.getByRole('switch', {name: 'wrapped.share.amounts'}))
+        await waitFor(() => expect(overview).toHaveBeenLastCalledWith(discreet, expect.anything()))
+        expect(highlight).toHaveBeenLastCalledWith(discreet[0], expect.anything())
+    })
+
+    it('offers no such choice when there are no amounts', () => {
+        open()
+        expect(screen.queryByRole('switch')).toBeNull()
     })
 
     it('says so when the image was downloaded instead', async () => {

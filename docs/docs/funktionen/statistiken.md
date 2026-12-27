@@ -171,22 +171,21 @@ Mehrstufige Badges haben **Bronze / Silber / Gold**-Stufen:
 ## 🎁 Jahresrückblick (Kegel-Wrapped)
 
 Ebenfalls im **Profil** öffnet der Knopf **🎁 Jahresrückblick** eine
-durchtippbare Karten-Story (im Stil von „Spotify Wrapped") mit den persönlichen
-Highlights des Jahres:
+durchtippbare Karten-Story mit den persönlichen Highlights des Jahres. Jede Karte ist ein eigenes Bild
+in den Vereinsfarben, z. B. die Kegelbahn, die Strafentafel mit Kreide oder der Bierdeckel mit Strichen:
 
-- Anwesenheit (Abende dabei + Quote)
-- Gesamte Strafen und Anzahl
-- Teuerste Einzelstrafe des Jahres
-- Lieblingsstrafe (häufigster Straftyp)
+- Wie viele Abende du dabei warst
+- Strafentafel: gesamte Strafen, Anzahl, Lieblingsstrafe (häufigster Straftyp) und teuerste Einzelstrafe
 - Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
-- Getränkerunden (Bier & Schnaps)
+- Getränkerunden (Bier & Schnaps) als Striche auf dem Deckel. Bei vielen Runden steht ein Strich für
+  mehrere, das steht dann dabei
 - Geklebte Sticker und ihre Orte
 - Was die Kegelfahrt pro Kopf gekostet hat: die mit der Fahrt verknüpften Vereinsausgaben geteilt durch
   alle Mitfahrer samt Gästen (nur wenn du dabei warst und die Fahrt vorbei ist)
 - Wurfschnitt und bester Abend
 - Strafen-Rang im Verein
 - Eine augenzwinkernde **Kegler-Typ**-Auszeichnung zum Abschluss (z. B.
-  „Sünder des Jahres", „Bierbaron", „Der Heilige")
+  „Sünder des Jahres", „Bierbaron", „Der Heilige") als Wimpel mit eigenem Wappen
 
 Die Story wird per Tippen (rechte Seite = weiter, linke Seite = zurück) oder
 Wischen bedient; Karten ohne Daten werden automatisch übersprungen.
@@ -204,7 +203,10 @@ Namen, deinem Kegler-Typ und allen Zahlen sowie jedes Highlight als eigenes Bild
 oder tippe auf die Symbole, um eines auszuwählen, und wähle das Format: **Story** (9:16, für
 Instagram- und WhatsApp-Status) oder **Quadrat** (für Beiträge und Chats). Auf dem Handy öffnet sich der
 System-Teilen-Dialog (z. B. direkt in die WhatsApp-Gruppe); wo das nicht möglich ist,
-wird das Bild heruntergeladen. Die Übersicht enthält auch deine Strafen und Getränkerunden.
+wird das Bild heruntergeladen.
+
+Mit dem Schalter **Beträge zeigen** (anfangs an) nimmst du alle Euro-Beträge aus den Bildern. Die Anzahl der
+Strafen, dein Strafen-Rang und deine Getränkerunden bleiben stehen.
 
 ### Rückblick vorbereiten (Kassenwart)
 
@@ -313,7 +315,7 @@ erste Abend abgeschlossen ist.
 Unter **Statistiken → Jahr** öffnet **Vereinsrückblick** dieselbe Karten-Story für den ganzen
 Verein: Kegelabende, Strafen, Spiele, Könige, Getränke, Gäste, Sticker und Kegelfahrt. Er
 enthält **keine Namen**, damit er sich öffentlich posten lässt, z. B. auf dem Instagram-Account
-des Vereins. Der Betrag in der Kasse steht in der Übersicht. Auch er erscheint
+des Vereins. Wer die Strafensumme nicht zeigen will, schaltet beim Teilen **Beträge zeigen** aus. Auch er erscheint
 erst nach dem ersten Abend des neuen Jahres.
 
 ## Datengrundlage
