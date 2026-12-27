@@ -64,6 +64,7 @@ vi.mock('@/store/app.ts', () => ({
         regularMembers: [],
     })),
     isAdmin: vi.fn(() => false),
+    isTreasurer: (u: {role?: string} | null) => u?.role === 'treasurer',
     isSuperadmin: (u: {role?: string} | null) => u?.role === 'superadmin',
 }))
 
@@ -759,6 +760,19 @@ describe('Profile — push preferences', () => {
         await waitFor(() => {
             expect(screen.getByText('push.pref.reminder_payments')).toBeInTheDocument()
         })
+    })
+})
+
+describe('Profile — reminder about unanswered payment requests', () => {
+    it.each([['treasurer', true], ['member', false]])('is offered to a %s: %s', async (role, offered) => {
+        vi.clearAllMocks()
+        await setupAsMember()
+        const { useAppStore } = await import('@/store/app.ts')
+        vi.mocked(useAppStore).mockReturnValue({ user: { ...MEMBER_USER, role }, setUser: vi.fn(), regularMembers: [] } as any)
+        await setupApiMocks()
+        await renderSections('settings')
+        expect(await screen.findByText('push.pref.reminder_debt')).toBeInTheDocument()
+        expect(screen.queryByText('push.pref.reminder_payments') !== null).toBe(offered)
     })
 })
 

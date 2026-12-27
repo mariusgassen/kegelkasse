@@ -1,6 +1,7 @@
 import {Bell, Mail, Send, type LucideIcon} from 'lucide-react'
 import {useT} from '@/i18n'
-import {isAdmin, useAppStore} from '@/store/app'
+import {useAppStore} from '@/store/app'
+import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {usePwaInstall} from '@/hooks/usePwaInstall'
 import {Button} from '@/components/ui/Button.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
@@ -179,8 +180,8 @@ export function NotificationSettings({state}: { state: NotificationSettingsState
                         </div>
                     )}
 
-                    {/* reminder_payments — admins only */}
-                    {isAdmin(user) && channelRow('reminder_payments')}
+                    {/* reminder_payments — whoever answers the requests */}
+                    {canManageTreasury(user) && channelRow('reminder_payments')}
 
                     {/* Test button — works even without VAPID (logs to bell panel) */}
                     <div className="flex min-h-14 items-center justify-between gap-3">

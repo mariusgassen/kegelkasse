@@ -62,7 +62,7 @@ Wo das nicht unterstützt wird oder nicht erlaubt ist, bleibt das Icon einfach o
 | **Kegeln in X Tagen** (automatisch) | Alle aktiven Mitglieder |
 | **RSVP-Erinnerung** (automatisch) | Mitglieder ohne Rückmeldung |
 | **Schulden am Kegeltag** (automatisch) | Mitglieder mit offenem Betrag |
-| **Ausstehende Zahlungsanfragen** (automatisch) | Admins |
+| **Ausstehende Zahlungsanfragen** (automatisch) | Kassenwart und Admins |
 | **Jahresrückblick ist da** (automatisch, am Tag nach dem ersten abgeschlossenen Abend des neuen Jahres) | Mitglieder, die einen Rückblick haben — zählt zu den Ankündigungen |
 | **Broadcast** | Alle Mitglieder (Admin-Versand) |
 | **Neue Gastanfrage** (über die Vereins-Homepage) | Alle Mitglieder — Kategorie „Gastanfragen", standardmäßig **per E-Mail** statt Push |
@@ -78,7 +78,7 @@ Im Profil unter **Benachrichtigungen** kann jede Benachrichtigung per **🔔 Pus
 - **Strafen, Abend-Events, Kegeltermine, Zahlungen, Spielergebnisse, Neue Mitglieder** — Push/E-Mail/Telegram je einzeln
 - **Schulden-Erinnerungen** — automatische Schulden-Benachrichtigungen (Push, E-Mail und/oder Telegram)
 - **Termin-Erinnerungen** — automatische Terminbenachrichtigungen; dazu individuell einstellbar: wie viele Tage vorher erinnert werden soll
-- **Zahlungsanfragen (Admin)** — Nudges für ausstehende Anfragen (nur für Admins sichtbar)
+- **Unbeantwortete Zahlungsanfragen** — Erinnerung an Anfragen, die zu lange offen sind (nur für Kassenwart und Admins sichtbar)
 - **Dokumente prüfen** — Anfragen mit Frist und die zugehörigen Erinnerungen; standardmäßig Push **und** E-Mail, damit eine Frist nicht übersehen wird. Wer keine E-Mail-Schleife möchte, schaltet den Kanal hier ab.
 - **Kommentare & Reaktionen** — Benachrichtigungen zu Antworten und Reaktionen auf Ankündigungen, Kegelfahrten und Highlights
 - **Ankündigungen** sind immer aktiv (Push) und nicht abschaltbar.
@@ -95,7 +95,7 @@ Admins können im **Einstellungen-Tab** automatische Erinnerungen konfigurieren.
 | Kegeln in X Tagen | Push N Tage vor dem nächsten Termin | Standard-Tage (jeder Nutzer kann eigene Tage im Profil setzen) |
 | RSVP-Erinnerung | Push an Mitglieder ohne Rückmeldung | Tage vor dem Termin |
 | Schulden am Kegeltag | Push an Schuldner am Tag des Kegelns | — |
-| Ausstehende Zahlungsanfragen | Push an Admins bei langer Bearbeitungszeit | Tage bis Erinnerung |
+| Ausstehende Zahlungsanfragen | Push an Kassenwart und Admins bei langer Bearbeitungszeit | Tage bis Erinnerung |
 | Erinnerung für Gäste | E-Mail an Gäste auf der Terminliste mit hinterlegter Adresse ([Gastanfragen](termine.md#gastanfragen)) | Tage vor dem Termin (0 = am Tag selbst) |
 
 :::info
