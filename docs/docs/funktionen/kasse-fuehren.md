@@ -32,10 +32,13 @@ Eine bestätigte Zahlung ist gebucht. Trage sie nicht zusätzlich über **+ Buch
 
 ## Was buche ich wie?
 
+Willst du erst nachsehen, tippe unter **Kassenwart** auf die Person. Ihr Konto öffnet sich mit allen Strafen und
+Zahlungen, und du kannst auch dort **Begleichen** oder **Zahlung buchen**.
+
 | Fall | So geht es |
 |------|------------|
 | Mitglied hat gezahlt und es gemeldet | **Zahlung bestätigen** |
-| Mitglied hat gezahlt, aber nichts gemeldet | Unter **Kassenwart** auf die Person tippen, Betrag prüfen, **Zahlung buchen** |
+| Mitglied hat gezahlt, aber nichts gemeldet | Unter **Kassenwart** bei der Person **⋮ → Begleichen**, Betrag prüfen, **Zahlung buchen** |
 | Mitglied zahlt nur einen Teil | Genauso, mit dem kleineren Betrag. Der Rest bleibt offen |
 | Mitglied zahlt mehr als nötig | Den ganzen Betrag buchen. Der Rest wird Guthaben und mit den nächsten Strafen verrechnet |
 | Der Verein bezahlt etwas | **+ Buchung → Verein → Ausgabe** |
@@ -106,7 +109,7 @@ Vereinsvermögen. Im Vereinsvermögen steckt auch Geld, das noch niemand bezahlt
 
 Den Austritt trägt ein **Admin** unter **Verein → Mitglieder** ein. Entweder rechnet der Admin gleich ab, oder das
 Konto bleibt offen. Offene Konten stehen auf der Kassenwart-Seite unter **Ausgetreten, noch nicht abgerechnet**.
-Tippe auf die Person und dann auf **Konto abrechnen**:
+Ein Tipp auf die Person zeigt ihr Konto, **⋮ → Konto abrechnen** schließt es ab:
 
 - Ein **offener Betrag** wird abgeschrieben. Der Kassenbestand ändert sich dadurch nicht.
 - Ein **Guthaben** wird als Auszahlung gebucht. Überweisen musst du es selbst.

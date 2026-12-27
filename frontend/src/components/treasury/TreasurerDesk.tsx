@@ -35,6 +35,8 @@ interface TreasurerDeskProps {
     clubAdmin: boolean
     onBook: () => void
     onExport: () => void
+    /** Looking at an account comes first; booking on it is in the row's menu. */
+    onAccount: (memberId: number) => void
     onSettle: (b: OverviewBalance) => void
     onTransfer: (b: OverviewBalance) => void
     onAudits: () => void
@@ -49,7 +51,7 @@ function openSettings(section: string, anchor: string) {
 /** Everything the Kassenwart has to look after, in the order of the routine. */
 export function TreasurerDesk({
     requests, members, myMemberId, cashBalance, debtors, guests, balances, loading, clubAdmin,
-    onBook, onExport, onSettle, onTransfer, onAudits, onRemind, reminding,
+    onBook, onExport, onAccount, onSettle, onTransfer, onAudits, onRemind, reminding,
 }: TreasurerDeskProps) {
     const t = useT()
     const sum = (list: OverviewBalance[]) => money(list.reduce((s, b) => s + b.balance, 0))
@@ -87,10 +89,12 @@ export function TreasurerDesk({
                            title={<>
                                <span className="truncate">{name(b)}</span>
                                {b.regular_member_id === myMemberId && <MeBadge/>}
-                               <span className="sr-only">{t('treasury.payment.settle')}</span>
                            </>}
                            value={<span className="text-danger-fg">{money(b.balance)}</span>}
-                           onClick={() => onSettle(b)}/>
+                           onClick={() => onAccount(b.regular_member_id)}
+                           trailing={<CardActionMenu title={name(b)} label={`${t('action.more')}: ${name(b)}`} actions={[
+                               {icon: '💶', label: t('treasury.payment.settle'), onClick: () => onSettle(b)},
+                           ]}/>}/>
             ))}
             {debtors.length > 0 && (
                 <Button variant="secondary" block className="mt-3" disabled={reminding} onClick={onRemind}>
@@ -105,6 +109,7 @@ export function TreasurerDesk({
                         <LedgerRow key={b.regular_member_id} lead={<Avatar name={name(b)} variant="muted"/>}
                                    title={<span className="truncate">{name(b)}</span>}
                                    value={<span className="text-danger-fg">{money(b.balance)}</span>}
+                                   onClick={() => onAccount(b.regular_member_id)}
                                    trailing={<CardActionMenu title={name(b)} label={`${t('action.more')}: ${name(b)}`} actions={[
                                        {icon: '💶', label: t('treasury.payment.settle'), onClick: () => onSettle(b)},
                                        {icon: '↪️', label: t('treasury.transfer.button'), onClick: () => onTransfer(b)},
@@ -123,7 +128,10 @@ export function TreasurerDesk({
                             <LedgerRow key={m.id} lead={<Avatar name={name} src={m.avatar} variant="muted"/>} title={name}
                                        subtitle={t('desk.leftOn').replace('{date}', new Date(m.deactivated_at!).toLocaleDateString('de-DE'))}
                                        value={money(balance)}
-                                       onClick={() => setSettling(m)}/>
+                                       onClick={() => onAccount(m.id)}
+                                       trailing={<CardActionMenu title={name} label={`${t('action.more')}: ${name}`} actions={[
+                                           {icon: '💶', label: t('member.action.settle'), onClick: () => setSettling(m)},
+                                       ]}/>}/>
                         )
                     })}
                 </>

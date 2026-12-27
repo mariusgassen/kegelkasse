@@ -936,6 +936,7 @@ export function TreasuryPage() {
                     cashBalance={summary.cashBalance} debtors={debtors} guests={guestDebtors} balances={balances}
                     loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     onBook={openBookingSheet} onExport={() => setShowExportSheet(true)}
+                    onAccount={openAccount}
                     onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onAudits={() => setTab('audit')}

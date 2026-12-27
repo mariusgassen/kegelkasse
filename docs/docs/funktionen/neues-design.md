@@ -157,8 +157,8 @@ funktioniert trotzdem.
 - Die Übersicht ist für alle gleich und nur zum Lesen: **Mein Konto**, dann das **Vereinsvermögen**, darunter
   die Posten für alle Jahre oder ein einzelnes Jahr
 - **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
-- Ein Tipp auf eine Person öffnet ihr Konto. Unter **Kassenwart** begleicht ein Tipp auf die Zeile das Konto;
-  bei Gästen stehen **Begleichen** und **Übertragen** im ⋮-Menü
+- Ein Tipp auf eine Person öffnet ihr Konto. Unter **Kassenwart** steht dazu **Begleichen** im
+  ⋮-Menü, bei Gästen auch **Übertragen**
 - **Konten** zeigt oben, was insgesamt offen und bezahlt ist, darunter jedes Konto als Zeile. Ein Tipp
   klappt es auf: Über der Buchungshistorie stehen für Kassenwarte **Begleichen** und **Zahlung
   buchen**. Auf dem eigenen Konto erscheinen **Jetzt per PayPal überweisen**, **Per
