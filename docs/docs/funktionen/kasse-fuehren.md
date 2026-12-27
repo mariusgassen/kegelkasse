@@ -9,8 +9,9 @@ sidebar_label: Kasse führen
 Diese Anleitung ist für den **Kassenwart** und die **Admins**. Beide dürfen in der Kasse dasselbe. Was die
 einzelnen Ansichten zeigen, steht unter [Kasse](kasse).
 
-Alles Nötige findest du unter **Kasse → Kassenwart**: gemeldete Zahlungen, den Kassenbestand, offene
-Beträge, ausgetretene Mitglieder ohne Abrechnung und die letzte Kassenprüfung.
+Alles Nötige findest du unter **Kasse → Kassenwart**: gemeldete Zahlungen, den Kassenbestand mit Export, offene
+Beträge, ausgetretene Mitglieder ohne Abrechnung und die letzte Kassenprüfung. Admins kommen von dort auch zu
+PayPal, IBAN und den automatischen Erinnerungen.
 
 Zum Buchen brauchst du eine Internetverbindung.
 
@@ -34,14 +35,14 @@ Eine bestätigte Zahlung ist gebucht. Trage sie nicht zusätzlich über **+ Buch
 | Fall | So geht es |
 |------|------------|
 | Mitglied hat gezahlt und es gemeldet | **Zahlung bestätigen** |
-| Mitglied hat gezahlt, aber nichts gemeldet | In der **Übersicht** auf die Person tippen, Betrag prüfen, **Zahlung buchen** |
+| Mitglied hat gezahlt, aber nichts gemeldet | Unter **Kassenwart** auf die Person tippen, Betrag prüfen, **Zahlung buchen** |
 | Mitglied zahlt nur einen Teil | Genauso, mit dem kleineren Betrag. Der Rest bleibt offen |
 | Mitglied zahlt mehr als nötig | Den ganzen Betrag buchen. Der Rest wird Guthaben und mit den nächsten Strafen verrechnet |
 | Der Verein bezahlt etwas | **+ Buchung → Verein → Ausgabe** |
 | Der Verein nimmt etwas ein (Zuschuss, Spende) | **+ Buchung → Verein → Einnahme** |
 | Mitglied hat etwas für den Verein ausgelegt | **+ Buchung → Mitglied → Einzahlung**, dazu **Als Vereinsausgabe verbuchen** |
 | Verein zahlt einem Mitglied Geld aus | **+ Buchung → Mitglied → Auszahlung** |
-| Ein Mitglied übernimmt die Kosten eines Gastes | In der **Übersicht** beim Gast **⋮ → Übertragen** |
+| Ein Mitglied übernimmt die Kosten eines Gastes | Unter **Kassenwart** beim Gast **⋮ → Übertragen** |
 
 ### Beispiel: Auslage
 
@@ -66,7 +67,7 @@ etwas nachträgst.
 ### Gäste
 
 Für Gäste buchst du nur, wenn nach dem Abend etwas offen geblieben ist. Andere Kosten entstehen bei Gästen
-nicht. Beide Wege stehen in der **Übersicht** beim Gast unter **⋮**: **Begleichen**, wenn der Gast selbst
+nicht. Beide Wege stehen unter **Kassenwart** beim Gast hinter **⋮**: **Begleichen**, wenn der Gast selbst
 zahlt, oder **Übertragen**, wenn ein Mitglied die Kosten übernimmt.
 
 ## Schuldner erinnern
@@ -74,8 +75,8 @@ zahlt, oder **Übertragen**, wenn ein Mitglied die Kosten übernimmt.
 **Schuldner erinnern** schickt sofort eine Mitteilung an alle Mitglieder mit offenem Betrag. Es gibt keine
 Rückfrage und keine Auswahl. Gäste bekommen keine Mitteilung.
 
-Automatische Erinnerungen sind anfangs aus. Ein Admin schaltet sie unter **Verein → Verwaltung →
-Einstellungen** ein.
+Automatische Erinnerungen sind anfangs aus. Ein Admin schaltet sie ein, über **Kassenwart → Automatische
+Erinnerungen** oder unter **Verein → Verwaltung → Einstellungen**.
 
 ## Fehler korrigieren
 
@@ -105,7 +106,7 @@ Vereinsvermögen. Im Vereinsvermögen steckt auch Geld, das noch niemand bezahlt
 
 Den Austritt trägt ein **Admin** unter **Verein → Mitglieder** ein. Entweder rechnet der Admin gleich ab, oder das
 Konto bleibt offen. Offene Konten stehen auf der Kassenwart-Seite unter **Ausgetreten, noch nicht abgerechnet**.
-Tippe darauf und wähle bei der Person **Konto abrechnen**:
+Tippe auf die Person und dann auf **Konto abrechnen**:
 
 - Ein **offener Betrag** wird abgeschrieben. Der Kassenbestand ändert sich dadurch nicht.
 - Ein **Guthaben** wird als Auszahlung gebucht. Überweisen musst du es selbst.

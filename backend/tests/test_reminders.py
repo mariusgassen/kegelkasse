@@ -581,6 +581,8 @@ class TestSendPaymentRequestNudge:
             result = send_payment_request_nudge(db, club, settings, date.today())
         assert result >= 1
         mock_push.assert_called_once()
+        # Requests are answered on the Kassenwart page
+        assert mock_push.call_args.args[4] == "/#treasury:treasurer"
 
     def test_ignores_recent_requests(self, db: Session, club: Club, user: User):
         member = _make_member(db, club, "RecentPayer")

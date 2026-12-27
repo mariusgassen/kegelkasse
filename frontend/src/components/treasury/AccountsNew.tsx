@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react'
+import {type ReactNode, useEffect, useRef} from 'react'
 import {useT} from '@/i18n'
 import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
@@ -21,11 +21,9 @@ export interface AccountTotals {
 
 /** The accounts: what is open overall, then one row per account that unfolds. */
 export function AccountsNew({
-    requests, admin, myMemberId, totals, shareChart, search, onSearch, loading, accounts, guests,
+    admin, myMemberId, totals, shareChart, search, onSearch, loading, accounts, guests,
     expanded, onExpand, statement, myPayment, avatarOf, onSettle, onRecord, onTransfer,
 }: {
-    /** Payments waiting for the treasurer; they come first. */
-    requests: ReactNode
     admin: boolean
     myMemberId: number | null | undefined
     /** Missing while there are no accounts. */
@@ -50,6 +48,11 @@ export function AccountsNew({
 }) {
     const t = useT()
     const name = (b: OverviewBalance) => b.nickname || b.name
+    // Arriving with an account already open, from the overview or a link: it may be far down the list
+    const openRow = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        openRow.current?.scrollIntoView?.({block: 'nearest'})
+    }, [])
     const owes = (b: OverviewBalance) => b.balance < -0.005
 
     const account = (b: OverviewBalance, guest: boolean) => {
@@ -59,7 +62,7 @@ export function AccountsNew({
         // Within a cent either way counts as settled, and never reads "-0,00 €"
         const balance = owes(b) || credit ? b.balance : 0
         return (
-            <div key={b.regular_member_id}>
+            <div key={b.regular_member_id} ref={isOpen ? openRow : undefined}>
                 <LedgerRow lead={<Avatar name={name(b)} src={avatarOf(b.regular_member_id)} variant={guest ? 'muted' : 'default'}/>}
                            title={<><span className="truncate">{name(b)}</span>{isMe && <MeBadge/>}</>}
                            subtitle={`${t('treasury.penaltiesLabel')} ${money(b.penalty_total)} · ${t('treasury.paidLabel')} ${money(b.payments_total)}`}
@@ -99,8 +102,6 @@ export function AccountsNew({
 
     return (
         <div>
-            {requests}
-
             {totals && (
                 <section className="border-b border-line/70 pb-3">
                     <dl className="grid grid-cols-2 gap-3">

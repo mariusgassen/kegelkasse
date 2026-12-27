@@ -1,7 +1,7 @@
 import {clubEventsFromBookings, monthlyStatements} from '@/lib/balanceHistory.ts'
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {isAuditor, useAppStore} from '@/store/app.ts'
+import {isAdmin, isAuditor, useAppStore} from '@/store/app.ts'
 import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -201,6 +201,12 @@ export function TreasuryPage() {
         } finally {
             setExporting(false)
         }
+    }
+
+    function openAccount(memberId: number) {
+        setAccountSearch('')
+        setExpandedMember(memberId)
+        setTab('accounts')
     }
 
     function openPaymentSheet(id: number, name: string, prefillAmount?: number) {
@@ -884,7 +890,6 @@ export function TreasuryPage() {
 
     return (
         <div className="page-scroll px-3 py-3 pb-24">
-            {/* The tabs say where you are, and the export sits beside the cash figure */}
             {/* The three evaluating tabs share "more" */}
             <Tabs items={[
                 ...TABS.filter(tb => !isMoreTab(tb.id)),
@@ -905,7 +910,7 @@ export function TreasuryPage() {
             {/* ── Übersicht ── */}
             {tab === 'overview' && (
                 <OverviewNew
-                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    myMemberId={myRegularMemberId}
                     netAssets={summary.cashOnHand}
                     flow={<TreasuryFlow summary={summary} expenses={expenses as any[]} years={bookingYears}
                                         onAnalysis={() => setTab('analysis')}/>}
@@ -921,20 +926,19 @@ export function TreasuryPage() {
                     debtors={debtors} credits={credits} settled={exactlySettled} guests={guestDebtors}
                     loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     avatarOf={id => regularMembers.find(m => m.id === id)?.avatar}
-                    onExport={() => setShowExportSheet(true)}
-                    onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
-                    onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
-                    onRemind={remindDebtors} reminding={remindingDebtors}/>
+                    onAccount={openAccount}/>
             )}
 
             {/* ── Kassenwart ── */}
             {tab === 'treasurer' && (
                 <TreasurerDesk
-                    requests={pendingRequests} members={regularMembers}
+                    requests={pendingRequests} members={regularMembers} myMemberId={myRegularMemberId} clubAdmin={isAdmin(user)}
                     cashBalance={summary.cashBalance} debtors={debtors} guests={guestDebtors} balances={balances}
                     loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
                     onBook={openBookingSheet} onExport={() => setShowExportSheet(true)}
-                    onAccounts={() => setTab('accounts')} onAudits={() => setTab('audit')}
+                    onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onAudits={() => setTab('audit')}
                     onRemind={remindDebtors} reminding={remindingDebtors}/>
             )}
 
@@ -946,7 +950,7 @@ export function TreasuryPage() {
             {/* ── Konten ── */}
             {tab === 'accounts' && (
                 <AccountsNew
-                    requests={pendingRequests} admin={admin} myMemberId={myRegularMemberId}
+                    admin={admin} myMemberId={myRegularMemberId}
                     totals={balances.length > 0
                         ? {open: totalOutstanding, paid: totalPaidMembers, credit: totalSurplus, debtors: debtors.length}
                         : null}
@@ -964,7 +968,7 @@ export function TreasuryPage() {
             {/* ── Buchungen ── */}
             {tab === 'bookings' && (
                 <BookingsNew
-                    cash={summary.cashOnHand} cashBalance={summary.cashBalance} admin={admin} onAdd={openBookingSheet}
+                    cashBalance={summary.cashBalance} netAssets={summary.cashOnHand} admin={admin} onAdd={openBookingSheet}
                     search={bookingSearch} onSearch={setBookingSearch}
                     loading={(allPaymentsLoading || expensesLoading) && filteredBookings.length === 0}
                     lines={bookingLines()} months={monthStatements}

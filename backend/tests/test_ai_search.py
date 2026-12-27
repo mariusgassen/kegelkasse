@@ -177,7 +177,9 @@ def test_ask_sends_docs_targets_and_snapshot_without_money(client, auth_headers,
     # No balances, no per-person penalty totals, no e-mails, no full names.
     assert "123.45" not in raw and "-123" not in raw
     assert "Mustermann" not in raw and "@test.de" not in raw
-    assert "saldo" not in raw.lower()
+    # The public docs may explain the word; everything else must not hold one.
+    own = {k: v for k, v in data.items() if k != "dokumentation"}
+    assert "saldo" not in json.dumps(own, ensure_ascii=False).lower()
     assert r.json()["sources"]
 
 

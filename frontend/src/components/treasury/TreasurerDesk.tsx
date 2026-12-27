@@ -1,16 +1,20 @@
-import type {ReactNode} from 'react'
+import {type ReactNode, useState} from 'react'
 import {BookOpen, Download} from 'lucide-react'
 import {useQuery} from '@tanstack/react-query'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
 import {router} from '@/router'
+import {useAppStore} from '@/store/app.ts'
 import type {RegularMember} from '@/types.ts'
+import {LeaveSheet} from '@/components/members/LeaveSheet.tsx'
+import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
 import {Button} from '@/components/ui/Button.tsx'
 import {ExternalRow} from '@/components/ui/ExternalRow.tsx'
 import {InfoTip} from '@/components/ui/InfoTip.tsx'
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
+import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
 import {auditPeriod, StatusBadge} from '@/components/treasury/TreasuryAudit.tsx'
 import type {OverviewBalance} from '@/components/treasury/OverviewNew.tsx'
@@ -20,29 +24,37 @@ interface TreasurerDeskProps {
     /** Reported payments, waiting for an answer. */
     requests: ReactNode
     members: RegularMember[]
+    myMemberId: number | null | undefined
     /** The money that must really be there. */
     cashBalance: number
     debtors: OverviewBalance[]
     guests: OverviewBalance[]
     balances: OverviewBalance[]
     loading: boolean
+    /** Payment details and reminders are the admins' to set. */
+    clubAdmin: boolean
     onBook: () => void
     onExport: () => void
-    onAccounts: () => void
+    onSettle: (b: OverviewBalance) => void
+    onTransfer: (b: OverviewBalance) => void
     onAudits: () => void
     onRemind: () => void
     reminding: boolean
 }
 
+function openSettings(section: string, anchor: string) {
+    router.navigate({to: '/club', search: {tab: 'settings', section, anchor}}).catch(() => {})
+}
+
 /** Everything the Kassenwart has to look after, in the order of the routine. */
 export function TreasurerDesk({
-    requests, members, cashBalance, debtors, guests, balances, loading,
-    onBook, onExport, onAccounts, onAudits, onRemind, reminding,
+    requests, members, myMemberId, cashBalance, debtors, guests, balances, loading, clubAdmin,
+    onBook, onExport, onSettle, onTransfer, onAudits, onRemind, reminding,
 }: TreasurerDeskProps) {
     const t = useT()
     const sum = (list: OverviewBalance[]) => money(list.reduce((s, b) => s + b.balance, 0))
-    const count = (n: number, one: Parameters<typeof t>[0], many: Parameters<typeof t>[0]) =>
-        n === 1 ? t(one) : t(many).replace('{n}', String(n))
+    const name = (b: OverviewBalance) => b.nickname || b.name
+    const [settling, setSettling] = useState<RegularMember | null>(null)
     const {data: audits} = useQuery({queryKey: ['treasury-audits'], queryFn: api.listTreasuryAudits})
     const latestAudit = audits?.audits[0]
     const unsettled = members.filter(m => m.deactivated_at && !m.is_guest)
@@ -67,20 +79,38 @@ export function TreasurerDesk({
                 </div>
             </section>
 
-            <LedgerHeading title={t('treasury.openLabel')}/>
+            <LedgerHeading title={t('treasury.openLabel')} aside={debtors.length > 0 && sum(debtors)}/>
             {debtors.length === 0 && guests.length === 0 && <p className="text-sm text-muted">{t('treasury.noOutstanding')}</p>}
-            {debtors.length > 0 && (
-                <LedgerRow title={count(debtors.length, 'desk.member', 'desk.members')} onClick={onAccounts}
-                           value={<span className="text-danger-fg">{sum(debtors)}</span>}/>
-            )}
-            {guests.length > 0 && (
-                <LedgerRow title={count(guests.length, 'desk.guest', 'desk.guests')} onClick={onAccounts}
-                           value={<span className="text-danger-fg">{sum(guests)}</span>}/>
-            )}
+            {debtors.map(b => (
+                <LedgerRow key={b.regular_member_id}
+                           lead={<Avatar name={name(b)} src={members.find(m => m.id === b.regular_member_id)?.avatar}/>}
+                           title={<>
+                               <span className="truncate">{name(b)}</span>
+                               {b.regular_member_id === myMemberId && <MeBadge/>}
+                               <span className="sr-only">{t('treasury.payment.settle')}</span>
+                           </>}
+                           value={<span className="text-danger-fg">{money(b.balance)}</span>}
+                           onClick={() => onSettle(b)}/>
+            ))}
             {debtors.length > 0 && (
                 <Button variant="secondary" block className="mt-3" disabled={reminding} onClick={onRemind}>
                     {reminding ? '…' : t('treasury.remindDebtors')}
                 </Button>
+            )}
+
+            {guests.length > 0 && (
+                <>
+                    <LedgerHeading title={t('treasury.guestsLabel')} aside={sum(guests)}/>
+                    {guests.map(b => (
+                        <LedgerRow key={b.regular_member_id} lead={<Avatar name={name(b)} variant="muted"/>}
+                                   title={<span className="truncate">{name(b)}</span>}
+                                   value={<span className="text-danger-fg">{money(b.balance)}</span>}
+                                   trailing={<CardActionMenu title={name(b)} label={`${t('action.more')}: ${name(b)}`} actions={[
+                                       {icon: '💶', label: t('treasury.payment.settle'), onClick: () => onSettle(b)},
+                                       {icon: '↪️', label: t('treasury.transfer.button'), onClick: () => onTransfer(b)},
+                                   ]}/>}/>
+                    ))}
+                </>
             )}
 
             {unsettled.length > 0 && (
@@ -93,9 +123,7 @@ export function TreasurerDesk({
                             <LedgerRow key={m.id} lead={<Avatar name={name} src={m.avatar} variant="muted"/>} title={name}
                                        subtitle={t('desk.leftOn').replace('{date}', new Date(m.deactivated_at!).toLocaleDateString('de-DE'))}
                                        value={money(balance)}
-                                       onClick={() => {
-                                           router.navigate({to: '/members', search: {memberName: m.name}}).catch(() => {})
-                                       }}/>
+                                       onClick={() => setSettling(m)}/>
                         )
                     })}
                 </>
@@ -109,9 +137,22 @@ export function TreasurerDesk({
                 </>
             )}
 
+            {clubAdmin && (
+                <>
+                    <LedgerHeading title={t('desk.settings')}/>
+                    <LedgerRow title="PayPal & IBAN" onClick={() => openSettings('operations', 'club-settings-payments')}/>
+                    <LedgerRow title={t('reminders.title')} onClick={() => openSettings('integrations', 'club-settings-reminders')}/>
+                </>
+            )}
+
             <div className="mt-5">
                 <ExternalRow path="/docs/funktionen/kasse-fuehren" label={t('desk.guide')} Icon={BookOpen}/>
             </div>
+
+            {settling && (
+                <LeaveSheet key={settling.id} member={settling} onClose={() => setSettling(null)}
+                            onDone={async () => useAppStore.getState().setRegularMembers(await api.listRegularMembers())}/>
+            )}
         </div>
     )
 }

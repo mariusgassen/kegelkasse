@@ -45,6 +45,8 @@ vi.mock('@/api/client.ts', () => ({
         rejectPaymentRequest: vi.fn(),
         downloadReport: vi.fn(),
         remindDebtors: vi.fn(),
+        settleAccount: vi.fn(),
+        listRegularMembers: vi.fn(),
         getAiStatus: vi.fn().mockResolvedValue({ enabled: false }),
         uploadReceipt: vi.fn(),
         removeReceipt: vi.fn(),
@@ -219,24 +221,6 @@ describe('TreasuryPage — overview tab', () => {
             expect(screen.getAllByText('treasury.openLabel')[0]).toBeInTheDocument()
             expect(screen.getAllByText('treasury.creditLabel')[0]).toBeInTheDocument()
             expect(screen.getByTestId('glance-amount-credit')).toHaveTextContent('−10,00 €')
-        })
-    })
-
-    it('admin sees export controls', async () => {
-        await setupDefaultMocks()
-        await setupAsAdmin()
-        await renderTreasuryPage()
-        await waitFor(() => {
-            expect(screen.getByText('report.export')).toBeInTheDocument()
-        })
-    })
-
-    it('non-admin does not see export controls', async () => {
-        await setupDefaultMocks()
-        await setupAsMember()
-        await renderTreasuryPage()
-        await waitFor(() => {
-            expect(screen.queryByText('report.export')).not.toBeInTheDocument()
         })
     })
 
@@ -416,7 +400,7 @@ describe('TreasuryPage — bookings tab', () => {
             const seps = screen.getAllByTestId('booking-month-sep')
             expect(seps.length).toBeGreaterThan(0)
             expect(seps[0]).toHaveTextContent('treasury.bookings.monthClosing')
-            expect(screen.getByText(/treasury\.bookings\.bookBalance/)).toBeInTheDocument()
+            expect(screen.getByText(/treasury\.bookings\.netAssets/)).toBeInTheDocument()
         })
     })
 
@@ -709,7 +693,7 @@ describe('TreasuryPage — payment requests', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['accounts', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
     })
 
@@ -1930,7 +1914,7 @@ describe('TreasuryPage — downloadReport', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
         await setupDefaultMocks()
     })
@@ -1966,7 +1950,7 @@ describe('TreasuryPage — remindDebtors button', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
     })
 
@@ -2008,11 +1992,11 @@ describe('TreasuryPage — remindDebtors button', () => {
 })
 
 // ── settle payment button ──────────────────────────────────────────────────────
-describe('TreasuryPage — settle payment (overview tab)', () => {
+describe('TreasuryPage — settle payment (Kassenwart tab)', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
     })
 
@@ -2040,7 +2024,7 @@ describe('TreasuryPage — error handlers', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2120,7 +2104,7 @@ describe('TreasuryPage — confirmPaymentRequest error', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['accounts', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2201,7 +2185,7 @@ describe('TreasuryPage — submitPayment error', () => {
     beforeEach(async () => {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
-        vi.mocked(useHashTab).mockReturnValue(['overview', vi.fn()] as any)
+        vi.mocked(useHashTab).mockReturnValue(['treasurer', vi.fn()] as any)
         await setupAsAdmin()
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
@@ -2219,7 +2203,7 @@ describe('TreasuryPage — submitPayment error', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.createMemberPayment).mockRejectedValueOnce(new Error('payment failed'))
         await renderTreasuryPage()
-        // Hansi has negative balance (-5.50) → shows in debtors section with settle button (overview tab)
+        // Hansi has negative balance (-5.50) → shows in debtors section with settle button (Kassenwart tab)
         await waitFor(() => screen.getByText('Hansi'))
         const settleBtn = screen.getAllByText('treasury.payment.settle')[0]
         fireEvent.click(settleBtn)
@@ -2504,48 +2488,31 @@ describe('TreasuryPage — layout and actions', () => {
 
     const debtorRow = () => screen.getByText('Hansi').closest('button')
 
-    it('puts waiting payments above the till and lets the treasurer confirm them there', async () => {
-        await open()
-        const confirm = await screen.findByRole('button', { name: 'paymentRequest.confirmPayment' })
-        expect(confirm.compareDocumentPosition(screen.getByTestId('cash-flow')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        const { api } = await import('@/api/client.ts')
-        fireEvent.click(confirm)
-        await waitFor(() => expect(api.confirmPaymentRequest).toHaveBeenCalledWith(3))
-    })
-
     it('shows the flow as ledger lines below the cash figure', async () => {
         await open()
         expect(screen.getByTestId('glance-amount-expenses').textContent).toContain('−')
         expect(screen.getByTestId('glance-amount-outstanding')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'treasury.flow.details' }))
         expect(setTab).toHaveBeenCalledWith('analysis')
-        fireEvent.click(screen.getByRole('button', { name: 'report.export' }))
-        expect(screen.getByTestId('sheet')).toBeInTheDocument()
     })
 
-    it('lets the treasurer settle by tapping a debtor, and remind all of them', async () => {
-        await open()
-        fireEvent.click(debtorRow()!)
-        expect(screen.getByTestId('sheet')).toBeInTheDocument()
-        const { api } = await import('@/api/client.ts')
-        fireEvent.click(screen.getByRole('button', { name: 'treasury.remindDebtors' }))
-        await waitFor(() => expect(api.remindDebtors).toHaveBeenCalled())
-    })
-
-    it('offers settling and transferring a guest in the row menu', async () => {
-        await open()
-        fireEvent.click(screen.getByLabelText('action.more: Gunda'))
-        expect(await screen.findByText('treasury.payment.settle', {selector: ':not(.sr-only)'})).toBeInTheDocument()
-        fireEvent.click(screen.getByText('treasury.transfer.button'))
-        await waitFor(() => expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.transfer'))
-    })
-
-    it('only lets members read', async () => {
-        await open({admin: false})
-        expect(debtorRow()).toBeNull()
-        expect(screen.queryByRole('button', { name: 'report.export' })).not.toBeInTheDocument()
+    it.each([true, false])('is the same overview to read for everybody (treasurer: %s)', async admin => {
+        await open({admin})
+        for (const name of ['report.export', 'treasury.remindDebtors', 'paymentRequest.confirmPayment']) {
+            expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        }
         expect(screen.queryByLabelText('action.more: Gunda')).not.toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'treasury.remindDebtors' })).not.toBeInTheDocument()
+        expect(screen.getByText('treasury.position').compareDocumentPosition(screen.getByText('treasury.cashOnHand'))
+            & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('opens the account when a person is tapped', async () => {
+        await open()
+        const { api } = await import('@/api/client.ts')
+        fireEvent.click(debtorRow()!)
+        expect(setTab).toHaveBeenCalledWith('accounts')
+        expect(screen.queryByTestId('sheet')).not.toBeInTheDocument()
+        await waitFor(() => expect(api.getMemberPayments).toHaveBeenCalledWith(5))
     })
 
     it('unfolds share, trend and history below my account', async () => {
@@ -2813,15 +2780,16 @@ describe('TreasuryPage — Kassenwart tab', () => {
     const REQUEST = {id: 3, regular_member_id: 5, member_name: 'Hans', amount: 10, note: null, status: 'pending', created_at: null, resolved_at: null}
     const setTab = vi.fn()
 
-    async function open({admin = true, members = REGULAR_MEMBERS as any[], tab = 'treasurer'} = {}) {
+    async function open({admin = true, members = REGULAR_MEMBERS as any[], tab = 'treasurer', user = (admin ? ADMIN_USER : MEMBER_USER) as any, guests = [] as any[]} = {}) {
         vi.clearAllMocks()
         const { useHashTab } = await import('@/hooks/usePage.ts')
         vi.mocked(useHashTab).mockReturnValue([tab, setTab] as any)
         const { isAdmin, useAppStore } = await import('@/store/app.ts')
         vi.mocked(isAdmin).mockReturnValue(admin)
-        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({user: admin ? ADMIN_USER : MEMBER_USER, regularMembers: members}))
+        vi.mocked(useAppStore).mockImplementation((sel: any) => sel({user, regularMembers: members}))
         await setupWithData()
         const { api } = await import('@/api/client.ts')
+        vi.mocked(api.getGuestBalances).mockResolvedValue(guests as any)
         vi.mocked(api.getPaymentRequests).mockResolvedValue([REQUEST] as any)
         await renderTreasuryPage()
         return api
@@ -2832,10 +2800,40 @@ describe('TreasuryPage — Kassenwart tab', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'paymentRequest.confirmPayment' }))
         await waitFor(() => expect(api.confirmPaymentRequest).toHaveBeenCalledWith(3))
         expect(screen.getByRole('button', { name: 'role.treasurer (1)' })).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: /^desk\.member/ }))
-        expect(setTab).toHaveBeenCalledWith('accounts')
         fireEvent.click(await screen.findByRole('button', { name: 'audit.empty' }))
         expect(setTab).toHaveBeenCalledWith('audit')
+    })
+
+    it('settles a debtor by tapping the row', async () => {
+        await open()
+        fireEvent.click(await screen.findByRole('button', { name: /Hansi/ }))
+        expect(screen.getByTestId('sheet')).toBeInTheDocument()
+        expect(screen.getByDisplayValue('5.50')).toBeInTheDocument()
+    })
+
+    it('settles a guest or hands the costs to a member from the row menu', async () => {
+        await open({guests: [{regular_member_id: 9, name: 'Gunda', nickname: null, balance: -2, payments_total: 0, penalty_total: 2}]})
+        fireEvent.click(await screen.findByLabelText('action.more: Gunda'))
+        expect(await screen.findByText('treasury.payment.settle', {selector: ':not(.sr-only)'})).toBeInTheDocument()
+        fireEvent.click(screen.getByText('treasury.transfer.button'))
+        await waitFor(() => expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.transfer'))
+    })
+
+    it('links the club settings for admins only', async () => {
+        await open()
+        const { router } = await import('@/router')
+        const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
+        fireEvent.click(await screen.findByRole('button', { name: 'PayPal & IBAN' }))
+        expect(navigate).toHaveBeenCalledWith({to: '/club', search: {tab: 'settings', section: 'operations', anchor: 'club-settings-payments'}})
+        fireEvent.click(screen.getByRole('button', { name: 'reminders.title' }))
+        expect(navigate).toHaveBeenLastCalledWith({to: '/club', search: {tab: 'settings', section: 'integrations', anchor: 'club-settings-reminders'}})
+        navigate.mockRestore()
+    })
+
+    it('hides the club settings from a Kassenwart without the admin role', async () => {
+        await open({admin: false, user: {...MEMBER_USER, roles: ['treasurer']}})
+        expect(await screen.findByRole('button', { name: 'report.export' })).toBeInTheDocument()
+        expect(screen.queryByText('PayPal & IBAN')).not.toBeInTheDocument()
     })
 
     it('gives an admin the same rights beside a Kassenwart', async () => {
@@ -2845,9 +2843,18 @@ describe('TreasuryPage — Kassenwart tab', () => {
         }
     })
 
-    it('lists who left without a settled account', async () => {
-        await open({members: [...REGULAR_MEMBERS, {id: 6, name: 'Franz', nickname: null, is_guest: false, deactivated_at: '2026-03-01T00:00:00'}]})
-        expect(await screen.findByRole('button', { name: /Franz.*desk\.leftOn/ })).toBeInTheDocument()
+    it('settles the account of whoever left, right there', async () => {
+        const api = await open({members: [...REGULAR_MEMBERS, {id: 6, name: 'Franz', nickname: null, is_guest: false, deactivated_at: '2026-03-01T00:00:00'}]})
+        const { useAppStore } = await import('@/store/app.ts')
+        const setRegularMembers = vi.fn()
+        useAppStore.getState = () => ({setRegularMembers}) as any
+        vi.mocked(api.settleAccount).mockResolvedValue(undefined as any)
+        vi.mocked(api.listRegularMembers).mockResolvedValue(REGULAR_MEMBERS as any)
+        fireEvent.click(await screen.findByRole('button', { name: /Franz.*desk\.leftOn/ }))
+        await screen.findByText('member.leaveEven')
+        fireEvent.click(screen.getByText('member.action.settle'))
+        await waitFor(() => expect(api.settleAccount).toHaveBeenCalledWith(6, {left_on: undefined, payout: 0}))
+        await waitFor(() => expect(setRegularMembers).toHaveBeenCalledWith(REGULAR_MEMBERS))
     })
 
     it('stays hidden from members', async () => {
