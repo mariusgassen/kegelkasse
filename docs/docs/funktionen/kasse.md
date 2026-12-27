@@ -19,7 +19,7 @@ Die Kasse ist in Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei 
 | Tab | Inhalt |
 |-----|--------|
 | **Übersicht** | Mein Konto, Vereinsvermögen und Kassenbestand (gesamt oder pro Jahr), wer schuldet noch |
-| **Kassenwart** | Nur für Kassenwart und Admins: gemeldete Zahlungen, Kassenbestand, offene Beträge und die letzte Kassenprüfung ([Anleitung](kasse-fuehren)) |
+| **Kassenwart** | Nur für Kassenwart und Admins: gemeldete Zahlungen, Kassenbestand, Export, offene Beträge begleichen, Schuldner erinnern, Austritte abrechnen und die letzte Kassenprüfung ([Anleitung](kasse-fuehren)) |
 | **Konten** | Mitgliedssalden — wer hat noch Schulden? |
 | **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
 | **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
@@ -34,7 +34,7 @@ Die Übersicht beantwortet auf einen Blick drei Fragen: *Was schulde ich?*, *Was
 
 Die Übersicht zeigt dabei **immer die echten Vereinszahlen** — der Spieler-Filter der Analyse wirkt sich nie auf sie aus.
 
-Oben stehen für Kassenwart und Admins offene Zahlungsanfragen. Für Mitglieder folgt zuerst das **eigene Konto**, dann das Vereinsvermögen und wer noch schuldet; bei Kassenwart und Admins steht das eigene Konto unter dem Vereinsvermögen.
+Die Übersicht ist für alle gleich und nur zum Lesen: zuerst das **eigene Konto**, dann das Vereinsvermögen und wer noch schuldet. Zahlungen bestätigen, erinnern und exportieren stehen unter **Kassenwart**.
 
 ### Mein Konto
 
@@ -73,7 +73,7 @@ Wer wie viel eingezahlt hat und welche einzelnen Posten die Summen ergeben, steh
 
 ### Offen, Guthaben und Gäste
 
-Darunter stehen drei Listen mit Anzahl und Summe in der Überschrift: **Offen**, **Guthaben** und **Gäste**. Jede Zeile zeigt **Strafen**, **Bezahlt** und den Saldo. Kassenwarte begleichen ein offenes Konto mit einem Tipp auf die Zeile und erinnern alle auf einmal; bei Gästen stehen **Begleichen** und **Übertragen** im ⋮-Menü.
+Darunter stehen drei Listen mit Anzahl und Summe in der Überschrift: **Offen**, **Guthaben** und **Gäste**. Jede Zeile zeigt **Strafen**, **Bezahlt** und den Saldo. Ein Tipp auf die Zeile öffnet das Konto im Reiter **Konten**.
 
 Mitglieder mit exakt ausgeglichenem Saldo stehen gesammelt hinter der Zeile **„+ N ausgeglichen"**, die sich aufklappen lässt.
 
@@ -124,7 +124,7 @@ Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet
 
 ## Kassenbericht (Excel / PDF)
 
-Kassenwart und Admins können einen vollständigen Kassenbericht herunterladen, auf der Übersicht und auf der Kassenwart-Seite — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
+Kassenwart und Admins können einen vollständigen Kassenbericht herunterladen, unter **Kasse → Kassenwart** — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
 
 ### Inhalte des Berichts
 
@@ -177,9 +177,9 @@ Unter **Mehr → Analyse** zeigt der Abschnitt **📈 Verlauf** den Saldo-Verlau
 
 ## Gäste & Kostenübertragung
 
-Gäste werden in der **Übersicht** unter „👤 Gäste ausstehend" separat geführt. Neben dem üblichen **Begleichen**-Knopf finden Admins dort die Aktion **↪️ Übertragen**:
+Gäste mit offenem Betrag stehen in der **Übersicht** und unter **Konten** in einer eigenen Liste. Kassenwart und Admins finden unter **Kassenwart** und **Konten** beim Gast hinter **⋮** neben **Begleichen** die Aktion **↪️ Übertragen**:
 
-1. Tippe bei einem Gast-Eintrag auf **↪️ Übertragen**
+1. Tippe bei einem Gast auf **⋮ → ↪️ Übertragen**
 2. Wähle das **Mitglied**, das die Kosten übernimmt
 3. Der Betrag ist mit dem offenen Saldo des Gastes vorbelegt — bei Bedarf anpassen (z. B. für eine teilweise Übernahme)
 4. Optional eine Notiz hinzufügen (z. B. „übernimmt Bier-Runde")
@@ -259,7 +259,7 @@ zeigt der Bericht über den **gesamten Zeitraum**.
 
 ### Auslage für den Verein (verknüpfte Buchung)
 
-Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenbestand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Änderst du Betrag oder Datum der einen Buchung oder löschst sie, geht die andere mit. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Über dem Kassenbuch stehen Vereinsvermögen und Kassenbestand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
+Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenbestand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Änderst du Betrag oder Datum der einen Buchung oder löschst sie, geht die andere mit. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Über dem Kassenbuch steht groß der Kassenbestand, darunter das Vereinsvermögen; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
 
 ### Kategorie und Beleg
 

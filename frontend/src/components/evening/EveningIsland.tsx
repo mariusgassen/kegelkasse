@@ -671,7 +671,7 @@ function PaymentRequestActivity() {
             group: 'payment-requests',
             priority: 1,
             label: `${title}: ${body}`,
-            onPress: () => { router.navigate({to: '/treasury', search: {tab: 'accounts'}}).catch(() => {}) },
+            onPress: () => { router.navigate({to: '/treasury', search: {tab: 'treasurer'}}).catch(() => {}) },
             compact: {
                 leading: <Glyph icon={WalletGlyph} color={accent}/>,
                 trailing: (

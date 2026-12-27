@@ -247,7 +247,7 @@ def send_payment_request_nudge(db: Session, club: Club, settings: dict, today: d
         db, club.id,
         "💰 Zahlungsanfragen ausstehend",
         f"{count} Zahlungsanfrage{'n' if count != 1 else ''} warte{'n' if count != 1 else ''} auf Bestätigung.",
-        "/#treasury:accounts",
+        "/#treasury:treasurer",
         category="reminder_payments",
     )
     return count
@@ -272,7 +272,7 @@ def send_auto_report_reminder(db: Session, club: Club, settings: dict, today: da
         db, club.id,
         "📊 Kassenbericht",
         f"Kegelabend in {days_before} Tag{'en' if days_before != 1 else ''} ({date_str}{venue_suffix}). Bericht herunterladen.",
-        "/#treasury",
+        "/#treasury:treasurer",
         category="payments",
     )
     return 1

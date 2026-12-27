@@ -1,5 +1,5 @@
 import {Plus} from 'lucide-react'
-import {useRef, useState} from 'react'
+import {useState} from 'react'
 import {NicknameSuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
@@ -15,7 +15,6 @@ import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {MemberRow} from '@/components/ui/MemberRow.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
-import {ModeToggle} from '@/components/ui/ModeToggle.tsx'
 import {Avatar} from '@/components/ui/Avatar.tsx'
 import {SearchInput} from '@/components/ui/SearchInput.tsx'
 import {showToast} from '@/components/ui/Toast.tsx'
@@ -24,8 +23,10 @@ import {toastError} from '@/utils/error.ts'
 import {shareOrCopy} from '@/utils/share.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
 import {parseAmount} from '@/utils/parse.ts'
+import {invalidateBalances} from '@/lib/invalidateBalances.ts'
 import {todayDateInput} from '@/lib/datetime.ts'
 import {formatMemberships, membershipsValid} from '@/lib/membership.ts'
+import {LeaveSheet} from '@/components/members/LeaveSheet.tsx'
 import {MembershipFields} from '@/components/members/MembershipFields.tsx'
 import type {Membership, RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
@@ -56,13 +57,6 @@ export function MembersPage() {
     const [showInactive, setShowInactive] = useState(false)
     // Leaving the club, or settling the account of somebody who already left
     const [leaving, setLeaving] = useState<RegularMember | null>(null)
-    const [leaveDate, setLeaveDate] = useState('')
-    const [leaveSettle, setLeaveSettle] = useState<'later' | 'now'>('later')
-    // undefined while loading, null when it could not be loaded
-    const [leaveBalance, setLeaveBalance] = useState<number | null | undefined>(undefined)
-    const [leavePayout, setLeavePayout] = useState('')
-    const [leaveBusy, setLeaveBusy] = useState(false)
-    const leaveRequest = useRef(0)
     const [lockUser, setLockUser] = useState<{ id: number; name: string } | null>(null)
     const [promoteConfirm, setPromoteConfirm] = useState<RegularMember | null>(null)
     const [promoteEntryFee, setPromoteEntryFee] = useState('')
@@ -265,7 +259,7 @@ export function MembersPage() {
             void qc.invalidateQueries({queryKey: ['club-celebrations']})
             void qc.invalidateQueries({queryKey: ['schedule']})
             void qc.invalidateQueries({queryKey: ['evening']})
-            invalidateBalances()
+            invalidateBalances(qc)
             setSheet(false)
         } catch (e: unknown) {
             toastError(e)
@@ -274,60 +268,8 @@ export function MembersPage() {
         }
     }
 
-    async function openLeave(m: RegularMember) {
-        const request = ++leaveRequest.current
-        setLeaving(m)
-        setLeaveDate(todayDateInput())
-        setLeaveSettle('later')
-        setLeaveBalance(undefined)
-        setLeavePayout('')
-        let balance: number | null = null
-        try {
-            const balances = await api.getMemberBalances()
-            balance = balances.find(b => b.regular_member_id === m.id)?.balance ?? 0
-        } catch {
-            // Without the balance the account cannot be settled, leaving still works
-        }
-        // Another member's sheet may have been opened meanwhile
-        if (request !== leaveRequest.current) return
-        setLeaveBalance(balance)
-        // Only a real credit is paid out. Money already used up by penalties is not refunded.
-        if (balance !== null && balance > 0.005) setLeavePayout(balance.toFixed(2))
-    }
-
-    const settleOnly = !!leaving?.deactivated_at
-    const accountEven = typeof leaveBalance === 'number' && Math.abs(leaveBalance) <= 0.005
-    const settleNow = typeof leaveBalance === 'number' && (settleOnly || accountEven || leaveSettle === 'now')
-
-    async function leave(m: RegularMember) {
-        setLeaveBusy(true)
-        try {
-            if (settleNow) await api.settleAccount(m.id, {
-                left_on: m.deactivated_at ? undefined : leaveDate,
-                payout: parseAmount(leavePayout) || 0,
-            })
-            else await api.deactivateRegularMember(m.id, leaveDate)
-            await Promise.all([refetchRoster(), refetchUsers()])
-            invalidateBalances()
-            showToast(t(settleOnly ? 'member.settled' : 'member.left'))
-            setLeaving(null)
-        } catch (e: unknown) {
-            toastError(e)
-        } finally {
-            setLeaveBusy(false)
-        }
-    }
-
     // A guest joining for the first time
     const isNewMember = (m: RegularMember) => m.is_guest && !m.deactivated_at && !m.joined_at
-
-    // Member status and join date change capped balances everywhere in the treasury.
-    function invalidateBalances() {
-        for (const key of ['member-balances', 'guest-balances', 'all-payments', 'club-expenses', 'treasury-debt-timeline', 'member-penalties', 'my-balance',
-            'treasury-audit-preview']) {
-            void qc.invalidateQueries({queryKey: [key]})
-        }
-    }
 
     async function openPromoteConfirm(m: RegularMember) {
         setPromoteConfirm(m)
@@ -371,7 +313,7 @@ export function MembersPage() {
                 })
             }
             await Promise.all([refetchRoster(), refetchUsers()])
-            invalidateBalances()
+            invalidateBalances(qc)
             showToast(t('member.promotedToMember'))
             setPromoteConfirm(null)
         } catch (e: unknown) {
@@ -383,7 +325,7 @@ export function MembersPage() {
         try {
             await api.reactivateRegularMember(m.id)
             await Promise.all([refetchRoster(), refetchUsers()])
-            invalidateBalances()
+            invalidateBalances(qc)
             showToast(t('member.reactivated'))
         } catch (e: unknown) {
             toastError(e)
@@ -471,8 +413,8 @@ export function MembersPage() {
 
     /** Leaving the club, with or without app access. Whoever left already only has the account to settle. */
     const leaveAction = (m: RegularMember): MemberAction => m.deactivated_at
-        ? {icon: '💶', label: t('member.action.settle'), onClick: () => openLeave(m)}
-        : {icon: '👋', label: t('member.action.leave'), danger: true, onClick: () => openLeave(m)}
+        ? {icon: '💶', label: t('member.action.settle'), onClick: () => setLeaving(m)}
+        : {icon: '👋', label: t('member.action.leave'), danger: true, onClick: () => setLeaving(m)}
 
     function formatEveningCount(count?: number) {
         if (!count) return t('member.eveningCountNone')
@@ -741,72 +683,10 @@ export function MembersPage() {
             </Sheet>
 
             {/* Leaving the club / settling the account afterwards */}
-            <Sheet open={!!leaving} onClose={() => setLeaving(null)}
-                   title={t(settleOnly ? 'member.settleTitle' : 'member.leaveTitle')}>
-                <div className="flex flex-col gap-4">
-                    {!settleOnly && <p className="text-sm text-muted">{t('member.leaveHint')}</p>}
-                    {leaving && (
-                        <div className="kce-card p-3 flex items-center gap-3">
-                            <Avatar name={leaving.nickname || leaving.name} size="sm" variant="muted"/>
-                            <div className="font-bold text-sm">{leaving.nickname || leaving.name}</div>
-                        </div>
-                    )}
-                    {!settleOnly && (
-                        <Field label={t('member.membershipTo')} htmlFor="leave-date" hint={t('member.leaveDateHint')}>
-                            <input id="leave-date" className="kce-input w-full" type="date" required max={todayDateInput()}
-                                   value={leaveDate} onChange={e => setLeaveDate(e.target.value)}/>
-                        </Field>
-                    )}
-                    <div>
-                        <div className="field-label">{t('member.leaveAccount')}</div>
-                        {leaveBalance === undefined ? <SkeletonRows rows={1}/>
-                            : leaveBalance === null ? <p className="text-sm text-muted">{t('member.leaveBalanceFailed')}</p>
-                            : accountEven ? <p className="text-sm text-muted">{t('member.leaveEven')}</p>
-                            : <>
-                                <p className={`mb-2 text-sm font-bold ${leaveBalance < 0 ? 'text-danger-fg' : 'text-ink'}`}>
-                                    {t(leaveBalance < 0 ? 'member.leaveDebt' : 'member.leaveCredit')
-                                        .replace('{amount}', Math.abs(leaveBalance).toFixed(2).replace('.', ','))}
-                                </p>
-                                {!settleOnly && (
-                                    <ModeToggle value={leaveSettle} onChange={v => setLeaveSettle(v as 'later' | 'now')} options={[
-                                        {value: 'later', label: t('member.settleLater')},
-                                        {value: 'now', label: t('member.settleNow')},
-                                    ]}/>
-                                )}
-                                <p className="text-xs text-muted">
-                                    {t(!settleNow ? 'member.settleLaterHint'
-                                        : leaveBalance < 0 ? 'member.settleDebtHint' : 'member.settleCreditHint')}
-                                </p>
-                            </>}
-                    </div>
-                    {settleNow && leaveBalance > 0.005 && (
-                        <Field label={t('member.payoutLabel')} htmlFor="leave-payout">
-                            <div className="flex items-center gap-2">
-                                <span className="text-muted font-bold text-sm w-5 text-center flex-shrink-0 select-none">€</span>
-                                <input
-                                    id="leave-payout"
-                                    className="kce-input flex-1"
-                                    type="text" inputMode="decimal"
-                                    placeholder="0,00"
-                                    value={leavePayout}
-                                    onChange={e => setLeavePayout(e.target.value)}
-                                />
-                            </div>
-                        </Field>
-                    )}
-                    <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" className="flex-1" onClick={() => setLeaving(null)}>
-                            {t('action.cancel')}
-                        </Button>
-                        <Button variant="primary" size="sm" className="flex-1"
-                                disabled={leaveBusy || leaveBalance === undefined
-                                    || (settleOnly ? leaveBalance === null : !leaveDate || leaveDate > todayDateInput())}
-                                onClick={() => leaving && leave(leaving)}>
-                            {t(settleOnly ? 'member.action.settle' : 'member.leaveConfirm')}
-                        </Button>
-                    </div>
-                </div>
-            </Sheet>
+            {leaving && (
+                <LeaveSheet key={leaving.id} member={leaving} onClose={() => setLeaving(null)}
+                            onDone={() => Promise.all([refetchRoster(), refetchUsers()])}/>
+            )}
 
             <ConfirmSheet open={!!lockUser} onClose={() => setLockUser(null)} title={t('member.lockTitle')}
                           message={t('member.lockHint').replace('{name}', () => lockUser?.name ?? '')}

@@ -42,9 +42,10 @@ export interface BookingLine {
 }
 
 /** The cash book: the till, then every booking month by month. */
-export function BookingsNew({cash, cashBalance, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
-    cash: number
-    cashBalance?: number
+export function BookingsNew({cashBalance, netAssets, admin, onAdd, search, onSearch, loading, lines, months, isOpen, onToggle, monthBars}: {
+    /** The money that must really be there: what the month rows add up to. */
+    cashBalance: number
+    netAssets: number
     admin: boolean
     onAdd: () => void
     search: string
@@ -98,14 +99,14 @@ export function BookingsNew({cash, cashBalance, admin, onAdd, search, onSearch, 
             <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-sm text-muted">
-                        {t('treasury.cashOnHand')}
-                        <InfoTip term={t('treasury.cashOnHand')} text={t('treasury.flow.netAssetsInfo')}/>
+                        {t('treasury.flow.cashBalance')}
+                        <InfoTip term={t('treasury.flow.cashBalance')} text={t('treasury.flow.cashBalanceInfo')}/>
                     </p>
-                    <p className={`font-display text-3xl font-bold ${cash < 0 ? 'text-danger-fg' : ''}`}>{money(cash)}</p>
-                    {cashBalance != null && Math.abs(cashBalance - cash) > 0.005 && (
+                    <p className={`font-display text-3xl font-bold ${cashBalance < 0 ? 'text-danger-fg' : ''}`}>{money(cashBalance)}</p>
+                    {Math.abs(cashBalance - netAssets) > 0.005 && (
                         <p className="flex items-center gap-1.5 text-xs text-muted">
-                            {fill(t('treasury.bookings.bookBalance'), {total: money(cashBalance)})}
-                            <InfoTip term={t('treasury.flow.cashBalance')} text={t('treasury.flow.cashBalanceInfo')}/>
+                            {fill(t('treasury.bookings.netAssets'), {total: money(netAssets)})}
+                            <InfoTip term={t('treasury.cashOnHand')} text={t('treasury.flow.netAssetsInfo')}/>
                         </p>
                     )}
                 </div>

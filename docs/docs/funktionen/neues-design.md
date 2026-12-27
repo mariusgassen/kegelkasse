@@ -154,11 +154,11 @@ funktioniert trotzdem.
   ([Anleitung](kasse-fuehren)). Wo hier „Kassenwart“ steht, sind auch die Admins gemeint
 - Für alle gibt es vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
   **Analyse**, **Insights** und **Prüfung**
-- Die Übersicht zeigt zuerst offene **Zahlungsanfragen** (für Kassenwarte) mit **Zahlung bestätigen**,
-  dann das **Vereinsvermögen** mit **Export**, darunter die Posten für alle Jahre oder ein einzelnes Jahr
+- Die Übersicht ist für alle gleich und nur zum Lesen: **Mein Konto**, dann das **Vereinsvermögen**, darunter
+  die Posten für alle Jahre oder ein einzelnes Jahr
 - **Mein Konto** klappst du auf, um Anteil, Verlauf und Buchungshistorie zu sehen
-- Unter **Offen** begleicht der Kassenwart ein Konto mit einem Tipp auf die Zeile; bei Gästen stehen
-  **Begleichen** und **Übertragen** im ⋮-Menü
+- Ein Tipp auf eine Person öffnet ihr Konto. Unter **Kassenwart** begleicht ein Tipp auf die Zeile das Konto;
+  bei Gästen stehen **Begleichen** und **Übertragen** im ⋮-Menü
 - **Konten** zeigt oben, was insgesamt offen und bezahlt ist, darunter jedes Konto als Zeile. Ein Tipp
   klappt es auf: Über der Buchungshistorie stehen für Kassenwarte **Begleichen** und **Zahlung
   buchen**. Auf dem eigenen Konto erscheinen **Jetzt per PayPal überweisen**, **Per
@@ -167,7 +167,7 @@ funktioniert trotzdem.
 - Bei Gästen mit offenem Betrag stehen auch hier **Begleichen** und **Übertragen** im ⋮-Menü
 - Die Historie ist nach Monaten gegliedert; nur der neueste ist aufgeklappt. Zahlungen ändern oder
   löschen Kassenwarte im ⋮-Menü der Zeile
-- **Kassenbuch** zeigt Vereinsvermögen und Kassenbestand (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
+- **Kassenbuch** zeigt groß den Kassenbestand, darunter das Vereinsvermögen (für Kassenwarte mit **Buchung** daneben) und alle Buchungen
   als Zeilen nach Monaten. Bei einer Suche sind alle Monate mit Treffern offen
 
 ## Verein: Neuigkeiten, Mitglieder, Zeugwart und Dokumente
