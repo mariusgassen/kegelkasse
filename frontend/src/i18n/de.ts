@@ -920,7 +920,7 @@ export const de = {
     "member.promoteConfirm": "Zum Mitglied machen?",
     "member.promoteConfirmHint": "Der Gast wird Mitglied. Der Eintrittsbeitrag ist nach dem Kassenstand vorgeschlagen.",
     "member.entryFeeLabel": "Eintrittsbeitrag (optional)",
-    "member.entryFeeHint": "Anteil am Kassenstand, geteilt durch die bisherigen Mitglieder. Wird als Schuld verbucht.",
+    "member.entryFeeHint": "Anteil am Kassenstand, geteilt durch die bisherigen Mitglieder. Wird als Schuld und als Einnahme des Vereins verbucht.",
     "member.joinDateLabel": "Mitglied seit",
     "member.joinDateHint": "Abende davor zählen als Gastabende.",
     "member.rejoin": "Wieder eingetreten",

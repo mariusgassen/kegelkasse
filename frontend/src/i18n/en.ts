@@ -920,7 +920,7 @@ export const en = {
     "member.promoteConfirm": "Make member?",
     "member.promoteConfirmHint": "The guest becomes a member. The entry fee is suggested from the cash on hand.",
     "member.entryFeeLabel": "Entry fee (optional)",
-    "member.entryFeeHint": "Share of cash on hand, split across existing members. Booked as a debt.",
+    "member.entryFeeHint": "Share of cash on hand, split across existing members. Booked as a debt and as income of the club.",
     "member.joinDateLabel": "Member since",
     "member.joinDateHint": "Earlier evenings count as guest evenings.",
     "member.rejoin": "Joined again",

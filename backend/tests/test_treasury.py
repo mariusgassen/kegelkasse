@@ -338,6 +338,56 @@ class TestPaymentAsClubExpense:
         assert r.status_code == 400
 
 
+class TestPaymentAsClubIncome:
+    """An entry fee: the member owes it, the club has earned it."""
+    URL = "/api/v1/club/member-payments"
+
+    def _create(self, client, member, headers, **kw):
+        body = {"regular_member_id": member.id, "amount": -100, "note": "Eintrittsbeitrag", "as_club_income": True, **kw}
+        return client.post(self.URL, json=body, headers=headers)
+
+    def _booked_cash(self, client, headers):
+        """The money that has to be there by the books."""
+        paid = sum(p["amount"] for p in client.get(self.URL, headers=headers).json())
+        return paid - sum(e["amount"] for e in client.get("/api/v1/club/expenses", headers=headers).json())
+
+    def test_charging_moves_no_cash_and_paying_does(self, client, regular_member, admin_headers):
+        assert self._create(client, regular_member, admin_headers).status_code == 201
+        assert self._booked_cash(client, admin_headers) == 0
+        client.post(self.URL, headers=admin_headers, json={"regular_member_id": regular_member.id, "amount": 100})
+        assert self._booked_cash(client, admin_headers) == 100
+        balances = client.get("/api/v1/club/member-balances", headers=admin_headers).json()
+        assert next(b for b in balances if b["regular_member_id"] == regular_member.id)["balance"] == 0
+
+    def test_income_is_linked_and_names_the_member(self, client, db, club, regular_member, admin_headers):
+        self._create(client, regular_member, admin_headers)
+        income = db.query(ClubExpense).filter(ClubExpense.club_id == club.id).one()
+        name = regular_member.nickname or regular_member.name
+        assert (income.amount, income.description) == (-100, f"Eintrittsbeitrag {name}")
+
+    def test_edit_keeps_the_link(self, client, db, club, regular_member, admin_headers):
+        """The edit sheet sends as_club_expense=false for every withdrawal."""
+        pid = self._create(client, regular_member, admin_headers).json()["id"]
+        r = client.patch(f"{self.URL}/{pid}", headers=admin_headers,
+                         json={"amount": -80, "note": "Eintrittsbeitrag", "as_club_expense": False})
+        assert r.status_code == 200
+        db.expire_all()
+        income = db.query(ClubExpense).filter(ClubExpense.club_id == club.id).one()
+        assert (income.amount, income.is_deleted) == (-80, False)
+        assert self._booked_cash(client, admin_headers) == 0
+
+    def test_delete_removes_both(self, client, db, club, regular_member, admin_headers):
+        pid = self._create(client, regular_member, admin_headers).json()["id"]
+        assert client.delete(f"{self.URL}/{pid}", headers=admin_headers).status_code == 204
+        db.expire_all()
+        assert db.query(ClubExpense).filter(ClubExpense.club_id == club.id).one().is_deleted is True
+
+    def test_validation(self, client, regular_member, admin_headers, auth_headers):
+        assert self._create(client, regular_member, admin_headers, amount=100).status_code == 400
+        assert self._create(client, regular_member, admin_headers, note="").status_code == 400
+        assert self._create(client, regular_member, auth_headers).status_code == 403
+
+
 # ---------------------------------------------------------------------------
 # GET /api/v1/club/member-payments/{mid} — list payments for a member
 # ---------------------------------------------------------------------------

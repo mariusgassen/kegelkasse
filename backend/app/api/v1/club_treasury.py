@@ -151,6 +151,8 @@ class PaymentCreate(TrimmedModel):
     idempotency_key: Optional[str] = None
     # Member paid a club cost out of pocket (e.g. lane rental): also book a linked club expense
     as_club_expense: bool = False
+    # The member owes the club a contribution (entry fee): also book it as a linked income of the club
+    as_club_income: bool = False
     trip_id: Optional[int] = None  # Kegelfahrt the expense paid for (only with as_club_expense)
     category: Optional[str] = None  # category of the expense (only with as_club_expense)
     # Write off an open debt: settles the balance without any cash movement (club exit)
@@ -248,6 +250,12 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         raise HTTPException(400, "Kegelfahrt nur bei Vereinsausgaben")
     elif data.category:
         raise HTTPException(400, "Kategorie nur bei Vereinsausgaben")
+    if data.as_club_income:
+        if data.amount > 0:
+            raise HTTPException(400, "Beiträge an den Verein müssen ein negativer Betrag sein")
+        if not data.note:
+            raise HTTPException(400, "Beschreibung erforderlich")
+        group_id = str(uuid.uuid4())
     if data.is_writeoff and (data.amount < 0 or data.as_club_expense):
         raise HTTPException(400, "Abschreibung muss ein positiver Betrag sein")
     trip_id = _check_trip(db, user.club_id, data.trip_id)
@@ -265,16 +273,18 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
     )
     db.add(payment)
     expense_row = None
+    m_name = member.nickname or member.name
     if group_id:
         # Paired club expense keeps the treasury correct: the member is credited, the club paid the bill.
+        # A contribution is the mirror image: the member is charged, the club has an income (negative).
         expense_row = ClubExpense(
-            club_id=user.club_id, amount=data.amount, description=data.note,
+            club_id=user.club_id, amount=data.amount,
+            description=f"{data.note} {m_name}" if data.as_club_income else data.note,
             created_by=user.id, date=parsed_date, transfer_group_id=group_id, trip_id=trip_id,
             category=category,
         )
         db.add(expense_row)
     db.flush()
-    m_name = member.nickname or member.name
     kind_label = "Abschreibung" if data.is_writeoff else "Buchung"
     record_audit(
         db,
@@ -296,7 +306,8 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
             action="expense.create",
             entity_type="club_expense",
             entity_id=expense_row.id,
-            summary=f"Vereinsausgabe (Auslage {m_name}): {eur(expense_row.amount)}",
+            summary=(f"Vereinseinnahme (Beitrag {m_name}): {eur(-expense_row.amount)}" if data.as_club_income
+                     else f"Vereinsausgabe (Auslage {m_name}): {eur(expense_row.amount)}"),
             after=snapshot_expense(expense_row),
         )
     db.commit()
@@ -360,7 +371,8 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         )
         db.add(twin)
         twin_created = True
-    elif data.as_club_expense is False and twin:
+    elif data.as_club_expense is False and twin and not (old_amount < 0 and p.amount < 0):
+        # A contribution stays linked: it is no expense in the first place
         twin.is_deleted = True
         twin.deleted_at = p.updated_at
         twin.deleted_by = user.id
@@ -370,7 +382,7 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
     if twin and not twin_unlinked:
         twin.amount = p.amount
         twin.date = p.date
-        if p.note:
+        if p.note and p.amount > 0:
             twin.description = p.note
         twin.updated_at = p.updated_at
         twin.updated_by = user.id
