@@ -67,7 +67,7 @@ export function ReactionPill({className, label, onClick, allReactions, children}
                 <div
                     role="tooltip"
                     style={{position: 'fixed', bottom: pos.bottom, left: pos.left, zIndex: 9999, width: 200}}
-                    className="kce-card p-2 shadow-lg"
+                    className="kce-popover p-2"
                 >
                     <p className="text-xs font-bold text-muted mb-1">{t('comment.reaction.reactedBy')}</p>
                     <ul className="space-y-0.5 max-h-40 overflow-y-auto">
