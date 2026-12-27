@@ -48,7 +48,7 @@ Bei offenem Betrag (und hinterlegtem PayPal-Handle oder Bankkonto) kannst du dir
 
 Zwei Zahlen sagen, wie es um die Kasse steht:
 
-- **Kassenbestand**: das Geld, das wirklich da ist. Dieser Betrag muss auf dem Vereinskonto (z. B. PayPal) und in der Barkasse liegen.
+- **Kassenbestand**: das Geld, das wirklich da ist. Dieser Betrag muss auf dem Vereinskonto und in der Barkasse liegen.
 - **Vereinsvermögen**: was dem Verein gehört. Das ist der Kassenbestand plus offene Forderungen minus Guthaben der Mitglieder. Es ist die große Zahl oben.
 
 Darunter steht Zeile für Zeile, wie beide zustande kommen. Jede Zeile hat einen Balken, der dort beginnt, wo der vorige aufhört: Grün kommt dazu, Rot geht ab, die dunklen Balken sind die Stände. Ein Tipp auf das **ⓘ** neben einem Begriff erklärt ihn.
