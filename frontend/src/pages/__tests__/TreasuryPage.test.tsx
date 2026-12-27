@@ -2425,7 +2425,7 @@ describe('TreasuryPage — bars next to the numbers', () => {
         await onTab('overview')
         await setupWithData()
         await renderTreasuryPage()
-        expect(await screen.findByTestId('cash-flow-bar')).toBeInTheDocument()
+        expect(await screen.findByTestId('cash-flow')).toBeInTheDocument()
     })
 
     it('shows a paid-vs-open bar under the account totals', async () => {
@@ -2506,7 +2506,7 @@ describe('TreasuryPage — layout and actions', () => {
     it('puts waiting payments above the till and lets the treasurer confirm them there', async () => {
         await open()
         const confirm = await screen.findByRole('button', { name: 'paymentRequest.confirmPayment' })
-        expect(confirm.compareDocumentPosition(screen.getByTestId('cash-flow-bar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(confirm.compareDocumentPosition(screen.getByTestId('cash-flow')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         const { api } = await import('@/api/client.ts')
         fireEvent.click(confirm)
         await waitFor(() => expect(api.confirmPaymentRequest).toHaveBeenCalledWith(3))
@@ -2516,7 +2516,7 @@ describe('TreasuryPage — layout and actions', () => {
         await open()
         expect(screen.getByTestId('glance-amount-expenses').textContent).toContain('−')
         expect(screen.getByTestId('glance-amount-outstanding')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'treasury.bar.flowAria' }))
+        fireEvent.click(screen.getByRole('button', { name: 'treasury.flow.details' }))
         expect(setTab).toHaveBeenCalledWith('analysis')
         fireEvent.click(screen.getByRole('button', { name: 'report.export' }))
         expect(screen.getByTestId('sheet')).toBeInTheDocument()
@@ -2606,7 +2606,7 @@ describe('TreasuryPage — layout and actions', () => {
         vi.mocked(api.getExpenses).mockReturnValue(new Promise(() => {}) as any)
         await renderTreasuryPage()
         expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
-        expect(screen.queryByTestId('cash-flow-bar')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('cash-flow')).not.toBeInTheDocument()
     })
 
     const HISTORY = {

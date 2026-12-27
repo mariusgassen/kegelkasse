@@ -153,6 +153,10 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
         credit: t('treasury.history.kindCredit'),
     }
 
+    // Income is booked as a negative club expense.
+    const kindLabel = (e: BalanceEvent) =>
+        e.kind === 'expense' && e.delta > 0 ? t('treasury.booking.income') : KIND_LABEL[e.kind]
+
     function fDateTime(ts: number) {
         return new Date(ts).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'})
     }
@@ -227,7 +231,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
                                  // detail shows the change in outstanding debt and the resulting balance.
                                  const ariaLabel = count > 1
                                      ? `${count}× – ${fDateTime(last.ts)}`
-                                     : `${lastEvent.label || KIND_LABEL[lastEvent.kind]} – ${fDateTime(lastEvent.ts)} – ${fe(lastEvent.delta)}`
+                                     : `${lastEvent.label || kindLabel(lastEvent)} – ${fDateTime(lastEvent.ts)} – ${fe(lastEvent.delta)}`
                                  return (
                                      <g tabIndex={0} role="button" aria-label={ariaLabel} style={{cursor: 'pointer'}}
                                         onClick={(evt) => { evt.stopPropagation(); toggle() }}
@@ -302,7 +306,7 @@ export function BalanceHistoryChart({actualEvents, overlayEvents, actualLabel, v
                                      style={{background: withAlpha(meta.color), borderLeft: `2px solid ${meta.color}`}}>
                                     <span className="text-muted flex-shrink-0">{fDateTime(ev.ts)}</span>
                                     <span className="flex-shrink-0">{ev.icon ?? meta.icon}</span>
-                                    <span className="text-xs text-muted flex-shrink-0">{KIND_LABEL[ev.kind]}</span>
+                                    <span className="text-xs text-muted flex-shrink-0">{kindLabel(ev)}</span>
                                     <span className="text-ink truncate flex-1">{ev.label}</span>
                                     <span className="font-bold flex-shrink-0" style={{color: meta.color}}>{fe(ev.delta)}</span>
                                 </div>

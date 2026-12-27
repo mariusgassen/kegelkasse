@@ -336,6 +336,9 @@ function KpiTile({label, value, tone}: { label: string; value: string; tone?: To
 export function ReportDocument({data: raw, branding}: { data: ReportData; branding?: ReportBranding }) {
     const data = sanitize(raw)
     const s = data.summary
+    // Real money: what came in minus what went out. A single year only shows the change.
+    const cashBalance = s.total_payments - s.total_expenses
+    const change = data.period_label === 'Gesamt' ? '' : 'Veränderung '
     const base = branding?.color && /^#[0-9a-f]{6}$/i.test(branding.color) ? branding.color : DEFAULT_ACCENT
     const accent = ensureContrast(base, WHITE) // brand colour as text on white paper
     const bandText = readableOn(base, '#18181b', WHITE)
@@ -413,21 +416,25 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
 
                     <Section title="Zusammenfassung" accent={accent}>
                         <View style={{flexDirection: 'row', gap: 8, marginBottom: 8}}>
-                            <KpiTile label="Kassenstand" value={reportEuro(s.kassenstand)} tone={signTone(s.kassenstand)}/>
-                            <KpiTile label="Einzahlungen" value={reportEuro(s.total_payments)}/>
+                            <KpiTile label={`${change}Kassenbestand`} value={reportEuro(cashBalance)} tone={signTone(cashBalance)}/>
+                            <KpiTile label={`${change}Vereinsvermögen`} value={reportEuro(s.kassenstand)} tone={signTone(s.kassenstand)}/>
                             <KpiTile label="Strafen" value={reportEuro(s.total_penalties)}/>
-                            <KpiTile label="Ausgaben" value={reportEuro(s.total_expenses)}/>
+                        </View>
+                        <View style={{flexDirection: 'row', gap: 8, marginBottom: 8}}>
+                            <KpiTile label="Einzahlungen" value={reportEuro(s.total_payments)}/>
+                            <KpiTile label="Sonstige Einnahmen" value={reportEuro(data.other_income ?? 0)}/>
+                            <KpiTile label="Ausgaben" value={reportEuro(s.total_expenses + (data.other_income ?? 0))}/>
                         </View>
                         <Text style={{fontFamily: 'Helvetica', fontSize: 9, color: MUTED}}>
                             {`${s.evenings} Abende · ${s.members} aktive Mitglieder${
                                 (s.total_outstanding ?? 0) > 0
-                                    ? ` · ${reportEuro(s.total_outstanding!)} ${data.period_label === 'Gesamt' ? 'offen' : 'Schulden-Zuwachs'}`
+                                    ? ` · ${reportEuro(s.total_outstanding!)} ${data.period_label === 'Gesamt' ? 'offene Forderungen' : 'Zuwachs bei offenen Forderungen'}`
                                     : (s.total_outstanding ?? 0) < 0
-                                        ? ` · ${reportEuro(-s.total_outstanding!)} Schulden abgebaut`
+                                        ? ` · ${reportEuro(-s.total_outstanding!)} offene Forderungen abgebaut`
                                         : ''
                             }${
                                 (s.total_credit ?? 0) > 0
-                                    ? ` · ${reportEuro(s.total_credit!)} ${data.period_label === 'Gesamt' ? 'Mitgliederguthaben' : 'Guthaben-Zuwachs'}`
+                                    ? ` · ${reportEuro(s.total_credit!)} ${data.period_label === 'Gesamt' ? 'Guthaben der Mitglieder' : 'Guthaben-Zuwachs'}`
                                     : (s.total_credit ?? 0) < 0
                                         ? ` · ${reportEuro(-s.total_credit!)} aus Guthaben verrechnet`
                                         : ''
@@ -501,7 +508,7 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
                                     {w: catCols[2], head: 'Betrag', align: 'right'},
                                 ]}
                                 rows={expensesByCategory(data)}
-                                footer={{cells: ['GESAMT', '', reportEuro(s.total_expenses)]}}
+                                footer={{cells: [(data.other_income ?? 0) > 0 ? 'Ausgaben abzüglich Einnahmen' : 'GESAMT', '', reportEuro(s.total_expenses)]}}
                             />
                         </Section>
                     )}

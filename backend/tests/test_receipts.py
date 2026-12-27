@@ -556,4 +556,4 @@ def test_report_by_category(client, treasurer):
     sheet = load_workbook(io.BytesIO(r.content))["Ausgaben nach Kategorie"]
     assert [c.value for c in sheet[2]] == ["Kegelfahrt", 1, 150]
     last = [c.value for c in sheet[sheet.max_row]]
-    assert (last[0], last[2]) == ("GESAMT", 720)
+    assert (last[0], last[2]) == ("Ausgaben abzüglich Einnahmen", 720)

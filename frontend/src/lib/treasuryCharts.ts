@@ -13,7 +13,7 @@ export interface WaterfallStep {
     range: [number, number]
 }
 
-/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income + open debt = Kassenstand. */
+/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income + open debt = Vereinsvermögen. */
 export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
     const steps: WaterfallStep[] = []
     // Every bar starts at the 0 baseline (magnitude only); colour carries in/out/total. Negative totals extend left.
@@ -77,7 +77,7 @@ export interface SankeyGraph {
     links: {source: number; target: number; value: number}[]
 }
 
-/** Where the money comes from (paid in, other income, open debt) and where it goes (member credit, expenses, Kassenstand). */
+/** Where the money comes from (paid in, other income, open debt) and where it goes (member credit, expenses, Vereinsvermögen). */
 export function sankeyGraph(s: TreasurySummary): SankeyGraph {
     const keys = ['paidIn', 'otherIncome', 'outstanding', 'credit', 'expenses', 'cash'] as const
     const idx = Object.fromEntries(keys.map((k, i) => [k, i])) as Record<(typeof keys)[number], number>

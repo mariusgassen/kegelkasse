@@ -29,7 +29,7 @@ describe('treasurySummary', () => {
     it('returns all zeros for empty inputs', () => {
         const s = treasurySummary([], [], [])
         expect(s).toEqual({
-            paidIn: 0, expensesGross: 0, otherIncome: 0, expensesNet: 0, settledCash: 0, cashOnHand: 0,
+            paidIn: 0, expensesGross: 0, otherIncome: 0, expensesNet: 0, cashBalance: 0, cashOnHand: 0,
             outstanding: 0, outstandingCount: 0,
             credit: 0, creditCount: 0, projectedCash: 0,
         })
@@ -96,9 +96,9 @@ describe('treasurySummary', () => {
         expect(s.creditCount).toBe(0)
     })
 
-    it('excludes member credit from cashOnHand and includes settled cash plus outstanding', () => {
+    it('excludes member credit from cashOnHand and keeps it in the cash balance', () => {
         // Member 1 paid 100 for 40 penalties (+60 credit); Member 2 paid 20 for 60 penalties (-40 debt); 10 expense.
-        // settledCash = (120 - 60) - 10 = 50; outstanding = 40; cashOnHand = 50 + 40 = 90.
+        // cashBalance = 120 - 10 = 110 (credit included); cashOnHand = 110 + 40 outstanding - 60 credit = 90.
         const s = treasurySummary(
             [bal(60, 100, 40), bal(-40, 20, 60)],
             [],
@@ -106,19 +106,19 @@ describe('treasurySummary', () => {
         )
         expect(s.paidIn).toBe(120)
         expect(s.credit).toBe(60)
-        expect(s.settledCash).toBe(50)
+        expect(s.cashBalance).toBe(110)
         expect(s.outstanding).toBe(40)
         expect(s.cashOnHand).toBe(90)
         expect(s.projectedCash).toBe(90)
     })
 
-    it('computes cashOnHand as settled cash plus outstanding', () => {
+    it('computes cashOnHand as cash balance plus outstanding', () => {
         const s = treasurySummary(
             [bal(-10, 5, 15), bal(0, 20, 20)],
             [],
             [{amount: 8}],
         )
-        expect(s.settledCash).toBe(17)
+        expect(s.cashBalance).toBe(17)
         expect(s.outstanding).toBe(10)
         expect(s.cashOnHand).toBe(27)
         expect(s.projectedCash).toBe(27)
@@ -129,7 +129,7 @@ describe('treasurySummary', () => {
         expect(s.paidIn).toBe(0.1)
         expect(s.expensesGross).toBe(0.03)
         expect(s.expensesNet).toBe(0.03)
-        expect(s.settledCash).toBe(0.07)
+        expect(s.cashBalance).toBe(0.07)
         expect(s.cashOnHand).toBe(0.17)
     })
 })
@@ -193,7 +193,7 @@ describe('writeOffOutstandingDebt', () => {
         expect(before.outstanding).toBe(25)
         expect(after.outstanding).toBe(5)
         expect(before.cashOnHand - after.cashOnHand).toBe(20)
-        expect(before.settledCash).toBe(after.settledCash)
+        expect(before.cashBalance).toBe(after.cashBalance)
     })
 })
 

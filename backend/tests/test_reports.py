@@ -355,6 +355,30 @@ class TestReportDataCapsAndActive:
         db.delete(settings)
         db.commit()
 
+    def test_bookings_name_income_and_payouts_and_show_gross_expenses(self, client, admin_headers, db, club):
+        import io
+        from openpyxl import load_workbook
+        from models.payment import MemberPayment, ClubExpense
+        m = RegularMember(club_id=club.id, name="Kassierer", is_active=True)
+        db.add(m)
+        db.flush()
+        db.add_all([
+            MemberPayment(club_id=club.id, regular_member_id=m.id, amount=100.0),
+            MemberPayment(club_id=club.id, regular_member_id=m.id, amount=-15.0),
+            ClubExpense(club_id=club.id, description="Bahn", amount=40.0),
+            ClubExpense(club_id=club.id, description="Zuschuss", amount=-30.0),
+        ])
+        db.commit()
+        body = client.get("/api/v1/reports/data", headers=admin_headers).json()
+        assert {(b["type"], b["amount"]) for b in body["bookings"]} == {
+            ("Einzahlung", 100.0), ("Auszahlung", -15.0), ("Ausgabe", -40.0), ("Einnahme", 30.0),
+        }
+        wb = load_workbook(io.BytesIO(client.get("/api/v1/reports/export?format=xlsx", headers=admin_headers).content))
+        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=13)}
+        assert overview["Ausgaben (gesamt)"] == "40,00 €"
+        assert overview["Sonstige Einnahmen"] == "30,00 €"
+        assert overview["Kassenbestand"] == "75,00 €"
+
     def test_kassenstand_includes_outstanding_debt(self, client, admin_headers, db, club):
         from models.payment import MemberPayment
         debtor = RegularMember(club_id=club.id, name="Schuldner", is_active=True)
@@ -441,17 +465,18 @@ class TestReportDataCapsAndActive:
         assert body["summary"]["total_outstanding"] == -50.0
         assert body["summary"]["kassenstand"] == 50.0
 
-        # Excel overview: all-time vs year report labels and Kassenstand
+        # Excel overview: all-time vs year report labels and net assets
         r_all = client.get("/api/v1/reports/export?format=xlsx", headers=admin_headers)
         wb = load_workbook(io.BytesIO(r_all.content))
-        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=11)}
-        assert overview["Mitgliederguthaben"] == "30,00 €"
-        assert overview["Offen"] == "0,00 €"
-        assert overview["Kassenstand"] == "100,00 €"
+        overview = {row[0].value: row[1].value for row in wb["Übersicht"].iter_rows(min_row=6, max_row=13)}
+        assert overview["Guthaben der Mitglieder"] == "30,00 €"
+        assert overview["Offene Forderungen"] == "0,00 €"
+        assert overview["Kassenbestand"] == "130,00 €"
+        assert overview["Vereinsvermögen"] == "100,00 €"
 
         r_year = client.get("/api/v1/reports/export?format=xlsx&year=2025", headers=admin_headers)
         wb_year = load_workbook(io.BytesIO(r_year.content))
-        overview_year = {row[0].value: row[1].value for row in wb_year["Übersicht"].iter_rows(min_row=6, max_row=11)}
-        assert overview_year["Guthaben-Veränderung"] == "30,00 €"
-        assert overview_year["Offene Schulden-Veränderung"] == "-50,00 €"
-        assert overview_year["Kassenstand"] == "50,00 €"
+        overview_year = {row[0].value: row[1].value for row in wb_year["Übersicht"].iter_rows(min_row=6, max_row=13)}
+        assert overview_year["Veränderung Guthaben der Mitglieder"] == "30,00 €"
+        assert overview_year["Veränderung Offene Forderungen"] == "-50,00 €"
+        assert overview_year["Veränderung Vereinsvermögen"] == "50,00 €"
