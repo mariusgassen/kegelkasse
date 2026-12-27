@@ -176,7 +176,7 @@ in den Vereinsfarben, z. B. die Kegelbahn, die Strafentafel mit Kreide oder der 
 
 - Wie viele Abende du dabei warst
 - Strafentafel: gesamte Strafen, Anzahl, Lieblingsstrafe (häufigster Straftyp) und teuerste Einzelstrafe
-- Wie oft König, Tippspiel-Extrapunkte und wie viele Spielsiege
+- Wie oft König, Tippspiel-Extrapunkte (falls dein Verein tippt) und wie viele Spielsiege
 - Getränkerunden (Bier & Schnaps) als Striche auf dem Deckel. Bei vielen Runden steht ein Strich für
   mehrere, das steht dann dabei
 - Geklebte Sticker und ihre Orte
