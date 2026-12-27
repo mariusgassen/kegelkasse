@@ -2000,7 +2000,7 @@ describe('TreasuryPage — settle payment (Kassenwart tab)', () => {
         await setupAsAdmin()
     })
 
-    it('shows settle button next to debtor name', async () => {
+    it('offers settling in the menu next to the debtor name', async () => {
         const { api } = await import('@/api/client.ts')
         vi.mocked(api.getClub).mockResolvedValue({ id: 1, name: 'TestClub', settings: {} } as any)
         vi.mocked(api.getMyPaymentRequests).mockResolvedValue([] as any)
@@ -2013,8 +2013,8 @@ describe('TreasuryPage — settle payment (Kassenwart tab)', () => {
         vi.mocked(api.getAllPayments).mockResolvedValue([] as any)
         vi.mocked(api.getMemberPayments).mockResolvedValue([] as any)
         await renderTreasuryPage()
-        await waitFor(() => screen.getByText(/treasury\.payment\.settle/))
-        expect(screen.getByText(/treasury\.payment\.settle/)).toBeInTheDocument()
+        fireEvent.click(await screen.findByLabelText('action.more: Hansi'))
+        expect(await screen.findByText('treasury.payment.settle')).toBeInTheDocument()
     })
 })
 
@@ -2203,10 +2203,9 @@ describe('TreasuryPage — submitPayment error', () => {
         const { toastError } = await import('@/utils/error.ts')
         vi.mocked(api.createMemberPayment).mockRejectedValueOnce(new Error('payment failed'))
         await renderTreasuryPage()
-        // Hansi has negative balance (-5.50) → shows in debtors section with settle button (Kassenwart tab)
-        await waitFor(() => screen.getByText('Hansi'))
-        const settleBtn = screen.getAllByText('treasury.payment.settle')[0]
-        fireEvent.click(settleBtn)
+        // Hansi has negative balance (-5.50) → shows in debtors section with settle in its menu (Kassenwart tab)
+        await screen.findByLabelText('action.more: Hansi')
+        await clickMenuAction('treasury.payment.settle')
         await waitFor(() => screen.getByTestId('sheet'))
         // Amount is pre-filled with abs(balance), just submit
         fireEvent.click(screen.getByText('submit-sheet'))
@@ -2804,9 +2803,21 @@ describe('TreasuryPage — Kassenwart tab', () => {
         expect(setTab).toHaveBeenCalledWith('audit')
     })
 
-    it('settles a debtor by tapping the row', async () => {
+    it.each([['Hansi', 5], ['Gunda', 9], ['Franz', 6]])('opens the account of %s to look at, without booking', async (name, id) => {
+        const api = await open({
+            guests: [{regular_member_id: 9, name: 'Gunda', nickname: null, balance: -2, payments_total: 0, penalty_total: 2}],
+            members: [...REGULAR_MEMBERS, {id: 6, name: 'Franz', nickname: null, is_guest: false, deactivated_at: '2026-03-01T00:00:00'}],
+        })
+        fireEvent.click((await screen.findByText(name)).closest('button')!)
+        expect(setTab).toHaveBeenCalledWith('accounts')
+        expect(screen.queryByTestId('sheet')).not.toBeInTheDocument()
+        await waitFor(() => expect(api.getMemberPayments).toHaveBeenCalledWith(id))
+    })
+
+    it('settles a debtor from the row menu', async () => {
         await open()
-        fireEvent.click(await screen.findByRole('button', { name: /Hansi/ }))
+        await screen.findByLabelText('action.more: Hansi')
+        await clickMenuAction('treasury.payment.settle')
         expect(screen.getByTestId('sheet')).toBeInTheDocument()
         expect(screen.getByDisplayValue('5.50')).toBeInTheDocument()
     })
@@ -2850,7 +2861,8 @@ describe('TreasuryPage — Kassenwart tab', () => {
         useAppStore.getState = () => ({setRegularMembers}) as any
         vi.mocked(api.settleAccount).mockResolvedValue(undefined as any)
         vi.mocked(api.listRegularMembers).mockResolvedValue(REGULAR_MEMBERS as any)
-        fireEvent.click(await screen.findByRole('button', { name: /Franz.*desk\.leftOn/ }))
+        fireEvent.click(await screen.findByLabelText('action.more: Franz'))
+        fireEvent.click(await screen.findByText('member.action.settle'))
         await screen.findByText('member.leaveEven')
         fireEvent.click(screen.getByText('member.action.settle'))
         await waitFor(() => expect(api.settleAccount).toHaveBeenCalledWith(6, {left_on: undefined, payout: 0}))
