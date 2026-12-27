@@ -58,6 +58,10 @@ const FACTS = {
         expenses_by_category: [{category: 'lane', amount: 20}], biggest_expenses: [],
     },
     trips: [{destination: 'Pilsen', from: '2026-06-05', to: '2026-06-07', participants: ['Tina', 'Vera']}],
+    pins: [
+        {name: 'Präsident', icon: '🎩', president: true, holder: 'Tina', since: '2026-01-09'},
+        {name: 'Pechvogel', icon: '🐦', president: false, holder: null, since: null},
+    ],
     polls: [],
 }
 const draft = (id: number, over = {}) => ({
@@ -108,6 +112,9 @@ describe('WrappedPrep', () => {
         expect(screen.getByText('🏆 Fuchsjagd: Tina')).toBeInTheDocument()
         fireEvent.click(button(/wrapped\.prep\.treasury/))
         expect(screen.getByText(/treasury\.category\.lane/)).toBeInTheDocument()
+        fireEvent.click(button(/pin\.title/))
+        expect(screen.getByText(/Tina \(wrapped\.prep\.since\)/)).toBeInTheDocument()
+        expect(screen.getByText('wrapped.prep.noHolder')).toBeInTheDocument()
         fireEvent.click(button(/Pilsen/))
         expect(screen.getByText('Tina, Vera')).toBeInTheDocument()
     })

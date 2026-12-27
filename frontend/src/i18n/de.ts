@@ -1354,6 +1354,8 @@ export const de = {
     "wrapped.prep.uncategorised": "ohne Kategorie",
     "wrapped.prep.openNow": "Heute noch offen",
     "wrapped.prep.treasury": "Kasse",
+    "wrapped.prep.since": "seit {date}",
+    "wrapped.prep.noHolder": "nicht vergeben",
     "wrapped.prep.polls": "Umfragen",
     "wrapped.prep.guests": "Gäste",
     "wrapped.prep.corrections": "Nachtrag/Korrektur:",

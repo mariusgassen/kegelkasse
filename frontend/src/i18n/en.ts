@@ -1354,6 +1354,8 @@ export const en = {
     "wrapped.prep.uncategorised": "no category",
     "wrapped.prep.openNow": "Still open today",
     "wrapped.prep.treasury": "Treasury",
+    "wrapped.prep.since": "since {date}",
+    "wrapped.prep.noHolder": "not awarded",
     "wrapped.prep.polls": "Polls",
     "wrapped.prep.guests": "Guests",
     "wrapped.prep.corrections": "Carry-over/correction:",
