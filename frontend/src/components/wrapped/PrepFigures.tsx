@@ -22,7 +22,7 @@ const penaltyRow = (p: WrappedPenaltyType): Row => [`${p.name} (${p.count}×)`, 
 export function PrepFigures({facts}: {facts: Prep['facts']}) {
     const t = useT()
     const paid = useGuestAmount()
-    const {club, previous_year: before, treasury, guests, trips, polls} = facts
+    const {club, previous_year: before, treasury, guests, trips, pins, polls} = facts
     const versus = (value: number | undefined, format: (v: number) => string = String) =>
         value === undefined ? '' : ` (${t('wrapped.prep.before')} ${format(value)})`
     const clubRows: Row[] = [
@@ -86,6 +86,12 @@ export function PrepFigures({facts}: {facts: Prep['facts']}) {
                     <p className="text-sm text-muted">{trip.participants.join(', ') || '–'}</p>
                 </Section>
             ))}
+            {pins.length > 0 && (
+                <Section title={`${t('pin.title')} (${pins.length})`}>
+                    <Rows rows={pins.map(p => [`${p.icon} ${p.name}`, p.holder
+                        ? `${p.holder}${p.since ? ` (${t('wrapped.prep.since').replace('{date}', day(p.since))})` : ''}` : t('wrapped.prep.noHolder')])}/>
+                </Section>
+            )}
             {polls.length > 0 && (
                 <Section title={`${t('wrapped.prep.polls')} (${polls.length})`}>
                     <ul className="flex flex-col gap-4">
