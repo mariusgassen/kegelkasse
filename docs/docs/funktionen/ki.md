@@ -77,8 +77,10 @@ dem Knopf **✨ KI fragen** antwortet Claude kurz.
 - **Anweisungen sind anklickbar:** „Geh zu **Kasse → Konten**“ ist ein Knopf, der dich direkt dorthin
   bringt (auch zu einem bestimmten Termin, einer Ankündigung oder ins Profil). Doku-Verweise öffnen die
   Dokumentation in einem neuen Tab. Admin-Seiten werden nur Admins angeboten.
-- **Keine Beträge einzelner Personen:** Kontostände, Schulden oder Strafensummen pro Mitglied nennt die
-  Suche nie. Fragst du danach, bekommst du einen Link zu deinem Konto in der Kasse.
+- Fragen zur **Kasse** beantwortet sie aus den Monatsständen, Buchungen und Konten, die jedes Mitglied
+  in der [Kasse](kasse) sieht, z. B. *„Warum sind im November nur 40 € mehr in der Kasse?“*, *„Wofür haben wir
+  dieses Jahr am meisten ausgegeben?“* oder *„Wer hat im Oktober eingezahlt?“*. Sie kennt Kassenbestand und
+  Vereinsvermögen am Ende jedes Monats und die einzelnen Buchungen des Zeitraums, nach dem du fragst.
 
 Die Antwort stammt von einer KI und kann Fehler enthalten. Die Dokumentation erreichst du außerdem
 jederzeit über den Link unten in der Suche und im Profil.
@@ -140,12 +142,15 @@ nicht überschrieben. Klappt das Auslesen nicht, füllst du das Formular von Han
 An Claude geht nur, was die jeweilige Funktion braucht:
 
 - Mitglieder erscheinen mit **Kegelname**, sonst nur mit **Vorname**; Gäste nur mit Vorname. Beim Abendrückblick geht bei Mitgliedern mit Kegelname zusätzlich der **Vorname** mit, damit die KI richtig gendern kann (z. B. Königin); sie nennt ihn nicht im Text.
-- Keine E-Mail-Adressen, keine Kontostände einzelner Personen.
+- Keine E-Mail-Adressen. Kontostände einzelner Personen nur bei Fragen zur Kasse.
 - Beim Vorbereiten des Jahresrückblicks gehen die Rohdaten des Jahres raus: Teilnehmer, Strafen und
   Getränke je Abend, Spiele, Königstipps, Umfrageergebnisse, Ein- und Austritte sowie die Vereinskasse mit
   Summen und den größten Ausgaben samt Beschreibung.
-- Bei der KI-Suche gehen nur Daten raus, die das fragende Mitglied selbst sehen kann, und keine
-  Geldbeträge einzelner Personen.
+- Bei der KI-Suche gehen nur Daten raus, die das fragende Mitglied selbst sehen kann. **Buchungen und
+  Kontostände** sind nur dabei, wenn die Frage die Kasse betrifft: die Summen aller Monate, die Buchungen des
+  gefragten Zeitraums und die aktuellen Konten. Echte Namen von Mitgliedern und Gästen werden auch in Notizen und
+  Beschreibungen durch Kegelname oder Vorname ersetzt, E-Mail-Adressen und IBANs entfernt. Namen von Leuten, die
+  nicht in der App stehen, erkennt die Kegelkasse in Notizen nicht.
 - Beim Buchungs-Check gehen **nur die auffälligen Buchungen** raus (Kegelname/Beschreibung, Betrag,
   Datum, Notiz) plus die Mediane des Zeitraums, nicht das ganze Kassenbuch.
 - Beim Auslesen eines Belegs geht **das Foto oder PDF selbst** an Claude, mit allem, was darauf steht.
