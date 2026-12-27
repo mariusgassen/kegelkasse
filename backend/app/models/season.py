@@ -5,6 +5,7 @@ from core.database import Base
 
 
 class SeasonSnapshot(Base):
+    """Unused since approving a treasury audit locks its period. Dropped one release later (rolling updates)."""
     __tablename__ = "season_snapshot"
 
     id = Column(Integer, primary_key=True, index=True)

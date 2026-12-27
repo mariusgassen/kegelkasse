@@ -168,6 +168,7 @@ vi.mock('@/store/app.ts', async (importOriginal) => ({
         { getState: () => storeState },
     ),
     isAdmin: vi.fn(() => false),
+    isTreasurer: vi.fn(() => false),
 }))
 
 // Mock authState so we can control isLoggedIn()
@@ -401,7 +402,7 @@ describe('App — authenticated', () => {
             expect(setPage).toHaveBeenCalledWith('stickers')
         })
 
-        it.each(['admin', 'treasurer', 'it_admin'])('lists the administration for %s', async role => {
+        it.each(['admin', 'it_admin'])('lists the administration for %s', async role => {
             // Roles come on top of "member", so the primary role alone says nothing
             storeState.user = { ...mockUser, role: 'member', roles: ['member', role] } as any
             await openPage('home')

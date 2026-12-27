@@ -266,13 +266,14 @@ describe('api.updateRegularMember', () => {
     })
 })
 
-describe('api.deleteRegularMember', () => {
-    it('DELETEs /club/regular-members/{id}', async () => {
-        mockFetch.mockResolvedValueOnce(noContent())
+describe('api.settleAccount', () => {
+    it('POSTs the exit day and the payout', async () => {
+        mockFetch.mockResolvedValueOnce(jsonOk({ ok: true }))
         const { api } = await import('../client')
-        await api.deleteRegularMember(3)
-        expect(mockFetch.mock.calls[0][0]).toBe('/api/v1/club/regular-members/3')
-        expect(mockFetch.mock.calls[0][1].method).toBe('DELETE')
+        await api.settleAccount(3, { left_on: '2026-03-01', payout: 5 })
+        expect(mockFetch.mock.calls[0][0]).toBe('/api/v1/club/regular-members/3/settle')
+        expect(mockFetch.mock.calls[0][1].method).toBe('POST')
+        expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ left_on: '2026-03-01', payout: 5 })
     })
 })
 

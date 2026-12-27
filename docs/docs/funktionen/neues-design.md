@@ -150,7 +150,9 @@ funktioniert trotzdem.
 
 ## Kasse
 
-- Es gibt vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
+- Kassenwart und Admins haben den Reiter **Kassenwart** mit allem, was zu erledigen ist
+  ([Anleitung](kasse-fuehren)). Wo hier „Kassenwart“ steht, sind auch die Admins gemeint
+- Für alle gibt es vier Reiter: **Übersicht**, **Konten**, **Kassenbuch** und **Mehr**. Unter **Mehr** liegen
   **Analyse**, **Insights** und **Prüfung**
 - Die Übersicht zeigt zuerst offene **Zahlungsanfragen** (für Kassenwarte) mit **Zahlung bestätigen**,
   dann das **Vereinsvermögen** mit **Export**, darunter die Posten für alle Jahre oder ein einzelnes Jahr
@@ -215,5 +217,3 @@ funktioniert trotzdem.
   aller Bereiche
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
-- Auch der **Saisonabschluss** zeigt die Jahreshistorie und die Schrittlisten als flache Zeilen
-  ohne verschachtelte Karten

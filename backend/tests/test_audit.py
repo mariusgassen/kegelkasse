@@ -5,15 +5,16 @@ Tests for the Kassenprüfung (treasury audit) endpoints:
   POST /treasury-audits/, /{aid}/sign
   DELETE /treasury-audits/{aid}, /{aid}/sign
 """
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.orm import Session
 
+from core.clubtime import club_today
 from core.security import create_access_token, get_password_hash
 from models.audit import TreasuryAudit, TreasuryAuditSignature
 from models.club import Club
-from models.evening import RegularMember
+from models.evening import Evening, RegularMember
 from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
 
@@ -271,3 +272,84 @@ class TestAuditLifecycle:
             db.delete(a)
             db.delete(other)
             db.commit()
+
+
+class TestApprovedPeriodIsLocked:
+    @pytest.fixture()
+    def booked(self, client, db, club, admin, alice, auditor):
+        payment = _pay(db, club, alice, 10, date(2024, 5, 1))
+        expense = _exp(db, club, 20, date(2024, 5, 1))
+        body = {"period_start": "2024-01-01", "period_end": "2024-12-31"}
+        aid = client.post("/api/v1/treasury-audits/", json=body, headers=_headers(admin)).json()["id"]
+        yield payment, expense, f"/api/v1/treasury-audits/{aid}/sign"
+        db.query(Evening).filter(Evening.club_id == club.id).delete()
+        db.commit()
+
+    @staticmethod
+    def _calls(member_id, payment, expense):
+        day = {"date": "2024-06-01"}
+        return [
+            ("post", "/club/member-payments", {"regular_member_id": member_id, "amount": 5, **day}),
+            ("patch", f"/club/member-payments/{payment.id}", {"amount": 11}),
+            ("delete", f"/club/member-payments/{payment.id}", None),
+            ("post", "/club/expenses", {"amount": 5, "description": "Bahn", **day}),
+            ("patch", f"/club/expenses/{expense.id}", {"amount": 21}),
+            ("delete", f"/club/expenses/{expense.id}", None),
+            ("delete", f"/club/expenses/{expense.id}/receipt", None),
+            ("post", "/evening/", day),
+        ]
+
+    def test_nothing_changes_until_the_signature_is_withdrawn(self, client, db, admin, auditor, alice, booked):
+        payment, expense, sign = booked
+        signed = client.post(sign, json={"approved": True}, headers=_headers(auditor)).json()
+        assert signed["locks_until"] == "2024-12-31"
+        for method, path, body in self._calls(alice.id, payment, expense):
+            res = client.request(method, f"/api/v1{path}", json=body, headers=_headers(admin))
+            assert (res.status_code, "gesperrt" in res.json()["detail"]) == (400, True), path
+        db.expire_all()
+        assert (payment.amount, payment.is_deleted, expense.amount, expense.is_deleted) == (10, False, 20, False)
+
+        client.delete(sign, headers=_headers(auditor))
+        url = f"/api/v1/club/member-payments/{payment.id}"
+        assert client.patch(url, json={"amount": 11}, headers=_headers(admin)).status_code == 200
+
+    def test_an_objection_does_not_lock(self, client, admin, auditor, booked):
+        payment, _, sign = booked
+        client.post(sign, json={"approved": False, "note": "Beleg fehlt"}, headers=_headers(auditor))
+        url = f"/api/v1/club/member-payments/{payment.id}"
+        assert client.patch(url, json={"amount": 11}, headers=_headers(admin)).status_code == 200
+
+    def test_a_booking_cannot_move_into_the_period(self, client, db, club, admin, auditor, alice, booked):
+        client.post(booked[2], json={"approved": True}, headers=_headers(auditor))
+        later = _pay(db, club, alice, 5, date(2025, 2, 1))
+        url = f"/api/v1/club/member-payments/{later.id}"
+        assert client.patch(url, json={"date": "2024-12-31"}, headers=_headers(admin)).status_code == 400
+        db.expire_all()
+        assert later.date == date(2025, 2, 1)
+
+    def test_evenings_stay_put(self, client, db, club, admin, auditor, booked):
+        evening = Evening(club_id=club.id, date=datetime(2024, 5, 1, 20, tzinfo=timezone.utc), is_closed=True)
+        db.add(evening)
+        db.commit()
+        client.post(booked[2], json={"approved": True}, headers=_headers(auditor))
+        url = f"/api/v1/evening/{evening.id}"
+        for change in ({"date": "2025-05-01"}, {"is_closed": False}):
+            assert client.patch(url, json=change, headers=_headers(admin)).status_code == 400
+        assert client.delete(url, headers=_headers(admin)).status_code == 400
+        assert client.get("/api/v1/evening/", headers=_headers(admin)).json()[0]["season_closed"] is True
+
+    def test_changed_bookings_need_a_new_audit(self, client, db, auditor, booked):
+        payment, _, sign = booked
+        payment.amount = 99
+        db.commit()
+        assert client.post(sign, json={"approved": True}, headers=_headers(auditor)).status_code == 400
+        assert client.post(sign, json={"approved": False, "note": "Geändert"}, headers=_headers(auditor)).status_code == 200
+
+    def test_the_day_of_the_audit_stays_open(self, client, db, club, admin, auditor, alice):
+        today = club_today()
+        body = {"period_start": "2024-01-01", "period_end": today.isoformat()}
+        audit = client.post("/api/v1/treasury-audits/", json=body, headers=_headers(admin)).json()
+        assert audit["locks_until"] == (today - timedelta(days=1)).isoformat()
+        client.post(f"/api/v1/treasury-audits/{audit['id']}/sign", json={"approved": True}, headers=_headers(auditor))
+        booking = {"regular_member_id": alice.id, "amount": 5}
+        assert client.post("/api/v1/club/member-payments", json=booking, headers=_headers(admin)).status_code == 201

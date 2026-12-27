@@ -14,7 +14,6 @@ from models.evening import ClubTeam, Evening, EveningPlayer, RegularMember
 from models.game import Game, GameTemplate
 from models.payment import ClubExpense, MemberPayment, PaymentRequest
 from models.penalty import PenaltyLog, PenaltyType
-from models.season import SeasonSnapshot
 from models.user import InviteToken, User, UserRole
 
 
@@ -33,7 +32,6 @@ def cleanup(db: Session, club: Club):
         db.query(MemberPayment).filter(MemberPayment.club_id == cid).delete(synchronize_session=False)
         db.query(ClubExpense).filter(ClubExpense.club_id == cid).delete(synchronize_session=False)
         db.query(ClubTrip).filter(ClubTrip.club_id == cid).delete(synchronize_session=False)
-        db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == cid).delete(synchronize_session=False)
         ev_ids = [eid for (eid,) in db.query(Evening.id).filter(Evening.club_id == cid).all()]
         if ev_ids:
             db.query(PenaltyLog).filter(PenaltyLog.evening_id.in_(ev_ids)).delete(synchronize_session=False)
@@ -417,10 +415,6 @@ class TestAuditLogDomainCoverageAndQueries:
             headers=admin_headers,
         ).status_code == 200
 
-        # 5. Season close & reopen
-        assert client.post("/api/v1/season/close", json={"year": 2026}, headers=admin_headers).status_code == 201
-        assert client.delete("/api/v1/season/snapshots/2026", headers=admin_headers).status_code == 204
-
         logs = client.get("/api/v1/audit-log?limit=100", headers=admin_headers).json()["items"]
         actions = {l["action"] for l in logs}
         assert {
@@ -437,8 +431,6 @@ class TestAuditLogDomainCoverageAndQueries:
             "penalty.game_delete",
             "evening.close",
             "penalty.absence",
-            "season.close",
-            "season.reopen",
         }.issubset(actions)
 
         # Dots in names/descriptions are intact, money uses commas, email/invite token redacted

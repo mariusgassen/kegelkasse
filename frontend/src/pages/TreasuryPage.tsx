@@ -1,7 +1,7 @@
 import {clubEventsFromBookings, monthlyStatements} from '@/lib/balanceHistory.ts'
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {isAdmin, isAuditor, useAppStore} from '@/store/app.ts'
+import {isAuditor, useAppStore} from '@/store/app.ts'
 import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {useT} from '@/i18n'
 import {api} from '@/api/client.ts'
@@ -39,6 +39,7 @@ import {BookingsNew, type BookingLine} from '@/components/treasury/BookingsNew.t
 import {CategoryField, ReceiptField} from '@/components/treasury/ReceiptField.tsx'
 import {ReceiptSheet, type ReceiptTarget} from '@/components/treasury/ReceiptSheet.tsx'
 import {useReceiptDraft} from '@/hooks/useReceiptDraft.ts'
+import {TreasurerDesk} from '@/components/treasury/TreasurerDesk.tsx'
 import {StatementNew} from '@/components/treasury/StatementNew.tsx'
 import {monthKey as monthKeyOf} from '@/lib/monthGroups.ts'
 import {Tabs} from '@/components/ui/Tabs'
@@ -53,11 +54,12 @@ export function TreasuryPage() {
     const qc = useQueryClient()
     const user = useAppStore(s => s.user)
     const regularMembers = useAppStore(s => s.regularMembers)
-    const admin = canManageTreasury(user, regularMembers)
+    const admin = canManageTreasury(user)
 
     // Übersicht is the glance level (one card per core question); Analyse is the drill-in
     // destination that owns the player filter, the itemized money flow and the history graph.
-    const [tab, setTab] = useHashTab<'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'>('overview', ['overview', 'analysis', 'charts', 'accounts', 'bookings', 'audit'])
+    const [openTab, setTab] = useHashTab<'overview' | 'treasurer' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'>('overview', ['overview', 'treasurer', 'analysis', 'charts', 'accounts', 'bookings', 'audit'])
+    const tab = openTab === 'treasurer' && !admin ? 'overview' : openTab
     const [showExportSheet, setShowExportSheet] = useState(false)
 
     // Club data (for PayPal handle and bank account)
@@ -134,7 +136,7 @@ export function TreasuryPage() {
             }
             if (memberId) setExpandedMember(parseInt(memberId, 10))
             if (rid) {
-                setTab('accounts' as Parameters<typeof setTab>[0])
+                setTab('treasurer' as Parameters<typeof setTab>[0])
                 setDeepLinkRid(parseInt(rid, 10))
             }
             if (bookingQuery) {
@@ -236,13 +238,15 @@ export function TreasuryPage() {
     const [deletingPaymentId, setDeletingPaymentId] = useState<number | null>(null)
     const [deletePaymentReason, setDeletePaymentReason] = useState('')
 
-    async function deletePayment(pid: number, mid: number, reason: string) {
+    async function deletePayment(pid: number, reason: string) {
         setDeletingPaymentId(pid)
         try {
             await api.deleteMemberPayment(pid, reason || undefined)
             refetchBalances()
             refetchGuestBalances()
-            qc.invalidateQueries({queryKey: ['member-payments', mid]})
+            // A linked expense or the other half of a transfer goes with it
+            refetchExpenses()
+            qc.invalidateQueries({queryKey: ['member-payments']})
             qc.invalidateQueries({queryKey: ['all-payments']})
             refetchAllPayments()
             setConfirmDeletePayment(null)
@@ -254,7 +258,7 @@ export function TreasuryPage() {
         }
     }
 
-    // Payment requests (admin only)
+    // Payment requests (Kassenwart and admins)
     const {data: paymentRequests = [], refetch: refetchPaymentRequests} = useQuery({
         queryKey: ['payment-requests'],
         queryFn: api.getPaymentRequests,
@@ -293,6 +297,8 @@ export function TreasuryPage() {
         try {
             await api.deleteExpense(eid, reason || undefined)
             refetchExpenses()
+            qc.invalidateQueries({queryKey: ['member-payments']})
+            qc.invalidateQueries({queryKey: ['all-payments']})
             refetchBalances()
             refetchGuestBalances()
             setConfirmDeleteExpense(null)
@@ -376,7 +382,7 @@ export function TreasuryPage() {
                 if (asExpense) await editReceipt.save(saved.expense_id)
                 refetchBalances()
                 refetchGuestBalances()
-                qc.invalidateQueries({queryKey: ['member-payments', editTarget.memberId]})
+                qc.invalidateQueries({queryKey: ['member-payments']})
                 qc.invalidateQueries({queryKey: ['all-payments']})
                 refetchExpenses()
                 qc.invalidateQueries({queryKey: ['committee-trips']})
@@ -390,6 +396,8 @@ export function TreasuryPage() {
                 refetchExpenses()
                 qc.invalidateQueries({queryKey: ['committee-trips']})
                 qc.invalidateQueries({queryKey: ['trip-expenses']})
+                qc.invalidateQueries({queryKey: ['member-payments']})
+                qc.invalidateQueries({queryKey: ['all-payments']})
                 refetchBalances()
                 refetchGuestBalances()
             }
@@ -612,9 +620,10 @@ export function TreasuryPage() {
     const isMoreTab = (id: string) => id === 'analysis' || id === 'charts' || id === 'audit'
     const TABS = [
         {id: 'overview', label: t('treasury.tab.overview')},
+        ...(admin ? [{id: 'treasurer', label: t('role.treasurer') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : '')}] as const : []),
         {id: 'analysis', label: t('treasury.tab.analysis')},
         {id: 'charts', label: t('treasury.tab.charts')},
-        {id: 'accounts', label: t('treasury.tab.accounts') + (pendingRequestCount > 0 ? ` (${pendingRequestCount})` : '')},
+        {id: 'accounts', label: t('treasury.tab.accounts')},
         {id: 'bookings', label: t('treasury.tab.bookings')},
         {id: 'audit', label: t('treasury.tab.audit')},
     ] as const
@@ -876,7 +885,7 @@ export function TreasuryPage() {
     return (
         <div className="page-scroll px-3 py-3 pb-24">
             {/* The tabs say where you are, and the export sits beside the cash figure */}
-            {/* Four tabs; the three evaluating ones share "more" */}
+            {/* The three evaluating tabs share "more" */}
             <Tabs items={[
                 ...TABS.filter(tb => !isMoreTab(tb.id)),
                 {id: 'more', label: t('treasury.tab.more')},
@@ -915,6 +924,17 @@ export function TreasuryPage() {
                     onExport={() => setShowExportSheet(true)}
                     onSettle={b => openPaymentSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
                     onTransfer={b => openTransferSheet(b.regular_member_id, b.nickname || b.name, Math.abs(b.balance))}
+                    onRemind={remindDebtors} reminding={remindingDebtors}/>
+            )}
+
+            {/* ── Kassenwart ── */}
+            {tab === 'treasurer' && (
+                <TreasurerDesk
+                    requests={pendingRequests} members={regularMembers}
+                    cashBalance={summary.cashBalance} debtors={debtors} guests={guestDebtors} balances={balances}
+                    loading={(balancesLoading && balances.length === 0) || (expensesLoading && expenses.length === 0)}
+                    onBook={openBookingSheet} onExport={() => setShowExportSheet(true)}
+                    onAccounts={() => setTab('accounts')} onAudits={() => setTab('audit')}
                     onRemind={remindDebtors} reminding={remindingDebtors}/>
             )}
 
@@ -957,7 +977,7 @@ export function TreasuryPage() {
             <ConfirmSheet open={!!confirmDeletePayment} onClose={() => {setConfirmDeletePayment(null); setDeletePaymentReason('')}}
                           title={t('treasury.payment.deleteConfirm')} message={t('treasury.payment.deleteConfirmHint')}
                           confirmLabel={t('action.delete')} withCancel busy={deletingPaymentId !== null}
-                          onConfirm={() => confirmDeletePayment && deletePayment(confirmDeletePayment.id, confirmDeletePayment.memberId, deletePaymentReason)}>
+                          onConfirm={() => confirmDeletePayment && deletePayment(confirmDeletePayment.id, deletePaymentReason)}>
                 <input className="kce-input" value={deletePaymentReason}
                        onChange={e => setDeletePaymentReason(e.target.value)}
                        placeholder={t('treasury.payment.deleteReasonPlaceholder')} />

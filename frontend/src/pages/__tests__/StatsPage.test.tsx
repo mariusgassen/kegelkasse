@@ -48,7 +48,6 @@ vi.mock('@/api/client.ts', () => ({
         getCorrelationStats: vi.fn(),
         getEveningCorrelation: vi.fn(),
         getClubRecords: vi.fn(),
-        listSeasonSnapshots: vi.fn(),
         getKingPredictionLeaderboard: vi.fn(),
         getPresidentHistory: vi.fn(),
     },
@@ -297,7 +296,6 @@ async function setupDefaultMocks() {
         evening_id: 10, date: '2026-03-15', bin_minutes: 15, members: [],
     } as any)
     vi.mocked(api.getClubRecords).mockResolvedValue({ records: [], seasons: [] } as any)
-    vi.mocked(api.listSeasonSnapshots).mockResolvedValue([] as any)
     vi.mocked(api.getKingPredictionLeaderboard).mockResolvedValue({ year: 2026, points_per_hit: 3, leaderboard: [] } as any)
     vi.mocked(api.getPresidentHistory).mockResolvedValue([] as any)
 }
@@ -346,11 +344,6 @@ async function setupWithEvenings() {
         ],
     } as any)
     vi.mocked(api.getClubRecords).mockResolvedValue(CLUB_RECORDS as any)
-    vi.mocked(api.listSeasonSnapshots).mockResolvedValue([
-        { id: 1, year: 2025, closed_at: '2026-01-02T10:00:00Z', closed_by_name: 'Admin',
-          member_count: 7, evening_count: 9, carry_over_count: 2, total_penalties: 91.0,
-          total_payments: 91.0, ranking_data: null, notes: null },
-    ] as any)
 }
 
 async function setupWithUser(regular_member_id: number = 2) {

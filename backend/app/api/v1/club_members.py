@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from api.deps import (
     ensure_club_retains_admin,
     require_club_member,
+    require_treasurer,
     require_club_admin,
 )
 from core.clubtime import wall_now
@@ -28,8 +29,9 @@ from models.payment import MemberPayment, PaymentRequest
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, ScheduledEveningGuest
 from models.user import User, UserRole, InviteToken, CLUB_ASSIGNABLE_ROLES, normalize_roles
-from services.audit_log import record_audit, snapshot_regular_member
+from services.audit_log import eur, record_audit, snapshot_payment, snapshot_regular_member
 from services.membership import memberships, set_memberships
+from services.treasury import compute_single_member_balance
 
 logger = logging.getLogger(__name__)
 
@@ -556,6 +558,17 @@ def purge_penalties_since_deactivation(mid: int, db: Session = Depends(get_db),
 @router.delete("/regular-members/{mid}")
 def delete_regular_member(mid: int, left_on: Optional[date] = None, db: Session = Depends(get_db),
                           user: User = Depends(require_club_admin)):
+    linked_user = _remove_member(db, mid, left_on, user)
+    db.commit()
+    if linked_user:
+        from core.refresh import revoke_all_for_user
+        revoke_all_for_user(db, linked_user.id)
+    logger.info("Regular member removed from club: member=%d by admin=%d", mid, user.id)
+    return {"ok": True}
+
+
+def _remove_member(db: Session, mid: int, left_on: Optional[date], user: User) -> Optional[User]:
+    """Turn a member into a guest without committing. Returns their app account, whose sessions must end."""
     m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
     if not m: raise HTTPException(404)
     if m.is_guest:
@@ -589,11 +602,57 @@ def delete_regular_member(mid: int, left_on: Optional[date] = None, db: Session 
         before=before_m,
         after=snapshot_regular_member(m),
     )
+    return linked_user
+
+
+class SettleAccountBody(TrimmedModel):
+    left_on: Optional[date] = None  # the exit day, for somebody whose exit is not entered yet
+    payout: float = Field(default=0, ge=0)  # how much of a credit is paid out
+
+
+@router.post("/regular-members/{mid}/settle")
+def settle_account(mid: int, data: SettleAccountBody, db: Session = Depends(get_db),
+                   user: User = Depends(require_treasurer)):
+    """Close the account of somebody who leaves: write off what is open, pay out the credit, make them a guest.
+
+    One transaction, so nobody ends up removed with an account that was never settled. The Kassenwart settles
+    once the exit is entered; entering the exit itself stays with the admin.
+    """
+    m = db.query(RegularMember).filter(RegularMember.id == mid, RegularMember.club_id == user.club_id).first()
+    if not m:
+        raise HTTPException(404)
+    if m.deactivated_at is None and not user.has_role(UserRole.admin):
+        raise HTTPException(403, "Den Austritt trägt ein Admin ein")
+    linked_user = _remove_member(db, mid, data.left_on, user)
+    db.flush()
+    balance = compute_single_member_balance(db, user.club_id, mid)["balance"]
+    booked = []
+    if balance < 0:
+        booked.append(MemberPayment(club_id=user.club_id, regular_member_id=mid, amount=-balance,
+                                    note="Vereinsaustritt – Strafen abgeschrieben", created_by=user.id, is_writeoff=True))
+    if data.payout > 0:
+        booked.append(MemberPayment(club_id=user.club_id, regular_member_id=mid, amount=-round(data.payout, 2),
+                                    note="Vereinsaustritt", created_by=user.id))
+    db.add_all(booked)
+    db.flush()
+    for p in booked:
+        kind = "Abschreibung" if p.is_writeoff else "Auszahlung"
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.create",
+            entity_type="member_payment",
+            entity_id=p.id,
+            summary=f"{kind} {m.nickname or m.name}: {eur(abs(p.amount))}",
+            after=snapshot_payment(p),
+        )
     db.commit()
     if linked_user:
         from core.refresh import revoke_all_for_user
         revoke_all_for_user(db, linked_user.id)
-    logger.info("Regular member removed from club: member=%d by admin=%d", mid, user.id)
+    logger.info("Account settled: member=%d by user=%d", mid, user.id)
     return {"ok": True}
 
 

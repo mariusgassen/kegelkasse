@@ -1,18 +1,17 @@
 """Correcting the penalties of an evening that has already ended (roadmap #74)."""
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from unittest.mock import patch
 
 import pytest
 from sqlalchemy.orm import Session
 
 from core.security import create_access_token, get_password_hash
-from models.audit import AuditLog
+from models.audit import AuditLog, TreasuryAudit, TreasuryAuditSignature
 from models.club import Club
 from models.evening import Evening, EveningPlayer, RegularMember
 from models.game import Game
 from models.penalty import PenaltyLog
-from models.season import SeasonSnapshot
 from models.user import User, UserRole
 
 ENDED_AT = datetime(2025, 6, 15, 22, 0, tzinfo=UTC)
@@ -25,11 +24,12 @@ def cleanup(db: Session, club: Club):
     db.query(AuditLog).delete(synchronize_session=False)
     db.commit()
     yield
+    db.query(TreasuryAuditSignature).delete(synchronize_session=False)
     evening_ids = [eid for (eid,) in db.query(Evening.id).filter(Evening.club_id == club.id)]
     db.query(PenaltyLog).filter(PenaltyLog.evening_id.in_(evening_ids)).delete(synchronize_session=False)
     db.query(Game).filter(Game.evening_id.in_(evening_ids)).delete(synchronize_session=False)
     db.query(EveningPlayer).filter(EveningPlayer.evening_id.in_(evening_ids)).delete(synchronize_session=False)
-    for model in (Evening, SeasonSnapshot, AuditLog, RegularMember):
+    for model in (Evening, TreasuryAudit, AuditLog, RegularMember):
         db.query(model).filter(model.club_id == club.id).delete(synchronize_session=False)
     db.commit()
 
@@ -138,11 +138,13 @@ def test_member_still_books_while_the_evening_runs(client, db, evening, players,
     assert [r.status_code for r in _all_requests(client, evening, entry, players[0], auth_headers)] == [200] * 3
 
 
-def test_closed_season_is_locked(client, db, club, evening, players, entry, admin_headers):
-    _add(db, SeasonSnapshot(club_id=club.id, year=2025))
+def test_approved_period_is_locked(client, db, club, evening, players, entry, admin_headers):
+    audit = TreasuryAudit(club_id=club.id, period_start=date(2025, 1, 1), period_end=date(2025, 12, 31), snapshot={})
+    _add(db, audit)
+    _add(db, TreasuryAuditSignature(audit_id=audit.id, signer_name="P", approved=True))
     responses = _all_requests(client, evening, entry, players[0], admin_headers)
     assert [r.status_code for r in responses] == [400] * 3
-    assert "Season 2025 is closed" in responses[0].json()["detail"]
+    assert "gesperrt" in responses[0].json()["detail"]
     db.refresh(entry)
     assert (entry.is_deleted, entry.amount) == (False, 3)
 

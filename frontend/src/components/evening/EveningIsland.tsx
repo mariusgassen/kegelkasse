@@ -55,7 +55,8 @@ import {
 import {CELEBRATE_EVENT, type CelebrateDetail} from '@/lib/celebrate.ts'
 import {QUICK_ENTRY_EVENT, requestQuickEntryGameAction, type QuickEntryEventDetail} from '@/lib/quickEntryEvents.ts'
 import {offlineQueue, groupQueuedRequests, SYNC_FLUSHED_EVENT, type QueueCategory} from '@/offlineQueue.ts'
-import {isAdmin, useAppStore} from '@/store/app.ts'
+import {canManageTreasury} from '@/lib/treasuryAccess.ts'
+import {useAppStore} from '@/store/app.ts'
 import {useIdleIslandStore, useIslandBusyStore, useIslandFullscreenStore} from '@/store/idleIsland.ts'
 import {showToast, subscribeToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
@@ -630,15 +631,16 @@ function PaymentRequestActivity() {
     const user = useAppStore(s => s.user)
     const [busyId, setBusyId] = useState<number | null>(null)
 
-    // Driven by the open requests themselves (admins only), not by a notification.
+    // Driven by the open requests themselves, not by a notification. Only for whoever may answer them.
+    const canAnswer = canManageTreasury(user)
     const {data: requests} = useQuery({
         queryKey: ['payment-requests'],
         queryFn: api.getPaymentRequests,
-        enabled: !!user && isAdmin(user),
+        enabled: canAnswer,
         staleTime: 30_000,
         refetchInterval: 60_000,
     })
-    const pending = requests?.find(r => r.status === 'pending') ?? null
+    const pending = canAnswer ? requests?.find(r => r.status === 'pending') ?? null : null
     const rid = pending?.id ?? null
     const activityId = rid != null ? `payment-request-${rid}` : null
     const title = pending ? t('paymentRequest.pendingTitle') : ''
@@ -655,7 +657,8 @@ function PaymentRequestActivity() {
                 if (confirm) await api.confirmPaymentRequest(rid)
                 else await api.rejectPaymentRequest(rid)
                 await queryClient.invalidateQueries({queryKey: ['payment-requests']})
-                await queryClient.invalidateQueries({queryKey: ['balances']})
+                await Promise.all(['member-balances', 'guest-balances', 'all-payments', 'member-payments', 'my-balance', 'my-payment-requests']
+                    .map(key => queryClient.invalidateQueries({queryKey: [key]})))
             } catch (e) {
                 toastError(e)
             } finally {

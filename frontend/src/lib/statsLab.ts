@@ -2,7 +2,7 @@
  * Pure derivations for the Statistik-Labor (#68) — club records, head-to-head comparison
  * and the season comparison. Kept free of React so they can be unit-tested directly.
  */
-import type {ClubRecord, SeasonRow, SeasonSnapshot} from '@/types'
+import type {ClubRecord, SeasonRow} from '@/types'
 
 /** Player shape the head-to-head reads — a subset of the year-stats player rows. */
 export interface H2HPlayer {
@@ -76,22 +76,6 @@ export function headToHeadRows(a: H2HPlayer, b: H2HPlayer, throwTracking = true)
     return rows
         .filter(r => r.a !== null || r.b !== null)
         .map(r => ({...r, winner: pick(r.a, r.b)}))
-}
-
-export interface MergedSeason extends SeasonRow {
-    /** When the season was formally closed (#39); null while it is still open. */
-    closed_at: string | null
-}
-
-/**
- * Season rollups (computed from evenings, so open seasons appear too) enriched with the
- * close date from the season snapshot, when one exists.
- */
-export function mergeSeasons(seasons: SeasonRow[], snapshots: SeasonSnapshot[]): MergedSeason[] {
-    const closedAt = new Map(snapshots.map(s => [s.year, s.closed_at]))
-    return [...seasons]
-        .sort((x, y) => y.year - x.year)
-        .map(s => ({...s, closed_at: closedAt.get(s.year) ?? null}))
 }
 
 /** Average penalty € per evening for a season — 0 for a season without evenings. */

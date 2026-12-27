@@ -72,25 +72,23 @@ def has_club_treasurer(db: Session, club_id: int | None) -> bool:
     return any(UserRole.treasurer.value in u.all_roles for u in users)
 
 
-def can_manage_treasury(user: User, db: Session) -> bool:
-    """Return True if user is Kassenwart (treasurer/superadmin), or club admin when no treasurer is assigned."""
-    if user.has_role(UserRole.treasurer):
-        return True
-    if user.has_role(UserRole.admin) and not has_club_treasurer(db, user.club_id):
-        return True
-    return False
+def can_manage_treasury(user: User) -> bool:
+    """The Kassenwart and the club's admins run the treasury."""
+    return user.has_role(UserRole.treasurer, UserRole.admin)
 
 
-def require_treasurer(
-        user: User = Depends(get_current_user),
-        db: Session = Depends(get_db),
-) -> User:
-    """Kassenwart (treasurer) required; falls back to club admin while the club has no treasurer assigned."""
-    if not can_manage_treasury(user, db):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Kassenwart (treasurer) role required for this action"
-        )
+def require_treasurer(user: User = Depends(get_current_user)) -> User:
+    """Kassenwart or club admin required."""
+    if not can_manage_treasury(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Kassenwart or admin required for this action")
+    return user
+
+
+def require_year_review_host(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    """Whoever presents the year review: the Kassenwart, or an admin while there is none. It would spoil it for others."""
+    if not user.has_role(UserRole.treasurer) \
+            and not (user.has_role(UserRole.admin) and not has_club_treasurer(db, user.club_id)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Kassenwart required for this action")
     return user
 
 

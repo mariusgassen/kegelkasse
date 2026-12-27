@@ -37,7 +37,7 @@ function fDate(iso: string | null | undefined) {
     return new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})
 }
 
-function periodLabel(a: {period_start: string; period_end: string}) {
+export function auditPeriod(a: {period_start: string; period_end: string}) {
     return `${fDate(a.period_start)} – ${fDate(a.period_end)}`
 }
 
@@ -47,7 +47,7 @@ const STATUS_CLASS: Record<TreasuryAuditStatus, string> = {
     objection: 'bg-danger-tint text-danger-fg',
 }
 
-function StatusBadge({status}: {status: TreasuryAuditStatus}) {
+export function StatusBadge({status}: {status: TreasuryAuditStatus}) {
     const t = useT()
     return (
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${STATUS_CLASS[status]}`}
@@ -160,6 +160,8 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
         await Promise.all([
             qc.invalidateQueries({queryKey: ['treasury-audits']}),
             qc.invalidateQueries({queryKey: ['treasury-audit', auditId]}),
+            // Approving locks the period, taking the signature back opens it again
+            ...['evenings', 'evening', 'stats-records'].map(key => qc.invalidateQueries({queryKey: [key]})),
         ])
     }
 
@@ -208,7 +210,7 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
     }
 
     const snap = audit?.snapshot
-    const title = audit ? (audit.title || periodLabel(audit)) : t('audit.title')
+    const title = audit ? (audit.title || auditPeriod(audit)) : t('audit.title')
     const objectionInvalid = verdict === 'object' && !note.trim()
 
     return (
@@ -223,11 +225,14 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                 <div className="space-y-3" data-testid="audit-detail">
                     <div className="flex items-center justify-between gap-2">
                         <div className="text-xs text-muted">
-                            {periodLabel(audit)}{audit.created_by_name ? ` · ${t('audit.createdBy')} ${audit.created_by_name}` : ''}
+                            {auditPeriod(audit)}{audit.created_by_name ? ` · ${t('audit.createdBy')} ${audit.created_by_name}` : ''}
                         </div>
                         <StatusBadge status={audit.status}/>
                     </div>
                     <p className="text-xs text-muted">{t('audit.frozenHint')}</p>
+                    {audit.status === 'approved' && audit.locks_until && (
+                        <p className="text-sm font-bold text-ink">🔒 {t('audit.locked').replace('{date}', fDate(audit.locks_until))}</p>
+                    )}
 
                     {!!audit.receipt_changes?.length && <ReceiptChanges changes={audit.receipt_changes} onReceipt={openReceipt}/>}
 
@@ -330,6 +335,11 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
                              </div>
                              {verdict && (
                                  <>
+                                     {verdict === 'approve' && audit.locks_until && (
+                                         <p className="text-sm text-muted">
+                                             {t('audit.lockHint').replace('{date}', fDate(audit.locks_until))}
+                                         </p>
+                                     )}
                                      <MarkdownField
                                          id="audit-note"
                                          label={t(verdict === 'object' ? 'audit.noteRequired' : 'audit.noteOptional')}
@@ -363,11 +373,17 @@ function AuditDetailSheet({auditId, canSign, onClose}: {auditId: number | null; 
     )
 }
 
+/** In the first half of a year last year is audited, later the running one so far. */
+function defaultPeriod(today: Date): [string, string] {
+    const year = today.getFullYear()
+    return today.getMonth() < 6 ? [`${year - 1}-01-01`, `${year - 1}-12-31`] : [`${year}-01-01`, todayDateInput()]
+}
+
 function CreateAuditSheet({open, onClose, onCreated}: {open: boolean; onClose: () => void; onCreated: (id: number) => void}) {
     const t = useT()
     const isOnline = useOnline()
-    const [start, setStart] = useState(() => `${new Date().getFullYear()}-01-01`)
-    const [end, setEnd] = useState(todayDateInput)
+    const [start, setStart] = useState(() => defaultPeriod(new Date())[0])
+    const [end, setEnd] = useState(() => defaultPeriod(new Date())[1])
     const [title, setTitle] = useState('')
     const [busy, setBusy] = useState(false)
     const valid = !!start && !!end && end >= start
@@ -540,9 +556,9 @@ export function TreasuryAudit() {
                     <button key={a.id} type="button" className="kce-card p-3 w-full text-left flex items-center gap-2"
                             data-testid="audit-row" onClick={() => setOpenId(a.id)}>
                         <div className="flex-1 min-w-0">
-                            <div className="text-sm font-bold text-ink truncate">{a.title || periodLabel(a)}</div>
+                            <div className="text-sm font-bold text-ink truncate">{a.title || auditPeriod(a)}</div>
                             <div className="text-xs text-muted">
-                                {a.title ? `${periodLabel(a)} · ` : ''}{fe(a.summary.closing_cash)}
+                                {a.title ? `${auditPeriod(a)} · ` : ''}{fe(a.summary.closing_cash)}
                                 {' · '}✍️ {a.signatures.length}
                             </div>
                             {!!a.summary.receipts_changed_after_signature && (

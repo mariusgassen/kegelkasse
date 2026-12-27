@@ -24,6 +24,7 @@ vi.mock('@/utils/hashParams.ts', () => ({
 
 vi.mock('@/store/app.ts', () => ({
     isAdmin: vi.fn(() => false),
+    isTreasurer: vi.fn(() => false),
     useAppStore: vi.fn(() => ({
         user: null,
         regularMembers: [],
@@ -39,7 +40,6 @@ vi.mock('@/api/client.ts', () => ({
         listRegularMembers: vi.fn().mockResolvedValue([]),
         createRegularMember: vi.fn(),
         updateRegularMember: vi.fn(),
-        deleteRegularMember: vi.fn(),
         createMemberInvite: vi.fn(),
         createResetToken: vi.fn(),
         linkUserToRoster: vi.fn(),
@@ -57,7 +57,7 @@ vi.mock('@/api/client.ts', () => ({
         getGuestBalances: vi.fn().mockResolvedValue([]),
         getExpenses: vi.fn().mockResolvedValue([]),
         createMemberPayment: vi.fn().mockResolvedValue(undefined),
-        treasuryPayout: vi.fn().mockResolvedValue(undefined),
+        settleAccount: vi.fn(),
     },
 }))
 
@@ -436,24 +436,24 @@ describe('MembersPage — unlinked roster member', () => {
         expect(within(actionSheet).getByText('action.edit')).toBeInTheDocument()
     })
 
-    it('calls api.deleteRegularMember when degrade action clicked on roster member (via confirmation sheet)', async () => {
+    it('settles the account when degrade action clicked on roster member (via confirmation sheet)', async () => {
         await setupWithUnlinked()
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.deleteRegularMember).mockResolvedValueOnce(undefined as any)
+        vi.mocked(api.settleAccount).mockResolvedValueOnce(undefined as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
         fireEvent.click(within(actionSheet).getByText('member.action.leave'))
         await screen.findByText('member.leaveEven')
         fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
-            expect(api.deleteRegularMember).toHaveBeenCalledWith(4, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+            expect(api.settleAccount).toHaveBeenCalledWith(4, { left_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), payout: 0 })
         })
     })
 
-    it('writes off only the open debt on exit, as a non-cash write-off, and pays out nothing', async () => {
+    it('settles a debt on exit without paying anything out', async () => {
         await setupWithUnlinked()
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.deleteRegularMember).mockResolvedValueOnce(undefined as any)
+        vi.mocked(api.settleAccount).mockResolvedValueOnce(undefined as any)
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([
             { regular_member_id: 4, name: 'Klauschen', nickname: null, payments_total: 3.5, penalty_total: 183.46, balance: -179.96 },
         ] as any)
@@ -464,11 +464,10 @@ describe('MembersPage — unlinked roster member', () => {
         expect(screen.getByText('member.settleDebtHint')).toBeInTheDocument()
         fireEvent.click(screen.getByText('member.leaveConfirm'))
         await waitFor(() => {
-            expect(api.createMemberPayment).toHaveBeenCalledWith({
-                regular_member_id: 4, amount: 179.96, note: 'member.writeOffNote', is_writeoff: true,
-            })
+            expect(api.settleAccount).toHaveBeenCalledWith(4, { left_on: expect.any(String), payout: 0 })
         })
-        expect(api.treasuryPayout).not.toHaveBeenCalled()
+        // The write-off is booked with it, in one step on the server
+        expect(api.createMemberPayment).not.toHaveBeenCalled()
     })
 
     it('prefills the payout with real credit only', async () => {
@@ -572,7 +571,7 @@ describe('MembersPage — deactivated roster member', () => {
     it('settles the account of somebody who already left without asking for the day again', async () => {
         await setupWithDeactivated()
         const { api } = await import('@/api/client.ts')
-        vi.mocked(api.deleteRegularMember).mockResolvedValueOnce(undefined as any)
+        vi.mocked(api.settleAccount).mockResolvedValueOnce(undefined as any)
         vi.mocked(api.getMemberBalances).mockResolvedValueOnce([{ regular_member_id: 4, balance: 12.5 }] as any)
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
@@ -581,11 +580,19 @@ describe('MembersPage — deactivated roster member', () => {
         expect(screen.queryByLabelText('member.membershipTo')).not.toBeInTheDocument()
         expect(screen.queryByText('member.settleLater')).not.toBeInTheDocument()
         fireEvent.click(screen.getByText('member.action.settle'))
-        await waitFor(() => expect(api.treasuryPayout).toHaveBeenCalledWith({
-            payouts: [{ regular_member_id: 4, amount: 12.5 }], note: 'member.payoutNote',
-        }))
-        expect(api.deleteRegularMember).toHaveBeenCalledWith(4, undefined)
+        await waitFor(() => expect(api.settleAccount).toHaveBeenCalledWith(4, { left_on: undefined, payout: 12.5 }))
         expect(api.deactivateRegularMember).not.toHaveBeenCalled()
+    })
+
+    it.each([['treasurer', true], ['member', false]])('offers settling to a %s who is no admin: %s', async (role, offered) => {
+        await setupWithDeactivated()
+        const { isAdmin, isTreasurer } = await import('@/store/app.ts')
+        vi.mocked(isAdmin).mockReturnValue(false)
+        vi.mocked(isTreasurer).mockReturnValue(role === 'treasurer')
+        await renderMembersPage()
+        const actionSheet = await openRowActions('Klauschen')
+        expect(within(actionSheet).queryByText('member.action.settle') !== null).toBe(offered)
+        expect(within(actionSheet).queryByText('member.action.undoLeave')).not.toBeInTheDocument()
     })
 
     it('does not settle an account whose balance is unknown', async () => {
@@ -1541,7 +1548,7 @@ describe('MembersPage — error handlers', () => {
             regularMembers: MEMBERS_WITH_UNLINKED,
             setRegularMembers: vi.fn(),
         } as any)
-        vi.mocked(api.deleteRegularMember).mockRejectedValueOnce(new Error('delete fail'))
+        vi.mocked(api.settleAccount).mockRejectedValueOnce(new Error('delete fail'))
         await renderMembersPage()
         const actionSheet = await openRowActions('Klauschen')
         fireEvent.click(within(actionSheet).getByText('member.action.leave'))

@@ -1,14 +1,14 @@
 declare const __APP_VERSION__: string
 
-import {Book, BookOpen, Code, Download, ExternalLink, ListChecks, Map, Sparkles, type LucideIcon} from 'lucide-react'
+import {Book, BookOpen, Code, Download, ListChecks, Map, Sparkles, type LucideIcon} from 'lucide-react'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {usePwaInstall} from '@/hooks/usePwaInstall'
-import {currentExternalHref} from '@/lib/externalLink'
 import {ALL_RELEASES} from '@/components/WhatsNewSheet'
 import {hasUnseen} from '@/lib/changelog'
 import {useWhatsNewStore} from '@/store/whatsNew'
 import {router} from '@/router'
+import {ExternalRow} from '@/components/ui/ExternalRow.tsx'
 import {LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {SettingRow} from '@/components/profile/SettingRow.tsx'
 
@@ -33,19 +33,6 @@ export function InstallRow({onShowHowTo}: { onShowHowTo: () => void }) {
     }
     if (!canInstall && !isIos) return null
     return <LedgerRow lead={icon(Download)} title={t('install.profile.button')} onClick={install}/>
-}
-
-/** A page served beside the app, opened in the browser. */
-function ExternalRow({path, label, Icon}: { path: string; label: string; Icon: LucideIcon }) {
-    const {isStandalone} = usePwaInstall()
-    return (
-        <a href={currentExternalHref(path, isStandalone)} target="_blank" rel="noopener noreferrer"
-           className="flex min-h-16 items-center gap-3 border-b border-line/70 py-2 text-ink no-underline">
-            <span aria-hidden="true">{icon(Icon)}</span>
-            <span className="min-w-0 flex-1 text-base font-bold">{label}</span>
-            <ExternalLink size={18} strokeWidth={2} aria-hidden="true" className="text-muted"/>
-        </a>
-    )
 }
 
 interface HelpLinksProps {

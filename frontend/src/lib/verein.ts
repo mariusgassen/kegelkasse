@@ -31,9 +31,9 @@ export function vereinArea(page: string): VereinArea | undefined {
     return AREAS.find(a => a.id === page)
 }
 
-/** The areas this user sees. Treasurers and IT admins have parts of the administration of their own. */
+/** The areas this user sees. IT admins have a part of the administration of their own. */
 export function vereinAreas(user: User | null): VereinArea[] {
-    return hasRole(user, 'admin', 'it_admin', 'treasurer') ? AREAS : AREAS.filter(a => a.id !== 'club')
+    return hasRole(user, 'admin', 'it_admin') ? AREAS : AREAS.filter(a => a.id !== 'club')
 }
 
 const time = (iso: string | null | undefined) => Date.parse(iso ?? '') || 0

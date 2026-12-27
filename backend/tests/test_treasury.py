@@ -1434,6 +1434,102 @@ class TestGuestCostTransfer:
         assert resp.status_code == 400
 
 
+    @pytest.mark.parametrize("edit_guest_side", [True, False])
+    def test_both_halves_change_together(self, client: TestClient, db, guest, regular_member, admin_headers, edit_guest_side):
+        body = client.post("/api/v1/club/guest-cost-transfer", headers=admin_headers,
+                           json={"guest_id": guest.id, "target_member_id": regular_member.id, "amount": 12.5}).json()
+        ids = (body["guest_payment_id"], body["target_payment_id"])
+        mine, other = ids if edit_guest_side else ids[::-1]
+        sign = 1 if edit_guest_side else -1
+        url = f"/api/v1/club/member-payments/{mine}"
+
+        assert client.patch(url, headers=admin_headers, json={"amount": sign * 8, "date": "2026-02-03"}).status_code == 200
+        db.expire_all()
+        twin = db.get(MemberPayment, other)
+        assert (twin.amount, twin.date.isoformat()) == (-sign * 8, "2026-02-03")
+
+        assert client.patch(url, headers=admin_headers, json={"amount": -sign * 8}).status_code == 400
+
+        assert client.delete(url, headers=admin_headers).status_code == 204
+        db.expire_all()
+        assert db.get(MemberPayment, mine).is_deleted and db.get(MemberPayment, other).is_deleted
+
+
+class TestAdminBesideTreasurer:
+    """An admin runs the treasury just like the Kassenwart."""
+
+    @pytest.fixture()
+    def treasurer_headers(self, db, club):
+        u = User(email="kw@test.de", name="KW", username="kw", hashed_password="x", role=UserRole.member,
+                 club_id=club.id, is_active=True)
+        u.set_roles([UserRole.member, UserRole.treasurer])
+        db.add(u)
+        db.commit()
+        return {"Authorization": f"Bearer {create_access_token({'sub': str(u.id)})}"}
+
+    @pytest.fixture()
+    def request_row(self, db, club, regular_member):
+        req = PaymentRequest(club_id=club.id, regular_member_id=regular_member.id, amount=5,
+                             created_at=datetime(2026, 2, 3, 23, 30, tzinfo=timezone.utc))
+        db.add(req)
+        db.commit()
+        return req
+
+    def test_admin_answers_requests(self, client, treasurer_headers, admin_headers, auth_headers, request_row):
+        assert len(client.get("/api/v1/club/payment-requests", headers=admin_headers).json()) == 1
+        assert client.get("/api/v1/club/payment-requests", headers=auth_headers).status_code == 403
+        url = f"/api/v1/club/payment-requests/{request_row.id}/confirm"
+        assert client.patch(url, headers=auth_headers).status_code == 403
+        assert client.patch(url, headers=admin_headers).status_code == 200
+
+    def test_confirmed_payment_has_the_day_it_was_reported(self, client, db, treasurer_headers, request_row):
+        url = f"/api/v1/club/payment-requests/{request_row.id}/confirm"
+        assert client.patch(url, headers=treasurer_headers).status_code == 200
+        # 23:30 UTC is already the next day where the club is
+        assert db.query(MemberPayment).one().date.isoformat() == "2026-02-04"
+
+    def test_admin_books(self, client, treasurer_headers, admin_headers, regular_member):
+        payment = {"regular_member_id": regular_member.id, "amount": 30}
+        assert client.post("/api/v1/club/member-payments", headers=admin_headers, json=payment).status_code == 201
+
+    def test_debt_is_written_off(self, client, db, club, treasurer_headers, admin_headers, regular_member):
+        db.add(MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=-7))
+        db.commit()
+        url = f"/api/v1/club/regular-members/{regular_member.id}/settle"
+        assert client.post(url, headers=admin_headers, json={"left_on": "2026-03-01"}).status_code == 200
+        db.expire_all()
+        assert regular_member.is_guest and regular_member.deactivated_at.date().isoformat() == "2026-03-01"
+        booked = db.query(MemberPayment).filter(MemberPayment.is_writeoff == True).one()  # noqa: E712
+        assert booked.amount == 7
+
+    def test_treasurer_settles_only_after_the_exit(self, client, db, club, treasurer_headers, auth_headers, regular_member):
+        db.add(MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=9))
+        db.commit()
+        url = f"/api/v1/club/regular-members/{regular_member.id}/settle"
+        assert client.post(url, headers=auth_headers, json={}).status_code == 403
+        assert client.post(url, headers=treasurer_headers, json={"payout": 9}).status_code == 403
+        regular_member.deactivated_at = datetime(2026, 3, 1, tzinfo=timezone.utc)
+        db.commit()
+        assert client.post(url, headers=treasurer_headers, json={"payout": 9}).status_code == 200
+        db.expire_all()
+        assert regular_member.is_guest
+        assert sorted(p.amount for p in db.query(MemberPayment)) == [-9, 9]
+        assert client.post("/api/v1/club/regular-members/99999/settle", headers=treasurer_headers, json={}).status_code == 404
+
+
+@pytest.mark.parametrize("extra, title, text", [
+    ({"amount": 5}, "💰 Einzahlung erfasst", "+5,00€"),
+    ({"amount": -5}, "💸 Auszahlung erfasst", "5,00€"),
+    ({"amount": -5, "note": "Eintrittsbeitrag", "as_club_income": True}, "🧾 Beitrag gebucht", "5,00€ (Eintrittsbeitrag)"),
+])
+def test_notification_names_the_kind_of_booking(client, regular_member, admin_headers, monkeypatch, extra, title, text):
+    sent = []
+    monkeypatch.setattr("api.v1.club_treasury.push_to_regular_member", lambda *a, **k: sent.append(a))
+    client.post("/api/v1/club/member-payments", headers=admin_headers, json={"regular_member_id": regular_member.id, **extra})
+    assert sent[0][2] == title
+    assert sent[0][3].startswith(text)
+
+
 class TestGuestBalancesBeforeExit:
     def test_cap_and_absence_exclusion_only_apply_after_exit(self, client: TestClient, db, club, admin_user, auth_headers):
         db.add(ClubSettings(club_id=club.id, extra={"guest_penalty_cap": 5.0}))

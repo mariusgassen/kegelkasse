@@ -75,7 +75,7 @@ Summen, **Mein Abend**, Salden, Kasse und Statistik rechnen sofort mit der Korre
 nachgetragene Strafe mit Eurobetrag und über eine stornierte Strafe.
 
 :::note Gut zu wissen
-- Ist die **Saison abgeschlossen**, sind die Strafen ihrer Abende gesperrt
+- Ist der Abend von der Kasse schon **[geprüft und gesperrt](kasse-fuehren#jahr-abschließen)**, lassen sich seine Strafen nicht mehr ändern
 - Ändert sich dadurch der **Durchschnitt** des Abends, passen sich die **Abwesenheitsstrafen** automatisch an.
   Von Hand geänderte oder gelöschte Abwesenheitsstrafen bleiben, wie sie sind
 - Eine geänderte **Spielstrafe** gilt, bis das Spiel selbst neu gewertet wird

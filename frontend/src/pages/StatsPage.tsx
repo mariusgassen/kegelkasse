@@ -1,7 +1,7 @@
 import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
 import {WrappedPrep} from '@/components/WrappedPrep.tsx'
 import {TreasuryDevelopment} from '@/components/treasury/TreasuryDevelopment.tsx'
-import {canManageTreasury} from '@/lib/treasuryAccess.ts'
+import {canPrepareYearReview} from '@/lib/treasuryAccess.ts'
 import {wrappedPrepOpen} from '@/lib/wrapped.ts'
 import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
 import {Caption} from '@/components/ui/Caption.tsx'
@@ -1287,7 +1287,7 @@ export function StatsPage() {
     const [tab, setTab] = useHashTab<'evening' | 'year' | 'lab'>(defaultTab, ['evening', 'year', 'lab'])
     const [year, setYear] = useState(currentYear)
     // Whoever presents the review sees it before the members do
-    const preparesWrapped = wrappedPrepOpen(year) && canManageTreasury(user, regularMembers)
+    const preparesWrapped = wrappedPrepOpen(year) && canPrepareYearReview(user, regularMembers)
     const [memberSearch, setMemberSearch] = useState('')
     const [showAllMembers, setShowAllMembers] = useState(false)
     const [pickedId, setPickedId] = useState<number | null>(null)

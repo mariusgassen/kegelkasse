@@ -2,7 +2,7 @@
 import math
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, extract, or_
@@ -17,9 +17,9 @@ from models.game import Game, GameStatus
 from models.payment import ClubExpense
 from models.penalty import PenaltyLog
 from models.schedule import RsvpStatus
-from models.season import SeasonSnapshot
 from models.sticker import Sticker
 from models.user import User
+from services.audit_lock import covers, locked_periods
 from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
 from services.membership import was_guest
 from services.treasury import counted_logs, penalty_euro as _penalty_euro
@@ -749,9 +749,9 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
 def get_club_records(db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     """All-time club records and per-season rollups (Statistik-Labor)."""
     evenings = db.query(Evening).filter(Evening.club_id == user.club_id).all()
-    closed_years = {
-        s.year for s in db.query(SeasonSnapshot).filter(SeasonSnapshot.club_id == user.club_id).all()
-    }
+    locked = locked_periods(db, user.club_id)
+    closed_years = {y for y in {e.date.year for e in evenings}
+                    if covers(locked, date(y, 1, 1)) and covers(locked, date(y, 12, 31))}
     return _compute_club_records(evenings, closed_years)
 
 

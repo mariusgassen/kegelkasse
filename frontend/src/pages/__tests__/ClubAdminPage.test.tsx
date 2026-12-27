@@ -976,6 +976,13 @@ describe('ClubAdminPage — old members link', () => {
         await setupAsAdmin()
     })
 
+    it('sends old links to the season close to the audit', async () => {
+        const { useHashTab } = await import('@/hooks/usePage.ts')
+        vi.mocked(useHashTab).mockReturnValue(['season', vi.fn()] as any)
+        await renderClubAdminPage()
+        await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/treasury', search: { tab: 'audit' }, replace: true }))
+    })
+
     it('sends old links to the members page', async () => {
         await renderClubAdminPage()
         await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/members', replace: true }))
@@ -1999,7 +2006,7 @@ describe('ClubAdminPage — area picker', () => {
     })
 })
 
-describe('ClubAdminPage — treasurers and IT admins', () => {
+describe('ClubAdminPage — IT admins', () => {
     async function openAs(roles: string[], tab = 'settings') {
         vi.clearAllMocks()
         await setupDefaultApiMocks()
@@ -2017,19 +2024,9 @@ describe('ClubAdminPage — treasurers and IT admins', () => {
         await renderClubAdminPage()
     }
 
-    it('gives a treasurer the season area instead of locked settings', async () => {
-        await openAs(['member', 'treasurer'])
-        openAreas()
-        expect(screen.getByRole('button', { name: /^season\.tab$/ })).toHaveAttribute('aria-current', 'page')
-        expect(screen.queryByText('club.tab.settings')).not.toBeInTheDocument()
-        expect(screen.queryByText('club.tab.penalties')).not.toBeInTheDocument()
-        expect(screen.queryByText('club.adminOnly')).not.toBeInTheDocument()
-    })
-
     it('gives an IT admin the settings', async () => {
         await openAs(['member', 'it_admin'])
         expect(screen.getByText('club.tab.settings')).toBeInTheDocument()
-        expect(screen.queryByText('season.tab')).not.toBeInTheDocument()
         expect(await screen.findByRole('button', { name: 'club.settingsSection.integrations' })).toBeInTheDocument()
     })
 })

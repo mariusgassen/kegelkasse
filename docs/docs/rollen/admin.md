@@ -10,7 +10,7 @@ Die Vereinsverwaltung ist in Kegelkasse klar nach Verantwortlichkeiten aufgeteil
 
 - **🔑 Vereins-Admin (`admin`)**: Fachliche Vereinseinstellungen, Regelkatalog (Strafentypen, Spielvorlagen, Teams, Nadeln), Mitgliederverwaltung, Rollenvergabe sowie offizielle Beschlussdokumente (Satzung & Geschäftsordnung).
 - **🛠️ IT-Admin (`it_admin`)**: Technische Einstellungen und Integrationen (SMTP/E-Mail, Telegram-Bot, KI-Konfiguration, JSON-Konfigurations-Export/Import sowie Erneuerung von iCal- und TV-Scoreboard-Tokens).
-- **💰 Kassenwart (`treasurer`)**: Buchungen (Ein-/Auszahlungen, Vereinsausgaben), Zahlungsanfragen, Zahlungserinnerungen, Jahresabschluss, Berichtsexport und Einfrieren von Kassenprüfungen. *(Solange im Verein noch kein Kassenwart ernannt ist, übernimmt der Vereins-Admin diese Aufgaben kommissarisch.)*
+- **💰 Kassenwart (`treasurer`)**: Buchungen (Ein-/Auszahlungen, Vereinsausgaben), Zahlungsanfragen, Zahlungserinnerungen, Berichtsexport und Anlegen von Kassenprüfungen. Admins dürfen das alles auch.
 
 ---
 
@@ -88,7 +88,7 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 
 - **App-Zugang sperren**: sperrt nur die Anmeldung und entzieht die Vereinsrollen. Die Person bleibt Mitglied, Strafen laufen weiter. Gesperrte Konten blendest du über das Menü neben der Suche ein und gibst sie dort mit **Entsperren** wieder frei
 - **Austritt …**: beendet die Mitgliedschaft ab dem angegebenen Tag, auch rückwirkend. Statistiken bleiben erhalten. Ist das Konto nicht ausgeglichen, wählst du:
-  - **Später abrechnen**: Strafen und Kontostand bleiben sichtbar. In der Liste steht „Ausgetreten seit …, noch nicht abgerechnet“, und im Menü der Person findest du **Konto abrechnen** und **Austritt zurücknehmen**
+  - **Später abrechnen**: Strafen und Kontostand bleiben sichtbar. In der Liste steht „Ausgetreten seit …, noch nicht abgerechnet“, und im Menü der Person findest du **Konto abrechnen** und **Austritt zurücknehmen**. Abrechnen kann dann auch der Kassenwart
   - **Jetzt abrechnen**: Guthaben wird ausgezahlt, Offenes abgeschrieben. Die Person steht danach unter **Bekannte Gäste**
 - Ist das Konto beim Austritt schon ausgeglichen, entfällt die Frage und die Person steht gleich unter **Bekannte Gäste**
 - **Gast als Mitglied aufnehmen**: Beim Aufnehmen legst du den Einstand und **„Mitglied seit“** fest (Standard: heute). Der Einstand wird als Schuld des Mitglieds und zugleich als Einnahme des Vereins gebucht; beide Buchungen sind verknüpft und werden zusammen geändert oder storniert. Abende davor zählen weiter als Gastabende — mit Gäste-Deckel und ohne Abwesenheitsstrafen. Das Datum lässt sich später beim Bearbeiten des Mitglieds ändern. Kommt ein ehemaliges Mitglied zurück, gibst du den Tag des Wiedereintritts an: Die früheren Mitgliedsabende bleiben ungedeckelt, die Abende dazwischen zählen als Gastabende.
@@ -102,7 +102,7 @@ Das ermöglicht korrekte Statistiken über alle Abende.
 Unter **Verein → Audit-Log** (nur für **Vereins-Admins** sichtbar) protokolliert Kegelkasse automatisch und unveränderlich (append-only), **wer wann welche Buchung, Strafe, Vereinseinstellung oder Mitgliederänderung vorgenommen hat**:
 
 - **Erfasste Bereiche:**
-  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge sowie Saisonabschlüsse und Wiedereröffnungen.
+  - **Kasse:** Ein-/Auszahlungen, Vereinsausgaben (inkl. Kegelfahrt-Ausgaben), Belege (angehängt, ausgetauscht, entfernt; ohne Inhalt und Dateiname), Kassenprüfungen (erstellen, signieren, löschen), Zahlungsanfragen (bestätigen/ablehnen), Gastkosten-Überträge.
   - **Strafen:** Angelegte, geänderte und stornierte Strafen (inkl. Spielstrafen, Abwesenheitsstrafen, Bereinigung seit Deaktivierung und Offline-Sync) sowie Änderungen/Löschungen an Abenden.
   - **Einstellungen:** Vereinseinstellungen, Strafentypen, Spielvorlagen, Vereinsteams, Vereinsnadeln, Erinnerungs-, E-Mail- und Telegram-Einstellungen, Token-Rotationen sowie Konfigurations-Importe *(Passwörter, Bot-Tokens, SMTP-Zugangsdaten und geheime Links werden dabei niemals im Klartext protokolliert)*.
   - **Mitglieder:** Rollenänderungen (inkl. Kassenprüfer), Einladungslinks, Anlegen/Bearbeiten, Sperren/Entsperren des App-Zugangs, Austritt und Zusammenführen von Mitgliedern.
@@ -194,21 +194,10 @@ Beim Erstellen eines Abends können diese Teams als Startvorlage geladen werden.
 
 ## Mitgliedskonten & Zahlungen
 
-### Kontosaldo einsehen
+Die Kasse führt der **Kassenwart**. Als Admin kannst du unter **Kasse → Kassenwart** alles genauso erledigen. Wie du Zahlungen
+buchst, korrigierst und Mitglieder erinnerst, steht unter [Kasse führen](../funktionen/kasse-fuehren).
 
-1. **Verein → Konten**
-2. Alle Mitglieder mit aktuellem Saldo werden angezeigt (positiv = Guthaben, negativ = Schulden)
-
-### Zahlung erfassen
-
-1. Tippe auf ein Mitglied
-2. Wähle **Zahlung hinzufügen**
-3. Gib **Betrag** und **Beschreibung** ein (z. B. „Kassenausgleich März")
-4. Speichern
-
-### Zahlung löschen
-
-Tippe auf eine Zahlung → **Löschen**
+Nur Admins können ein Mitglied aufnehmen (**Zu Mitglied machen**) und einen Austritt eintragen.
 
 ---
 
@@ -216,7 +205,7 @@ Tippe auf eine Zahlung → **Löschen**
 
 Mitglieder können Schulden direkt per PayPal begleichen, wenn ein PayPal.me-Handle hinterlegt ist.
 
-1. **Verein → Einstellungen** → **PayPal.me Handle**
+1. **Verein → Verwaltung → Einstellungen → Zahlungen** → **PayPal.me Handle**
 2. Gib deinen PayPal.me-Benutzernamen ein (z. B. `meinverein`)
 3. Speichern
 
@@ -230,7 +219,7 @@ Mit einer Bankverbindung bekommen Mitglieder mit offenem Betrag einen **GiroCode
 in der Banking-App Empfänger, IBAN, den exakten Betrag und den Verwendungszweck ausfüllt. Das geht
 neben PayPal oder ganz ohne.
 
-1. **Verein → Einstellungen → Zahlungen** (Bereich mit dem PayPal.me Handle)
+1. **Verein → Verwaltung → Einstellungen → Zahlungen** (Bereich mit dem PayPal.me Handle)
 2. **Kontoinhaber** genau so eintragen, wie das Konto bei der Bank geführt wird. Banken gleichen den
    Namen beim Überweisen ab und warnen bei Abweichungen
 3. **IBAN** eintragen. Tippfehler erkennt die App an der Prüfziffer
@@ -251,9 +240,5 @@ auf dem Kontoauszug eindeutig zuordnen.
 
 ## Zahlungsanfragen bestätigen
 
-Wenn Mitglieder eine Zahlung per PayPal oder Überweisung melden, erscheint diese als **Zahlungsanfrage**:
-
-1. Gehe zu **Kasse → Konten**
-2. Offene Anfragen erscheinen als ⏳-Badge beim jeweiligen Mitglied
-3. Tippe auf **Bestätigen** (✓) oder **Ablehnen** (✗)
-4. Bei Bestätigung wird der Saldo automatisch aktualisiert
+Meldet ein Mitglied eine Zahlung, erscheint sie unter **Kasse → Kassenwart**. Der Kassenwart oder ein Admin
+bestätigt sie, sobald das Geld da ist, oder lehnt sie ab.

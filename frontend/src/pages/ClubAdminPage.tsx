@@ -17,7 +17,7 @@ import {shareOrCopy} from '@/utils/share.ts'
 import {parseAmount} from '@/utils/parse.ts'
 import {applyClubTheme, hexToHsl, hslToHex} from '@/App.tsx'
 import {DEFAULT_DARK_BG, DEFAULT_PRIMARY, DEFAULT_SECONDARY} from '@/lib/tokens'
-import {isAdmin, isItAdmin, isSuperadmin, isTreasurer, useAppStore} from '@/store/app.ts'
+import {isAdmin, isItAdmin, isSuperadmin, useAppStore} from '@/store/app.ts'
 import {useT} from '@/i18n'
 import {AdminGuard} from '@/components/ui/AdminGuard.tsx'
 import {OfflineNotice} from '@/components/ui/OfflineNotice.tsx'
@@ -32,7 +32,6 @@ import {showToast} from '@/components/ui/Toast.tsx'
 import {toastError} from '@/utils/error.ts'
 import {todayDateInput, toDateInput} from '@/lib/datetime.ts'
 import type {ClubPin, ClubConfigBundle, GameTemplate, PenaltyType, RegularMember as RegularMemberType} from '@/types.ts'
-import {SeasonTab} from './SeasonTab'
 import {AuditLogTab} from '@/components/club/AuditLogTab'
 import {Switch} from '@/components/ui/Switch'
 import {MAX_HOLD_SECONDS, MIN_HOLD_SECONDS} from '@/lib/capture'
@@ -88,19 +87,17 @@ export function ClubAdminPage() {
         {id: 'templates', label: t('club.tab.templates'), icon: '🏆'},
         {id: 'teams', label: t('club.tab.teams'), icon: '🤝'},
         {id: 'pins', label: t('club.tab.pins'), icon: '📌'},
-        {id: 'season', label: t('season.tab'), icon: '📆'},
         {id: 'audit', label: t('club.tab.audit'), icon: '📜'},
     ]
 
-    // Treasurers and IT admins see the areas they can use, not a row of locked ones
-    const limited = !isAdmin(user) && (isTreasurer(user) || isItAdmin(user))
+    // IT admins see the area they can use, not a row of locked ones
+    const limited = !isAdmin(user) && isItAdmin(user)
     const TABS = limited
-        ? ALL_TABS.filter(tb => (tb.id === 'settings' && isItAdmin(user)) || (tb.id === 'season' && isTreasurer(user)))
+        ? ALL_TABS.filter(tb => tb.id === 'settings')
         : ALL_TABS
     // A link to an area this user does not have (the default one included) leads to their own
-    const own = TABS.find(tb => tb.id === 'settings') ?? TABS.find(tb => tb.id === 'season') ?? TABS[0]
     const movedToOperator = OPERATOR_TABS.includes(tab)
-    const shownTab = !TABS.some(tb => tb.id === tab) ? own.id : tab
+    const shownTab = !TABS.some(tb => tb.id === tab) ? TABS[0].id : tab
     // Old links and bookmarks to the operator's areas lead to their own page now
     const toOperator = movedToOperator && isSuperadmin(user)
     useEffect(() => {
@@ -109,6 +106,10 @@ export function ClubAdminPage() {
     // The members have their own page beside the administration, old links lead there
     useEffect(() => {
         if (tab === 'members') router.navigate({to: '/members', replace: true}).catch(() => {})
+    }, [tab])
+    // A year is closed by the audit in the treasury
+    useEffect(() => {
+        if (tab === 'season') router.navigate({to: '/treasury', search: {tab: 'audit'}, replace: true}).catch(() => {})
     }, [tab])
 
     return (
@@ -152,11 +153,6 @@ export function ClubAdminPage() {
                 {shownTab === 'pins' && (
                     <AdminGuard>
                         <PinsTab regularMembers={regularMembers}/>
-                    </AdminGuard>
-                )}
-                {shownTab === 'season' && (
-                    <AdminGuard roles={['admin', 'treasurer']}>
-                        <SeasonTab/>
                     </AdminGuard>
                 )}
                 {shownTab === 'audit' && (

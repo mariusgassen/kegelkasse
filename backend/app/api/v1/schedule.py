@@ -633,7 +633,7 @@ def start_evening(
     """Create an actual Evening from a ScheduledEvening, importing specified members and all planned guests."""
     se = _get_se(sid, user.club_id, db)
 
-    ensure_can_open_evening(se.club_id, se.scheduled_at.year, db)
+    ensure_can_open_evening(se.club_id, se.scheduled_at.date(), db)
 
     ev = Evening(
         club_id=se.club_id,

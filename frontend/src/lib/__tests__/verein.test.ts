@@ -13,7 +13,7 @@ describe('vereinAreas', () => {
         expect(vereinAreas(null).map(a => a.id)).not.toContain('club')
     })
 
-    it.each(['admin', 'it_admin', 'treasurer', 'superadmin'])('ends with the administration for %s', role => {
+    it.each(['admin', 'it_admin', 'superadmin'])('ends with the administration for %s', role => {
         expect(vereinAreas({id: 1, role, roles: ['member', role]} as never).slice(-1)[0].id).toBe('club')
     })
 

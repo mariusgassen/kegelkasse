@@ -1175,13 +1175,18 @@ class TestStartTripEvening:
         self._link(client, admin_headers, trip, past.id)
         assert self._link(client, admin_headers, second, past.id).status_code == 400
 
-    def test_no_absence_penalties_are_touched_in_a_closed_season(self, client, db, club, trip, past, admin_headers):
-        from models.season import SeasonSnapshot
-        snap = SeasonSnapshot(club_id=club.id, year=past.date.year)
-        db.add(snap)
+    def test_no_absence_penalties_are_touched_in_an_approved_period(self, client, db, club, trip, past, admin_headers):
+        from models.audit import TreasuryAudit, TreasuryAuditSignature
+        day = past.date.date()
+        audit = TreasuryAudit(club_id=club.id, period_start=day, period_end=day, snapshot={})
+        db.add(audit)
+        db.flush()
+        signature = TreasuryAuditSignature(audit_id=audit.id, signer_name="P", approved=True)
+        db.add(signature)
         db.commit()
         assert self._link(client, admin_headers, trip, past.id).status_code == 400
         db.refresh(past)
         assert past.trip_id is None
-        db.delete(snap)
+        db.delete(signature)
+        db.delete(audit)
         db.commit()

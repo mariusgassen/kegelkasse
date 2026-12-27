@@ -2,12 +2,11 @@ import {describe, expect, it} from 'vitest'
 import {
     headToHeadRows,
     isThrowRecord,
-    mergeSeasons,
     seasonPenaltyPerEvening,
     visibleRecords,
     type H2HPlayer,
 } from '@/lib/statsLab'
-import type {ClubRecord, SeasonRow, SeasonSnapshot} from '@/types'
+import type {ClubRecord, SeasonRow} from '@/types'
 
 function player(over: Partial<H2HPlayer> = {}): H2HPlayer {
     return {
@@ -107,30 +106,6 @@ describe('headToHeadRows', () => {
     it('drops a row both members have no value for', () => {
         const rows = headToHeadRows(player({avg_pins: null}), player({avg_pins: null}))
         expect(rows.some(r => r.key === 'avgPins')).toBe(false)
-    })
-})
-
-describe('mergeSeasons', () => {
-    const snapshot = (year: number, closedAt: string): SeasonSnapshot => ({
-        id: year, year, closed_at: closedAt, closed_by_name: 'Admin',
-        member_count: 7, evening_count: 9, carry_over_count: 0,
-        total_penalties: 91, total_payments: 91, ranking_data: null, notes: null,
-    })
-
-    it('sorts newest season first and attaches the close date', () => {
-        const merged = mergeSeasons(
-            [season({year: 2025, season_closed: true}), season({year: 2026})],
-            [snapshot(2025, '2026-01-02T10:00:00Z')],
-        )
-        expect(merged.map(s => s.year)).toEqual([2026, 2025])
-        expect(merged[0].closed_at).toBeNull()
-        expect(merged[1].closed_at).toBe('2026-01-02T10:00:00Z')
-    })
-
-    it('keeps open seasons that have no snapshot', () => {
-        const merged = mergeSeasons([season({year: 2026})], [])
-        expect(merged).toHaveLength(1)
-        expect(merged[0].season_closed).toBe(false)
     })
 })
 
