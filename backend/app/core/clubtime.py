@@ -5,7 +5,7 @@ UTC slot of the timestamp column (20:00+00:00). Inside the app that round-trips 
 anything that hands a time to other software — the iCal feed, the public schedule API — must turn it
 into the real instant first, or calendars and websites show the evening 1–2 hours late.
 """
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 from zoneinfo import ZoneInfo
 
 from core.config import settings
@@ -23,6 +23,16 @@ def wall_to_utc(dt: datetime) -> datetime:
 def wall_now() -> datetime:
     """The current club wall-clock time in the stored representation — for comparing against stored times."""
     return datetime.now(club_tz()).replace(tzinfo=UTC)
+
+
+def club_today() -> date:
+    """Today's date where the club is."""
+    return datetime.now(club_tz()).date()
+
+
+def club_day(dt: datetime) -> date:
+    """The club's calendar day of a real instant, e.g. a ``created_at`` (naive counts as UTC)."""
+    return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).astimezone(club_tz()).date()
 
 
 def club_vtimezone() -> list[str]:

@@ -136,13 +136,8 @@ Offen → Läuft → Beendet
 
 ## Kasse einsehen
 
-Die **Kasse** zeigt eine Übersicht aller Strafen des aktuellen Abends:
-
-- **Ranking**: Wer hat wie viel zu zahlen?
-- **Gesamt**: Gesamtsumme aller Strafen
-- **Getränke**: Anzahl Bier- und Schnappsrunden pro Spieler
-
-Der Text kann per **Teilen** oder **Kopieren** exportiert werden.
+Unter **Kasse** siehst du dein Konto, das Vereinsvermögen und wer noch etwas schuldet. Tippe auf **Mein Konto**, um
+deine Strafen und Zahlungen einzeln zu sehen. Mehr dazu unter [Kasse](../funktionen/kasse).
 
 ---
 
@@ -183,8 +178,8 @@ Wenn der Admin einen PayPal.me-Link hinterlegt hat:
 
 1. Tippe auf **Jetzt per PayPal überweisen**
 2. Du wirst zu PayPal weitergeleitet
-3. Melde die Zahlung danach über **Zahlung melden**
-4. Der Admin bestätigt — dein Saldo wird aktualisiert
+3. Tippe danach auf **Zahlung gemeldet**
+4. Der Kassenwart bestätigt sie, sobald das Geld da ist. Dann ändert sich dein Saldo
 
 ### Per Überweisung bezahlen (GiroCode)
 

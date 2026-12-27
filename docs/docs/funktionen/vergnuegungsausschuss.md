@@ -78,13 +78,13 @@ Auch unterwegs fallen Strafen und Getränke an. Vom Tag der Abfahrt bis zum letz
 
 ### Einen vorhandenen Abend verknüpfen
 
-Für eine frühere Fahrt gibt es schon einen Abend? VGA-Mitglieder und Admins wählen an der Fahrt **⋮ → Abend verknüpfen** und dann den Abend aus. Wer an dem Abend dabei war, wird als Mitfahrer eingetragen, und die Abwesenheitsstrafen dieses Abends werden entfernt. Ist die Saison schon abgeschlossen, muss sie dafür erst wieder geöffnet werden. Mit **Kein Abend** löst du die Verknüpfung wieder.
+Für eine frühere Fahrt gibt es schon einen Abend? VGA-Mitglieder und Admins wählen an der Fahrt **⋮ → Abend verknüpfen** und dann den Abend aus. Wer an dem Abend dabei war, wird als Mitfahrer eingetragen, und die Abwesenheitsstrafen dieses Abends werden entfernt. Ist das Jahr schon [gesperrt](kasse-fuehren#jahr-sperren), muss der Kassenwart es dafür erst entsperren. Mit **Kein Abend** löst du die Verknüpfung wieder.
 
 ## Ausgaben der Fahrt (💶)
 
 Die Kosten einer Kegelfahrt zahlt die **Vereinskasse** — dafür gibt es keine eigene Kasse. Damit trotzdem sichtbar ist, was für eine Fahrt bezahlt wurde, lässt sich eine Vereinsausgabe mit der Fahrt verknüpfen:
 
-- Beim Anlegen oder Bearbeiten einer **Vereinsausgabe** in der Kasse (Tab **Buchungen**, „+ Buchung") gibt es das optionale Feld **Kegelfahrt**. Das gilt auch, wenn ein Mitglied etwas ausgelegt hat („Als Vereinsausgabe verbuchen") — dann steht die Fahrt an der verknüpften Ausgabe.
+- Beim Anlegen oder Bearbeiten einer **Vereinsausgabe** in der Kasse (Tab **Kassenbuch**, „+ Buchung") gibt es das optionale Feld **Kegelfahrt**. Das gilt auch, wenn ein Mitglied etwas ausgelegt hat („Als Vereinsausgabe verbuchen") — dann steht die Fahrt an der verknüpften Ausgabe.
 - Auf der Karte der Fahrt erscheint **💶 Vereinsausgaben · Summe (Anzahl)**. Antippen zeigt die einzelnen Ausgaben mit Datum und — bei Auslagen — wer das Geld vorgestreckt hat.
 - Direkt an der Fahrt trägt der VGA (oder ein Admin) über **＋ Ausgabe eintragen** ein, wer was ausgelegt hat: Bezahlt von, Beschreibung, Betrag, Datum, Kategorie (vorbelegt mit „Kegelfahrt“) und auf Wunsch einen [Beleg](kasse#kategorie-und-beleg), den die KI auslesen kann. Zur Auswahl stehen zuerst die Mitfahrer (auch Gäste, die am Abend der Fahrt dabei waren), danach die übrigen Mitglieder. Das bucht automatisch eine Vereinsausgabe, verknüpft mit der Fahrt, und schreibt dem Mitglied den Betrag auf seinem Konto gut — dieselbe Doppelbuchung wie „Als Vereinsausgabe verbuchen" in der Kasse.
 - Über das **⋮**-Menü je Ausgabe lässt sich ein Eintrag **bearbeiten** (Zahler, Betrag, Beschreibung, Datum, Kategorie, Beleg) oder **löschen**; die Gutschrift des Mitglieds wird dabei mitgeändert bzw. mitstorniert.

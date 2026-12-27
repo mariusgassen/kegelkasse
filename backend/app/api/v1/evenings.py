@@ -36,6 +36,7 @@ from services.king_predictions import (
     upsert_king_prediction,
 )
 from services.membership import was_guest
+from services.season import season_closed
 from services.treasury import CENT, ZERO, penalty_euro, penalty_euro_decimal, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -50,11 +51,6 @@ def get_club_evening(evening_id: int, user: User, db: Session) -> Evening:
     return e
 
 
-def _season_closed(db: Session, club_id: int, year: int) -> bool:
-    return db.query(SeasonSnapshot).filter(
-        SeasonSnapshot.club_id == club_id, SeasonSnapshot.year == year).first() is not None
-
-
 def require_penalty_access(e: Evening, user: User, db: Session) -> None:
     """While an evening runs, every member books penalties. Once it has ended, only an admin or
     treasurer corrects them, and nobody does after its season has been closed."""
@@ -62,7 +58,7 @@ def require_penalty_access(e: Evening, user: User, db: Session) -> None:
         return
     if not user.has_role(UserRole.admin, UserRole.treasurer):
         raise HTTPException(403, "Admin or treasurer required to change penalties of a closed evening")
-    if _season_closed(db, e.club_id, e.date.year):
+    if season_closed(db, e.club_id, e.date.year):
         raise HTTPException(400, f"Season {e.date.year} is closed. Reopen the season first.")
 
 
@@ -166,7 +162,7 @@ def ensure_can_open_evening(club_id: int, year: int, db: Session) -> None:
     """Only one evening of a club is open at a time, and none in a closed season."""
     if db.query(Evening).filter(Evening.club_id == club_id, Evening.is_closed == False).first():  # noqa: E712
         raise HTTPException(400, "Another evening is already active")
-    if _season_closed(db, club_id, year):
+    if season_closed(db, club_id, year):
         raise HTTPException(400, f"Season {year} is closed")
 
 
@@ -283,7 +279,7 @@ def update_evening(eid: int,
     # Reopening: ensure no other evening is currently open for this club
     if updates.get("is_closed") is False and e.is_closed:
         year = e.date.year
-        if _season_closed(db, e.club_id, year):
+        if season_closed(db, e.club_id, year):
             raise HTTPException(400, f"Season {year} is closed. Reopen the season first.")
         other_open = db.query(Evening).filter(
             Evening.club_id == e.club_id,

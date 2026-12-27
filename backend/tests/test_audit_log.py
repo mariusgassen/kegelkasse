@@ -418,8 +418,8 @@ class TestAuditLogDomainCoverageAndQueries:
         ).status_code == 200
 
         # 5. Season close & reopen
-        assert client.post("/api/v1/season/close", json={"year": 2026}, headers=admin_headers).status_code == 201
-        assert client.delete("/api/v1/season/snapshots/2026", headers=admin_headers).status_code == 204
+        assert client.post("/api/v1/season/close", json={"year": 2020}, headers=admin_headers).status_code == 201
+        assert client.delete("/api/v1/season/snapshots/2020", headers=admin_headers).status_code == 204
 
         logs = client.get("/api/v1/audit-log?limit=100", headers=admin_headers).json()["items"]
         actions = {l["action"] for l in logs}

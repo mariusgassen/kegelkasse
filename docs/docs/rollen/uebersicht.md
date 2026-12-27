@@ -19,7 +19,7 @@ Alle Berechtigungen in Kegelkasse werden über **Benutzerrollen** (`User.roles`)
 | **Kegelfahrten & Fahrtkosten verwalten** | 🔒 | ✅ | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Ankündigungen & Umfragen moderieren** | 🔒 | ✅ | 🔒 | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
 | **Vereinsmaterial & Bestandsbewegungen** | 🔒 | 🔒 | ✅ | 🔒 | 🔒 | ✅ | 🔒 | ✅ |
-| **Zahlungen, Ausgaben, Saisonabschluss & Export** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
+| **Zahlungen, Ausgaben, Jahre sperren & Export** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
 | **Jahresrückblick ab Dezember vorbereiten** | 🔒 | 🔒 | 🔒 | ✅* | 🔒 | 🔒* | 🔒 | ✅ |
 | **Belege zu Ausgaben ansehen** | 🔒 | 🔒 | 🔒 | ✅ | ✅ | ✅ | 🔒 | ✅ |
 | **Kassenprüfung einfrieren** | 🔒 | 🔒 | 🔒 | ✅* | ✅ | 🔒* | 🔒 | ✅ |
@@ -58,8 +58,12 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 
 - Einzahlungen, Auszahlungen und Vereinsausgaben buchen
 - Gemeldete Zahlungsanfragen bestätigen oder ablehnen und Schuldner erinnern
-- Jahresabschluss durchführen, Berichte exportieren und Kassenprüfungen vorbereiten
-- Den Saisonabschluss findest du unter **Verein → Verwaltung**
+- Vergangene Jahre sperren, Berichte exportieren und Kassenprüfungen vorbereiten
+- Konten ausgetretener Mitglieder abrechnen
+
+Alles dafür liegt unter **Kasse → Kassenwart**. Admins sehen die Seite ebenfalls.
+
+→ [Anleitung: Kasse führen](/funktionen/kasse-fuehren)
 
 ### 🔍 Kassenprüfer (`auditor`)
 

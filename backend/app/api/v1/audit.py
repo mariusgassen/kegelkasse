@@ -25,6 +25,7 @@ from models.payment import ClubExpense, MemberPayment
 from models.user import User, UserRole
 from services.audit_log import record_audit
 from services.receipts import current_receipts, receipt_changes, receipts_by_expense, snapshot_receipt
+from services.season import booking_day
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +54,6 @@ def _is_auditor(db: Session, user: User) -> bool:
 def _display_name(db: Session, user: User) -> str:
     m = _my_member(db, user)
     return (m.nickname or m.name) if m else user.name
-
-
-def _booking_date(row) -> Optional[date]:
-    """The date a booking counts on: its explicit (backdated) date, else its creation day."""
-    if row.date:
-        return row.date
-    return row.created_at.date() if row.created_at else None
 
 
 def _day(dt: Optional[datetime]) -> Optional[date]:
@@ -120,7 +114,7 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
 
     def entry(kind: str, row) -> dict:
         is_payment = kind == "payment"
-        d = _booking_date(row)
+        d = booking_day(row)
         out = {
             "kind": kind,
             "id": row.id,
@@ -138,7 +132,7 @@ def compute_audit_snapshot(db: Session, club_id: int, start: date, end: date) ->
 
     for kind, rows in (("payment", payments), ("expense", expenses)):
         for row in rows:
-            d = _booking_date(row)
+            d = booking_day(row)
             if d is None:
                 continue
             if not row.is_deleted:

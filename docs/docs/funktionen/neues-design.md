@@ -215,5 +215,3 @@ funktioniert trotzdem.
   aller Bereiche
 - Die Unterteilung der Einstellungen (**Allgemein**, **Betrieb**, **Benachrichtigungen &
   Integrationen**) ist ein Umschalter darunter
-- Auch der **Saisonabschluss** zeigt die Jahreshistorie und die Schrittlisten als flache Zeilen
-  ohne verschachtelte Karten

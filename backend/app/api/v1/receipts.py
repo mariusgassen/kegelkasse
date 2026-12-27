@@ -27,6 +27,7 @@ from services.receipts import (
     can_book_any_expense, can_edit_receipt, can_view_receipts, current_receipts, read_receipt,
     serialize_receipt, sha256_hex, snapshot_receipt,
 )
+from services.season import booking_day, ensure_year_open
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,7 @@ def _editable_expense(db: Session, eid: int, user: User) -> ClubExpense:
         raise HTTPException(404, "Expense not found")
     if not can_edit_receipt(db, user, expense):
         raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
+    ensure_year_open(db, user.club_id, booking_day(expense))
     return expense
 
 

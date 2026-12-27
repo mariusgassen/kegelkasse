@@ -9,11 +9,12 @@ from datetime import date as date_type, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from core.clubtime import club_day
 from core.schemas import TrimmedModel
 from sqlalchemy import or_, and_
 from sqlalchemy.orm import Session
 
-from api.deps import require_club_member, require_treasurer
+from api.deps import can_manage_treasury, require_admin_or_treasurer, require_club_member, require_treasurer
 from core.database import get_db
 from core.push import push_to_regular_member, push_to_club_admins
 from models.club import Club
@@ -21,7 +22,7 @@ from models.committee import ClubTrip
 from models.evening import RegularMember, EveningPlayer, Evening
 from models.payment import MemberPayment, ClubExpense, PaymentRequest, PaymentRequestStatus
 from models.penalty import PenaltyLog
-from models.user import User
+from models.user import User, UserRole
 from services.audit_log import (
     eur,
     record_audit,
@@ -32,6 +33,7 @@ from services.audit_log import (
 )
 from services.receipts import check_category, current_receipts, serialize_receipt, update_category
 from services.membership import was_guest
+from services.season import booking_day, ensure_year_open, season_closed
 from services.treasury import (
     compute_guest_balances,
     compute_member_balances,
@@ -198,6 +200,25 @@ def _linked_payment(db: Session, club_id: int, group_id: Optional[str]) -> Optio
     ).first()
 
 
+def _transfer_twin(db: Session, payment: MemberPayment) -> Optional[MemberPayment]:
+    """The other half of a guest cost transfer: what the guest is credited, the member is charged."""
+    if not payment.transfer_group_id:
+        return None
+    others = db.query(MemberPayment).filter(
+        MemberPayment.club_id == payment.club_id,
+        MemberPayment.transfer_group_id == payment.transfer_group_id,
+        MemberPayment.id != payment.id, MemberPayment.is_deleted == False,  # noqa: E712
+    ).limit(2).all()
+    # The payments of a former season close share one group as well, but are no pair
+    return others[0] if len(others) == 1 and (others[0].amount > 0) != (payment.amount > 0) \
+        and not payment.transfer_group_id.startswith("season-close-") else None
+
+
+def _member_label(db: Session, member_id: int) -> str:
+    m = db.query(RegularMember).filter(RegularMember.id == member_id).first()
+    return (m.nickname or m.name) if m else f"#{member_id}"
+
+
 def _expense_groups(db: Session, club_id: int) -> dict[str, int]:
     """transfer_group_id → id of the live paired club expense (= payment booked as Vereinsausgabe)."""
     rows = db.query(ClubExpense.transfer_group_id, ClubExpense.id).filter(
@@ -218,7 +239,11 @@ def _payment_dict(p: MemberPayment, expense_id: Optional[int] = None) -> dict:
 @router.post("/member-payments", status_code=201)
 def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks,
                            db: Session = Depends(get_db),
-                           user: User = Depends(require_treasurer)):
+                           user: User = Depends(require_club_member)):
+    # The entry fee belongs to taking in a member, which is the admin's to do
+    entry_fee = data.as_club_income and user.has_role(UserRole.admin)
+    if not entry_fee and not can_manage_treasury(user, db):
+        raise HTTPException(403, "Kassenwart (treasurer) role required for this action")
     if data.amount == 0:
         raise HTTPException(400, "Betrag darf nicht 0 sein")
     if data.idempotency_key:
@@ -258,6 +283,7 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
         group_id = str(uuid.uuid4())
     if data.is_writeoff and (data.amount < 0 or data.as_club_expense):
         raise HTTPException(400, "Abschreibung muss ein positiver Betrag sein")
+    ensure_year_open(db, user.club_id, parsed_date)
     trip_id = _check_trip(db, user.club_id, data.trip_id)
     category = check_category(data.category, data.amount)
     payment = MemberPayment(
@@ -315,10 +341,15 @@ def create_member_payment(data: PaymentCreate, background_tasks: BackgroundTasks
     logger.info("member payment created: id=%s member=%s amount=%.2f by user=%s",
                 payment.id, data.regular_member_id, data.amount, user.id)
     if not data.is_writeoff:
-        fee = f"{data.amount:.2f}".replace('.', ',')
+        fee = f"{abs(data.amount):.2f}".replace('.', ',')
+        if data.as_club_income:
+            title, body = "🧾 Beitrag gebucht", f"{fee}€ ({data.note}) wurden deinem Konto belastet."
+        elif data.amount < 0:
+            title, body = "💸 Auszahlung erfasst", f"{fee}€ wurden von deinem Konto abgezogen."
+        else:
+            title, body = "💰 Einzahlung erfasst", f"+{fee}€ in die Kasse eingetragen."
         background_tasks.add_task(
-            push_to_regular_member, db, data.regular_member_id, "💰 Einzahlung erfasst",
-            f"+{fee}€ in die Kasse eingetragen.", "/#treasury:bookings", category="payments")
+            push_to_regular_member, db, data.regular_member_id, title, body, "/#treasury:bookings", category="payments")
     return _payment_dict(payment, expense_id=expense_row.id if expense_row is not None else None)
 
 
@@ -330,11 +361,16 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
+    ensure_year_open(db, user.club_id, booking_day(p))
     before_payment = snapshot_payment(p)
     old_amount = p.amount
+    transfer = _transfer_twin(db, p)
+    before_transfer = snapshot_payment(transfer) if transfer else None
     if data.amount is not None:
         if data.amount == 0:
             raise HTTPException(400, "Betrag darf nicht 0 sein")
+        if transfer and (data.amount > 0) != (old_amount > 0):
+            raise HTTPException(400, "Bei einer Übertragung lässt sich die Richtung nicht ändern")
         p.amount = data.amount
     if data.note is not None:
         p.note = data.note.strip() or None
@@ -346,8 +382,15 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
                 p.date = date_type.fromisoformat(data.date)
             except ValueError:
                 raise HTTPException(400, "Ungültiges Datum")
+    if data.date:
+        ensure_year_open(db, user.club_id, p.date)
     p.updated_at = datetime.now(timezone.utc)
     p.updated_by = user.id
+    if transfer:
+        transfer.amount = -p.amount
+        transfer.date = p.date
+        transfer.updated_at = p.updated_at
+        transfer.updated_by = user.id
     twin = _linked_expense(db, user.club_id, p.transfer_group_id)
     before_twin = snapshot_expense(twin) if twin else None
     twin_created = False
@@ -404,6 +447,20 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
         before=before_payment,
         after=snapshot_payment(p),
     )
+    if transfer:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.update",
+            entity_type="member_payment",
+            entity_id=transfer.id,
+            summary=(f"Verknüpfte Buchung {_member_label(db, transfer.regular_member_id)} geändert: "
+                     f"{eur(-old_amount)} → {eur(transfer.amount)}"),
+            before=before_transfer,
+            after=snapshot_payment(transfer),
+        )
     if twin_unlinked and before_twin is not None:
         # twin variable was kept to emit its soft-delete audit entry
         record_audit(
@@ -437,12 +494,15 @@ def update_member_payment(pid: int, data: PaymentUpdate, background_tasks: Backg
     logger.info("member payment updated: id=%s member=%s amount=%.2f→%.2f by user=%s",
                 p.id, p.regular_member_id, old_amount, p.amount, user.id)
     if data.amount is not None and data.amount != old_amount:
-        old_fee = f"{old_amount:.2f}".replace('.', ',')
-        new_fee = f"{p.amount:.2f}".replace('.', ',')
-        background_tasks.add_task(
-            push_to_regular_member, db, p.regular_member_id, "✏️ Buchung geändert",
-            f"Eine Buchung wurde von {old_fee}€ auf {new_fee}€ geändert.", "/#treasury:bookings",
-            category="payments")
+        for row, sign in ((p, 1), (transfer, -1)):
+            if row is None:
+                continue
+            old_fee = f"{sign * old_amount:.2f}".replace('.', ',')
+            new_fee = f"{row.amount:.2f}".replace('.', ',')
+            background_tasks.add_task(
+                push_to_regular_member, db, row.regular_member_id, "✏️ Buchung geändert",
+                f"Eine Buchung wurde von {old_fee}€ auf {new_fee}€ geändert.", "/#treasury:bookings",
+                category="payments")
     return _payment_dict(p, expense_id=twin.id if twin is not None else None)
 
 
@@ -454,7 +514,10 @@ def delete_member_payment(pid: int, background_tasks: BackgroundTasks, reason: O
         MemberPayment.id == pid, MemberPayment.club_id == user.club_id, MemberPayment.is_deleted == False
     ).first()
     if not p: raise HTTPException(404)
+    ensure_year_open(db, user.club_id, booking_day(p))
     before_payment = snapshot_payment(p)
+    transfer = _transfer_twin(db, p)
+    before_transfer = snapshot_payment(transfer) if transfer else None
     p.is_deleted = True
     p.deleted_at = datetime.now(timezone.utc)
     p.deleted_by = user.id
@@ -466,6 +529,11 @@ def delete_member_payment(pid: int, background_tasks: BackgroundTasks, reason: O
         twin.deleted_at = p.deleted_at
         twin.deleted_by = user.id
         twin.delete_reason = reason
+    if transfer:
+        transfer.is_deleted = True
+        transfer.deleted_at = p.deleted_at
+        transfer.deleted_by = user.id
+        transfer.delete_reason = reason
     m_obj = db.query(RegularMember).filter(RegularMember.id == p.regular_member_id).first()
     m_name = (m_obj.nickname or m_obj.name) if m_obj else f"#{p.regular_member_id}"
     record_audit(
@@ -493,13 +561,28 @@ def delete_member_payment(pid: int, background_tasks: BackgroundTasks, reason: O
             before=before_twin,
             after=snapshot_expense(twin),
         )
+    if transfer:
+        record_audit(
+            db,
+            club_id=user.club_id,
+            user=user,
+            category="treasury",
+            action="payment.delete",
+            entity_type="member_payment",
+            entity_id=transfer.id,
+            summary=(f"Verknüpfte Buchung {_member_label(db, transfer.regular_member_id)} storniert "
+                     f"({eur(transfer.amount)})"),
+            before=before_transfer,
+            after=snapshot_payment(transfer),
+        )
     db.commit()
     logger.info("member payment deleted: id=%s member=%s amount=%.2f by user=%s reason=%s",
                 p.id, p.regular_member_id, p.amount, user.id, reason)
-    fee = f"{p.amount:.2f}".replace('.', ',')
-    background_tasks.add_task(
-        push_to_regular_member, db, p.regular_member_id, "🗑️ Buchung storniert",
-        f"Eine Buchung über {fee}€ wurde aus deinem Konto entfernt.", "/#treasury:bookings", category="payments")
+    for row in filter(None, (p, transfer)):
+        fee = f"{row.amount:.2f}".replace('.', ',')
+        background_tasks.add_task(
+            push_to_regular_member, db, row.regular_member_id, "🗑️ Buchung storniert",
+            f"Eine Buchung über {fee}€ wurde aus deinem Konto entfernt.", "/#treasury:bookings", category="payments")
 
 
 @router.get("/member-payments")
@@ -886,6 +969,7 @@ def create_expense(data: ExpenseCreate, db: Session = Depends(get_db),
             parsed_date = date_type.fromisoformat(data.date)
         except ValueError:
             raise HTTPException(400, "Ungültiges Datum")
+    ensure_year_open(db, user.club_id, parsed_date)
     expense = ClubExpense(
         club_id=user.club_id,
         amount=data.amount,
@@ -923,6 +1007,7 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     ).first()
     if not expense:
         raise HTTPException(404)
+    ensure_year_open(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     old_amount = expense.amount
     if data.amount is not None:
@@ -941,6 +1026,8 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
                 expense.date = date_type.fromisoformat(data.date)
             except ValueError:
                 raise HTTPException(400, "Ungültiges Datum")
+    if data.date:
+        ensure_year_open(db, user.club_id, expense.date)
     if "trip_id" in data.model_fields_set:
         expense.trip_id = _check_trip(db, user.club_id, data.trip_id)
     update_category(expense, "category" in data.model_fields_set, data.category)
@@ -951,6 +1038,8 @@ def update_expense(eid: int, data: ExpenseUpdate, db: Session = Depends(get_db),
     if twin:
         twin.amount = expense.amount
         twin.date = expense.date
+        if data.description is not None and expense.amount > 0:
+            twin.note = expense.description
         twin.updated_at = expense.updated_at
         twin.updated_by = user.id
     db.flush()
@@ -994,6 +1083,7 @@ def delete_expense(eid: int, reason: Optional[str] = None, db: Session = Depends
     ).first()
     if not expense:
         raise HTTPException(404)
+    ensure_year_open(db, user.club_id, booking_day(expense))
     before_exp = snapshot_expense(expense)
     expense.is_deleted = True
     expense.deleted_at = datetime.now(timezone.utc)
@@ -1062,8 +1152,8 @@ def _fmt_request(r: PaymentRequest, member_name: str) -> dict:
 
 
 @router.get("/payment-requests")
-def list_payment_requests(db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
-    """Admin: all pending payment requests."""
+def list_payment_requests(db: Session = Depends(get_db), user: User = Depends(require_admin_or_treasurer)):
+    """All pending payment requests. An admin always sees them, only the Kassenwart answers them."""
     rows = (
         db.query(PaymentRequest, RegularMember)
         .join(RegularMember, RegularMember.id == PaymentRequest.regular_member_id)
@@ -1126,7 +1216,7 @@ def create_payment_request(data: PaymentRequestCreate,
         user.club_id,
         "💸 Neue Zahlungsanfrage",
         f"{member_display} hat {fee}€ überwiesen und wartet auf Bestätigung.",
-        f"/#treasury:accounts?rid={req.id}",
+        f"/#treasury:treasurer?rid={req.id}",
         category="payments",
         extra={
             "rid": req.id,
@@ -1153,12 +1243,17 @@ def confirm_payment_request(rid: int, background_tasks: BackgroundTasks,
     if req.status != PaymentRequestStatus.pending:
         raise HTTPException(400, "Anfrage bereits bearbeitet")
     before_req = snapshot_payment_request(req)
+    # The money moved when the member reported it, not when it was confirmed
+    paid_on = club_day(req.created_at) if req.created_at else None
+    if paid_on and season_closed(db, user.club_id, paid_on.year):
+        paid_on = None
     payment = MemberPayment(
         club_id=user.club_id,
         regular_member_id=req.regular_member_id,
         amount=req.amount,
         note=req.note or "Überweisung",
         created_by=user.id,
+        date=paid_on,
     )
     db.add(payment)
     req.status = PaymentRequestStatus.confirmed

@@ -59,7 +59,7 @@ const indexRoute = createRoute({
 // generic `router.navigate({to: string})` used by the legacy-hash compatibility path.
 export type HomeSearch = Record<string, string | number | undefined>
 export interface EveningSearch { tab?: 'live' | 'penalties' | 'games' | 'highlights' | 'manage'; item?: number; comment?: number; capture?: 'penalty' | 'voice' }
-export interface TreasurySearch { tab?: 'overview' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'; member?: number; audit?: number; memberName?: string; rid?: number; q?: string }
+export interface TreasurySearch { tab?: 'overview' | 'treasurer' | 'analysis' | 'charts' | 'accounts' | 'bookings' | 'audit'; member?: number; audit?: number; memberName?: string; rid?: number; q?: string }
 export interface ScheduleSearch { evening?: number; event?: number; rsvp?: number; requests?: number }
 // The overview has no parameters; permissive for the same reason as HomeSearch.
 export type VereinSearch = Record<string, string | number | undefined>

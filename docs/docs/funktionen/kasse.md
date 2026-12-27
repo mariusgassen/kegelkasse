@@ -10,13 +10,16 @@ Die **Kasse** gibt einen vollständigen Überblick über Strafen, Mitgliedskonte
 
 Navigiere zu **Kasse** (💰) in der Navigation.
 
+Du bist Kassenwart? Wie du Zahlungen bestätigst, buchst und Fehler korrigierst, steht unter [Kasse führen](kasse-fuehren).
+
 ## Tabs
 
-Die Kasse ist in vier Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei Kernfragen, sonst nichts), unter **Mehr** liegen die Auswertungen, die man bewusst betritt:
+Die Kasse ist in Reiter unterteilt — **Übersicht** ist die Blick-Ebene (drei Kernfragen, sonst nichts), unter **Mehr** liegen die Auswertungen, die man bewusst betritt:
 
 | Tab | Inhalt |
 |-----|--------|
 | **Übersicht** | Mein Konto, Vereinsvermögen und Kassenbestand (gesamt oder pro Jahr), wer schuldet noch |
+| **Kassenwart** | Nur für Kassenwart und Admins: gemeldete Zahlungen, Kassenbestand, offene Beträge und gesperrte Jahre ([Anleitung](kasse-fuehren)) |
 | **Konten** | Mitgliedssalden — wer hat noch Schulden? |
 | **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
 | **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
@@ -121,7 +124,7 @@ Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet
 
 ## Kassenbericht (Excel / PDF)
 
-Admins können oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
+Der Kassenwart kann oben in der Kasse einen vollständigen Kassenbericht herunterladen — als **Excel-Datei (.xlsx)** oder **PDF**. Das PDF wird direkt in deinem Browser erzeugt; beim ersten Mal kann das einen Moment dauern. Alle PDFs der App (Kassenbericht, Einstellungs-Export, Vereinsdokumente) öffnen sich in einer App-Ansicht; von dort kannst du sie **teilen** (als echte PDF-Datei, z. B. in Mail oder Zwischenablage) oder **herunterladen**. Das PDF trägt dein Vereinslogo und die Vereinsfarbe, zeigt Beträge mit Vorzeichen vor dem Betrag (grün = Guthaben/Einnahme, rot = Schuld/Ausgabe) und wendet den Gäste-Deckel pro Abend überall gleich an. Deaktivierte Mitglieder erscheinen mit ihrem Konto, zählen aber nicht als aktive Mitglieder. Offene Strafen stehen als rote Spalte „Offen“ in den Konten und zusätzlich in einer eigenen Liste „Offene Strafen“ (größte zuerst, mit Summe). **Kassenbestand** und **Vereinsvermögen** im Bericht über den gesamten Zeitraum sind dieselben wie in der Kasse. Im Bericht für ein einzelnes Jahr stehen sie als **Veränderung** in diesem Jahr. Abschreibungen zählen nicht mit, da dabei kein Geld fließt. Bei den Buchungen unterscheidet der Typ zwischen Einzahlung, Auszahlung, Einnahme, Ausgabe und Abschreibung. Der Gäste-Deckel gilt für ausgetretene Mitglieder erst **ab ihrem Austritt** und für ehemalige Gäste bis zu ihrem **Beitrittsdatum** („Mitglied seit“). Die Buchungen haben je Monat eine Zwischenzeile, und „Strafen nach Person“ ist eine Matrix aus Person und Strafenart im Querformat (Höchstwert je Strafenart rot, niedrigster grün). Excel und PDF zeigen außerdem die **Konten pro Monat** wie die Konto-Übersicht: je Konto Einzahlung, Schulden und Saldo (kumuliert am Monatsende) mit den Monaten als Spalten — in Excel als Blatt „Konten pro Monat“ (zusätzlich Monatssalden als Spalten in „Mitglieder-Konten“), im PDF als eigene Querformat-Seite.
 
 ### Inhalte des Berichts
 
@@ -161,7 +164,7 @@ Unter **Mehr → Analyse** zeigt der Abschnitt **📈 Verlauf** den Saldo-Verlau
 
 - **🏛️ Kasse / 👤 Mitglied** — Umschalter zwischen dem gesamten Vereinssaldo und dem persönlichen Konto eines beliebigen Mitglieds. Bei „Mitglied" erscheint eine Pille-Liste aller Mitglieder (eigenes Konto ganz oben, mit **Ich**-Badge).
 - **Monat / Jahr / Alle** — drei Zeit-Ansichten. Bei Monat/Jahr blättern Pfeile (‹ ›) zum vorherigen/nächsten Zeitraum (deaktiviert am Rand der verfügbaren Daten). Bei „Alle" ist das Diagramm horizontal scrollbar, die Y-Achse bleibt fixiert. Bei Monat/Jahr zeigt die Y-Achse jetzt ebenfalls €-Beschriftungen (vorher nur bei „Alle" sichtbar).
-- **X-Achse geclustert statt zeitproportional:** In der Monats-Ansicht werden Punkte auf den jeweiligen Kalendertag (= Kegelabend) gruppiert und die aktiven Tage gleichmäßig über die Breite verteilt, statt proportional zur verstrichenen Zeit im Monat — bei wenigen Buchungen in einem Monat verteilten sich Punkte vorher stark ungleichmäßig (großer Leerraum um vereinzelte Ereignisse). In der Jahres-Ansicht wird analog auf den Kalendermonat geclustert (bis zu 12 gleichmäßige Stützpunkte); die X-Achsen-Beschriftung zeigt dort den Kurznamen des Monats statt des Tagesdatums. **Auch die „Alle"-Ansicht clustert jetzt pro Kalendertag** (gleichmäßig verteilte, horizontal scrollbare Spalten) statt zeitproportional — vorher stapelte eine kontinuierliche Zeitachse alle Buchungen mit gleichem Zeitstempel (z. B. ein Saisonabschluss) auf eine einzige X-Position („ein Bucket").
+- **X-Achse geclustert statt zeitproportional:** In der Monats-Ansicht werden Punkte auf den jeweiligen Kalendertag (= Kegelabend) gruppiert und die aktiven Tage gleichmäßig über die Breite verteilt, statt proportional zur verstrichenen Zeit im Monat — bei wenigen Buchungen in einem Monat verteilten sich Punkte vorher stark ungleichmäßig (großer Leerraum um vereinzelte Ereignisse). In der Jahres-Ansicht wird analog auf den Kalendermonat geclustert (bis zu 12 gleichmäßige Stützpunkte); die X-Achsen-Beschriftung zeigt dort den Kurznamen des Monats statt des Tagesdatums. **Auch die „Alle"-Ansicht clustert jetzt pro Kalendertag** (gleichmäßig verteilte, horizontal scrollbare Spalten) statt zeitproportional — vorher stapelte eine kontinuierliche Zeitachse alle Buchungen mit gleichem Zeitstempel (z. B. mehrere Ausgleichsbuchungen) auf eine einzige X-Position („ein Bucket").
 - Beim **Kasse**-Modus laufen zwei Linien parallel, beim **Mitglied**-Modus drei:
   - **Kasse:** **Kassenbestand** (durchgezogen) — das echte Geld; **Vereinsvermögen** (gestrichelt) — zusätzlich mit den zum jeweiligen Zeitpunkt offenen Forderungen und ohne das Guthaben der Mitglieder.
   - **Mitglied:** drei Linien — „Einzahlungen" (die Summe der geleisteten Zahlungen, steigend), „Strafen" (die kumuliert verbuchten Strafen, steigend) und „Saldo" (= Einzahlungen − Strafen, der hervorgehobene Kontostand). Der Abstand zwischen Einzahlungs- und Strafen-Linie ist der Saldo; laufen sie zusammen, ist alles bezahlt. **Bei Gästen** berücksichtigen Strafen- und Saldo-Linie den **Gäste-Deckel pro Abend**: die Strafen eines Gastes an einem Abend überschreiten den konfigurierten Höchstbetrag nie, und Abwesenheitsstrafen zählen bei Gästen nicht mit — die Linie stimmt damit exakt mit dem tatsächlichen Gäste-Saldo überein statt die ungedeckelte Rohsumme zu zeigen.
@@ -182,7 +185,7 @@ Gäste werden in der **Übersicht** unter „👤 Gäste ausstehend" separat gef
 4. Optional eine Notiz hinzufügen (z. B. „übernimmt Bier-Runde")
 5. **Übertragen** bestätigen
 
-Damit werden zwei verknüpfte Buchungen erstellt: dem Gast wird der Betrag gutgeschrieben (Konto auf 0), das Mitglied wird in derselben Höhe belastet. Beide Buchungen tragen Notizen, die aufeinander verweisen. **Statistiken und Strafenlog bleiben unverändert** — nur die Kasse wird umgebucht.
+Damit werden zwei verknüpfte Buchungen erstellt: dem Gast wird der Betrag gutgeschrieben (Konto auf 0), das Mitglied wird in derselben Höhe belastet. Beide Buchungen tragen Notizen, die aufeinander verweisen, und bleiben verknüpft: Änderst du Betrag oder Datum der einen oder löschst sie, geht die andere mit. **Statistiken und Strafenlog bleiben unverändert** — nur die Kasse wird umgebucht.
 
 ---
 
@@ -194,7 +197,7 @@ Der **Konten**-Tab zeigt den aktuellen Saldo jedes Mitglieds.
 - **Rot (Schulden)**: Das Mitglied hat noch ausstehende Beträge
 - Das eigene Konto erscheint immer ganz oben
 
-Admins können hier Zahlungen erfassen — siehe [Admin → Mitgliedskonten & Zahlungen](/rollen/admin#mitgliedskonten--zahlungen).
+Der Kassenwart kann hier Zahlungen erfassen, siehe [Kasse führen](kasse-fuehren#was-buche-ich-wie).
 
 Auch unter **Mein Konto** in der Übersicht lässt sich die eigene Buchungshistorie aufklappen, ohne in den Konten-Tab zu wechseln.
 
@@ -202,7 +205,7 @@ Auch unter **Mein Konto** in der Übersicht lässt sich die eigene Buchungshisto
 
 Ein Antippen der Zeile klappt die **Buchungshistorie** des Kontos auf — alle Beträge, die das Konto bewegt haben, neueste zuerst:
 
-- **Einzahlungen und Auszahlungen** einzeln, mit Notiz und Datum (Admins können sie dort bearbeiten oder stornieren)
+- **Einzahlungen und Auszahlungen** einzeln, mit Notiz und Datum (der Kassenwart kann sie dort bearbeiten oder löschen)
 - **Strafen pro Kegelabend** als eine Zeile mit der **Summe** der Strafen dieses Abends und deren Anzahl (🎳 Kegelabend · 4 Strafen) — nicht jede Strafe einzeln. Abende, an denen nur eine Abwesenheitsstrafe angefallen ist, erscheinen als 🚪 Abwesenheit. Ein kleiner Balken neben der Summe zeigt, wie teuer der Abend im Vergleich zum teuersten Abend des Kontos war.
 
 Im Kassenbuch und in der Konten-Historie sind die Monate einklappbar: Nur der neueste Monat ist offen, ältere öffnest du per Tipp auf die Monatszeile (bei aktiver Suche sind alle offen). Wie im Kassenbuch trennt pro Monat eine Zeile die Einträge: eingezahlt, Strafen und der **Saldo am Monatsende** des Kontos, darunter zwei dünne Balken (eingezahlt / Strafen) auf demselben Maßstab für alle Monate.
@@ -236,19 +239,27 @@ Mit dem **Suchfeld** lassen sich Buchungen nach Name, Notiz oder Beschreibung fi
 
 Jede Monatszeile zeigt Einzahlungen, Auszahlungen und den Stand am Monatsende, dazu zwei dünne Balken (grün rein, rot raus) auf demselben Maßstab für alle Monate. So fallen besonders volle Monate sofort auf.
 
-Admins erfassen neue Posten über **+ Buchung**: Ziel wählen (🏛️ Verein oder ein Mitglied), Richtung (Einnahme/Ausgabe bzw. Einzahlung/Auszahlung), Betrag, Notiz und ein Datum (zum Nachtragen vergangener Buchungen).
+Der Kassenwart erfasst neue Posten über **+ Buchung**: Ziel wählen (🏛️ Verein oder ein Mitglied), Richtung (Einnahme/Ausgabe bzw. Einzahlung/Auszahlung), Betrag, Notiz und ein Datum (zum Nachtragen vergangener Buchungen).
 
 ### Mitten im Betrieb anfangen (Anfangsstand)
 
-Startet ihr mit einer laufenden Kasse, bucht den Kassenbestand sowie Guthaben (Einzahlung) und alte Schulden
-(Auszahlung) der Mitglieder mit dem Datum **31.12. des Vorjahres**. Kassenprüfung und Jahresrückblick zählen sie dann
+Startet ihr mit einer laufenden Kasse, bucht mit dem Datum **31.12. des Vorjahres**:
+
+1. für jedes Mitglied mit Guthaben eine **Einzahlung**, für jedes mit alten Schulden eine **Auszahlung**
+2. für den Verein eine **Einnahme** in Höhe des **Vereinsvermögens**: Geld in der Kasse minus Guthaben plus Schulden
+
+Beispiel: In der Kasse liegen 500 €. Ein Mitglied hat 20 € Guthaben, ein anderes schuldet 50 €. Bucht 20 €
+Einzahlung, 50 € Auszahlung und 530 € Einnahme (500 − 20 + 50). Danach zeigt die App 500 € Kassenbestand und
+530 € Vereinsvermögen.
+
+ Kassenprüfung und Jahresrückblick zählen sie dann
 zum Anfangsbestand und nicht zu den Einnahmen des neuen Jahres. Die Kontostände der Mitglieder bleiben gleich.
 Der Kassenbericht für ein einzelnes Jahr zeigt nur, was sich in diesem Jahr geändert hat. Den vollen Stand
 zeigt der Bericht über den **gesamten Zeitraum**.
 
 ### Auslage für den Verein (verknüpfte Buchung)
 
-Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenbestand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Betrag und Datum werden beim Bearbeiten, Stornieren beim Löschen auf beiden Buchungen mitgeführt. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Über dem Kassenbuch stehen Vereinsvermögen und Kassenbestand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
+Hat ein Mitglied etwas für den Verein bezahlt (z. B. die Bahn), wähle bei **+ Buchung** das Mitglied, Richtung **Einzahlung** und aktiviere **Als Vereinsausgabe verbuchen** (Beschreibung ist dann Pflicht). Es entstehen zwei **verknüpfte** Buchungen: die Gutschrift auf dem Mitgliedskonto und eine gleich hohe Vereinsausgabe — der Kassenbestand bleibt dadurch korrekt. Normale Einzahlungen (Schulden begleichen) bleiben unberührt, solange die Option aus ist. Änderst du Betrag oder Datum der einen Buchung oder löschst sie, geht die andere mit. Auch nachträglich lässt sich die Option im Bearbeiten-Dialog einer Einzahlung an- oder abschalten. Über dem Kassenbuch stehen Vereinsvermögen und Kassenbestand; Abschreibungen stehen dort grau, da dabei kein Geld fließt.
 
 ### Kategorie und Beleg
 
@@ -267,12 +278,12 @@ Im Kassenbuch steht die Kategorie unter der Ausgabe, und 📎 zeigt, dass es ein
 - **Nichts verschwindet:** Ein ersetzter oder entfernter Beleg wird als abgelöst markiert (wer, wann) und bleibt unter **Beleg ansehen → Alle Belege dieser Ausgabe** erhalten.
 - Bei Fotos werden Ort und andere Kameradaten vor dem Speichern entfernt.
 
-### Buchung bearbeiten oder stornieren
+### Buchung bearbeiten oder löschen
 
-Admins können jede Buchung nachträglich korrigieren oder entfernen:
+Der Kassenwart kann jede Buchung über **⋮** nachträglich korrigieren oder entfernen, solange ihr Jahr nicht [gesperrt](kasse-fuehren#jahr-sperren) ist:
 
-- **✏️ Bearbeiten** öffnet ein Sheet mit den aktuellen Werten: Richtung, Betrag, Notiz/Beschreibung und Datum lassen sich ändern — sowohl bei Vereinsbuchungen als auch bei Mitglieder-Zahlungen. Bearbeitete Buchungen sind im Kassenbuch mit einem kleinen ✏️ neben dem Datum markiert; das betroffene Mitglied erhält bei einer Betragsänderung eine Push-Benachrichtigung.
-- **✕ Stornieren** entfernt die Buchung (Soft-Delete mit optionalem Grund) — sie bleibt für die Nachvollziehbarkeit in der Datenbank erhalten, zählt aber nicht mehr zu Salden, Kassenbestand und Vereinsvermögen.
+- **✏️ Bearbeiten** öffnet ein Sheet mit den aktuellen Werten: Richtung, Betrag, Notiz/Beschreibung und Datum lassen sich ändern — sowohl bei Vereinsbuchungen als auch bei Mitglieder-Zahlungen. Bearbeitete Buchungen tragen im Kassenbuch den Zusatz **Bearbeitet**; das betroffene Mitglied erhält bei einer Betragsänderung eine Push-Benachrichtigung.
+- **🗑️ Löschen** entfernt die Buchung (Soft-Delete mit optionalem Grund) — sie bleibt für die Nachvollziehbarkeit in der Datenbank erhalten, zählt aber nicht mehr zu Salden, Kassenbestand und Vereinsvermögen.
 
 Bearbeiten ist auch in der Zahlungs-Historie eines Mitgliedskontos (Tab **Konten**, Zeile aufklappen) möglich.
 
@@ -301,9 +312,9 @@ Falls der Vereinsadmin einen PayPal.me-Link hinterlegt hat, können Mitglieder d
 1. Öffne das Profil (Avatar oben rechts)
 2. Unter **Mein Konto** siehst du deinen Saldo
 3. Tippe auf **Jetzt per PayPal überweisen**
-4. Melde die Zahlung anschließend über **Zahlung melden**
+4. Tippe anschließend auf **Zahlung gemeldet**. Hast du einen anderen Betrag gezahlt, trage ihn dabei ein
 
-Der Admin bestätigt die Zahlung manuell — erst dann wird der Saldo aktualisiert.
+Der Kassenwart bestätigt die Zahlung, sobald das Geld da ist. Erst dann ändert sich dein Saldo. Bis dahin steht sie auf **Ausstehend**, und du kannst keine weitere melden.
 
 :::tip
 Den PayPal.me-Handle konfiguriert der Admin unter **Verein → Einstellungen**.
@@ -323,4 +334,4 @@ Eine Überweisung bucht sich nicht von selbst: Auch hier meldet das Mitglied die
 
 ## Austritt: Abschreibung statt Einzahlung
 
-Rechnest du das Konto eines ausgetretenen Mitglieds ab (**Verein → Mitglieder → Austritt …** oder später **Konto abrechnen**), wird nur die **noch offene** Schuld abgeschrieben. Die Abschreibung steht im Kassenbuch als 🧾 *Abschreibung*: sie gleicht das Konto auf null aus, zählt aber **nicht** als Einzahlung — weder in „Einzahlungen“ noch im Kassenbestand, im Verlauf-Graph oder in der Kassenprüfung, denn es ist kein Geld geflossen. Eine Auszahlung wird nur für echtes Guthaben vorgeschlagen (mehr eingezahlt als Strafen); Eingezahltes, das durch Strafen aufgebraucht wurde, wird nicht zurückgezahlt.
+Admins tragen den Austritt ein und können das Konto dabei gleich abrechnen (**Verein → Mitglieder → Austritt …**). Später abrechnen (**Konto abrechnen**) kann auch der Kassenwart. Dabei wird nur die **noch offene** Schuld abgeschrieben. Die Abschreibung steht im Kassenbuch als 🧾 *Abschreibung*: sie gleicht das Konto auf null aus, zählt aber **nicht** als Einzahlung — weder in „Einzahlungen“ noch im Kassenbestand, im Verlauf-Graph oder in der Kassenprüfung, denn es ist kein Geld geflossen. Eine Auszahlung wird nur für echtes Guthaben vorgeschlagen (mehr eingezahlt als Strafen); Eingezahltes, das durch Strafen aufgebraucht wurde, wird nicht zurückgezahlt.

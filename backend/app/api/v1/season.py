@@ -1,22 +1,24 @@
-"""Season closing workflow endpoints."""
+"""Locking a past year against changes."""
 import logging
 from collections import defaultdict
 from datetime import datetime, UTC
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from core.clubtime import club_today
 from core.schemas import TrimmedModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from api.deps import require_club_member, require_treasurer
+from api.deps import require_admin_or_treasurer, require_club_member, require_treasurer
 from core.database import get_db
 from models.evening import Evening
-from models.payment import MemberPayment
+from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
 from services.audit_log import record_audit
+from services.season import booking_day
 from services.treasury import ZERO, compute_member_balances, counted_logs, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
@@ -29,11 +31,6 @@ router = APIRouter(prefix="/season", tags=["season"])
 def _season_close_transfer_group_id(club_id: int, year: int) -> str:
     """Deterministic transfer_group_id for a club's season-close carry-over payments."""
     return f"season-close-{club_id}-{year}"
-
-
-def _compute_balances(db: Session, club_id: int, year: Optional[int] = None) -> list[dict]:
-    """Compute member balances, optionally filtered to a specific year."""
-    return compute_member_balances(db, club_id, year=year)
 
 
 def _compute_year_ranking(db: Session, club_id: int, year: int) -> list[dict]:
@@ -113,7 +110,6 @@ def _snapshot_to_dict(snap: SeasonSnapshot, db: Session) -> dict:
 class SeasonCloseRequest(TrimmedModel):
     year: int
     notes: Optional[str] = None
-    settle_member_ids: Optional[list[int]] = None  # if set, only settle these members' balances
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -149,7 +145,7 @@ def reopen_season(
     db: Session = Depends(get_db),
     user: User = Depends(require_treasurer),
 ):
-    """Reopen a closed season: delete the snapshot and reverse carry-over payments."""
+    """Unlock a year. Years closed before locking stopped booking anything also lose their carry-over payments."""
     snap = (
         db.query(SeasonSnapshot)
         .filter(SeasonSnapshot.club_id == user.club_id, SeasonSnapshot.year == year)
@@ -158,16 +154,16 @@ def reopen_season(
     if not snap:
         raise HTTPException(status_code=404, detail=f"No snapshot found for year {year}")
 
-    # Reverse all carry-over payments created during season close. Matched by
-    # transfer_group_id going forward; the note-text match is kept as a
-    # fallback for seasons closed before transfer_group_id existed.
-    db.query(MemberPayment).filter(
-        MemberPayment.club_id == user.club_id,
-        or_(
-            MemberPayment.transfer_group_id == _season_close_transfer_group_id(user.club_id, year),
-            MemberPayment.note == f"Jahresabschluss {year}",
-        ),
-    ).delete(synchronize_session=False)
+    # Closing used to settle balances with carry-over payments, matched by transfer_group_id or,
+    # for the oldest ones, by their note.
+    if snap.carry_over_count:
+        db.query(MemberPayment).filter(
+            MemberPayment.club_id == user.club_id,
+            or_(
+                MemberPayment.transfer_group_id == _season_close_transfer_group_id(user.club_id, year),
+                MemberPayment.note == f"Jahresabschluss {year}",
+            ),
+        ).delete(synchronize_session=False)
 
     before_snap = {"id": snap.id, "year": snap.year, "carry_over_count": snap.carry_over_count}
     db.delete(snap)
@@ -179,7 +175,7 @@ def reopen_season(
         action="season.reopen",
         entity_type="season_snapshot",
         entity_id=snap.id,
-        summary=f"Saison {year} wiedereröffnet",
+        summary=f"Jahr {year} entsperrt",
         before=before_snap,
     )
     db.commit()
@@ -187,31 +183,13 @@ def reopen_season(
 
 
 @router.get("/available-years")
-def list_available_years(db: Session = Depends(get_db), user: User = Depends(require_treasurer)):
-    """Return distinct years that have at least one evening, plus the current year."""
-    from sqlalchemy import extract, func
-    rows = (
-        db.query(extract("year", Evening.date).label("yr"))
-        .filter(Evening.club_id == user.club_id)
-        .group_by("yr")
-        .order_by(func.extract("year", Evening.date).desc())
-        .all()
-    )
-    years = sorted({int(r.yr) for r in rows} | {datetime.now().year}, reverse=True)
-    return years
-
-
-@router.get("/balance-preview/{year}")
-def get_balance_preview(
-    year: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_treasurer),
-):
-    """Return non-zero member balances for the given year (year-specific)."""
-    if not 2000 <= year <= 2100:
-        raise HTTPException(status_code=400, detail="Invalid year")
-    balances = _compute_balances(db, user.club_id, year=year)
-    return [b for b in balances if abs(b["balance"]) >= 0.01]
+def list_available_years(db: Session = Depends(get_db), user: User = Depends(require_admin_or_treasurer)):
+    """Past years with an evening or a booking, newest first: the ones that can be locked."""
+    days = [d for (d,) in db.query(Evening.date).filter(Evening.club_id == user.club_id) if d]
+    for model in (MemberPayment, ClubExpense):
+        rows = db.query(model).filter(model.club_id == user.club_id, model.is_deleted == False).all()  # noqa: E712
+        days += [d for d in map(booking_day, rows) if d]
+    return sorted({d.year for d in days if d.year < club_today().year}, reverse=True)
 
 
 @router.post("/close", status_code=201)
@@ -220,9 +198,14 @@ def close_season(
     db: Session = Depends(get_db),
     user: User = Depends(require_treasurer),
 ):
-    """Perform the full season-closing workflow for the given year."""
+    """Lock a past year: its evenings, penalties and bookings can no longer be changed.
+
+    Books nothing: open amounts and credit simply carry on into the next year.
+    """
     if not 2000 <= data.year <= 2100:
         raise HTTPException(status_code=400, detail="Invalid year")
+    if data.year >= club_today().year:
+        raise HTTPException(status_code=400, detail="Das laufende Jahr lässt sich noch nicht sperren")
 
     existing = (
         db.query(SeasonSnapshot)
@@ -232,30 +215,11 @@ def close_season(
     if existing:
         raise HTTPException(status_code=400, detail=f"Season {data.year} has already been closed")
 
-    # Step A — Compute year-specific member balances
-    balances = _compute_balances(db, user.club_id, year=data.year)
+    balances = compute_member_balances(db, user.club_id, year=data.year)
     total_penalties = round_money(sum((to_decimal(b["penalty_total"]) for b in balances), ZERO))
     total_payments = round_money(sum((to_decimal(b["payments_total"]) for b in balances), ZERO))
 
-    # Step B — Book carry-over payments for selected members only
-    settle_set = set(data.settle_member_ids) if data.settle_member_ids is not None else None
-    carry_over_count = 0
-    for b in balances:
-        if settle_set is not None and b["regular_member_id"] not in settle_set:
-            continue
-        balance = b["balance"]
-        if abs(round(balance, 2)) >= 0.01:
-            db.add(MemberPayment(
-                club_id=user.club_id,
-                regular_member_id=b["regular_member_id"],
-                amount=round(-balance, 2),
-                note=f"Jahresabschluss {data.year}",
-                created_by=user.id,
-                transfer_group_id=_season_close_transfer_group_id(user.club_id, data.year),
-            ))
-            carry_over_count += 1
-
-    # Step C — Bulk-close open evenings in the year
+    # Evenings still running in the year end here
     start = datetime(data.year, 1, 1, tzinfo=UTC)
     end = datetime(data.year + 1, 1, 1, tzinfo=UTC)
     open_evenings = (
@@ -282,10 +246,8 @@ def close_season(
         .count()
     )
 
-    # Step D — Freeze ranking snapshot
     ranking_data = _compute_year_ranking(db, user.club_id, data.year)
 
-    # Step E — Create and commit snapshot
     snap = SeasonSnapshot(
         club_id=user.club_id,
         year=data.year,
@@ -293,7 +255,6 @@ def close_season(
         ranking_data=ranking_data,
         member_count=len(balances),
         evening_count=evening_count,
-        carry_over_count=carry_over_count,
         total_penalties=round(total_penalties, 2),
         total_payments=round(total_payments, 2),
         notes=data.notes,
@@ -308,12 +269,11 @@ def close_season(
         action="season.close",
         entity_type="season_snapshot",
         entity_id=snap.id,
-        summary=f"Saison {data.year} abgeschlossen ({carry_over_count} Überträge)",
+        summary=f"Jahr {data.year} gesperrt",
         after={
             "year": snap.year,
             "member_count": snap.member_count,
             "evening_count": snap.evening_count,
-            "carry_over_count": snap.carry_over_count,
             "total_penalties": snap.total_penalties,
             "total_payments": snap.total_payments,
         },

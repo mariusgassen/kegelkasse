@@ -103,7 +103,7 @@ describe('VereinPage', () => {
     })
 
     it('ends with the administration for those who may use it', async () => {
-        state.user = {id: 1, role: 'member', roles: ['member', 'treasurer']}
+        state.user = {id: 1, role: 'member', roles: ['member', 'it_admin']}
         renderPage()
         fireEvent.click(screen.getByRole('button', {name: 'Verwaltung'}))
         expect(navigate).toHaveBeenCalledWith({to: '/club'})

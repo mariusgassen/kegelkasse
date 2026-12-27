@@ -94,6 +94,13 @@ def require_treasurer(
     return user
 
 
+def require_admin_or_treasurer(user: User = Depends(get_current_user)) -> User:
+    """Club admin or Kassenwart required, whether or not the club has a Kassenwart."""
+    if not user.has_role(UserRole.admin, UserRole.treasurer):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin or Kassenwart required")
+    return user
+
+
 def require_committee_or_admin(user: User = Depends(get_current_user)) -> User:
     """Committee member (role=committee) or club admin/superadmin required."""
     if not user.has_role(UserRole.committee, UserRole.admin):

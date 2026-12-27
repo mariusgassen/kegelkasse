@@ -2,18 +2,19 @@
 Tests for season-closing workflow endpoints:
   GET /season/snapshots         — list season snapshots
   GET /season/snapshots/{year}  — get snapshot by year
-  POST /season/close            — perform season close
+  POST /season/close            — lock a past year
 """
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from core.clubtime import club_today
 from core.security import create_access_token, get_password_hash
 from models.club import Club
 from models.evening import Evening, EveningPlayer, RegularMember
-from models.payment import MemberPayment
+from models.payment import ClubExpense, MemberPayment
 from models.penalty import PenaltyLog, PenaltyType
 from models.season import SeasonSnapshot
 from models.user import User, UserRole
@@ -162,39 +163,41 @@ def test_close_season_does_not_close_other_year_evenings(
     assert evening_2023.is_closed is False
 
 
-def test_close_season_books_carry_over(
-    client: TestClient, admin_headers: dict, db: Session, club: Club,
-    regular_member: RegularMember,
-):
-    # Give member a penalty (debt) → balance will be negative → carry-over needed
-    evening = Evening(club_id=club.id, date=datetime(2024, 3, 1), is_closed=True)
-    db.add(evening)
-    db.commit()
-    db.refresh(evening)
-    player = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
+def test_lock_books_nothing(client: TestClient, admin_headers: dict, db: Session, regular_member: RegularMember, evening_2024: Evening):
+    """Open amounts carry on; an old app that still sends members to settle changes nothing about that."""
+    player = EveningPlayer(evening_id=evening_2024.id, regular_member_id=regular_member.id, name="Reg")
     db.add(player)
     db.commit()
-    db.refresh(player)
-    import time
-    penalty = PenaltyLog(
-        evening_id=evening.id, player_id=player.id, player_name=regular_member.name,
-        penalty_type_name="Tesstrafe", amount=5.0, mode="euro", unit_amount=1.0,
-        client_timestamp=time.time(),
-    )
-    db.add(penalty)
+    db.add(PenaltyLog(evening_id=evening_2024.id, player_id=player.id, player_name="Reg", penalty_type_name="X",
+                      amount=5.0, mode="euro", client_timestamp=0))
     db.commit()
-
-    res = client.post("/api/v1/season/close", json={"year": 2024}, headers=admin_headers)
+    res = client.post("/api/v1/season/close", json={"year": 2024, "settle_member_ids": [regular_member.id]},
+                      headers=admin_headers)
     assert res.status_code == 201
-    data = res.json()
-    assert data["carry_over_count"] >= 1
+    assert res.json()["carry_over_count"] == 0
+    assert db.query(MemberPayment).count() == 0
+    balance = client.get("/api/v1/club/member-balances", headers=admin_headers).json()[0]["balance"]
+    assert balance == -5.0
 
-    payment = db.query(MemberPayment).filter(
-        MemberPayment.regular_member_id == regular_member.id,
-        MemberPayment.note.like("Jahresabschluss%"),
-    ).first()
-    assert payment is not None
-    assert round(payment.amount, 2) == 5.0  # -balance = -(-5) = 5
+
+def test_current_year_cannot_be_locked(client: TestClient, admin_headers: dict):
+    res = client.post("/api/v1/season/close", json={"year": club_today().year}, headers=admin_headers)
+    assert res.status_code == 400
+
+
+def test_available_years_are_past_years_with_data(
+    client: TestClient, admin_headers: dict, auth_headers: dict, db: Session, club: Club,
+    regular_member: RegularMember, evening_2023: Evening,
+):
+    this_year = club_today().year
+    db.add_all([
+        MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=1, date=date(2022, 12, 31)),
+        MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=1, date=date(this_year, 1, 1)),
+    ])
+    db.commit()
+    url = "/api/v1/season/available-years"
+    assert client.get(url, headers=admin_headers).json() == [2023, 2022]
+    assert client.get(url, headers=auth_headers).status_code == 403
 
 
 def test_close_season_with_notes(client: TestClient, admin_headers: dict):
@@ -229,123 +232,6 @@ def test_close_season_member_role_forbidden(client: TestClient, auth_headers: di
     assert res.status_code == 403
 
 
-def test_close_season_with_settle_member_ids(
-    client: TestClient, admin_headers: dict, db: Session, club: Club,
-    regular_member: RegularMember,
-):
-    """Only settle members explicitly listed in settle_member_ids."""
-    # Give member a debt in 2024
-    import time
-    evening = Evening(club_id=club.id, date=datetime(2024, 3, 1), is_closed=True)
-    db.add(evening)
-    db.commit()
-    db.refresh(evening)
-    player = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
-    db.add(player)
-    db.commit()
-    db.refresh(player)
-    penalty = PenaltyLog(
-        evening_id=evening.id, player_id=player.id, player_name=regular_member.name,
-        penalty_type_name="Teststrafe", amount=5.0, mode="euro", unit_amount=1.0,
-        client_timestamp=time.time(),
-    )
-    db.add(penalty)
-    db.commit()
-
-    # Close season but explicitly exclude this member from settlement
-    res = client.post(
-        "/api/v1/season/close",
-        json={"year": 2024, "settle_member_ids": []},  # empty = settle nobody
-        headers=admin_headers,
-    )
-    assert res.status_code == 201
-    data = res.json()
-    assert data["carry_over_count"] == 0  # nobody was settled
-
-    # No carry-over payment created
-    payment = db.query(MemberPayment).filter(
-        MemberPayment.regular_member_id == regular_member.id,
-        MemberPayment.note.like("Jahresabschluss%"),
-    ).first()
-    assert payment is None
-
-
-# ---------------------------------------------------------------------------
-# Tests — balance preview
-# ---------------------------------------------------------------------------
-
-def test_balance_preview_empty_year(client: TestClient, admin_headers: dict):
-    """Year with no evenings/payments returns empty list."""
-    res = client.get("/api/v1/season/balance-preview/2001", headers=admin_headers)
-    assert res.status_code == 200
-    assert res.json() == []
-
-
-def test_balance_preview_with_debt(
-    client: TestClient, admin_headers: dict, db: Session, club: Club,
-    regular_member: RegularMember,
-):
-    """Year with a debt shows non-zero balances."""
-    import time
-    evening = Evening(club_id=club.id, date=datetime(2024, 6, 1), is_closed=True)
-    db.add(evening)
-    db.commit()
-    db.refresh(evening)
-    player = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
-    db.add(player)
-    db.commit()
-    db.refresh(player)
-    penalty = PenaltyLog(
-        evening_id=evening.id, player_id=player.id, player_name=regular_member.name,
-        penalty_type_name="Teststrafe", amount=3.0, mode="euro", unit_amount=1.0,
-        client_timestamp=time.time(),
-    )
-    db.add(penalty)
-    db.commit()
-
-    res = client.get("/api/v1/season/balance-preview/2024", headers=admin_headers)
-    assert res.status_code == 200
-    data = res.json()
-    assert len(data) >= 1
-    member_entry = next((b for b in data if b["regular_member_id"] == regular_member.id), None)
-    assert member_entry is not None
-    assert member_entry["balance"] == -3.0
-
-
-def test_balance_preview_excludes_other_years(
-    client: TestClient, admin_headers: dict, db: Session, club: Club,
-    regular_member: RegularMember, evening_2023: Evening,
-):
-    """Previewing 2024 does not include debts from 2023."""
-    import time
-    player = EveningPlayer(evening_id=evening_2023.id, regular_member_id=regular_member.id, name=regular_member.name)
-    db.add(player)
-    db.commit()
-    db.refresh(player)
-    penalty = PenaltyLog(
-        evening_id=evening_2023.id, player_id=player.id, player_name=regular_member.name,
-        penalty_type_name="Teststrafe", amount=7.0, mode="euro", unit_amount=1.0,
-        client_timestamp=time.time(),
-    )
-    db.add(penalty)
-    db.commit()
-
-    # Preview for 2024 — no evenings in 2024 — should be empty
-    res = client.get("/api/v1/season/balance-preview/2024", headers=admin_headers)
-    assert res.status_code == 200
-    assert res.json() == []
-
-
-def test_balance_preview_invalid_year(client: TestClient, admin_headers: dict):
-    res = client.get("/api/v1/season/balance-preview/1999", headers=admin_headers)
-    assert res.status_code == 400
-
-
-def test_balance_preview_requires_admin(client: TestClient, auth_headers: dict):
-    res = client.get("/api/v1/season/balance-preview/2024", headers=auth_headers)
-    assert res.status_code == 403
-
-
 # ---------------------------------------------------------------------------
 # Tests — reopen season
 # ---------------------------------------------------------------------------
@@ -359,47 +245,15 @@ def test_reopen_season_deletes_snapshot(client: TestClient, admin_headers: dict)
     assert res2.status_code == 404
 
 
-def test_reopen_season_reverses_carry_over(
-    client: TestClient, admin_headers: dict, db: Session, club: Club,
-    regular_member: RegularMember,
+def test_unlock_keeps_ordinary_bookings(
+    client: TestClient, admin_headers: dict, db: Session, club: Club, regular_member: RegularMember,
 ):
-    """Reopening a season deletes the carry-over MemberPayment entries."""
-    import time
-    evening = Evening(club_id=club.id, date=datetime(2017, 4, 1), is_closed=True)
-    db.add(evening)
-    db.commit()
-    db.refresh(evening)
-    player = EveningPlayer(evening_id=evening.id, regular_member_id=regular_member.id, name=regular_member.name)
-    db.add(player)
-    db.commit()
-    db.refresh(player)
-    penalty = PenaltyLog(
-        evening_id=evening.id, player_id=player.id, player_name=regular_member.name,
-        penalty_type_name="Teststrafe", amount=4.0, mode="euro", unit_amount=1.0,
-        client_timestamp=time.time(),
-    )
-    db.add(penalty)
-    db.commit()
-
+    """A payment that merely has the old note text is not a carry-over of a year that booked none."""
     client.post("/api/v1/season/close", json={"year": 2017}, headers=admin_headers)
-    # Carry-over payment should exist, tagged with a transfer_group_id (not just the note text)
-    payment = db.query(MemberPayment).filter(
-        MemberPayment.regular_member_id == regular_member.id,
-        MemberPayment.note == "Jahresabschluss 2017",
-    ).first()
-    assert payment is not None
-    assert payment.transfer_group_id == f"season-close-{club.id}-2017"
-
-    # Reopen
-    res = client.delete("/api/v1/season/snapshots/2017", headers=admin_headers)
-    assert res.status_code == 204
-
-    db.expire_all()
-    payment_after = db.query(MemberPayment).filter(
-        MemberPayment.regular_member_id == regular_member.id,
-        MemberPayment.note == "Jahresabschluss 2017",
-    ).first()
-    assert payment_after is None
+    db.add(MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=4, note="Jahresabschluss 2017"))
+    db.commit()
+    assert client.delete("/api/v1/season/snapshots/2017", headers=admin_headers).status_code == 204
+    assert db.query(MemberPayment).count() == 1
 
 
 def test_reopen_season_reverses_legacy_note_only_carry_over(
@@ -497,3 +351,53 @@ def test_start_evening_from_schedule_blocked_in_closed_season(
 def test_reopen_season_requires_admin(client: TestClient, auth_headers: dict):
     res = client.delete("/api/v1/season/snapshots/2024", headers=auth_headers)
     assert res.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Tests — a locked year keeps its bookings
+# ---------------------------------------------------------------------------
+
+class TestLockedBookings:
+    @pytest.fixture()
+    def rows(self, client, db, club, regular_member, admin_headers):
+        payment = MemberPayment(club_id=club.id, regular_member_id=regular_member.id, amount=10, date=date(2024, 5, 1))
+        expense = ClubExpense(club_id=club.id, amount=20, description="Bahn", date=date(2024, 5, 1))
+        db.add_all([payment, expense])
+        db.commit()
+        assert client.post("/api/v1/season/close", json={"year": 2024}, headers=admin_headers).status_code == 201
+        yield payment, expense
+        db.query(ClubExpense).filter(ClubExpense.club_id == club.id).delete()
+        db.commit()
+
+    def test_no_change_reaches_the_locked_year(self, client, db, rows, regular_member, admin_headers):
+        payment, expense = rows
+        day = {"date": "2024-06-01"}
+        calls = [
+            ("post", "/member-payments", {"regular_member_id": regular_member.id, "amount": 5, **day}),
+            ("patch", f"/member-payments/{payment.id}", {"amount": 11}),
+            ("delete", f"/member-payments/{payment.id}", None),
+            ("post", "/expenses", {"amount": 5, "description": "Bahn", **day}),
+            ("patch", f"/expenses/{expense.id}", {"amount": 21}),
+            ("delete", f"/expenses/{expense.id}", None),
+            ("delete", f"/expenses/{expense.id}/receipt", None),
+        ]
+        for method, path, body in calls:
+            res = client.request(method, f"/api/v1/club{path}", json=body, headers=admin_headers)
+            assert res.status_code == 400, path
+            assert "2024 ist gesperrt" in res.json()["detail"]
+        db.expire_all()
+        assert (payment.amount, payment.is_deleted, expense.amount, expense.is_deleted) == (10, False, 20, False)
+
+    def test_booking_cannot_move_into_the_locked_year(self, client, db, club, rows, regular_member, admin_headers):
+        created = client.post("/api/v1/club/member-payments", headers=admin_headers,
+                              json={"regular_member_id": regular_member.id, "amount": 5}).json()
+        res = client.patch(f"/api/v1/club/member-payments/{created['id']}", json={"date": "2024-12-31"},
+                           headers=admin_headers)
+        assert res.status_code == 400
+        db.expire_all()
+        assert db.get(MemberPayment, created["id"]).date is None
+
+    def test_unlocking_allows_changes_again(self, client, rows, admin_headers):
+        client.delete("/api/v1/season/snapshots/2024", headers=admin_headers)
+        res = client.patch(f"/api/v1/club/member-payments/{rows[0].id}", json={"amount": 11}, headers=admin_headers)
+        assert res.status_code == 200

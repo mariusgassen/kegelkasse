@@ -4,7 +4,7 @@ import {NicknameSuggestions} from '@/components/ai/AiSuggestions.tsx'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {SkeletonRows} from '@/components/ui/Skeleton'
-import {isAdmin, useAppStore} from '@/store/app.ts'
+import {isAdmin, isTreasurer, useAppStore} from '@/store/app.ts'
 import {useActiveEvening} from '@/hooks/useEvening.ts'
 import {useT} from '@/i18n'
 import {treasurySummary} from '@/lib/treasurySummary.ts'
@@ -302,7 +302,10 @@ export function MembersPage() {
     async function leave(m: RegularMember) {
         setLeaveBusy(true)
         try {
-            if (settleNow) await settleAndRemove(m, leaveBalance)
+            if (settleNow) await api.settleAccount(m.id, {
+                left_on: m.deactivated_at ? undefined : leaveDate,
+                payout: parseAmount(leavePayout) || 0,
+            })
             else await api.deactivateRegularMember(m.id, leaveDate)
             await Promise.all([refetchRoster(), refetchUsers()])
             invalidateBalances()
@@ -315,33 +318,13 @@ export function MembersPage() {
         }
     }
 
-    async function settleAndRemove(m: RegularMember, balance: number) {
-        await api.deleteRegularMember(m.id, m.deactivated_at ? undefined : leaveDate)
-        // Write off the open debt so the balance reaches zero — not a deposit, no cash moves
-        if (balance < -0.005) {
-            await api.createMemberPayment({
-                regular_member_id: m.id,
-                amount: Math.round(-balance * 100) / 100,
-                note: t('member.writeOffNote'),
-                is_writeoff: true,
-            })
-        }
-        const payoutAmt = parseAmount(leavePayout)
-        if (payoutAmt > 0) {
-            await api.treasuryPayout({
-                payouts: [{regular_member_id: m.id, amount: payoutAmt}],
-                note: t('member.payoutNote'),
-            })
-        }
-    }
-
     // A guest joining for the first time
     const isNewMember = (m: RegularMember) => m.is_guest && !m.deactivated_at && !m.joined_at
 
     // Member status and join date change capped balances everywhere in the treasury.
     function invalidateBalances() {
         for (const key of ['member-balances', 'guest-balances', 'all-payments', 'club-expenses', 'treasury-debt-timeline', 'member-penalties', 'my-balance',
-            'season-balance-preview', 'treasury-audit-preview']) {
+            'treasury-audit-preview']) {
             void qc.invalidateQueries({queryKey: [key]})
         }
     }
@@ -682,7 +665,7 @@ export function MembersPage() {
                             actions.push({icon: '🧹', label: t('member.action.purgePenalties'), onClick: () => setPurgeConfirm(m)})
                         }
                         actions.push(leaveAction(m))
-                    }
+                    } else if (deactivated && isTreasurer(user)) actions.push(leaveAction(m))
                     const hasActions = actions.length > 0
 
                     return (

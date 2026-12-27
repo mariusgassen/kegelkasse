@@ -714,10 +714,10 @@ const SETTING_CATALOG: NavCatalogEntry[] = [
     {
         id: 123,
         kind: 'setting',
-        title: {de: 'Verwaltung → Saisonabschluss', en: 'Admin → Season close'},
-        subtitle: {de: 'Saison beenden & Archiv', en: 'Close season & archive'},
-        keywords: ['saisonabschluss', 'saison beenden', 'jahresabschluss', 'saisonarchiv', 'season close', 'verwaltung'],
-        nav: {to: '/club', search: {tab: 'season'}},
+        title: {de: 'Kasse → Kassenwart', en: 'Treasury → Treasurer'},
+        subtitle: {de: 'Anfragen, Erinnern, Jahr sperren', en: 'Requests, reminders, lock a year'},
+        keywords: ['kassenwart', 'jahr sperren', 'saisonabschluss', 'jahresabschluss', 'zahlungsanfragen', 'schuldner erinnern', 'treasurer', 'lock year', 'season close'],
+        nav: {to: '/treasury', search: {tab: 'treasurer'}},
         visible: ctx => isNavAdmin(ctx) || isNavTreasurer(ctx),
     },
     {

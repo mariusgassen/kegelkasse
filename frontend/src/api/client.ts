@@ -817,8 +817,9 @@ export const api = {
     updateRegularMember: (id: number, d: { name: string; nickname?: string; is_guest?: boolean; email?: string; memberships?: import('../types').Membership[]; birth_date?: string; birthday_opt_out?: boolean }) =>
         request<RegularMember>('PUT', `/club/regular-members/${id}`, d),
     getCelebrations: () => request<ClubCelebrations>('GET', '/club/celebrations'),
-    deleteRegularMember: (id: number, leftOn?: string) =>
-        request<void>('DELETE', `/club/regular-members/${id}${leftOn ? `?left_on=${leftOn}` : ''}`),
+    /** Closes the account of somebody who leaves: writes off debt, pays out credit, keeps them as a guest. */
+    settleAccount: (id: number, d: { left_on?: string; payout?: number }) =>
+        request<void>('POST', `/club/regular-members/${id}/settle`, d),
     reactivateRegularMember: (id: number, joinedAt?: string | null) =>
         request<void>('PATCH', `/club/regular-members/${id}/reactivate`,
             joinedAt ? {joined_at: joinedAt} : undefined),
@@ -1050,8 +1051,6 @@ export const api = {
         request<void>('DELETE', `/club/member-payments/${pid}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`),
     transferGuestCosts: (d: { guest_id: number; target_member_id: number; amount: number; note?: string }) =>
         request<{ guest_payment_id: number; target_payment_id: number }>('POST', '/club/guest-cost-transfer', d),
-    treasuryPayout: (d: { payouts: { regular_member_id: number; amount: number }[]; note?: string }) =>
-        request<{ created: number }>('POST', '/club/treasury-payout', d),
 
     // Club expenses
     getExpenses: () => request<{
@@ -1408,16 +1407,12 @@ export const api = {
     setZeugwart: (memberId: number, isZeugwart: boolean) =>
         request<{ id: number; is_zeugwart: boolean }>('PATCH', `/inventory/keepers/${memberId}`, {is_zeugwart: isZeugwart}),
 
-    // Season closing workflow (admin only)
+    // Locking past years (Kassenwart)
     listSeasonAvailableYears: () => request<number[]>('GET', '/season/available-years'),
     listSeasonSnapshots: () => request<SeasonSnapshot[]>('GET', '/season/snapshots'),
     getSeasonSnapshot: (year: number) => request<SeasonSnapshot>('GET', `/season/snapshots/${year}`),
-    getSeasonBalancePreview: (year: number) => request<{
-        regular_member_id: number; name: string; nickname: string | null;
-        penalty_total: number; payments_total: number; balance: number
-    }[]>('GET', `/season/balance-preview/${year}`),
-    closeSeason: (year: number, notes?: string, settle_member_ids?: number[]) =>
-        request<SeasonSnapshot>('POST', '/season/close', {year, notes, settle_member_ids}),
+    closeSeason: (year: number, notes?: string) =>
+        request<SeasonSnapshot>('POST', '/season/close', {year, notes}),
     deleteSeasonSnapshot: (year: number) => request<void>('DELETE', `/season/snapshots/${year}`),
 
     // Bowling mini-game (Easter egg) — club-wide leaderboard
