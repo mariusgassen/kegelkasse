@@ -30,7 +30,7 @@ import {computeHallOfShame, type ShameEntry} from '@/lib/stats'
 import {playerColor, withAlpha} from '@/lib/chartColors.ts'
 import {axisLeftPad, compactEuro} from '@/lib/chartAxis.ts'
 import {StatsLab} from '@/components/stats/StatsLab.tsx'
-import {useThrowTracking} from '@/hooks/useClub.ts'
+import {useKingTips, useThrowTracking} from '@/hooks/useClub.ts'
 import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {Markdown} from '@/components/ui/Markdown.tsx'
@@ -1321,9 +1321,11 @@ export function StatsPage() {
         staleTime: 1000 * 60 * 5,
     })
 
+    const kingTips = useKingTips()
     const {data: predBoard} = useQuery({
         queryKey: ['king-prediction-leaderboard', year],
         queryFn: () => api.getKingPredictionLeaderboard(year),
+        enabled: kingTips,
         staleTime: 1000 * 60 * 5,
     })
 
@@ -1677,7 +1679,7 @@ export function StatsPage() {
                         </button>
                     )}
 
-                    {predBoard && predBoard.leaderboard.length > 0 && (
+                    {kingTips && predBoard && predBoard.leaderboard.length > 0 && (
                         <div className="mt-4" data-testid="king-prediction-leaderboard">
                             <div className="text-xs font-extrabold text-muted uppercase mb-2">
                                 {t('kingTip.leaderboardTitle')}

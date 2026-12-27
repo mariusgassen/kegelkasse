@@ -128,6 +128,10 @@ Tippe auf ein Team → **Löschen**
 
 ## Königs-Tippspiel 👑
 
+Das Tippspiel ist eine **Vereinseinstellung** und anfangs **aus**. Ein Vereins-Admin schaltet es unter **Verein → Einstellungen →
+Königs-Tippspiel** ein. Ist es aus, siehst du in der App nichts davon: keine Tipps, keine Rangliste, keine Auszeichnungen und nichts
+im Jahresrückblick. Schon abgegebene Tipps bleiben gespeichert und erscheinen wieder, sobald es eingeschaltet wird.
+
 Bereits vorab auf der Termin-Karte (**Termine**) sowie am laufenden Abend im **Live**-Cockpit und im Reiter **Spiele** können Mitglieder bis zum Start des Eröffnungsspiels tippen, wer der nächste Kegelkönig wird:
 
 - Bis zum Start des Eröffnungsspiels sieht man nur seinen eigenen Tipp und die Anzahl der abgegebenen Tipps.

@@ -6,10 +6,17 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from models.club import ClubSettings
 from models.evening import Evening, KingPrediction, RegularMember
 from models.schedule import ScheduledEvening
 
 POINTS_PER_KING_HIT = 3
+
+
+def king_tips_enabled(db: Session, club_id: Optional[int]) -> bool:
+    """Whether the club plays the Königs-Tippspiel. Opt-in: off until an admin switches it on."""
+    s = db.query(ClubSettings).filter(ClubSettings.club_id == club_id).first()
+    return bool(s and (s.extra or {}).get("king_tips_enabled") is True)
 
 
 def member_display_name(m: Optional[RegularMember]) -> str:
@@ -293,6 +300,7 @@ def batch_prediction_summaries_for_schedules(
     """Batch-load linked evening IDs, tip counts, lock state, and my pick across scheduled evenings."""
     if not schedule_ids:
         return {}
+    enabled = king_tips_enabled(db, club_id)
 
     linked_evenings = (
         db.query(Evening)
@@ -318,7 +326,7 @@ def batch_prediction_summaries_for_schedules(
         db.query(KingPrediction)
         .filter(KingPrediction.club_id == club_id, or_(*pred_filters))
         .all()
-    )
+    ) if enabled else []
 
     by_eid: dict[int, list[KingPrediction]] = {}
     by_sid: dict[int, list[KingPrediction]] = {}
@@ -366,7 +374,7 @@ def batch_prediction_summaries_for_schedules(
             "evening_id": ev.id if ev is not None else None,
             "king_tip_count": len(rows),
             "my_king_prediction": my_pred,
-            "king_prediction_locked": locked,
+            "king_prediction_locked": locked or not enabled,
         }
     return out
 

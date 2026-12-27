@@ -101,6 +101,8 @@ def _serialize_settings(s: ClubSettings) -> dict:
         # machine can't feed throw data hide it in the UI and stats. Defaults to enabled so
         # existing clubs keep their current behaviour.
         "throw_tracking_enabled": extra.get("throw_tracking_enabled", True),
+        # Königs-Tippspiel: members guess the king before the opening game. Opt-in per club.
+        "king_tips_enabled": extra.get("king_tips_enabled", False),
         # Audio call-outs (0-pin buzzer + per-PenaltyType sounds) played on the logging device.
         # Club-level master switch since these play over shared/kiosk speakers, not just one
         # phone — defaults to enabled so existing clubs keep their current behaviour.
@@ -162,6 +164,7 @@ class ClubSettingsUpdate(TrimmedModel):
     pin_penalty: Optional[float] = None   # penalty for not bringing pins to an evening
     default_evening_time: Optional[str] = None  # default start time for scheduled evenings (HH:MM)
     throw_tracking_enabled: Optional[bool] = None  # camera-based pin/throw tracking on/off (#33)
+    king_tips_enabled: Optional[bool] = None  # Königs-Tippspiel on/off
     audio_callouts_enabled: Optional[bool] = None  # 0-pin buzzer + per-PenaltyType sounds on/off
     capture_hold_seconds: Optional[int] = None  # quick-capture hold timer duration in seconds (2–15)
     public_schedule_enabled: Optional[bool] = None  # unauthenticated /public schedule endpoint on/off
@@ -170,7 +173,7 @@ class ClubSettingsUpdate(TrimmedModel):
 
 _SETTINGS_COLUMNS = {"home_venue", "primary_color", "secondary_color"}
 _SETTINGS_EXTRA = {"bg_color", "map_style", "guest_penalty_cap", "paypal_me", "no_cancel_fee", "pin_penalty",
-                   "default_evening_time", "throw_tracking_enabled", "audio_callouts_enabled",
+                   "default_evening_time", "throw_tracking_enabled", "king_tips_enabled", "audio_callouts_enabled",
                    "capture_hold_seconds", "public_schedule_enabled"}
 
 
@@ -1305,6 +1308,7 @@ class ConfigSettings(TrimmedModel):
     pin_penalty: Optional[float] = None
     default_evening_time: Optional[str] = None
     throw_tracking_enabled: Optional[bool] = None
+    king_tips_enabled: Optional[bool] = None
     audio_callouts_enabled: Optional[bool] = None
     capture_hold_seconds: Optional[int] = None
 
@@ -1350,6 +1354,7 @@ def export_club_config(db: Session = Depends(get_db), user: User = Depends(requi
             pin_penalty=extra.get("pin_penalty"),
             default_evening_time=extra.get("default_evening_time"),
             throw_tracking_enabled=extra.get("throw_tracking_enabled", True),
+            king_tips_enabled=extra.get("king_tips_enabled", False),
             audio_callouts_enabled=extra.get("audio_callouts_enabled", True),
             capture_hold_seconds=extra.get("capture_hold_seconds", DEFAULT_CAPTURE_HOLD_SECONDS),
         ),

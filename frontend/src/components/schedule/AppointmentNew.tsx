@@ -19,6 +19,7 @@ import {AttendanceCounts} from './AttendanceCounts.tsx'
 import {RsvpSegment} from './RsvpSegment.tsx'
 import {SeriesRule} from './SeriesFields.tsx'
 import {ScheduleCelebrationNote} from '@/components/evening/CelebrationBanner.tsx'
+import {useKingTips} from '@/hooks/useClub.ts'
 import {KingPredictionSheet} from '@/components/evening/KingPredictionPanel.tsx'
 
 /** Who comes along to a date: remove a guest or add one. */
@@ -93,6 +94,7 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
     const [guestsOpen, setGuestsOpen] = useState(false)
     const [tipOpen, setTipOpen] = useState(false)
     const isAlreadyStarted = se.evening_id !== null
+    const kingTips = useKingTips()
     const tipCount = se.king_tip_count ?? 0
     const tipValue = se.my_king_prediction
         ? se.my_king_prediction.predicted_name
@@ -144,7 +146,7 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
             </button>
 
             {guestsOpen && <GuestSheet se={se} title={title} labels={labels} onClose={() => setGuestsOpen(false)}/>}
-            {(!se.king_prediction_locked || tipCount > 0) && (
+            {kingTips && (!se.king_prediction_locked || tipCount > 0) && (
                 <button type="button" onClick={() => setTipOpen(true)}
                         className="flex !min-h-12 w-full items-center gap-2 border-b border-line/70 text-left text-sm">
                     <span className="font-bold text-muted">{t('kingTip.title')}</span>
@@ -152,13 +154,13 @@ export function AppointmentNew({se, title, activeEveningId, actions, onRsvpUpdat
                     <ChevronRight size={18} strokeWidth={2} aria-hidden="true" className="flex-shrink-0 text-muted"/>
                 </button>
             )}
-            <KingPredictionSheet
+            {kingTips && <KingPredictionSheet
                 open={tipOpen}
                 onClose={() => setTipOpen(false)}
                 eveningId={se.evening_id}
                 scheduledEveningId={se.id}
                 title={title}
-            />
+            />}
         </article>
     )
 }

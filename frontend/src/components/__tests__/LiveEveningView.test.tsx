@@ -7,7 +7,7 @@ import type {Evening} from '@/types.ts'
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 // The view reads throw-tracking from the club query; default it on so the throw UI is exercised.
 const throwTrackingMock = vi.fn(() => true)
-vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => throwTrackingMock()}))
+vi.mock('@/hooks/useClub.ts', () => ({useThrowTracking: () => throwTrackingMock(), useKingTips: () => true}))
 vi.mock('@/api/client.ts', () => ({
     api: {
         applyClubTeamsToEvening: vi.fn(() => Promise.resolve({})),

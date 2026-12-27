@@ -27,6 +27,7 @@ from models.evening import Evening, EveningPlayer, KingPrediction, RegularMember
 from models.game import Game
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, RsvpStatus
+from services.king_predictions import king_tips_enabled
 from services.membership import memberships
 from services.pins import past_holders
 from services.treasury import club_guest_cap, counted_logs as _logs
@@ -258,8 +259,10 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
         row := _member_row(db, m, evenings, year, ranking))]
 
     tips: dict[int, list[KingPrediction]] = defaultdict(list)
-    for t in db.query(KingPrediction).filter(KingPrediction.evening_id.in_([e.id for e in evenings])):
-        tips[t.evening_id].append(t)
+    plays_tips = king_tips_enabled(db, club_id)
+    if plays_tips:
+        for t in db.query(KingPrediction).filter(KingPrediction.evening_id.in_([e.id for e in evenings])):
+            tips[t.evening_id].append(t)
     cancelled: dict[int, set[int]] = defaultdict(set)
     for r in db.query(MemberRsvp).filter(
             MemberRsvp.scheduled_evening_id.in_([e.scheduled_evening_id for e in evenings if e.scheduled_evening_id]),
@@ -307,7 +310,7 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
             "guests_waived": waived,
             "absence_extra": round(sum(x["absence_extra"] for x in effects), 2),
             "drink_varieties": dict(varieties.most_common()),
-            "prediction_tips": sum(len(t) for t in tips.values()),
+            "prediction_tips": sum(len(t) for t in tips.values()) if plays_tips else None,
         },
         "previous_year": previous if previous["evening_count"] else None,
         "members": sorted(members, key=lambda m: -m["penalty_total"]),

@@ -19,6 +19,14 @@ export function throwTrackingEnabled(settings?: Pick<ClubSettings, 'throw_tracki
 }
 
 /**
+ * Whether the club plays the Königs-Tippspiel (guess the king before the opening game).
+ * Opt-in: only an explicit `true` shows it, so nothing appears while the club is still loading.
+ */
+export function kingTipsEnabled(settings?: Pick<ClubSettings, 'king_tips_enabled'> | null): boolean {
+    return settings?.king_tips_enabled === true
+}
+
+/**
  * Whether audio call-outs (0-pin buzzer + per-PenaltyType sounds) are enabled for the current club.
  * Same default-on-unless-explicitly-false convention as `throwTrackingEnabled` — this is a club-level
  * master switch since call-outs play on a shared/kiosk device, not just one member's phone.

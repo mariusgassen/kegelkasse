@@ -318,7 +318,17 @@ class TestFigures:
         db.add(KingPrediction(club_id=club.id, evening_id=db.query(Evening).one().id,
                               predictor_member_id=tina.id, predicted_member_id=karl.id))
         db.commit()
+        # The club does not play it: nothing shows, not even to Claude
         facts = client.get(URL, headers=treasurer).json()["facts"]
+        assert facts["club"]["prediction_tips"] is None
+        assert facts["evenings"][0]["tips"] == []
+
+        settings = ClubSettings(club_id=club.id, extra={"king_tips_enabled": True})
+        db.add(settings)
+        db.commit()
+        facts = client.get(URL, headers=treasurer).json()["facts"]
+        db.delete(settings)
+        db.commit()
         assert facts["club"]["prediction_tips"] == 1
         assert facts["evenings"][0]["tips"] == [{"name": "Tina", "tip": "Pudelkönig", "hit": True}]
 

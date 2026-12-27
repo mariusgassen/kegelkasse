@@ -160,6 +160,7 @@ export function ClubConfigDocument({data: raw, branding}: { data: ClubConfigBund
         ['Nadel-Strafe', configEuro(s.pin_penalty)],
         ['Standard-Startzeit', s.default_evening_time || '–'],
         ['Wurf-Erfassung', yesNo(s.throw_tracking_enabled, true)],
+        ['Königs-Tippspiel', yesNo(s.king_tips_enabled, false)],
         ['Audio-Ansagen', yesNo(s.audio_callouts_enabled, true)],
         ['Auswahl-Timer (Erfassung)', `${Math.round(captureHoldMs({capture_hold_seconds: s.capture_hold_seconds ?? undefined}) / 1000)} s`],
     ]

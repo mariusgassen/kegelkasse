@@ -168,6 +168,7 @@ def snapshot_club_settings(club: Optional[Club], s: Optional[ClubSettings]) -> d
         "pin_penalty": extra.get("pin_penalty"),
         "default_evening_time": extra.get("default_evening_time"),
         "throw_tracking_enabled": extra.get("throw_tracking_enabled", True),
+        "king_tips_enabled": extra.get("king_tips_enabled", False),
         "audio_callouts_enabled": extra.get("audio_callouts_enabled", True),
         "capture_hold_seconds": extra.get("capture_hold_seconds"),
         "public_schedule_enabled": extra.get("public_schedule_enabled", False),

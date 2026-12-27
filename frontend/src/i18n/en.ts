@@ -1630,6 +1630,8 @@ export const en = {
     "club.settings.throwTracking": "Throw tracking",
     "club.throwTracking.label": "Enable camera throw detection",
     "club.throwTracking.hint": "Record throws by camera. Off: all throw views are hidden.",
+    "club.kingTips.label": "Turn on the prediction game",
+    "club.kingTips.hint": "Before the opening game everyone guesses the next king. Off: tips, ranking and badges are hidden.",
     "club.settings.audioCallouts": "Audio call-outs",
     "club.audioCallouts.label": "Enable audio call-outs",
     "club.settings.captureHold": "Quick-capture timer",

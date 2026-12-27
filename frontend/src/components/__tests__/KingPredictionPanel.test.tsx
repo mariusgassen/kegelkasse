@@ -41,6 +41,9 @@ const mockApi = vi.hoisted(() => ({
 
 vi.mock('@/api/client', () => ({api: mockApi}))
 
+const clubState = vi.hoisted(() => ({kingTips: true}))
+vi.mock('@/hooks/useClub.ts', () => ({useKingTips: () => clubState.kingTips}))
+
 function renderWithQc(ui: React.ReactElement) {
     const qc = new QueryClient({defaultOptions: {queries: {retry: false}}})
     return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
@@ -69,6 +72,14 @@ describe('KingPredictionCard & KingPredictionSheet', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         storeState.user = {id: 1, regular_member_id: 10, role: 'member'}
+        clubState.kingTips = true
+    })
+
+    it('stays away, and asks nothing, while the club does not play it', () => {
+        clubState.kingTips = false
+        renderWithQc(<KingPredictionCard evening={makeEvening()}/>)
+        expect(screen.queryByTestId('king-prediction-card')).toBeNull()
+        expect(mockApi.getEveningKingPrediction).not.toHaveBeenCalled()
     })
 
     it('lets a member pick and clear a king tip before the opener starts', async () => {

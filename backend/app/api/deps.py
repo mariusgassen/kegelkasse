@@ -7,6 +7,7 @@ from core.refresh import is_session_live
 from core.security import decode_token
 from models.evening import RegularMember
 from models.user import User, UserRole
+from services.king_predictions import king_tips_enabled
 
 security = HTTPBearer()
 
@@ -35,6 +36,13 @@ def require_club_member(user: User = Depends(get_current_user)) -> User:
     """Any authenticated user with a club (or superadmin)."""
     if not user.club_id and not user.is_superadmin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No club assigned")
+    return user
+
+
+def require_king_tips(user: User = Depends(require_club_member), db: Session = Depends(get_db)) -> User:
+    """Club member of a club that plays the Königs-Tippspiel; without it the endpoints do not exist."""
+    if not king_tips_enabled(db, user.club_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "King predictions are switched off")
     return user
 
 

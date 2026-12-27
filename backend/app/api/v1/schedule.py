@@ -12,7 +12,7 @@ from sqlalchemy import func, or_
 from core.schemas import TrimmedModel
 from sqlalchemy.orm import Session
 
-from api.deps import require_club_member
+from api.deps import require_club_member, require_king_tips
 from core.clubtime import club_tz, club_vtimezone, wall_to_utc, wall_now
 from api.v1.evenings import _parse_date, _do_calculate_absence_penalties, ensure_can_open_evening
 from services.audit_log import eur, record_audit
@@ -48,6 +48,7 @@ from services.evening_series import (
 from services.king_predictions import (
     batch_prediction_summaries_for_schedules,
     build_prediction_context,
+    king_tips_enabled,
     remove_king_prediction,
     upsert_king_prediction,
 )
@@ -113,6 +114,7 @@ def _serialize_scheduled_evening(
         my_king_prediction = None
         king_prediction_locked = False
         if db is not None:
+            enabled = king_tips_enabled(db, se.club_id)
             linked = db.query(Evening).filter(
                 Evening.scheduled_evening_id == se.id,
             ).order_by(Evening.is_closed, Evening.id.desc()).first()
@@ -125,9 +127,9 @@ def _serialize_scheduled_evening(
                 evening=linked,
                 scheduled_evening=None if linked else se,
             )
-            king_tip_count = pred_ctx["total_tips"]
-            my_king_prediction = pred_ctx["my_prediction"]
-            king_prediction_locked = pred_ctx["locked"]
+            king_tip_count = pred_ctx["total_tips"] if enabled else 0
+            my_king_prediction = pred_ctx["my_prediction"] if enabled else None
+            king_prediction_locked = pred_ctx["locked"] or not enabled
     return {
         "id": se.id,
         "scheduled_at": sa_utc.strftime('%Y-%m-%dT%H:%M'),
@@ -1232,7 +1234,7 @@ def _linked_evening_for_schedule(db: Session, scheduled_evening_id: int) -> Opti
 def get_schedule_king_predictions(
     sid: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     se = _get_se(sid, user.club_id, db)
     linked = _linked_evening_for_schedule(db, se.id)
@@ -1251,7 +1253,7 @@ def set_schedule_king_prediction(
     data: ScheduleKingPredictionSet,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     se = _get_se(sid, user.club_id, db)
     linked = _linked_evening_for_schedule(db, se.id)
@@ -1274,7 +1276,7 @@ def delete_schedule_king_prediction(
     sid: int,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user: User = Depends(require_club_member),
+    user: User = Depends(require_king_tips),
 ):
     se = _get_se(sid, user.club_id, db)
     linked = _linked_evening_for_schedule(db, se.id)

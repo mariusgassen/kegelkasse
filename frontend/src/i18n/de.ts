@@ -1630,6 +1630,8 @@ export const de = {
     "club.settings.throwTracking": "Wurf-Erfassung",
     "club.throwTracking.label": "Kamera-Wurf-Erkennung aktivieren",
     "club.throwTracking.hint": "Würfe per Kamera erfassen. Aus: alle Wurf-Ansichten werden ausgeblendet.",
+    "club.kingTips.label": "Tippspiel einschalten",
+    "club.kingTips.hint": "Vor dem Eröffnungsspiel tippen alle auf den nächsten König. Aus: Tipps, Rangliste und Auszeichnungen sind ausgeblendet.",
     "club.settings.audioCallouts": "Audio-Ansagen",
     "club.audioCallouts.label": "Audio-Ansagen aktivieren",
     "club.settings.captureHold": "Schnellerfassung-Timer",
