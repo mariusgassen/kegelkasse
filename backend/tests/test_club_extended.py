@@ -1152,6 +1152,23 @@ class TestReminderSettings:
                             json={"debt_weekly": {"enabled": True}})
         assert resp.status_code == 403
 
+    def test_treasurer_updates_only_the_money_reminders(self, client: TestClient, db: Session, user: User,
+                                                        auth_headers: dict):
+        user.set_roles([UserRole.member, UserRole.treasurer])
+        db.commit()
+        url = "/api/v1/club/reminder-settings"
+        before = client.get(url, headers=auth_headers).json()
+        money = {"debt_weekly": {"enabled": True, "weekday": 3, "min_debt": 7.5}, "debt_day_of": {"enabled": True},
+                 "payment_request_nudge": {"enabled": True, "days_pending": 4}}
+        assert client.patch(url, headers=auth_headers, json=money).status_code == 200
+        after = client.get(url, headers=auth_headers).json()
+        assert after == {**before, **money}
+
+        # One foreign setting refuses the whole request
+        mixed = {"debt_day_of": {"enabled": False}, "auto_report": {"enabled": True}}
+        assert client.patch(url, headers=auth_headers, json=mixed).status_code == 403
+        assert client.get(url, headers=auth_headers).json() == after
+
 
 # ---------------------------------------------------------------------------
 # Broadcast push

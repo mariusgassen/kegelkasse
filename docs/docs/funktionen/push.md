@@ -85,9 +85,9 @@ Im Profil unter **Benachrichtigungen** kann jede Benachrichtigung per **🔔 Pus
 
 Ein Tap auf eine Kommentar- oder Reaktions-Benachrichtigung öffnet die App direkt beim betroffenen Beitrag und Kommentar (Deep-Link).
 
-## Automatische Erinnerungen *(Admin)*
+## Automatische Erinnerungen *(Admin, Kassenwart)*
 
-Admins können im **Einstellungen-Tab** automatische Erinnerungen konfigurieren. Jeder Typ kann einzeln aktiviert werden:
+Admins können im **Einstellungen-Tab** automatische Erinnerungen konfigurieren. Jeder Typ kann einzeln aktiviert werden. Die beiden Schulden-Erinnerungen und die Erinnerung an ausstehende Zahlungsanfragen kann auch der Kassenwart einstellen, unter **Kasse → Kassenwart → Automatische Erinnerungen**.
 
 | Typ | Beschreibung | Konfiguration |
 |-----|-------------|---------------|

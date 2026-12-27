@@ -6,12 +6,12 @@ sidebar_label: Kasse führen
 
 # Kasse führen
 
-Diese Anleitung ist für den **Kassenwart** und die **Admins**. Beide dürfen in der Kasse dasselbe. Was die
-einzelnen Ansichten zeigen, steht unter [Kasse](kasse).
+Diese Anleitung ist für den **Kassenwart** und die **Admins**. Beide dürfen in der Kasse dasselbe. Nur
+PayPal und IBAN stellen allein die Admins ein. Was die einzelnen Ansichten zeigen, steht unter [Kasse](kasse).
 
 Alles Nötige findest du unter **Kasse → Kassenwart**: gemeldete Zahlungen, den Kassenbestand mit Export, offene
-Beträge, ausgetretene Mitglieder ohne Abrechnung und die letzte Kassenprüfung. Admins kommen von dort auch zu
-PayPal, IBAN und den automatischen Erinnerungen.
+Beträge, ausgetretene Mitglieder ohne Abrechnung, die letzte Kassenprüfung und die automatischen Erinnerungen.
+Admins kommen von dort auch zu PayPal und IBAN.
 
 Zum Buchen brauchst du eine Internetverbindung.
 
@@ -78,8 +78,13 @@ zahlt, oder **Übertragen**, wenn ein Mitglied die Kosten übernimmt.
 **Schuldner erinnern** schickt sofort eine Mitteilung an alle Mitglieder mit offenem Betrag. Es gibt keine
 Rückfrage und keine Auswahl. Gäste bekommen keine Mitteilung.
 
-Automatische Erinnerungen sind anfangs aus. Ein Admin schaltet sie ein, über **Kassenwart → Automatische
-Erinnerungen** oder unter **Verein → Verwaltung → Einstellungen**.
+Automatische Erinnerungen sind anfangs aus. Unter **Kassenwart → Automatische Erinnerungen** schaltest du sie ein:
+
+- **Wöchentliche Schulden-Erinnerung** an einem Wochentag deiner Wahl, ab einem Mindestbetrag
+- **Schulden am Kegeltag**
+- **Ausstehende Zahlungsanfragen** für Kassenwart und Admins, wenn eine Anfrage zu lange offen ist
+
+Alle übrigen Erinnerungen stellt ein Admin unter **Verein → Verwaltung → Einstellungen** ein.
 
 ## Fehler korrigieren
 

@@ -58,6 +58,7 @@ Die Standard-Rolle für alle registrierten Vereinsmitglieder. Mitglieder können
 
 - Einzahlungen, Auszahlungen und Vereinsausgaben buchen
 - Gemeldete Zahlungsanfragen bestätigen oder ablehnen und Schuldner erinnern
+- Automatische Erinnerungen an Schulden und offene Zahlungsanfragen einstellen
 - Berichte exportieren und Kassenprüfungen vorbereiten
 - Konten ausgetretener Mitglieder abrechnen
 

@@ -18,6 +18,7 @@ from api.deps import (
     require_club_member,
     require_club_admin,
     require_it_admin,
+    require_treasurer,
 )
 from api.v1.app_icon import serialize_app_icon
 from api.v1.stickers import CARTO_STYLES, DEFAULT_MAP_STYLE
@@ -30,7 +31,7 @@ from models.club import Club, ClubPin, ClubPinHolder, ClubSettings
 from models.evening import RegularMember, ClubTeam
 from models.game import GameTemplate, WinnerType
 from models.penalty import PenaltyType, SOUND_PRESET_KEYS
-from models.user import User
+from models.user import User, UserRole
 from services.celebrations import club_celebrations_summary
 from services.audit_log import (
     eur,
@@ -716,10 +717,17 @@ class ReminderSettingsUpdate(TrimmedModel):
     birthday_reminder: Optional[dict] = None
 
 
+# What the Kassenwart may set without being an admin
+MONEY_REMINDERS = {"debt_weekly", "debt_day_of", "payment_request_nudge"}
+
+
 @router.patch("/reminder-settings")
 def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends(get_db),
-                              user: User = Depends(require_club_admin)):
-    """Admin: update club-level reminder configuration."""
+                              user: User = Depends(require_treasurer)):
+    """Update club-level reminder configuration. The Kassenwart sets the ones about money, admins all of them."""
+    payload = data.model_dump(exclude_none=True)
+    if not user.has_role(UserRole.admin) and not payload.keys() <= MONEY_REMINDERS:
+        raise HTTPException(403, "Club admin role required for this action")
     s = db.query(ClubSettings).filter(ClubSettings.club_id == user.club_id).first()
     if not s:
         s = ClubSettings(club_id=user.club_id)
@@ -727,7 +735,6 @@ def update_reminder_settings(data: ReminderSettingsUpdate, db: Session = Depends
     extra = dict(s.extra or {})
     before_reminders = merge_reminder_settings(extra)
     saved = dict(extra.get("reminders", {}))
-    payload = data.model_dump(exclude_none=True)
     for key, value in payload.items():
         if key in DEFAULT_REMINDER_SETTINGS:
             if key == "birthday_reminder" and "days_before" in value:
