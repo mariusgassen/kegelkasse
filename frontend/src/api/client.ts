@@ -1243,8 +1243,8 @@ export const api = {
         request<import('../types').WrappedDraft>('PUT', `/wrapped-prep/drafts/${id}/post`, d),
     withdrawWrappedPost: (id: number) =>
         request<import('../types').WrappedDraft>('DELETE', `/wrapped-prep/drafts/${id}/post`),
-    suggestWrappedSlides: (id: number, sections: { heading: string; position: number }[]) =>
-        request<{ slides: import('../types').WrappedSlide[] }>('POST', `/wrapped-prep/drafts/${id}/slides/suggest`, {sections}),
+    suggestWrappedSlides: (id: number, sections: { heading: string; position: number; slide?: import('../types').WrappedSlide }[], wish?: string) =>
+        request<{ slides: import('../types').WrappedSlide[]; reply: string }>('POST', `/wrapped-prep/drafts/${id}/slides/suggest`, {sections, wish}),
     showOnTv: (id: number, view: import('../types').TvView) => request<void>('PUT', `/wrapped-prep/drafts/${id}/tv`, view),
     leaveTv: (id: number) => request<void>('DELETE', `/wrapped-prep/drafts/${id}/tv`),
     suggestForWrappedDraft: (id: number, shown: string[]) =>

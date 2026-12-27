@@ -24,9 +24,11 @@ from api.v1.wrapped_slides import (
     SLIDES_TASK,
     Slide,
     TvView,
+    WISH_TASK,
     check_photo,
     photos_of_year,
     read_suggestions,
+    slide_for_claude,
     tv_channel,
 )
 from core.clubtime import wall_now
@@ -319,7 +321,8 @@ _ANSWER_TASK = _CONTEXT + (
     "Text und replaces false, nie das ganze Manuskript oder Abschnitte, die schon darin stehen. Er arbeitet ihn mit "
     "einem Knopf ein, schreib ihn also ohne Anrede und Schluss. reply sagt in einem Satz, was es ist.\n"
     "- Bei reinen Fragen ist passage null.\n"
-    "Wiederhole den Text aus passage nie in reply.\n\n"
+    "Wiederhole den Text aus passage nie in reply. Was auf den Folien steht, änderst du hier nicht: Dafür gibt es im "
+    "Reiter „Folien“ das Feld „Wunsch zu den Folien“.\n\n"
     "Das Manuskript ist zum Vorlesen gedacht: kurze Abschnitte mit Überschriften, erst der Verein, dann die "
     "Geschichten und Titel einzelner Mitglieder, am Ende ein Ausblick. "
 ) + _QUIZ_RULES + "\n\n" + _SUGGEST_RULES
@@ -417,29 +420,36 @@ def more_suggestions(draft_id: int, data: SuggestRequest, db: Session = Depends(
 class SectionRef(TrimmedModel):
     heading: str = Field(max_length=HEADING_MAX)
     position: int = Field(ge=0)
+    slide: Optional[Slide] = None  # what it shows now, to go with a wish
 
 
 class SlidesRequest(TrimmedModel):
     sections: list[SectionRef] = Field(min_length=1, max_length=SECTIONS_MAX)
+    wish: str = Field("", max_length=MESSAGE_MAX)
 
 
 @router.post("/drafts/{draft_id}/slides/suggest")
 def suggest_slides(draft_id: int, data: SlidesRequest, db: Session = Depends(get_db),
                    user: User = Depends(require_treasurer)):
-    """Slides Claude would show with these sections. Nothing is saved: the presenter accepts each one."""
+    """Slides Claude would show with these sections, or how it would change them to meet a wish.
+
+    Nothing is saved: the presenter accepts each one.
+    """
     draft = _draft_or_404(db, user.club_id, draft_id)
     facts = _facts_or_404(db, user.club_id, draft.year)
     cfg = _require_ai(db, user, "recaps")
     photos = photos_of_year(db, user.club_id, draft.year)
-    sections = [s.model_dump() for s in data.sections]
+    sections = [s.model_dump(include={"heading", "position"}) for s in data.sections]
     result = _run(
         SYSTEM_PROMPT,
         {"facts": facts, "manuscript": draft.text,
-         "sections": [{"nr": i, "heading": s["heading"] or "(Anfang ohne Überschrift)"} for i, s in enumerate(sections)],
+         "sections": [{"nr": i, "heading": s.heading or "(Anfang ohne Überschrift)",
+                       **({"slide": slide_for_claude(s.slide, photos)} if data.wish else {})}
+                      for i, s in enumerate(data.sections)],
          "photos": [{"nr": i, "caption": p["caption"], "date": p["date"]} for i, p in enumerate(photos)]},
-        SLIDES_SCHEMA, task=_CONTEXT + SLIDES_TASK, model=cfg["model"], user=user, max_tokens=12000,
+        SLIDES_SCHEMA, task=_CONTEXT + SLIDES_TASK + (WISH_TASK + data.wish if data.wish else ""), model=cfg["model"], user=user, max_tokens=12000,
     )
-    return {"slides": read_suggestions(result["slides"], sections, photos)}
+    return {"slides": read_suggestions(result["slides"], sections, photos), "reply": result["reply"]}
 
 
 @router.put("/drafts/{draft_id}/tv", status_code=204)

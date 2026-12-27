@@ -212,7 +212,7 @@ Wer den Rückblick beim ersten Kegeln des neuen Jahres vorstellt, kann ihn ab de
 vorbereiten. Kassenwart und Betreiber (ohne ernannten Kassenwart auch Admins) finden unter **Statistiken →
 Jahr** dann schon den Vereinsrückblick und die Karte **Rückblick vorbereiten**:
 
-Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reitern:
+Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit vier Reitern:
 
 - **Ideen** (optional, braucht die eingeschalteten [KI-Rückblicke](ki)): Lass dir aus den Zahlen Fun
   Facts und Auffälligkeiten heraussuchen oder stell Fragen („Wer war der größte Pechvogel?“). Über dem
@@ -221,7 +221,8 @@ Die Karte öffnet eine eigene Ansicht über den ganzen Bildschirm mit drei Reite
   lässt den Rest stehen. Bittest du um eine Änderung am Manuskript („Kürz den Schluss“), setzt sie sie sofort
   um und sagt, was anders ist. **Rückgängig** stellt jeweils den Stand davor wieder her, solange du danach nichts
   geändert hast.
-- **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Lesen** zum Durchlesen. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
+- **Manuskript:** der Text zum Vortragen. **Schreiben** zum Bearbeiten, **Lesen** zum Durchlesen. Beim Lesen steht vor jedem
+  Abschnitt, welche Folie dazu gehört; ein Tipp darauf öffnet sie. **Veröffentlichen…** macht den Entwurf zur endgültigen Fassung, siehe unten.
 - **Folien:** was die anderen beim Vortrag sehen, siehe [Vortragen](#vortragen).
 - **Zahlen:** alle Rohdaten zum Nachsehen: Verein mit Vorjahr, Strafen nach Art, Abwesenheit getrennt
   davon, Mitglieder mit Ein- und Austritt, Gäste mit Namen, jeder Abend mit Teilnehmern, Spielen,
@@ -249,8 +250,8 @@ ist nur ein Entwurf vorgemerkt: Merkst du einen anderen vor, ersetzt er den bish
 
 #### Vortragen
 
-Jede Überschrift im Manuskript wird ein Abschnitt des Vortrags. Unter **Folien** bekommt jeder Abschnitt auf
-Wunsch eine Folie:
+Jede Überschrift im Manuskript (eine Zeile mit `#` am Anfang) ist eine Folie. Solange du sie nicht gestaltest, steht
+nur die Überschrift darauf. Unter **Folien** siehst du, welche das sind. Tipp eine Folie an, um sie zu gestalten:
 
 | Art | Was die anderen sehen |
 |-----|-----------------------|
@@ -262,13 +263,29 @@ Wunsch eine Folie:
 Bei Ratefragen gehört die Antwort in denselben Abschnitt wie die Frage. Unter einer eigenen Überschrift würde sie eine
 eigene Folie.
 
-Ohne Folie erscheint die Überschrift. **Claude Folien vorschlagen lassen** macht Vorschläge für alle
-Abschnitte ohne Folie. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
+Lässt du die Überschrift der Folie leer, nimmt sie die aus dem Manuskript.
+
+**Claude Folien vorschlagen lassen** macht Vorschläge für alle Folien, auf denen nur die Überschrift steht. Unter
+**Wunsch zu den Folien** schreibst du Claude, was anders werden soll („Mehr Ratefragen“). Für eine einzelne Folie wählst
+du in ihrem Menü (⋮) **Claude ändern lassen**. Auch Wünsche werden zuerst Vorschläge. Im Vortrag erscheinen sie erst, wenn du sie übernommen hast. Prüf dabei die Zahlen.
 Es gilt das [Modell der KI-Funktionen](ki.md#einstellungen-im-verein) des Vereins.
 
 Ändert sich der Text eines Abschnitts, bleibt seine Folie, wie sie ist, und trägt den Hinweis **Text geändert**. Wie
 viele das betrifft, steht am Reiter. **Claude Folien angleichen lassen** schlägt dafür neue vor, mit **Folie passt noch**
 behältst du die alte.
+
+Folien ordnen:
+
+- **Neue Folie** legt im Manuskript eine neue Überschrift an und öffnet die Folie dazu. **Neue Folie danach** im Menü
+  einer Folie macht das direkt hinter ihr.
+- **Mit Text nach oben** und **nach unten** verschieben den ganzen Abschnitt, auch im Manuskript.
+- **Zu anderer Überschrift schieben** versetzt nur die Folie, der Text bleibt. Hat die andere Überschrift schon eine
+  gestaltete Folie, tauschen beide.
+- **Von der Überschrift lösen** legt die Folie unter **Ohne Überschrift** ab. Dort ordnest du sie später zu oder löschst
+  sie. Im Vortrag erscheint sie so lange nicht.
+
+Benennst du im Manuskript eine Überschrift um oder verschiebst sie, geht ihre Folie mit. Löschst du sie, liegt die Folie
+unter **Ohne Überschrift**.
 
 **Vortragen** zeigt dir Abschnitt für Abschnitt deinen Text in großer Schrift, darunter die Folie, wie die
 anderen sie gerade sehen, und was als Nächstes kommt. Weiter geht es mit dem Knopf, durch Wischen, mit den

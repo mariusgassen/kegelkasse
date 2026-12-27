@@ -44,6 +44,7 @@ class Slide(TrimmedModel):
     basis: str = Field("", max_length=16)  # fingerprint of the section's text it was made for
     suggested: bool = False  # by Claude, not accepted yet
     replaces: Optional["Slide"] = None  # the slide a suggestion would take the place of
+    detached: bool = False  # taken off its section by the presenter, until it is given to another
 
 
 class TvRow(TrimmedModel):
@@ -97,7 +98,9 @@ def photos_of_year(db: Session, club_id: int, year: int) -> list[dict]:
 
 SLIDES_SCHEMA = {
     "type": "object",
-    "properties": {"slides": {"type": "array", "items": {
+    "properties": {"reply": {"type": "string", "description": "Bei einem Wunsch ein, zwei Sätze an den Kassenwart: was "
+                             "sich ändert oder warum nichts. Sonst leer"},
+                   "slides": {"type": "array", "items": {
         "type": "object",
         "properties": {
             "section": {"type": "integer", "description": "nr des Abschnitts aus sections"},
@@ -115,7 +118,7 @@ SLIDES_SCHEMA = {
         "required": ["section", "kind", "title", "value", "caption", "rows", "photo"],
         "additionalProperties": False,
     }}},
-    "required": ["slides"], "additionalProperties": False,
+    "required": ["reply", "slides"], "additionalProperties": False,
 }
 
 SLIDES_TASK = (
@@ -136,6 +139,24 @@ SLIDES_TASK = (
     "oder sich daraus errechnen, und schreib Beträge wie 12,50 €. Die Folien sieht jeder im Raum: nichts, was "
     "jemanden bloßstellt, und keine offenen Beträge einzelner."
 )
+
+WISH_TASK = (
+    "\n\nDiesmal hat der Kassenwart einen Wunsch zu den Folien in sections. Unter slide steht jeweils, was die Folie "
+    "jetzt zeigt; null heißt, dass sie nur die Überschrift zeigt. Setz den Wunsch um, er geht den Vorgaben zu Auswahl "
+    "und Abwechslung vor. Gib nur Folien zurück, die sich dadurch ändern, diese aber vollständig, und lass an ihnen "
+    "stehen, was der Wunsch nicht betrifft. Folien hinzufügen oder entfernen, das Manuskript ändern oder die "
+    "Reihenfolge tauschen kannst du hier nicht. Verlangt er das, sag in reply, wo es geht: neue Folien über „Neue "
+    "Folie“, Verschieben über das Menü der Folie, Entfernen beim Bearbeiten der Folie, Texte im Reiter „Ideen“ oder "
+    "„Manuskript“.\n\nDer Kassenwart wünscht sich:\n"
+)
+
+
+def slide_for_claude(slide: Optional[Slide], photos: list[dict]) -> Optional[dict]:
+    """What a slide shows now, with its photo as a number like in the answer."""
+    if slide is None:
+        return None
+    return {**slide.model_dump(include={"kind", "title", "value", "caption", "rows"}),
+            "photo": next((i for i, p in enumerate(photos) if p["url"] == slide.media_url), None)}
 
 
 def read_suggestions(raw: list[dict], sections: list[dict], photos: list[dict]) -> list[dict]:

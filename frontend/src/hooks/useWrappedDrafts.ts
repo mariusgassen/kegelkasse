@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {api} from '@/api/client.ts'
+import {carrySlides, countLost} from '@/lib/presentation.ts'
 import type {WrappedDraft, WrappedMessage, WrappedSlide} from '@/types.ts'
 import {toastError} from '@/utils/error.ts'
 
@@ -22,8 +23,10 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     const mounted = useRef(false)
 
     const current = drafts.find(d => d.id === currentId) ?? drafts[0]
-    const latestText = useRef(current.text)
-    latestText.current = current.text
+    const newest = useRef(current)
+    newest.current = current
+    // As it was before a slide lost its section: retyping a heading takes it away for a moment
+    const held = useRef<{text: string; slides: WrappedSlide[]} | null>(null)
 
     const patch = useCallback((id: number, change: Partial<WrappedDraft>) =>
         setDrafts(all => all.map(d => d.id === id ? {...d, ...change} : d)), [])
@@ -61,15 +64,38 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         }
     }, [flush])
 
-    function write(text: string) {
-        patch(current.id, {text})
-        unsaved.current = {...unsaved.current, id: current.id, text}
+    /** Changes the manuscript. Its slides follow by themselves, unless they are given. */
+    function write(text: string, given?: WrappedSlide[]) {
+        const {id, text: before, slides: old} = newest.current
+        const slides = given ?? carry(before, text, old)
+        const change = JSON.stringify(slides) === JSON.stringify(old) ? {text} : {text, slides}
+        if (given) held.current = null
+        patch(id, change)
+        unsaved.current = {...unsaved.current, id, ...change}
         setSaveState('saving')
         clearTimeout(timer.current)
         timer.current = setTimeout(() => void flush(), SAVE_DELAY)
     }
 
+    function carry(before: string, text: string, slides: WrappedSlide[]): WrappedSlide[] {
+        const next = carrySlides(before, text, slides)
+        const lost = countLost(next)
+        if (lost > countLost(slides)) held.current = {text: before, slides}
+        else if (held.current) {
+            const back = carrySlides(held.current.text, text, held.current.slides)
+            if (countLost(back) < lost) {
+                held.current = null
+                return back
+            }
+        }
+        return next
+    }
+
+    /** The open draft as it is now, for whoever had to wait. Null once the view is closed. */
+    const latest = () => mounted.current ? newest.current : null
+
     function setSlides(slides: WrappedSlide[]) {
+        held.current = null
         patch(current.id, {slides})
         unsaved.current = {...unsaved.current, id: current.id, slides}
         setSaveState('saving')
@@ -112,7 +138,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
      */
     function replace(message: WrappedMessage, before: string): {before: string; after: string} | null {
         const after = message.passage?.trim()
-        if (!mounted.current || !message.replaces || !after || latestText.current !== before) return null
+        if (!mounted.current || !message.replaces || !after || newest.current.text !== before) return null
         write(after)
         markTaken(message, true)
         return {before, after}
@@ -147,12 +173,14 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
 
     async function open(id: number) {
         await flush()
+        held.current = null
         setCurrentId(id)
     }
 
     async function create(title: string, text = '', slides: WrappedSlide[] = []) {
         await flush()
         const draft = await api.createWrappedDraft(year, {title, text, slides})
+        held.current = null
         setDrafts(all => [draft, ...all])
         setCurrentId(draft.id)
     }
@@ -171,7 +199,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
     /** Deletes the open draft. The last one cannot go. */
     async function remove() {
         await flush()
-        unsaved.current = null
+        unsaved.current = held.current = null
         await api.deleteWrappedDraft(current.id)
         const rest = drafts.filter(d => d.id !== current.id)
         setDrafts(rest)
@@ -179,7 +207,7 @@ export function useWrappedDrafts(year: number, initial: WrappedDraft[]) {
         setSaveState('saved')
     }
 
-    return {drafts, current, saveState, merging, write, setSlides, flush, settle, patch, take, replace, markTaken, publish, withdraw, open, create, rename, remove}
+    return {drafts, current, saveState, merging, latest, write, setSlides, flush, settle, patch, take, replace, markTaken, publish, withdraw, open, create, rename, remove}
 }
 
 export type WrappedDrafts = ReturnType<typeof useWrappedDrafts>
