@@ -54,6 +54,23 @@ def penalty_euro(log: PenaltyLog) -> float:
     return round_money(penalty_euro_decimal(log))
 
 
+def counted_logs(e: Evening) -> list[PenaltyLog]:
+    """The penalties of an evening that somebody owes: the base of every total and ranking.
+
+    Left out are absence fees of people who were guests that day, as in the balances.
+    """
+    logs = [log for log in e.penalty_log if not log.is_deleted]
+    if not any(log.player_id is None and log.regular_member_id is not None for log in logs):
+        return logs
+    roster = {m.id: m for m in e.club.regular_members}
+
+    def owed(log: PenaltyLog) -> bool:
+        m = roster.get(log.regular_member_id) if log.player_id is None else None
+        return m is None or not was_guest(m, e.date)
+
+    return [log for log in logs if owed(log)]
+
+
 # SQL equivalent of penalty_euro_decimal — lets balance queries aggregate in the DB (GROUP BY)
 # instead of loading every PenaltyLog row into Python.
 PENALTY_EURO_SQL = case(

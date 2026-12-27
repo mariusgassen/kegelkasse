@@ -22,7 +22,7 @@ from models.sticker import Sticker
 from models.user import User
 from services.king_predictions import compute_king_prediction_leaderboard, compute_member_prediction_stats
 from services.membership import was_guest
-from services.treasury import penalty_euro as _penalty_euro
+from services.treasury import counted_logs, penalty_euro as _penalty_euro
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -86,13 +86,14 @@ def get_year_stats(year: int, db: Session = Depends(get_db), user: User = Depend
                                               "game_wins": 0, "beer_rounds": 0, "shot_rounds": 0,
                                               "total_pins": 0, "throw_count": 0})
     for e in evenings:
+        logs = counted_logs(e)
         for p in e.players:
             key = p.regular_member_id or f"guest_{p.name}"
             player_stats[key]["name"] = p.name
             player_stats[key]["regular_member_id"] = p.regular_member_id
             player_stats[key]["evenings"] += 1
-            for l in e.penalty_log:
-                if l.player_id == p.id and not l.is_deleted:
+            for l in logs:
+                if l.player_id == p.id:
                     player_stats[key]["penalty_total"] += _penalty_euro(l)
                     player_stats[key]["penalty_count"] += 1
             for g in e.games:
@@ -114,8 +115,8 @@ def get_year_stats(year: int, db: Session = Depends(get_db), user: User = Depend
         # Absence penalties (player_id=None, regular_member_id set) belong to a member
         # who wasn't a player that evening — attribute them directly so they count
         # toward the member's yearly total.
-        for l in e.penalty_log:
-            if l.player_id is None and l.regular_member_id is not None and not l.is_deleted:
+        for l in logs:
+            if l.player_id is None and l.regular_member_id is not None:
                 ps = player_stats[l.regular_member_id]
                 ps["regular_member_id"] = l.regular_member_id
                 if not ps["name"]:
@@ -136,7 +137,7 @@ def get_year_stats(year: int, db: Session = Depends(get_db), user: User = Depend
             "date": e.date.isoformat() if e.date else None,
             "venue": e.venue,
             "penalty_total": round(
-                sum(_penalty_euro(l) for l in e.penalty_log if not l.is_deleted), 2
+                sum(_penalty_euro(l) for l in counted_logs(e)), 2
             ),
         }
         for e in sorted(evenings, key=lambda x: x.date)
@@ -147,8 +148,7 @@ def get_year_stats(year: int, db: Session = Depends(get_db), user: User = Depend
         "evening_count": len(evenings),
         "evenings": evening_rows,
         "total_penalties": sum(
-            _penalty_euro(l) for e in evenings for l in e.penalty_log
-            if not l.is_deleted
+            _penalty_euro(l) for e in evenings for l in counted_logs(e)
         ),
         "total_beers": sum(
             len(r.participant_ids) for e in evenings for r in e.drink_rounds
@@ -321,8 +321,8 @@ def _compute_achievements(evenings: list, member_id: int,
             king_flags.append(False)
 
         evening_penalties = 0
-        for log in e.penalty_log:
-            if log.player_id == player.id and not log.is_deleted:
+        for log in counted_logs(e):
+            if log.player_id == player.id:
                 penalty_total += _penalty_euro(log)
                 evening_penalties += 1
         # Absence penalties still count toward the "unlucky" total.
@@ -349,8 +349,8 @@ def _compute_achievements(evenings: list, member_id: int,
 
     # Absence penalties (player_id None, regular_member_id set) also raise the total.
     for e in ordered:
-        for log in e.penalty_log:
-            if log.player_id is None and log.regular_member_id == member_id and not log.is_deleted:
+        for log in counted_logs(e):
+            if log.player_id is None and log.regular_member_id == member_id:
                 penalty_total += _penalty_euro(log)
 
     longest_attendance_streak = _longest_run(attendance_flags)
@@ -413,8 +413,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
     for e in ordered:
         player = next((p for p in e.players if p.regular_member_id == member_id), None)
         # Absence penalties count toward the yearly total even without attendance.
-        for log in e.penalty_log:
-            if log.player_id is None and log.regular_member_id == member_id and not log.is_deleted:
+        for log in counted_logs(e):
+            if log.player_id is None and log.regular_member_id == member_id:
                 penalty_total += _penalty_euro(log)
                 penalty_count += 1
         if not player:
@@ -425,8 +425,8 @@ def _compute_wrapped(evenings: list, member_id: int, year: int,
 
         ep_pins = 0
         ep_throws = 0
-        for log in e.penalty_log:
-            if log.player_id == player.id and not log.is_deleted:
+        for log in counted_logs(e):
+            if log.player_id == player.id:
                 amt = _penalty_euro(log)
                 penalty_total += amt
                 penalty_count += 1
@@ -595,14 +595,15 @@ def _year_penalty_by_member(evenings: list) -> dict:
     """penalty € total per member across the given evenings. What somebody paid as a guest is not ranked."""
     totals: dict = defaultdict(float)
     for e in evenings:
+        logs = counted_logs(e)
         for p in e.players:
             if _was_guest_player(e, p):
                 continue
-            for log in e.penalty_log:
-                if log.player_id == p.id and not log.is_deleted:
+            for log in logs:
+                if log.player_id == p.id:
                     totals[p.regular_member_id] += _penalty_euro(log)
-        for log in e.penalty_log:
-            if log.player_id is None and log.regular_member_id is not None and not log.is_deleted:
+        for log in logs:
+            if log.player_id is None and log.regular_member_id is not None:
                 totals[log.regular_member_id] += _penalty_euro(log)
     return totals
 
@@ -666,9 +667,7 @@ def _compute_club_records(evenings: list, closed_years: set) -> dict:
         evening_penalty = 0.0
         corrections = 0.0
         per_player_penalty: dict = defaultdict(float)
-        for log in e.penalty_log:
-            if log.is_deleted:
-                continue
+        for log in counted_logs(e):
             euro = _penalty_euro(log)
             if log.is_correction:
                 corrections += euro
@@ -826,7 +825,7 @@ def get_member_achievements(
 def _compute_club_wrapped(evenings: list, year: int) -> dict:
     """The club's year in figures. Meant for posting in public, so it names nobody."""
     players = [p for e in evenings for p in e.players]
-    logs = [log for e in evenings for log in e.penalty_log if not log.is_deleted]
+    logs = [log for e in evenings for log in counted_logs(e)]
     games = [g for e in evenings for g in e.games if not g.is_deleted and g.status == GameStatus.finished]
     kings = {p.regular_member_id for p in players if p.is_king and p.regular_member_id}
     drinks: Counter = Counter()
@@ -973,15 +972,15 @@ def get_my_stats(year: int, db: Session = Depends(get_db), user: User = Depends(
     for e in evenings:
         # Absence penalties are attributed to the member even on evenings they
         # didn't attend (player_id=None, regular_member_id set).
-        for l in e.penalty_log:
-            if l.player_id is None and l.regular_member_id == mid and not l.is_deleted:
+        for l in counted_logs(e):
+            if l.player_id is None and l.regular_member_id == mid:
                 penalty_total += _penalty_euro(l)
         player = next((p for p in e.players if p.regular_member_id == mid), None)
         if not player:
             continue
         evenings_attended += 1
-        for l in e.penalty_log:
-            if l.player_id == player.id and not l.is_deleted:
+        for l in counted_logs(e):
+            if l.player_id == player.id:
                 penalty_total += _penalty_euro(l)
         for g in e.games:
             if not g.is_deleted:
@@ -1040,9 +1039,10 @@ def get_correlation_stats(year: int, db: Session = Depends(get_db), user: User =
         ev_penalty = 0.0
         ev_drinks = 0
         player_count = len(e.players)
-        for log in e.penalty_log:
+        logs = counted_logs(e)
+        for log in logs:
             # Exclude absence penalties (player_id is None) — only present-player penalties.
-            if not log.is_deleted and log.player_id is not None:
+            if log.player_id is not None:
                 ev_penalty += _penalty_euro(log)
         for r in e.drink_rounds:
             if not r.is_deleted:
@@ -1064,8 +1064,8 @@ def get_correlation_stats(year: int, db: Session = Depends(get_db), user: User =
             if _is_guest_player(p):
                 continue  # guest — skip from member rollup
             p_penalty = 0.0
-            for log in e.penalty_log:
-                if log.player_id == p.id and not log.is_deleted:
+            for log in logs:
+                if log.player_id == p.id:
                     p_penalty += _penalty_euro(log)
             p_drinks = 0
             for r in e.drink_rounds:
@@ -1126,8 +1126,7 @@ def get_evening_correlation(
     # total matches what every other view in the app shows. We still skip
     # absent-member entries (player_id is None) because they can't be drawn on a
     # heat lane — they aren't tied to a specific player.
-    penalties = [log for log in evening.penalty_log
-                 if not log.is_deleted and log.player_id is not None]
+    penalties = [log for log in counted_logs(evening) if log.player_id is not None]
     drinks = [r for r in evening.drink_rounds if not r.is_deleted]
 
     all_ts = [log.client_timestamp for log in penalties] + [r.client_timestamp for r in drinks]

@@ -17,7 +17,7 @@ from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
 from services.audit_log import record_audit
-from services.treasury import ZERO, compute_member_balances, round_money, to_decimal
+from services.treasury import ZERO, compute_member_balances, counted_logs, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +59,8 @@ def _compute_year_ranking(db: Session, club_id: int, year: int) -> list[dict]:
             player_stats[key]["name"] = p.name
             player_stats[key]["regular_member_id"] = p.regular_member_id
             player_stats[key]["evenings"] += 1
-            for log in e.penalty_log:
-                if log.player_id == p.id and not log.is_deleted:
+            for log in counted_logs(e):
+                if log.player_id == p.id:
                     if log.mode == PenaltyMode.euro:
                         player_stats[key]["penalty_total"] += log.amount
                     player_stats[key]["penalty_count"] += 1

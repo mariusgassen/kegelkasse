@@ -18,7 +18,7 @@ export function lateEntryTime(evening: Pick<Evening, 'date' | 'ended_at'>): numb
 const PENALTY_QUERIES = [
     'member-balances', 'guest-balances', 'member-penalties', 'my-balance', 'treasury-debt-timeline',
     'season-balance-preview', 'treasury-audit-preview', 'stats', 'stats-records', 'my-stats', 'my-achievements',
-    'my-wrapped', 'club-wrapped', 'correlation-stats', 'evening-correlation', 'audit-log',
+    'my-wrapped', 'club-wrapped', 'correlation-stats', 'evening-correlation', 'audit-log', 'wrapped-prep',
 ]
 
 export function invalidatePastEvening(qc: QueryClient, eveningId: number) {

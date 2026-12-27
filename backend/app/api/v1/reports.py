@@ -235,17 +235,18 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
     # member (uncapped, absence penalties included).
 
     def _as_guest(mid: Optional[int], log: PenaltyLog) -> bool:
+        if mid is None:
+            return log.player_id is not None  # there for one evening, without an account
         ev = evening_by_id.get(log.evening_id)
-        m = member_by_id.get(mid) if mid is not None else None
+        m = member_by_id.get(mid)
         if ev is None or m is None:
             return mid in guest_ids
         return was_guest(m, ev.date)
 
-    guest_raw: dict[tuple[int, int], float] = defaultdict(float)
+    guest_raw: dict[int, float] = defaultdict(float)  # by player, that is by guest and evening
     for log in penalty_logs:
-        mid = _log_member_id(log)
-        if _as_guest(mid, log) and log.player_id is not None:
-            guest_raw[(mid, log.evening_id)] += _penalty_euro(log)
+        if log.player_id is not None and _as_guest(_log_member_id(log), log):
+            guest_raw[log.player_id] += _penalty_euro(log)
 
     def effective_euro(log: PenaltyLog) -> float:
         euro = _penalty_euro(log)
@@ -254,7 +255,7 @@ def _collect_report(db: Session, user: User, year: Optional[int]) -> SimpleNames
             return euro
         if log.player_id is None:
             return 0.0
-        raw = guest_raw[(mid, log.evening_id)]
+        raw = guest_raw[log.player_id]
         if guest_penalty_cap is not None and raw > guest_penalty_cap:
             return euro * guest_penalty_cap / raw
         return euro
