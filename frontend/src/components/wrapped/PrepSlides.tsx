@@ -1,5 +1,5 @@
 import {useRef, useState} from 'react'
-import {ArrowDown, ArrowRightLeft, ArrowUp, ChevronRight, MonitorSmartphone, Plus, Sparkles, Unlink, X} from 'lucide-react'
+import {ArrowDown, ArrowRightLeft, ArrowUp, ChevronRight, MonitorSmartphone, NotebookPen, Plus, Sparkles, Unlink, X} from 'lucide-react'
 import {api} from '@/api/client.ts'
 import {useOnline} from '@/hooks/useOnline.ts'
 import type {WrappedDrafts} from '@/hooks/useWrappedDrafts.ts'
@@ -26,7 +26,7 @@ export interface SlideTalk {
 }
 
 /** What everybody sees while the manuscript is presented: one slide for each of its sections, at least with the heading. */
-export function PrepSlides({year, drafts, photos, ai, start, talk, onTalk, onPresent}: {
+export function PrepSlides({year, drafts, photos, ai, start, talk, onTalk, onManuscript, onPresent}: {
     year: number
     drafts: WrappedDrafts
     photos: WrappedPhoto[]
@@ -35,6 +35,8 @@ export function PrepSlides({year, drafts, photos, ai, start, talk, onTalk, onPre
     start: number | null
     talk: SlideTalk
     onTalk: (talk: SlideTalk) => void
+    /** Goes to a section in the manuscript. */
+    onManuscript: (index: number) => void
     onPresent: (mode: PresentMode) => void
 }) {
     const t = useT()
@@ -112,6 +114,7 @@ export function PrepSlides({year, drafts, photos, ai, start, talk, onTalk, onPre
                 // After the menu has closed and given the focus back
                 setTimeout(() => wishRef.current?.focus())
             }}] : []),
+            {icon: <NotebookPen size={18}/>, label: t('presentation.toManuscript'), onClick: () => onManuscript(i)},
             ...(slide ? [
                 ...(sections.length > 1 ? [{icon: <ArrowRightLeft size={18}/>, label: t('presentation.moveTo'), onClick: () => setMoving(slide)}] : []),
                 {icon: <Unlink size={18}/>, label: t('presentation.detach'),

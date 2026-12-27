@@ -1274,6 +1274,7 @@ export const de = {
     "presentation.wishFor": "Nur Folie {n}: {name}",
     "presentation.wishAll": "Wieder alle Folien",
     "presentation.askClaude": "Claude ändern lassen",
+    "presentation.toManuscript": "Text im Manuskript bearbeiten",
     "presentation.add": "Neue Folie",
     "presentation.addAfter": "Neue Folie danach",
     "presentation.addHint": "Legt im Manuskript eine neue Überschrift an. Danach gestaltest du die Folie oder lässt nur die Überschrift stehen.",

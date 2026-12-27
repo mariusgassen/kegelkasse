@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import type {WrappedSlide} from '@/types.ts'
-import {carrySlides, countLost, fingerprint, insertSection, matchSlides, moveSection, splitSections, stepCount, viewAt} from '../presentation'
+import {carrySlides, countLost, fingerprint, insertSection, matchSlides, moveSection, sectionStart, splitSections, stepCount, viewAt} from '../presentation'
 
 const slide = (over: Partial<WrappedSlide> = {}): WrappedSlide => ({
     heading: 'A', position: 0, kind: 'number', title: 'T', value: '1', caption: '', rows: [], media_url: null, basis: '', suggested: false, replaces: null, ...over,
@@ -62,6 +62,11 @@ describe('carrySlides', () => {
 })
 
 describe('changing sections', () => {
+    it('finds where one starts, even among equal ones', () => {
+        const text = 'Hallo # A\r\n\r\n# A\r\nx\r\n# A\r\ny'
+        expect([0, 1, 2].map(i => sectionStart(text, i))).toEqual([0, 11, 17])
+    })
+
     it('moves one with its text', () => {
         expect(moveSection('Hallo\n# A\na\n\n# B\nb', 2, 1)).toBe('Hallo\n\n# B\nb\n\n# A\na')
     })
