@@ -1,0 +1,57 @@
+---
+name: Docker Build
+
+# Builds the images when something they are made of changes, so that a Dependabot PR is not merged
+# on tests that never touched the image.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/Dockerfile*"
+      - "backend/build-requirements/**"
+      - "backend/app/core/claude_code.py"
+      - "docker/**"
+      - ".github/workflows/docker-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: app, context: ., dockerfile: backend/Dockerfile}
+          - {name: app-dev, context: backend, dockerfile: backend/Dockerfile.dev}
+          - {name: db, context: docker/db, dockerfile: docker/db/Dockerfile}
+          - {name: garage, context: docker/garage, dockerfile: docker/garage/Dockerfile}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build -t image -f ${{ matrix.dockerfile }} ${{ matrix.context }}
+
+      # The app falls back to the API when Claude Code fails, so a broken update would go unnoticed.
+      # With an invalid token, a working one gets as far as the login (401).
+      - name: Check that the app can still run Claude Code
+        if: matrix.name == 'app'
+        run: |
+          docker run --rm -i --entrypoint python -e PYTHONPATH=/app/app -e SECRET_KEY=ci-only \
+            -e DATABASE_URL=postgresql://unused -e CLAUDE_CODE_OAUTH_TOKEN=invalid image - <<'EOF'
+          from core.claude_code import ClaudeCodeError, run_json
+
+          try:
+              run_json("Test", "Test", {"type": "object"}, model="claude-haiku-5-5", effort="low")
+          except ClaudeCodeError as e:
+              print(e)
+              assert "401" in str(e), "Claude Code did not get as far as the login"
+          else:
+              raise SystemExit("Expected the login to fail")
+          EOF

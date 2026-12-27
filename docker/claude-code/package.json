@@ -1,0 +1,11 @@
+{
+  "name": "kegelkasse-claude-code",
+  "description": "Claude Code for the app image (backend/Dockerfile). A package of its own so that Dependabot updates it.",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.358"
+  },
+  "allowScripts": {
+    "@anthropic-ai/claude-code": true
+  }
+}

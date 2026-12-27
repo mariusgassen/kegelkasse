@@ -14,17 +14,20 @@ RUN npm ci
 COPY docs/ .
 RUN npm run build
 
-# Stage 3: Backend
+# Stage 3: Claude Code, for the operator's own AI requests (app/core/claude_code.py)
+FROM node:24-slim AS claude-code
+WORKDIR /claude-code
+COPY docker/claude-code/package.json docker/claude-code/package-lock.json ./
+RUN npm ci
+
+# Stage 4: Backend
 FROM python:3.14-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential postgresql-client fonts-liberation && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir poetry==2.5.2 && \
+COPY backend/build-requirements/requirements.txt /tmp/build-requirements.txt
+RUN pip install --no-cache-dir -r /tmp/build-requirements.txt && \
     poetry config virtualenvs.create false
-# Claude Code, for the operator's own AI requests (app/core/claude_code.py). Update it by hand.
-RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.358 && \
-    cp -L /root/.local/bin/claude /usr/local/bin/claude && \
-    rm -rf /root/.local/bin/claude /root/.local/share/claude /root/.claude /root/.claude.json && \
-    claude --version
+COPY --from=claude-code /claude-code/node_modules/@anthropic-ai/claude-code/bin/claude.exe /usr/local/bin/claude
 COPY backend/pyproject.toml backend/poetry.lock ./
 RUN poetry install --no-root --only main
 COPY backend/ .
