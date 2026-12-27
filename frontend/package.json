@@ -16,19 +16,19 @@
     "@formepdf/core": "^0.34.1",
     "@formepdf/react": "^0.34.1",
     "@grafana/faro-web-sdk": "^2.18.0",
-    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
     "@hugeicons/react": "^1.1.11",
-    "@tanstack/react-query": "^5.108.8",
-    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.172.1",
     "@testing-library/dom": "^10.4.2",
-    "emoji-picker-react": "^5.2.1",
+    "emoji-picker-react": "^5.3.0",
     "leaflet": "^1.9.4",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "overrides": {
     "serialize-javascript": "^7.0.4"
@@ -42,9 +42,9 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "^10.7.1",
     "eslint": "^10.17.0",
@@ -54,7 +54,7 @@
     "postcss": "^8.5.35",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
