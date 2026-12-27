@@ -1,10 +1,9 @@
 import {memo, useCallback, useId, useMemo, useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {
-    Area, AreaChart, Bar, BarChart, Cell, LabelList, ReferenceDot, ReferenceLine, Pie, PieChart, Rectangle, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis,
+    Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis,
 } from 'recharts'
 import {api} from '@/api/client.ts'
-import {compactEuro} from '@/lib/chartAxis.ts'
 import {chartAnimation} from '@/lib/motion.ts'
 import {router} from '@/router'
 import {useT} from '@/i18n'
@@ -12,12 +11,11 @@ import {useAppStore} from '@/store/app.ts'
 import {Caption} from '@/components/ui/Caption.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
 import {SkeletonChart} from '@/components/ui/Skeleton.tsx'
-import {clubEventsFromBookings, creditEventsFromTimeline, debtEventsFromTimeline} from '@/lib/balanceHistory.ts'
+import {TreasuryDevelopment} from '@/components/treasury/TreasuryDevelopment.tsx'
 import {treasurySummary} from '@/lib/treasurySummary.ts'
 import {
-    cashTrend, debtTiles, eveningBars, eventsInYear, flowTarget, formatTimeAxisTick, paidOpenSplit, resolveTimeClickIndex,
-    sankeyGraph, timeAxisTicks, waterfallAxisTicks, waterfallSteps, zeroSplitOffset,
-    type DebtTile as DebtTileItem, type EveningBar, type SankeyGraph, type TrendPoint, type WaterfallStep,
+    debtTiles, eveningBars, flowTarget, paidOpenSplit, sankeyGraph,
+    type DebtTile as DebtTileItem, type EveningBar, type FlowNodeKey, type SankeyGraph,
 } from '@/lib/treasuryCharts.ts'
 import {euro as fe} from '@/lib/format.ts'
 
@@ -36,24 +34,12 @@ const C = {
 }
 const TICK = {fill: C.muted, fontSize: 12}
 
-const ZERO_DOMAIN = [(m: number) => Math.min(0, m), (m: number) => Math.max(0, m)] as const
-const TIME_DOMAIN = ['dataMin', 'dataMax'] as const
 const AUTO_TOP_DOMAIN = [0, 'auto'] as const
-const TREND_MARGIN = {top: 6, right: 16, bottom: 0, left: 16}
-const WATERFALL_MARGIN = {top: 4, right: 18, bottom: 4, left: 18}
 const EVENINGS_MARGIN = {top: 8, right: 8, bottom: 0, left: 0}
 const SANKEY_MARGIN = {top: 4, right: 90, bottom: 4, left: 4}
-const TREND_CURSOR = {stroke: C.muted}
 const BAR_CURSOR = {fill: C.line, opacity: 0.3}
-const TREND_ACTIVE_DOT = {r: 5, fill: C.accent}
 const SANKEY_LINK = {stroke: C.muted, strokeOpacity: 0.35}
 const BAR_POINTER = {cursor: 'pointer'} as const
-
-function waterfallBarShape(p: any) {
-    const range: [number, number] | undefined = p?.payload?.range
-    const isNeg = Array.isArray(range) && range[0] < 0
-    return <Rectangle {...p} radius={isNeg ? [4, 0, 0, 4] : [0, 4, 4, 0]}/>
-}
 
 const TIP = {
     contentStyle: {background: C.surface, border: `1px solid ${C.line}`, borderRadius: 8, fontSize: 12, color: C.ink},
@@ -69,7 +55,7 @@ function goFlow(key: string) {
     if (target) go('/treasury', {tab: target.tab})
 }
 
-export type Pick = {chart: string; label: string; value: string; point?: TrendPoint; open?: () => void}
+export type Pick = {chart: string; label: string; value: string; open?: () => void}
 
 export function PickBar({sel, chart}: { sel: Pick | null; chart: string }) {
     const t = useT()
@@ -89,10 +75,6 @@ export function PickBar({sel, chart}: { sel: Pick | null; chart: string }) {
     )
 }
 
-function dayLabel(ts: number) {
-    return new Date(ts).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit'})
-}
-
 function preventMouseSelect(e: React.MouseEvent) {
     e.preventDefault()
 }
@@ -108,175 +90,10 @@ function ChartCard({title, hint, children, testId}: { title: string; hint?: stri
     )
 }
 
-type StepLabels = Record<WaterfallStep['key'], string>
+type StepLabels = Record<FlowNodeKey, string>
 function stepLabel(labels: StepLabels, key: string): string {
     return (labels as Record<string, string>)[key] ?? key
 }
-
-const STEP_COLOR: Record<WaterfallStep['kind'], string> = {in: C.positive, out: C.danger, total: C.accent}
-
-const TrendCard = memo(function TrendCard({
-    trend, title, sel, onSelect,
-}: {
-    trend: TrendPoint[]
-    title: string
-    sel: Pick | null
-    onSelect: (pick: Pick) => void
-}) {
-    const baseId = useId()
-    const strokeGradId = `${baseId}-stroke`
-    const fillGradId = `${baseId}-fill`
-
-    const timestamps = useMemo(() => trend.map(p => p.ts), [trend])
-    const split = useMemo(() => zeroSplitOffset(trend.map(p => p.value)), [trend])
-    const trendTicks = useMemo(() => timeAxisTicks(timestamps, 3), [timestamps])
-    const minTs = trend[0]?.ts ?? 0
-    const maxTs = trend[trend.length - 1]?.ts ?? 0
-    const formatX = useCallback((v: number) => formatTimeAxisTick(v, minTs, maxTs), [minTs, maxTs])
-
-    const handleClick = useCallback((st: unknown, evt?: unknown) => {
-        const idx = resolveTimeClickIndex(timestamps, st, evt, TREND_MARGIN)
-        const p = idx >= 0 && idx < trend.length ? trend[idx] : undefined
-        if (p) {
-            onSelect({
-                chart: 'trend',
-                label: dayLabel(p.ts),
-                value: fe(p.value),
-                point: p,
-                open: () => go('/treasury', {tab: 'bookings'}),
-            })
-        }
-    }, [timestamps, trend, onSelect])
-
-    const trendAllNonPositive = trend.length > 0 && trend.every(p => p.value <= 0)
-    const areaStroke = split.mixed ? `url(#${strokeGradId})` : split.solidColor
-    const areaFill = split.mixed ? `url(#${fillGradId})` : split.solidColor
-    const selectedPoint = sel?.point
-
-    return (
-        <ChartCard testId="chart-trend" title={title}>
-            <div aria-label={title} role="img">
-                <ResponsiveContainer width="100%" height={156}>
-                    <AreaChart data={trend} margin={TREND_MARGIN} onClick={handleClick} style={BAR_POINTER}>
-                        {split.mixed && (
-                            <defs>
-                                <linearGradient id={strokeGradId} x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset={0} stopColor={C.positive} stopOpacity={1}/>
-                                    <stop offset={split.offset} stopColor={C.positive} stopOpacity={1}/>
-                                    <stop offset={split.offset} stopColor={C.danger} stopOpacity={1}/>
-                                    <stop offset={1} stopColor={C.danger} stopOpacity={1}/>
-                                </linearGradient>
-                                <linearGradient id={fillGradId} x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset={0} stopColor={C.positive} stopOpacity={0.15}/>
-                                    <stop offset={split.offset} stopColor={C.positive} stopOpacity={0.15}/>
-                                    <stop offset={split.offset} stopColor={C.danger} stopOpacity={0.15}/>
-                                    <stop offset={1} stopColor={C.danger} stopOpacity={0.15}/>
-                                </linearGradient>
-                            </defs>
-                        )}
-                        <XAxis dataKey="ts" type="number" scale="time" domain={TIME_DOMAIN as unknown as [string, string]}
-                               tick={TICK} stroke={C.line} tickLine={false} ticks={trendTicks} interval={0}
-                               tickFormatter={formatX}/>
-                        <YAxis hide domain={ZERO_DOMAIN as unknown as [any, any]}/>
-                        <ReferenceLine y={0} stroke={C.muted} strokeDasharray="3 3"
-                                       label={{value: '0', position: trendAllNonPositive ? 'insideTopLeft' : 'insideBottomLeft', fill: C.muted, fontSize: 12}}/>
-                        <Tooltip {...TIP} cursor={TREND_CURSOR}
-                                 content={({active, payload}) => {
-                                     const p = active ? (payload?.[0]?.payload as TrendPoint | undefined) : undefined
-                                     if (!p) return null
-                                     return (
-                                         <div style={TIP.contentStyle} className="px-3 py-2">
-                                             <div style={{fontWeight: 700}}>{dayLabel(p.ts)}</div>
-                                             <div>{fe(p.value)}</div>
-                                         </div>
-                                     )
-                                 }}/>
-                        <Area type="stepAfter" dataKey="value" baseValue={0} stroke={areaStroke} fill={areaFill}
-                              fillOpacity={split.mixed ? 1 : 0.15} strokeWidth={2} dot={false}
-                              activeDot={TREND_ACTIVE_DOT} {...chartAnimation()}/>
-                        {selectedPoint && (
-                            <ReferenceDot x={selectedPoint.ts} y={selectedPoint.value} r={5}
-                                          fill={selectedPoint.value < -0.005 ? C.danger : C.positive}
-                                          stroke="var(--canvas)" strokeWidth={2}/>
-                        )}
-                    </AreaChart>
-                </ResponsiveContainer>
-            </div>
-            <PickBar sel={sel} chart="trend"/>
-        </ChartCard>
-    )
-})
-
-const WaterfallCard = memo(function WaterfallCard({
-    steps, title, hint, sel, onSelect, stepLabels,
-}: {
-    steps: WaterfallStep[]
-    title: string
-    hint: string
-    sel: Pick | null
-    onSelect: (pick: Pick) => void
-    stepLabels: StepLabels
-}) {
-    const waterfallData = useMemo(() => steps.map(s => ({...s, name: stepLabel(stepLabels, s.key)})), [steps, stepLabels])
-    const waterfallTicks = useMemo(() => waterfallAxisTicks(steps.map(s => s.range)), [steps])
-    const waterfallCells = useMemo(
-        () => waterfallData.map(s => <Cell key={s.key} fill={STEP_COLOR[s.kind]}/>),
-        [waterfallData],
-    )
-    const formatX = useCallback((v: number) => compactEuro(v), [])
-    const handleBarClick = useCallback((d: unknown) => {
-        const st = d as WaterfallStep & {name: string}
-        onSelect({
-            chart: 'waterfall',
-            label: st.name,
-            value: fe(st.amount),
-            open: flowTarget(st.key) ? () => goFlow(st.key) : undefined,
-        })
-    }, [onSelect])
-    const renderLabel = useCallback((p: unknown) => {
-        // Name + amount above the bar keeps the full width for the bars (no category axis);
-        // stroke halo keeps the 0-axis line from cutting through text when negative bars shift it right.
-        const {y, index, payload} = p as {y: number; index: number; payload?: WaterfallStep & {name: string}}
-        const d = payload ?? waterfallData[index]
-        return d ? (
-            <text x={18} y={y - 5} fill={C.ink} stroke="var(--surface)" strokeWidth={4}
-                  strokeLinejoin="round" paintOrder="stroke" fontSize={12}>
-                {d.name} · {fe(d.amount)}
-            </text>
-        ) : null
-    }, [waterfallData])
-
-    return (
-        <ChartCard testId="chart-waterfall" title={title} hint={hint}>
-            {/* Horizontal bars: six step names don't fit side by side on a phone-width axis. */}
-            <ResponsiveContainer width="100%" height={waterfallData.length * 58 + 28}>
-                <BarChart data={waterfallData} layout="vertical" margin={WATERFALL_MARGIN} barCategoryGap={20}>
-                    <XAxis type="number" domain={ZERO_DOMAIN as unknown as [any, any]} ticks={waterfallTicks}
-                           interval={0} tickFormatter={formatX} tick={TICK} stroke={C.line} tickLine={false}/>
-                    <YAxis type="category" dataKey="name" hide/>
-                    <ReferenceLine x={0} stroke={C.muted}/>
-                    <Tooltip {...TIP} cursor={BAR_CURSOR}
-                             content={({active, payload}) => {
-                                 const step = active ? (payload?.[0]?.payload as (WaterfallStep & { name: string }) | undefined) : undefined
-                                 if (!step) return null
-                                 return (
-                                     <div style={TIP.contentStyle} className="px-3 py-2">
-                                         <div style={{fontWeight: 700}}>{step.name}</div>
-                                         <div>{fe(step.amount)}</div>
-                                     </div>
-                                 )
-                             }}/>
-                    <Bar dataKey="range" {...chartAnimation()} shape={waterfallBarShape}
-                         onClick={handleBarClick} style={BAR_POINTER}>
-                        {waterfallCells}
-                        <LabelList dataKey="name" content={renderLabel}/>
-                    </Bar>
-                </BarChart>
-            </ResponsiveContainer>
-            <PickBar sel={sel} chart="waterfall"/>
-        </ChartCard>
-    )
-})
 
 const TreemapCard = memo(function TreemapCard({
     tiles, title, hint, emptyText, sel, onSelect,
@@ -462,8 +279,8 @@ export function TreasuryCharts() {
     const t = useT()
     const myMemberId = useAppStore(s => s.user?.regular_member_id ?? null)
     const thisYear = new Date().getFullYear()
-    // Period filter: scopes the cash trend and the per-evening bars. The waterfall, treemap, Sankey and donut
-    // are snapshots of the current balances and are intentionally not period-bound.
+    // Period filter: scopes the development and the per-evening bars. Treemap, Sankey and donut are
+    // snapshots of the current balances, listed under their own heading.
     const [period, setPeriod] = useState<number | null>(thisYear)
     const year = period ?? thisYear
     // Tap = select (shows the value in a bar under the chart), a second explicit tap on the bar's button opens the
@@ -472,7 +289,7 @@ export function TreasuryCharts() {
 
     const handlePeriodChange = useCallback((v: number | null) => {
         setPeriod(v)
-        setSel(prev => (prev?.chart === 'trend' || prev?.chart === 'evenings' ? null : prev))
+        setSel(prev => (prev?.chart === 'evenings' ? null : prev))
     }, [])
 
     const handleSelect = useCallback((pick: Pick) => setSel(pick), [])
@@ -496,66 +313,34 @@ export function TreasuryCharts() {
     const {data: guests = [], isLoading: l2} = useQuery({queryKey: ['guest-balances'], queryFn: api.getGuestBalances, staleTime: 30_000})
     const {data: expenses = [], isLoading: l3} = useQuery({queryKey: ['club-expenses'], queryFn: api.getExpenses, staleTime: 30_000})
     const {data: payments = []} = useQuery({queryKey: ['all-payments'], queryFn: api.getAllPayments, staleTime: 30_000})
-    const {data: debtTimeline = []} = useQuery({queryKey: ['treasury-debt-timeline'], queryFn: api.getTreasuryDebtTimeline, staleTime: 30_000})
     const {data: yearStats, isLoading: l5} = useQuery({queryKey: ['stats', year], queryFn: () => api.getYearStats(year), staleTime: 5 * 60_000})
 
     const summary = useMemo(() => treasurySummary(balances, guests, expenses), [balances, guests, expenses])
-    const steps = useMemo(() => waterfallSteps(summary), [summary])
     const tiles = useMemo(() => debtTiles([...balances, ...guests], myMemberId), [balances, guests, myMemberId])
     const bars = useMemo(() => eveningBars(yearStats?.evenings ?? []), [yearStats])
     const sankey = useMemo(() => sankeyGraph(summary), [summary])
     const split = useMemo(() => paidOpenSplit([...balances, ...guests]), [balances, guests])
-    const trend = useMemo(() => {
-        const events = [
-            ...clubEventsFromBookings(payments, expenses),
-            ...creditEventsFromTimeline(debtTimeline),
-            ...debtEventsFromTimeline(debtTimeline),
-        ]
-        return cashTrend(eventsInYear(events, period))
-    }, [payments, expenses, debtTimeline, period])
+    // The running and the last year are always on offer, older ones once they have bookings.
+    const years = useMemo(() => [...new Set([
+        thisYear, thisYear - 1,
+        ...[...payments, ...expenses].map(b => b.date ?? b.created_at).filter(d => d != null).map(d => new Date(d).getFullYear()),
+    ])].sort((a, b) => b - a), [payments, expenses, thisYear])
 
     if (l1 || l2 || l3) return <SkeletonChart height="260px" data-testid="charts-loading"/>
 
     return (
         <div data-testid="treasury-charts">
             <div className="kce-filters flex gap-1.5 mb-3" role="group" aria-label={t('treasury.charts.period')}>
-                {([[thisYear, String(thisYear)], [thisYear - 1, String(thisYear - 1)], [null, t('treasury.charts.periodAll')]] as [number | null, string][]).map(([v, label]) => (
+                {([...years.map(y => [y, String(y)]), [null, t('treasury.charts.periodAll')]] as [number | null, string][]).map(([v, label]) => (
                     <button key={label} type="button" className={`chip ${period === v ? 'active' : ''}`} aria-pressed={period === v}
                             onClick={() => handlePeriodChange(v)} data-testid={`period-${v ?? 'all'}`}>{label}</button>
                 ))}
             </div>
 
-            {/* 1 — Kassenverlauf (Zeitraum) */}
-            {trend.length > 1 && (
-                <TrendCard
-                    trend={trend}
-                    title={t('treasury.charts.trend')}
-                    sel={sel?.chart === 'trend' ? sel : null}
-                    onSelect={handleSelect}
-                />
-            )}
+            {/* 1 — Entwicklung und Bilanz (Zeitraum) */}
+            <div className="kce-card p-3 mb-3"><TreasuryDevelopment key={period ?? 'all'} year={period}/></div>
 
-            {/* 2 — Wasserfall (aktueller Stand) */}
-            <WaterfallCard
-                steps={steps}
-                title={t('treasury.charts.waterfall')}
-                hint={t('treasury.charts.waterfallHint')}
-                sel={sel?.chart === 'waterfall' ? sel : null}
-                onSelect={handleSelect}
-                stepLabels={stepLabels}
-            />
-
-            {/* 3 — Treemap */}
-            <TreemapCard
-                tiles={tiles}
-                title={t('treasury.charts.treemap')}
-                hint={t('treasury.charts.treemapHint')}
-                emptyText={t('treasury.charts.noDebt')}
-                sel={sel?.chart === 'treemap' ? sel : null}
-                onSelect={handleSelect}
-            />
-
-            {/* 4 — Pro Abend */}
+            {/* 2 — Pro Abend (Zeitraum) */}
             <EveningsCard
                 bars={bars}
                 title={`${t('treasury.charts.evenings')} ${year}`}
@@ -567,7 +352,19 @@ export function TreasuryCharts() {
                 onSelect={handleSelect}
             />
 
-            {/* 5 — Sankey */}
+            <div className="sec-heading mt-5 mb-2">{t('treasury.charts.today')}</div>
+
+            {/* 3 — Treemap */}
+            <TreemapCard
+                tiles={tiles}
+                title={t('treasury.charts.treemap')}
+                hint={t('treasury.charts.treemapHint')}
+                emptyText={t('treasury.charts.noDebt')}
+                sel={sel?.chart === 'treemap' ? sel : null}
+                onSelect={handleSelect}
+            />
+
+            {/* 4 — Sankey */}
             <SankeyCard
                 sankey={sankey}
                 title={t('treasury.charts.sankey')}
@@ -578,7 +375,7 @@ export function TreasuryCharts() {
                 stepLabels={stepLabels}
             />
 
-            {/* 6 — Donut */}
+            {/* 5 — Donut */}
             <DonutCard
                 paid={split.paid}
                 open={split.open}

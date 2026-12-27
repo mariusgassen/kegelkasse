@@ -1,5 +1,6 @@
 import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
 import {WrappedPrep} from '@/components/WrappedPrep.tsx'
+import {TreasuryDevelopment} from '@/components/treasury/TreasuryDevelopment.tsx'
 import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {wrappedPrepOpen} from '@/lib/wrapped.ts'
 import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
@@ -1337,6 +1338,8 @@ export function StatsPage() {
         staleTime: 1000 * 60 * 5,
     })
 
+    const treasuryCard = <div className="kce-card p-3 mb-4"><TreasuryDevelopment key={year} year={year}/></div>
+
     const players = yearStats?.players ?? []
     const mq = memberSearch.trim().toLowerCase()
     const filteredPlayers = mq ? players.filter(p => (p.nickname || p.name).toLowerCase().includes(mq)) : players
@@ -1587,7 +1590,10 @@ export function StatsPage() {
             {yearStatsLoading && !yearStats ? (
                 <SkeletonRows rows={4}/>
             ) : !yearStats || yearStats.evening_count === 0 ? (
-                <Empty text={`${t('stats.noYearData')} ${year}`}/>
+                <>
+                    <Empty text={`${t('stats.noYearData')} ${year}`}/>
+                    {treasuryCard}
+                </>
             ) : (
                 <>
                     <div className="grid grid-cols-3 gap-2 mb-4">
@@ -1595,6 +1601,7 @@ export function StatsPage() {
                         <StatTile size="lg" value={fe(yearStats.total_penalties)} label={t('member.totalPenalties')}/>
                         <StatTile size="lg" value={`🍺 ${yearStats.total_beers}`} label={t('drinks.beer')}/>
                     </div>
+                    {treasuryCard}
                     {(wrappedReleased(year) || preparesWrapped) && <div className="mb-4"><WrappedLauncher year={year} club/></div>}
                     {preparesWrapped && <div className="mb-4"><WrappedPrep year={year}/></div>}
 

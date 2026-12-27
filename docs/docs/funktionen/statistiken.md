@@ -11,12 +11,22 @@ Die **Statistiken** bieten ein Jahresranking für alle Stammspieler des Vereins 
 Navigiere zu **Statistiken** (📊) in der Navigation. Die Seite ist in drei Tabs aufgeteilt:
 
 - **Abend** — Abend-Detail (siehe unten)
-- **Jahr** — Jahresranking, Podium, Halle der Schande
+- **Jahr** — Entwicklung der Kasse, Jahresranking, Podium, Halle der Schande
 - **📊 Labor** — das Statistik-Labor mit allen Tiefenauswertungen (Vereinsrekorde, Kopf-an-Kopf, Saison-Vergleich, Strafen × Getränke)
 
 Die Tabs **Abend** und **Jahr** beantworten auf einen Blick „was ist passiert" und „wer führt". Alles, was man bewusst aufsucht, steckt im **Labor** — so bleiben die beiden anderen Tabs kurz.
 
 Die Seite startet mit **Jahr**, während eines laufenden Kegelabends mit **Abend**. Links, die direkt auf einen Tab zeigen, öffnen weiterhin diesen Tab. Beginnt oder endet ein Abend, während die Seite offen ist, bleibt der Tab stehen.
+
+## Entwicklung der Kasse
+
+Im Reiter **Jahr** siehst du, wohin sich die Kasse im gewählten Jahr entwickelt:
+
+- **Vereinsvermögen** heute (bei vergangenen Jahren am Jahresende) und wie viel es im Jahr mehr oder weniger wurde
+- **Monat für Monat:** Kassenbestand und Vereinsvermögen als Linien, darunter alle Eingänge und Ausgänge als Säulen
+- **Bilanz:** Anfangsbestand, Einzahlungen, sonstige Einnahmen, Ausgaben, Kassenbestand, offene Forderungen, Guthaben der Mitglieder und Vereinsvermögen
+
+Tippe auf einen Monat, um nur seine Bilanz zu sehen, und auf **Ganzes Jahr**, um zurückzukehren. Das **ⓘ** neben jeder Zeile erklärt den Begriff. Dieselbe Ansicht steht in der Kasse unter [Mehr → Insights](kasse.md#insights).
 
 ## Jahresranking
 

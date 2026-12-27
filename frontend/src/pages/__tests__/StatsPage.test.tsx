@@ -63,6 +63,10 @@ vi.mock('@/hooks/useClub.ts', () => ({
     useThrowTracking: () => throwTrackingMock(),
 }))
 
+vi.mock('@/components/treasury/TreasuryDevelopment.tsx', () => ({
+    TreasuryDevelopment: ({year}: { year: number }) => <div data-testid="treasury-development">{year}</div>,
+}))
+
 vi.mock('@/components/ui/CommentThread.tsx', () => ({
     CommentThread: () => null,
 }))

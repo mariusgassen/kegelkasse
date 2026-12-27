@@ -20,7 +20,7 @@ Die Kasse ist in vier Reiter unterteilt — **Übersicht** ist die Blick-Ebene (
 | **Konten** | Mitgliedssalden — wer hat noch Schulden? |
 | **Kassenbuch** | Alle Buchungen (Einzahlungen, Auszahlungen, Vereinsausgaben) |
 | **Mehr → Analyse** | Spieler-Filter & Austritts-Simulation, Geldfluss im Detail, Saldo-Verlauf, Stichtag & Monatsstände |
-| **Mehr → Insights** | Wasserfall, Schulden-Treemap, Strafen pro Abend, Geldfluss-Sankey, Bezahlt-gegen-offen-Donut |
+| **Mehr → Insights** | Entwicklung und Bilanz pro Jahr und Monat, Schulden-Treemap, Strafen pro Abend, Geldfluss-Sankey, Bezahlt-gegen-offen-Donut |
 | **Mehr → Prüfung** | Kassenprüfung |
 
 ---
@@ -107,15 +107,15 @@ Darunter steht derselbe Geldfluss wie auf der Übersicht — hier aber **aufklap
 
 **Insights** (unter **Mehr**) zeigt die Kasse als Bilder. Jedes Diagramm lässt sich antippen und zeigt dann den genauen Betrag.
 
-- **So setzt sich das Vereinsvermögen zusammen:** ein Wasserfall aus Einzahlungen, Guthaben der Mitglieder, Ausgaben, sonstigen Einnahmen und offenen Forderungen. Darüber ein kleiner Verlauf des Vereinsvermögens.
+- **Entwicklung der Kasse:** Oben steht das Vereinsvermögen und wie stark es im gewählten Jahr gewachsen oder gesunken ist. Darunter zeigen zwei Linien Kassenbestand und Vereinsvermögen Monat für Monat, die Säulen alle Ein- und Ausgänge. Danach folgt die Bilanz vom Anfangsbestand bis zum Vereinsvermögen. Tippe auf einen Monat (im Diagramm oder in der Leiste), um die Bilanz dieses Monats zu sehen. Unter **Alle** siehst du die ganze Zeit; reicht sie über mehr als zwei Jahre, wird Jahr für Jahr gezeigt. Dieselbe Ansicht steht unter [Statistiken → Jahr](statistiken.md#entwicklung-der-kasse).
 - **Wer schuldet wie viel?** Eine Treemap: je größer die Kachel, desto höher die offene Schuld. Dein eigenes Konto ist umrandet.
-- **Strafen pro Kegelabend:** Säulen für jeden Abend des laufenden Jahres, damit Ausreißer auffallen.
+- **Strafen pro Kegelabend:** Säulen für jeden Abend des gewählten Jahres, damit Ausreißer auffallen.
 - **Geldfluss:** Ein Sankey-Diagramm von Einzahlungen, sonstigen Einnahmen und offenen Forderungen zu Ausgaben, Guthaben der Mitglieder und dem Vereinsvermögen.
 - **Bezahlt gegen offen:** Ein Donut mit dem Anteil aller Strafen, der schon bezahlt ist.
 
-**Antippen führt weiter:** Eine Kachel der Treemap öffnet das Konto des Mitglieds, ein Balken bei „Strafen pro Kegelabend“ den Abend, Wasserfall-Schritte und Sankey-Knoten für Einzahlungen und Ausgaben den Buchungen-Tab, offene Beträge und der Donut den Konten-Tab.
+**Antippen führt weiter:** Eine Kachel der Treemap öffnet das Konto des Mitglieds, ein Balken bei „Strafen pro Kegelabend“ den Abend, Sankey-Knoten für Einzahlungen und Ausgaben den Buchungen-Tab, offene Beträge und der Donut den Konten-Tab.
 
-**Zeitraum:** Die Chips oben (dieses Jahr, letztes Jahr, Alle) gelten für den Vermögensverlauf und die Abende. Die übrigen Diagramme zeigen den aktuellen Stand.
+**Zeitraum:** Die Chips oben (jedes Jahr mit Buchungen und „Alle“) gelten für die Entwicklung der Kasse und die Abende. Die Diagramme unter **Stand heute** zeigen immer den aktuellen Stand.
 
 Die Diagramme nutzen Recharts und werden erst geladen, wenn der Reiter geöffnet wird. Diagramme und Balken bauen sich beim Öffnen kurz auf. Wer das nicht mag, schaltet es mit **🎉 Feier-Effekte** im Profil oder der Systemeinstellung „Bewegung reduzieren“ ab.
 
@@ -151,7 +151,7 @@ In **Verein → Einstellungen → Automatische Erinnerungen** kann konfiguriert 
 
 ## Stichtag & Monatsstände
 
-Unter dem Verlauf-Graph zeigt die Karte **🗓️ Stichtag & Monatsstände** nicht nur Ein- und Auszahlungen, sondern deren Wirkung auf den Stand: Mit dem Datumsfeld **Stand zum Stichtag** siehst du Vereinsvermögen und Kassenbestand an einem beliebigen Tag. Darunter steht pro Kalendermonat (auch ruhige Monate ohne Buchungen) Anfangsbestand, Einzahlungen, Auszahlungen, Endbestand und das Vereinsvermögen. Bestände sind hier das echte Geld, wie im Kassenbuch. Jeder Monat ist aufklappbar, der neueste ist offen; angezeigt werden die letzten 6 Monate, ältere erscheinen über „Ältere Monate anzeigen“. Über der Liste zeigt ein **Diagramm** die letzten 12 Monate: Einzahlungen als grüne Säule nach oben, Auszahlungen als rote Säule nach unten und den Endbestand als Linie. Der Umschalter des Verlaufs (Kasse / Mitglied) gilt auch hier — im Mitglied-Modus siehst du dieselben Monatsstände für ein einzelnes Konto.
+Unter dem Verlauf-Graph zeigt die Karte **🗓️ Stichtag & Monatsstände** nicht nur Ein- und Auszahlungen, sondern deren Wirkung auf den Stand: Mit dem Datumsfeld **Stand zum Stichtag** siehst du Vereinsvermögen und Kassenbestand an einem beliebigen Tag. Darunter steht pro Kalendermonat (auch ruhige Monate ohne Buchungen) Anfangsbestand, Eingänge, Ausgänge, Endbestand und das Vereinsvermögen. Bestände sind hier das echte Geld, wie im Kassenbuch. Jeder Monat ist aufklappbar, der neueste ist offen; angezeigt werden die letzten 6 Monate, ältere erscheinen über „Ältere Monate anzeigen“. Über der Liste zeigt ein **Diagramm** die letzten 12 Monate: Kassenbestand und Vereinsvermögen als Linien, darunter Eingänge als grüne Säule nach oben und Ausgänge als rote Säule nach unten. Der Umschalter des Verlaufs (Kasse / Mitglied) gilt auch hier — im Mitglied-Modus siehst du dieselben Monatsstände für ein einzelnes Konto.
 
 Im **Kassenbuch** trennt eine Zeile pro Monat die Buchungen und zeigt, was hereinkam und hinausging, und den Kassenbestand am Monatsende.
 

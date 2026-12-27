@@ -2,34 +2,6 @@
 // are keys/strings handed in by the component so every shape stays unit-testable.
 import type {BalanceLike, IdentifiedBalanceLike, TreasurySummary} from '@/lib/treasurySummary.ts'
 
-export type WaterfallKind = 'in' | 'out' | 'total'
-
-export interface WaterfallStep {
-    key: 'paidIn' | 'credit' | 'expenses' | 'otherIncome' | 'outstanding' | 'cash'
-    kind: WaterfallKind
-    /** Signed change (in/out) or absolute level (total). */
-    amount: number
-    /** Bar [from, to], always anchored at 0. */
-    range: [number, number]
-}
-
-/** Waterfall from the money-flow summary: paid in − member credit − expenses + other income + open debt = Vereinsvermögen. */
-export function waterfallSteps(s: TreasurySummary): WaterfallStep[] {
-    const steps: WaterfallStep[] = []
-    // Every bar starts at the 0 baseline (magnitude only); colour carries in/out/total. Negative totals extend left.
-    const push = (key: WaterfallStep['key'], kind: WaterfallKind, amount: number) => {
-        const range: [number, number] = kind === 'total' ? [Math.min(0, amount), Math.max(0, amount)] : [0, Math.abs(amount)]
-        steps.push({key, kind, amount, range})
-    }
-    push('paidIn', 'in', s.paidIn)
-    if (s.credit > 0) push('credit', 'out', -s.credit)
-    push('expenses', 'out', -s.expensesGross)
-    if (s.otherIncome > 0) push('otherIncome', 'in', s.otherIncome)
-    if (s.outstanding > 0) push('outstanding', 'in', s.outstanding)
-    push('cash', 'total', s.cashOnHand)
-    return steps
-}
-
 export type DebtTile = {
     id: number
     name: string
@@ -71,6 +43,8 @@ export function eveningBars(evenings: {id: number; date: string; penalty_total: 
             return {id: e.id, label, penalty_total: Math.round(e.penalty_total * 100) / 100}
         })
 }
+
+export type FlowNodeKey = 'paidIn' | 'otherIncome' | 'outstanding' | 'credit' | 'expenses' | 'cash'
 
 export interface SankeyGraph {
     nodes: {key: string}[]
@@ -118,24 +92,6 @@ export function paidOpenSplit(balances: Pick<IdentifiedBalanceLike, 'payments_to
     return {paid: Math.round(paid * 100) / 100, open: Math.round(open * 100) / 100}
 }
 
-export interface TrendPoint {
-    ts: number
-    value: number
-}
-
-/** Cumulative till level over time (sparkline), downsampled to at most `max` points keeping first and last. */
-export function cashTrend(events: {ts: number; delta: number}[], max = 40): TrendPoint[] {
-    const sorted = [...events].sort((a, b) => a.ts - b.ts)
-    let level = 0
-    const pts = sorted.map(e => {
-        level += e.delta
-        return {ts: e.ts, value: Math.round(level * 100) / 100}
-    })
-    if (pts.length <= max) return pts
-    const step = (pts.length - 1) / (max - 1)
-    return Array.from({length: max}, (_, i) => pts[Math.round(i * step)])
-}
-
 /** Where a tap on a flow/step leads: the bookings or accounts tab of the Kasse (null = nothing to drill into). */
 export type ChartTarget = {tab: 'bookings' | 'accounts'}
 export function flowTarget(key: string): ChartTarget | null {
@@ -150,12 +106,6 @@ export function flowTarget(key: string): ChartTarget | null {
         default:
             return null
     }
-}
-
-/** Cash-flow events of one calendar year (null = all time). */
-export function eventsInYear<T extends {ts: number}>(events: T[], year: number | null): T[] {
-    if (year == null) return events
-    return events.filter(e => new Date(e.ts).getFullYear() === year)
 }
 
 export interface ZeroSplit {
@@ -220,32 +170,6 @@ export function timeAxisTicks(timestamps: number[], max = 3, locale = 'de-DE'): 
         }
     }
     return out
-}
-
-/**
- * Reference ticks for the horizontal waterfall X-axis: always includes 0 and well-separated
- * extremes (plus midpoint when all values lie on one side of 0).
- */
-export function waterfallAxisTicks(ranges: [number, number][]): number[] {
-    if (ranges.length === 0) return [0]
-    let min = 0
-    let max = 0
-    for (const [a, b] of ranges) {
-        if (a < min) min = a
-        if (b < min) min = b
-        if (a > max) max = a
-        if (b > max) max = b
-    }
-    const span = max - min
-    if (span <= 0) return [0]
-    const ticks = new Set<number>([0])
-    if (min < 0 && 0 - min >= span * 0.14) ticks.add(min)
-    if (max > 0 && max >= span * 0.14) ticks.add(max)
-    if (ticks.size === 2) {
-        const onlyExtreme = min < 0 && !ticks.has(max) ? min : max
-        ticks.add(Math.round((onlyExtreme / 2) * 100) / 100)
-    }
-    return [...ticks].sort((a, b) => a - b)
 }
 
 /** Pick the index in `timestamps` closest to horizontal plot `ratio` in [0, 1] (`<=` prefers the actual event over a 0-baseline duplicate). */
