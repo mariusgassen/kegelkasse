@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from models.club import Club
 from models.evening import Evening, EveningPlayer, RegularMember
 from models.payment import MemberPayment
-from models.penalty import CorrectionKind, PenaltyLog, PenaltyMode
+from models.penalty import PenaltyLog, PenaltyMode
 from services.membership import was_guest
 
 CENT = Decimal("0.01")
@@ -55,12 +55,11 @@ def penalty_euro(log: PenaltyLog) -> float:
 
 
 def counted_logs(e: Evening) -> list[PenaltyLog]:
-    """The penalties that belong to the evening and its year: the base of every total and ranking.
+    """The penalties of an evening that somebody owes: the base of every total and ranking.
 
-    Left out are sums carried over from before (they only count in balances) and absence fees of
-    people who were guests that day, which nobody owes.
+    Left out are absence fees of people who were guests that day, as in the balances.
     """
-    logs = [log for log in e.penalty_log if not log.is_deleted and not log.is_opening]
+    logs = [log for log in e.penalty_log if not log.is_deleted]
     if not any(log.player_id is None and log.regular_member_id is not None for log in logs):
         return logs
     roster = {m.id: m for m in e.club.regular_members}
@@ -96,13 +95,8 @@ def capped_member_penalties(
     *,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
-    without_opening: bool = False,
 ) -> dict[int, Decimal]:
-    """Compute effective penalties per member, applying guest cap & absence exclusion per evening.
-
-    Sums carried over from before are owed and so included, unless ``without_opening`` asks for the
-    penalties of the period alone.
-    """
+    """Compute effective penalties per member, applying guest cap & absence exclusion per evening."""
     if not members:
         return {}
     by_id = {m.id: m for m in members}
@@ -127,9 +121,6 @@ def capped_member_penalties(
         player_q = player_q.filter(Evening.date >= start_date)
     if end_date is not None:
         player_q = player_q.filter(Evening.date < end_date)
-    if without_opening:
-        player_q = player_q.filter(
-            func.coalesce(PenaltyLog.correction_kind, "") != CorrectionKind.opening.value)
     player_rows = player_q.group_by(EveningPlayer.regular_member_id, EveningPlayer.evening_id, Evening.date).all()
 
     totals: dict[int, Decimal] = {}

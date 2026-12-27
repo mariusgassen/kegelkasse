@@ -27,7 +27,6 @@ from models.game import Game
 from models.penalty import PenaltyLog
 from models.schedule import MemberRsvp, RsvpStatus
 from services.membership import memberships
-from services.corrections import app_start, correction_sums, months_before
 from services.treasury import club_guest_cap, counted_logs as _logs
 
 
@@ -47,12 +46,11 @@ def _sum(logs: list[PenaltyLog]) -> float:
 
 def _by_type(logs: list[PenaltyLog]) -> list[dict]:
     """Count and amount per kind of penalty, the most expensive first."""
-    groups: dict[tuple[str, str | None], list[PenaltyLog]] = defaultdict(list)
+    groups: dict[str, list[PenaltyLog]] = defaultdict(list)
     for log in logs:
-        groups[log.penalty_type_name, log.correction_kind].append(log)
+        groups[log.penalty_type_name].append(log)
     return sorted(({"name": name, "count": len(group), "amount": _sum(group),
-                     "correction": group[0].is_correction, **({"kind": kind} if kind else {})}
-                    for (name, kind), group in groups.items()),
+                     "correction": group[0].is_correction} for name, group in groups.items()),
                   key=lambda t: (-t["amount"], t["name"]))
 
 
@@ -96,7 +94,7 @@ def _cap_effect(e: Evening, cap: float | None) -> dict:
 
 
 def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingPrediction],
-                 cancelled: set[int], trips: dict[int, str], cap: float | None, start: str | None) -> dict:
+                 cancelled: set[int], trips: dict[int, str], cap: float | None) -> dict:
     corrections = [log for log in _logs(e) if log.is_correction]
     logs = [log for log in _logs(e) if not log.is_correction]
     games = [g for g in e.games if not g.is_deleted and g.status == "finished"]
@@ -117,14 +115,14 @@ def _evening_row(e: Evening, members: dict[int, RegularMember], tips: list[KingP
     return {
         "date": e.date.date().isoformat(),
         "venue": e.venue,
-        "before_app": start is not None and e.date.date().isoformat()[:7] < start,
+        # Kept on paper: the penalties were entered as sums, the games not at all
+        "only_sums": bool(corrections) and not games,
         "trip": trips.get(e.trip_id),
         "player_count": len(players),
         "king": next((_alias(p.regular_member, p.name) for p in e.players if p.is_king), None),
         "penalty_total": _sum([log for log in logs if not _is_absence(log)]),
         "absence_total": _sum([log for log in logs if _is_absence(log)]),
         "correction_total": _sum(corrections),  # only entered on this evening
-        "corrections": correction_sums([e]),
         **_cap_effect(e, cap),
         "players": players,
         "absences": [{
@@ -272,13 +270,10 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
     guests = _guest_rows(evenings, cap)
     types = _by_type([log for log in logs if not _is_absence(log)])
     absence_total = _sum([log for log in logs if _is_absence(log)])
-    start = app_start(db, club_id)
-    rows = [_evening_row(e, roster, tips[e.id], cancelled[e.scheduled_evening_id], destinations, cap, start)
+    rows = [_evening_row(e, roster, tips[e.id], cancelled[e.scheduled_evening_id], destinations, cap)
             for e in evenings]
     return {
         "year": year,
-        "app_start": start,  # month the club began to use the app
-        "incomplete_months": months_before(start, year),
         # The same penalties added up in four ways. Booked amounts, before the guest cap
         "sums": {
             "club": club["penalty_total"],
@@ -290,7 +285,6 @@ def prep_facts(db: Session, club_id: int, year: int) -> dict | None:
         "club": {
             **club, "president": president,
             "pays_total": round(club["penalty_total"] - waived, 2),
-            "corrections": correction_sums(evenings),
             "absence_total": absence_total,
             "absence_count": sum(_is_absence(log) for log in logs),
             "penalties_by_type": types,

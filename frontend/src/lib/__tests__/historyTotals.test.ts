@@ -24,12 +24,6 @@ describe('penaltyTotals', () => {
         expect(totals.sum).toBe(4.5)
     })
 
-    it('leaves out what was carried over from before the year', () => {
-        const log = evening(penalty(11, 2), penalty(11, 90, {correction_kind: 'opening'}), penalty(11, 5, {correction_kind: 'paper'}))
-        expect(penaltyTotals(log).sum).toBe(7)
-        expect(myEvening(log, 1)?.sum).toBe(7)
-    })
-
     it('is empty for an evening without penalties', () => {
         expect(penaltyTotals(evening())).toEqual({sum: 0, byPlayer: []})
     })

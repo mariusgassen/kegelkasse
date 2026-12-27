@@ -452,8 +452,7 @@ def suggest_penalty_types(db: Session = Depends(get_db), user: User = Depends(re
         db.query(PenaltyLog.penalty_type_name, PenaltyLog.icon, PenaltyLog.amount)
         .join(Evening, Evening.id == PenaltyLog.evening_id)
         .filter(Evening.club_id == user.club_id, PenaltyLog.is_deleted == False, Evening.date >= since,
-                PenaltyLog.game_id == None, PenaltyLog.player_id != None,
-                PenaltyLog.correction_kind == None)
+                PenaltyLog.game_id == None, PenaltyLog.player_id != None)
         .all()
     )
     catalog_names = {pt.name.lower() for pt in catalog}

@@ -1,6 +1,5 @@
 import {WrappedLauncher} from '@/components/WrappedLauncher.tsx'
 import {WrappedPrep} from '@/components/WrappedPrep.tsx'
-import {countedEvening} from '@/lib/liveEvening.ts'
 import {canManageTreasury} from '@/lib/treasuryAccess.ts'
 import {wrappedPrepOpen} from '@/lib/wrapped.ts'
 import {useWrappedReleased} from '@/hooks/useWrapped.tsx'
@@ -1307,7 +1306,6 @@ export function StatsPage() {
     const {data: selectedEvening} = useQuery({
         queryKey: ['evening', effectiveId],
         queryFn: () => api.getEvening(effectiveId!),
-        select: countedEvening,
         enabled: !!effectiveId,
         staleTime: effectiveId === activeEveningId ? 1000 * 15 : 1000 * 60 * 5,
     })

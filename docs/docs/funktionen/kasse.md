@@ -128,9 +128,6 @@ Admins können oben in der Kasse einen vollständigen Kassenbericht herunterlade
 | **Strafen nach Abend** | Jede Strafe mit Datum, Abend, Mitglied und Typ |
 | **Abende** | Pro Abend: Datum, Ort, Spielerzahl, Spiele, Strafen-Summe, König |
 
-Ein [Übertrag vom Anfangsstand](strafen#nachträge-zuordnen) steckt in den Salden, aber nicht in den Strafen. Die Übersicht
-weist Übertrag, Papier-Nachträge und Korrekturen getrennt aus.
-
 ### Bericht herunterladen
 
 1. Öffne die **Kasse** (💰)
@@ -233,6 +230,14 @@ Mit dem **Suchfeld** lassen sich Buchungen nach Name, Notiz oder Beschreibung fi
 Jede Monatszeile zeigt Einzahlungen, Auszahlungen und den Stand am Monatsende, dazu zwei dünne Balken (grün rein, rot raus) auf demselben Maßstab für alle Monate. So fallen besonders volle Monate sofort auf.
 
 Admins erfassen neue Posten über **+ Buchung**: Ziel wählen (🏛️ Verein oder ein Mitglied), Richtung (Einnahme/Ausgabe bzw. Einzahlung/Auszahlung), Betrag, Notiz und ein Datum (zum Nachtragen vergangener Buchungen).
+
+### Mitten im Betrieb anfangen (Anfangsstand)
+
+Startet ihr mit einer laufenden Kasse, bucht den Kassenstand sowie Guthaben (Einzahlung) und alte Schulden
+(Auszahlung) der Mitglieder mit dem Datum **31.12. des Vorjahres**. Kassenprüfung und Jahresrückblick zählen sie dann
+zum Anfangsbestand und nicht zu den Einnahmen des neuen Jahres. Die Kontostände der Mitglieder bleiben gleich.
+Der Kassenbericht für ein einzelnes Jahr zeigt nur, was sich in diesem Jahr geändert hat. Den vollen Stand
+zeigt der Bericht über den **gesamten Zeitraum**.
 
 ### Auslage für den Verein (verknüpfte Buchung)
 

@@ -11,15 +11,13 @@ from sqlalchemy.orm import Session
 
 from api.deps import require_club_member, require_treasurer
 from core.database import get_db
-from models.evening import Evening, RegularMember
+from models.evening import Evening
 from models.payment import MemberPayment
 from models.penalty import PenaltyMode
 from models.season import SeasonSnapshot
 from models.user import User
 from services.audit_log import record_audit
-from services.treasury import (
-    ZERO, capped_member_penalties, club_guest_cap, compute_member_balances, counted_logs, round_money, to_decimal,
-)
+from services.treasury import ZERO, compute_member_balances, counted_logs, round_money, to_decimal
 
 logger = logging.getLogger(__name__)
 
@@ -236,13 +234,7 @@ def close_season(
 
     # Step A — Compute year-specific member balances
     balances = _compute_balances(db, user.club_id, year=data.year)
-    # The balances include what was carried over from before; the year's penalties do not
-    members = db.query(RegularMember).filter(
-        RegularMember.id.in_([b["regular_member_id"] for b in balances])).all()
-    total_penalties = round_money(sum(capped_member_penalties(
-        db, user.club_id, members, club_guest_cap(db, user.club_id), without_opening=True,
-        start_date=datetime(data.year, 1, 1, tzinfo=UTC), end_date=datetime(data.year + 1, 1, 1, tzinfo=UTC),
-    ).values(), ZERO))
+    total_penalties = round_money(sum((to_decimal(b["penalty_total"]) for b in balances), ZERO))
     total_payments = round_money(sum((to_decimal(b["payments_total"]) for b in balances), ZERO))
 
     # Step B — Book carry-over payments for selected members only

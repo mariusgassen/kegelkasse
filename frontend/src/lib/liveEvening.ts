@@ -23,12 +23,6 @@ export function penaltyEuro(unit_amount: number | null, amount: number): number 
     return unit_amount != null ? amount * unit_amount : amount
 }
 
-/** The evening without sums carried over from before: they are owed, but were no penalties of that evening. */
-export function countedEvening<T extends Pick<Evening, 'penalty_log'>>(evening: T): T {
-    const penalty_log = evening.penalty_log.filter(l => l.correction_kind !== 'opening')
-    return penalty_log.length === evening.penalty_log.length ? evening : {...evening, penalty_log}
-}
-
 /** Whether the evening already has a non-deleted opener (König) game. */
 export function hasOpenerGame(evening: Pick<Evening, 'games'> | null | undefined): boolean {
     return (evening?.games ?? []).some(g => g.is_opener && !g.is_deleted)
@@ -335,7 +329,7 @@ export interface EveningTotals {
 export function eveningTotals(evening: Evening | null): EveningTotals {
     if (!evening) return {penaltyEuro: 0, beerRounds: 0, shotRounds: 0, gamesFinished: 0, gamesTotal: 0}
     return {
-        penaltyEuro: countedEvening(evening).penalty_log.reduce((sum, p) => sum + penaltyEuro(p.unit_amount, p.amount), 0),
+        penaltyEuro: evening.penalty_log.reduce((sum, p) => sum + penaltyEuro(p.unit_amount, p.amount), 0),
         beerRounds: evening.drink_rounds.filter(d => d.drink_type === 'beer').length,
         shotRounds: evening.drink_rounds.filter(d => d.drink_type === 'shots').length,
         gamesFinished: evening.games.filter(g => g.status === 'finished').length,

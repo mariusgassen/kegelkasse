@@ -13,7 +13,6 @@ import {toastError} from '@/utils/error.ts'
 import type {PenaltyLogEntry} from '@/types.ts'
 import {PinBadges} from '@/components/ui/MemberBadges.tsx'
 import {Button} from '@/components/ui/Button.tsx'
-import {countedEvening} from '@/lib/liveEvening.ts'
 import {protocolSections} from '@/lib/protocolTimeline.ts'
 import {ProtocolSections} from '@/components/evening/ProtocolSections.tsx'
 import {Field} from '@/components/ui/Field.tsx'
@@ -104,14 +103,13 @@ export function ProtocolPage({onQuickEntry, captureRequest, onCaptureRequestHand
     // Treasury total: group by player, cap guests, add absence entries at face value
     const euroTotal = (() => {
         // Absence entries (player_id = null): add directly, no cap
-        const {penalty_log} = countedEvening(evening)
-        let total = penalty_log
+        let total = evening.penalty_log
             .filter(l => l.player_id === null)
             .reduce((s, l) => s + entryEuroValue(l), 0)
 
         // Present players: group, then cap guests
         const byPlayer = new Map<number, number>()
-        for (const l of penalty_log.filter(l => l.player_id !== null)) {
+        for (const l of evening.penalty_log.filter(l => l.player_id !== null)) {
             byPlayer.set(l.player_id!, (byPlayer.get(l.player_id!) ?? 0) + entryEuroValue(l))
         }
         for (const [pid, sum] of byPlayer) {

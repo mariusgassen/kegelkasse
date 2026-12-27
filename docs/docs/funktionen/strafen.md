@@ -196,35 +196,10 @@ entscheidet Gleichstände eindeutig.
 ## Nachtrag oder Korrektur
 
 Übertragt ihr Strafen als Summe von Papier in die App oder gleicht ihr beides ab, legt dafür eine eigene
-Strafenart an und schaltet dort **Nachtrag oder Korrektur** ein. Diese Strafen zählen nicht als höchste oder
-häufigste Strafe im Abend- und Jahresrückblick und nicht bei den Vereinsrekorden. Das gilt auch für bereits
-gebuchte Einträge mit diesem Namen. Eine Strafenart namens „Nachtrag“ ist schon markiert.
-
-### Nachträge zuordnen
-
-Wofür jede dieser Buchungen steht, legt der Kassenwart fest: in **Rückblick vorbereiten → Zahlen → Nachträge
-zuordnen** (ab dem 1. Dezember). Die App ordnet nichts selbst zu.
-
-| Art | Bedeutung | Zählt in Summen, Rängen und Abwesenheitsbeiträgen | Zählt in offenen Beträgen |
-|---|---|---|---|
-| **Übertrag** | alte Schulden vom Anfangsstand | nein | ja |
-| **Papier-Nachtrag** | Strafen eines Abends, der auf Papier lief | ja, an diesem Abend | ja |
-| **Korrektur** | gleicht App und Papier an | ja, an diesem Abend | ja |
-| *Nicht zugeordnet* | noch unklar | ja | ja |
-
-Papier-Nachträge und Korrekturen lassen sich auf den Abend verschieben, zu dem sie gehören. Zur Auswahl stehen
-die Abende desselben Jahres, an denen die Person dabei war. Der Betrag bleibt gleich. Bei Gästen kann sich durch
-das Verschieben ändern, was sie zahlen, weil der Gästedeckel pro Abend gilt.
-
-**Abwesenheitsbeiträge** ändern sich durch das Zuordnen nicht von selbst. Ergibt sich für einen Abend ein neuer
-Schnitt, zeigt die App für jede Person den bisherigen und den neuen Beitrag. Gebucht wird erst mit **Beiträge
-anpassen**. Von Hand geänderte Beiträge bleiben, wie sie sind. Rechnest du die Abwesenheitsstrafen eines Abends
-komplett neu oder bearbeitest du eines seiner Spiele, gilt sofort der neue Schnitt.
-
-**Altgeld in der Kasse:** Darunter stehen Einnahmen, die von vor dem Jahr stammen könnten. Setz in dem Fall in der
-[Kasse](kasse) das Datum der Buchung auf den 31.12. des Vorjahres, dann zählt sie zum Anfangsbestand.
-
-Nach dem Jahresabschluss ist die Zuordnung gesperrt, bis die Saison wieder geöffnet wird.
+Strafenart an und schaltet dort **Nachtrag oder Korrektur** ein. Diese Strafen zählen in Summen und
+Ranglisten ganz normal mit, aber nicht als höchste oder häufigste Strafe im Abend- und Jahresrückblick und
+nicht bei den Vereinsrekorden. Das gilt auch für bereits gebuchte Einträge mit diesem Namen. Eine
+Strafenart namens „Nachtrag“ ist schon markiert.
 
 ## Strafenprotokoll filtern
 

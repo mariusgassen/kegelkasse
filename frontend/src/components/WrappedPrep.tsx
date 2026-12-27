@@ -10,7 +10,6 @@ import {useT} from '@/i18n'
 import type {TranslationKey} from '@/i18n/de'
 import {countOutdated} from '@/lib/presentation.ts'
 import type {WrappedPrep as Prep} from '@/types.ts'
-import {CorrectionsReview} from '@/components/wrapped/CorrectionsReview.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton.tsx'
 import {PrepChat} from '@/components/wrapped/PrepChat.tsx'
 import {PrepDrafts} from '@/components/wrapped/PrepDrafts.tsx'
@@ -154,7 +153,6 @@ function Workspace({prep, year, head}: {prep: Prep; year: number; head: HTMLElem
             {tab === 'figures' && (
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
                     <p className="text-sm text-muted">{t('wrapped.prep.hint')}</p>
-                    <CorrectionsReview year={year} facts={prep.facts}/>
                     <PrepFigures facts={prep.facts}/>
                 </div>
             )}

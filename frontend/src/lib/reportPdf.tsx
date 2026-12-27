@@ -344,8 +344,7 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
         (a, r) => ({pen: a.pen + r.penalties, pay: a.pay + r.payments}),
         {pen: 0, pay: 0},
     )
-    // Not payments minus penalties: sums carried over from before are only in the balances
-    const accountBalance = data.accounts.reduce((sum, a) => sum + a.balance, 0)
+    const accountBalance = accountTotals.pay - accountTotals.pen
     const logo = branding?.logo
     const logoH = 44
     const initial = (data.club_name.trim()[0] ?? 'K').toUpperCase()
@@ -463,11 +462,6 @@ export function ReportDocument({data: raw, branding}: { data: ReportData; brandi
                                     openTotal > 0 ? 'neg' : 'muted'],
                             }}
                         />
-                        {!!data.summary.carried_over && (
-                            <Text style={{fontFamily: 'Helvetica', fontSize: 8, color: MUTED, marginTop: 4}}>
-                                {`Die Salden enthalten ${reportEuro(data.summary.carried_over)} Übertrag vom Anfangsstand (Mitglieder und Gäste). In den Strafen ist er nicht enthalten.`}
-                            </Text>
-                        )}
                     </Section>
 
                     {allOpenRows.length > 0 && (

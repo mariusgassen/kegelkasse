@@ -9,7 +9,7 @@
  * `renderRecapCardImage` is the drawing step (async — it may load the club logo).
  */
 import type {Evening, EveningPlayer} from '@/types'
-import {countedEvening, penaltyEuro} from '@/lib/liveEvening'
+import {penaltyEuro} from '@/lib/liveEvening'
 import {DEFAULT_DARK_BG, deriveTokens} from '@/lib/tokens'
 
 function displayName(p: EveningPlayer): string {
@@ -84,7 +84,7 @@ export function computeEveningRecap(evening: Evening | null | undefined): Evenin
         kingName: king ? displayName(king) : null,
         topPenalty,
         topDrinker,
-        totalPenaltyEuro: countedEvening(evening).penalty_log.reduce((s, p) => s + penaltyEuro(p.unit_amount, p.amount), 0),
+        totalPenaltyEuro: evening.penalty_log.reduce((s, p) => s + penaltyEuro(p.unit_amount, p.amount), 0),
         beerRounds: evening.drink_rounds.filter(d => d.drink_type === 'beer').length,
         shotRounds: evening.drink_rounds.filter(d => d.drink_type === 'shots').length,
         gamesFinished: evening.games.filter(g => g.status === 'finished').length,

@@ -67,10 +67,7 @@ def require_penalty_access(e: Evening, user: User, db: Session) -> None:
 
 
 def _average_penalty(e: Evening, db: Session):
-    """What a present player paid on average: the base of the fee for being absent, in whole cents.
-
-    Sums carried over from before were not paid for this evening, so they stay out of it.
-    """
+    """What a present player paid on average: the base of the fee for being absent, in whole cents."""
     player_ids = [pid for (pid,) in db.query(EveningPlayer.id).filter(EveningPlayer.evening_id == e.id)]
     if not player_ids:
         return ZERO
@@ -79,7 +76,7 @@ def _average_penalty(e: Evening, db: Session):
         PenaltyLog.is_deleted == False,
         PenaltyLog.player_id.in_(player_ids),
     ).all()
-    total = sum((penalty_euro_decimal(pl) for pl in penalties if not pl.is_opening), ZERO)
+    total = sum((penalty_euro_decimal(pl) for pl in penalties), ZERO)
     # Round once to whole cents so the stored fee, the push text and the returned avg match.
     return (total / len(player_ids)).quantize(CENT, rounding=ROUND_HALF_UP)
 
@@ -100,13 +97,8 @@ def absence_fees_follow(e: Evening, user: User, db: Session):
     yield
     db.flush()
     after = _average_penalty(e, db)
-    if e.absence_base is not None:
-        e.absence_base = float(to_decimal(e.absence_base) + after - before)
-    move_absence_fees(e, before, after, user, db)
-
-
-def movable_absence_fees(e: Evening, db: Session) -> list[PenaltyLog]:
-    """The absence fees of an evening that follow its average: all but those with an amount set by hand."""
+    if after == before:
+        return
     fees = db.query(PenaltyLog).filter(
         PenaltyLog.evening_id == e.id,
         PenaltyLog.penalty_type_name == "Abwesenheit",
@@ -118,12 +110,7 @@ def movable_absence_fees(e: Evening, db: Session) -> list[PenaltyLog]:
         AuditLog.entity_id.in_([fee.id for fee in fees])).all()
     set_by_hand = {a.entity_id for a in edits
                    if (a.before_data or {}).get("amount") != (a.after_data or {}).get("amount")}
-    return [fee for fee in fees if fee.id not in set_by_hand]
-
-
-def move_absence_fees(e: Evening, before, after, user: User, db: Session) -> None:
-    """Move the absence fees along with the average they rest on."""
-    moved = movable_absence_fees(e, db) if after != before else []
+    moved = [fee for fee in fees if fee.id not in set_by_hand]
     if not moved:
         return
     for fee in moved:
@@ -197,7 +184,7 @@ def serialize_evening(e: Evening, db: Optional[Session] = None) -> dict:
                          "game_id": l.game_id,
                          "player_name": l.player_name, "penalty_type_name": l.penalty_type_name,
                          "icon": l.icon, "amount": l.amount, "mode": l.mode,
-                         "unit_amount": l.unit_amount, "is_correction": l.is_correction, "correction_kind": l.correction_kind,
+                         "unit_amount": l.unit_amount, "is_correction": l.is_correction,
                          "client_timestamp": l.client_timestamp}
                         for l in e.penalty_log if not l.is_deleted],
         "games": [{"id": g.id, "name": g.name, "is_opener": g.is_opener,
@@ -801,7 +788,6 @@ def _do_calculate_absence_penalties(
         PenaltyLog.player_id == None,
     ).delete()
 
-    e.absence_base = None
     # Staying home from a Kegelfahrt costs nothing
     if e.trip_id is not None:
         if commit:
