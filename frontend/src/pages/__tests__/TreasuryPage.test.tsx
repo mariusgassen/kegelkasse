@@ -45,6 +45,8 @@ vi.mock('@/api/client.ts', () => ({
         rejectPaymentRequest: vi.fn(),
         downloadReport: vi.fn(),
         remindDebtors: vi.fn(),
+        getReminderSettings: vi.fn(),
+        updateReminderSettings: vi.fn(),
         settleAccount: vi.fn(),
         listRegularMembers: vi.fn(),
         getAiStatus: vi.fn().mockResolvedValue({ enabled: false }),
@@ -2830,21 +2832,35 @@ describe('TreasuryPage — Kassenwart tab', () => {
         await waitFor(() => expect(screen.getByTestId('sheet-title').textContent).toContain('treasury.transfer'))
     })
 
-    it('links the club settings for admins only', async () => {
+    it('links the payment details for admins', async () => {
         await open()
         const { router } = await import('@/router')
         const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(undefined)
         fireEvent.click(await screen.findByRole('button', { name: 'PayPal & IBAN' }))
         expect(navigate).toHaveBeenCalledWith({to: '/club', search: {tab: 'settings', section: 'operations', anchor: 'club-settings-payments'}})
-        fireEvent.click(screen.getByRole('button', { name: 'reminders.title' }))
-        expect(navigate).toHaveBeenLastCalledWith({to: '/club', search: {tab: 'settings', section: 'integrations', anchor: 'club-settings-reminders'}})
         navigate.mockRestore()
     })
 
-    it('hides the club settings from a Kassenwart without the admin role', async () => {
-        await open({admin: false, user: {...MEMBER_USER, roles: ['treasurer']}})
-        expect(await screen.findByRole('button', { name: 'report.export' })).toBeInTheDocument()
+    it('lets a Kassenwart without the admin role set the reminders, but not the payment details', async () => {
+        const api = await open({admin: false, user: {...MEMBER_USER, roles: ['treasurer']}})
+        vi.mocked(api.getReminderSettings).mockResolvedValue({
+            debt_weekly: {enabled: false, weekday: 1, min_debt: 5},
+            debt_day_of: {enabled: false},
+            payment_request_nudge: {enabled: true, days_pending: 3},
+            auto_report: {enabled: false, days_before: 1},
+        } as any)
+        vi.mocked(api.updateReminderSettings).mockResolvedValue({ok: true})
+        fireEvent.click(await screen.findByRole('button', { name: 'reminders.title' }))
         expect(screen.queryByText('PayPal & IBAN')).not.toBeInTheDocument()
+
+        fireEvent.click(await screen.findByRole('switch', { name: 'reminders.debt_weekly' }))
+        fireEvent.change(screen.getByLabelText('reminders.min_debt'), { target: { value: '10' } })
+        expect(screen.getByLabelText('reminders.days_pending')).toHaveValue(3)
+        expect(screen.queryByText('reminders.auto_report')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'action.save' }))
+        await waitFor(() => expect(api.updateReminderSettings).toHaveBeenCalledWith(
+            {debt_weekly: {enabled: true, weekday: 1, min_debt: 10}}))
+        await waitFor(() => expect(screen.queryByTestId('sheet')).not.toBeInTheDocument())
     })
 
     it('gives an admin the same rights beside a Kassenwart', async () => {

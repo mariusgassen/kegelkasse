@@ -1861,6 +1861,7 @@ export const en = {
     "reminders.weekday.sat": "Saturday",
     "reminders.weekday.sun": "Sunday",
     "reminders.saved": "Reminders saved",
+    "reminders.loadFailed": "Could not load the reminders.",
     "reminders.triggerNow": "Send reminders now",
     "reminders.triggered": "Reminders are being sent",
     "broadcast.title": "Send message to all",

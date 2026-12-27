@@ -43,6 +43,7 @@ import {Tabs} from '@/components/ui/Tabs'
 import {AreaPicker} from '@/components/ui/AreaPicker.tsx'
 import {SkeletonCard, SkeletonRows} from '@/components/ui/Skeleton'
 import {Button} from '@/components/ui/Button.tsx'
+import {type MoneyReminders, MoneyReminderFields, ReminderField} from '@/components/club/ReminderFields.tsx'
 import {ScoreboardLink} from '@/components/club/ScoreboardLink.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 import {Field} from '@/components/ui/Field.tsx'
@@ -1290,6 +1291,7 @@ function ReminderToggle({value, onChange, label}: { value: boolean; onChange: (v
 
 function ReminderSettingsCard() {
     const t = useT()
+    const qc = useQueryClient()
     const isOnline = useOnline()
     const {data: saved, isLoading} = useQuery<ReminderSettings>({
         queryKey: ['reminder-settings'],
@@ -1297,22 +1299,26 @@ function ReminderSettingsCard() {
         staleTime: 60000,
     })
 
-    const [debtWeekly, setDebtWeekly] = useState<ReminderTypeSettings>({enabled: false, weekday: 1, min_debt: 5})
+    const [money, setMoney] = useState<MoneyReminders>({
+        debt_weekly: {enabled: false, weekday: 1, min_debt: 5},
+        debt_day_of: {enabled: false},
+        payment_request_nudge: {enabled: false, days_pending: 3},
+    })
     const [upcoming, setUpcoming] = useState<ReminderTypeSettings>({enabled: false, days_before: 5})
     const [rsvp, setRsvp] = useState<ReminderTypeSettings>({enabled: false, days_before: 3})
-    const [dayOf, setDayOf] = useState<ReminderTypeSettings>({enabled: false})
-    const [payNudge, setPayNudge] = useState<ReminderTypeSettings>({enabled: false, days_pending: 3})
     const [autoReport, setAutoReport] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
     const [guestReminder, setGuestReminder] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
     const [birthdayReminder, setBirthdayReminder] = useState<ReminderTypeSettings>({enabled: false, days_before: 1})
 
     useEffect(() => {
         if (!saved) return
-        setDebtWeekly(s => ({...s, ...saved.debt_weekly}))
+        setMoney(s => ({
+            debt_weekly: {...s.debt_weekly, ...saved.debt_weekly},
+            debt_day_of: {...s.debt_day_of, ...saved.debt_day_of},
+            payment_request_nudge: {...s.payment_request_nudge, ...saved.payment_request_nudge},
+        }))
         setUpcoming(s => ({...s, ...saved.upcoming_evening}))
         setRsvp(s => ({...s, ...saved.rsvp_reminder}))
-        setDayOf(s => ({...s, ...saved.debt_day_of}))
-        setPayNudge(s => ({...s, ...saved.payment_request_nudge}))
         setAutoReport(s => ({...s, ...saved.auto_report}))
         setGuestReminder(s => ({...s, ...saved.guest_reminder}))
         if (saved.birthday_reminder) setBirthdayReminder(s => ({...s, ...saved.birthday_reminder}))
@@ -1321,15 +1327,14 @@ function ReminderSettingsCard() {
     async function handleSave() {
         try {
             await api.updateReminderSettings({
-                debt_weekly: debtWeekly,
+                ...money,
                 upcoming_evening: upcoming,
                 rsvp_reminder: rsvp,
-                debt_day_of: dayOf,
-                payment_request_nudge: payNudge,
                 auto_report: autoReport,
                 guest_reminder: guestReminder,
                 birthday_reminder: birthdayReminder,
             })
+            await qc.invalidateQueries({queryKey: ['reminder-settings']})
             showToast(t('reminders.saved'))
         } catch (e) {
             toastError(e)
@@ -1338,147 +1343,41 @@ function ReminderSettingsCard() {
 
     if (isLoading) return <SkeletonCard lines={3}/>
 
-    const WEEKDAYS = [
-        {v: 0, label: t('reminders.weekday.mon')},
-        {v: 1, label: t('reminders.weekday.tue')},
-        {v: 2, label: t('reminders.weekday.wed')},
-        {v: 3, label: t('reminders.weekday.thu')},
-        {v: 4, label: t('reminders.weekday.fri')},
-        {v: 5, label: t('reminders.weekday.sat')},
-        {v: 6, label: t('reminders.weekday.sun')},
-    ]
-
     return (
         <div id="club-settings-reminders" className="kce-card p-4">
-            <div className="sec-heading mb-4">{t('reminders.title')}</div>
-
-            {/* debt_weekly */}
+            <div className="sec-heading mb-2">{t('reminders.title')}</div>
             <div className="mb-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.debt_weekly')}</span>
-                    <ReminderToggle value={!!debtWeekly.enabled} onChange={v => setDebtWeekly(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.debt_weekly.hint')}</p>
-                {debtWeekly.enabled && (
-                    <div className="flex gap-3 mt-2">
-                        <Field label={t('reminders.weekday')} className="flex-1">
-                            <select className="kce-input" value={debtWeekly.weekday ?? 1}
-                                    onChange={e => setDebtWeekly(s => ({...s, weekday: Number(e.target.value)}))}>
-                                {WEEKDAYS.map(d => <option key={d.v} value={d.v}>{d.label}</option>)}
-                            </select>
-                        </Field>
-                        <Field label={t('reminders.min_debt')} className="w-28">
-                            <input type="number" min={0} step={0.5} className="kce-input"
-                                   value={debtWeekly.min_debt ?? 5}
-                                   onChange={e => setDebtWeekly(s => ({...s, min_debt: Number(e.target.value)}))} />
-                        </Field>
-                    </div>
-                )}
-            </div>
-
-            {/* upcoming_evening */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.upcoming_evening')}</span>
-                    <ReminderToggle value={!!upcoming.enabled} onChange={v => setUpcoming(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.upcoming_evening.hint')}</p>
-                {upcoming.enabled && (
-                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
-                        <input type="number" min={1} max={30} className="kce-input"
-                               value={upcoming.days_before ?? 5}
-                               onChange={e => setUpcoming(s => ({...s, days_before: Number(e.target.value)}))} />
+                <MoneyReminderFields value={money} onChange={c => setMoney(s => ({...s, ...c}))}/>
+                <ReminderField label={t('reminders.upcoming_evening')} hint={t('reminders.upcoming_evening.hint')} value={upcoming} onChange={setUpcoming}>
+                    <Field label={t('reminders.days_before')} className="w-28">
+                        <input type="number" min={1} max={30} className="kce-input" value={upcoming.days_before ?? 5}
+                               onChange={e => setUpcoming(s => ({...s, days_before: Number(e.target.value)}))}/>
                     </Field>
-                )}
-            </div>
-
-            {/* rsvp_reminder */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.rsvp_reminder')}</span>
-                    <ReminderToggle value={!!rsvp.enabled} onChange={v => setRsvp(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.rsvp_reminder.hint')}</p>
-                {rsvp.enabled && (
-                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
-                        <input type="number" min={1} max={14} className="kce-input"
-                               value={rsvp.days_before ?? 3}
-                               onChange={e => setRsvp(s => ({...s, days_before: Number(e.target.value)}))} />
+                </ReminderField>
+                <ReminderField label={t('reminders.rsvp_reminder')} hint={t('reminders.rsvp_reminder.hint')} value={rsvp} onChange={setRsvp}>
+                    <Field label={t('reminders.days_before')} className="w-28">
+                        <input type="number" min={1} max={14} className="kce-input" value={rsvp.days_before ?? 3}
+                               onChange={e => setRsvp(s => ({...s, days_before: Number(e.target.value)}))}/>
                     </Field>
-                )}
-            </div>
-
-            {/* debt_day_of */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.debt_day_of')}</span>
-                    <ReminderToggle value={!!dayOf.enabled} onChange={v => setDayOf(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted">{t('reminders.debt_day_of.hint')}</p>
-            </div>
-
-            {/* payment_request_nudge */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.payment_nudge')}</span>
-                    <ReminderToggle value={!!payNudge.enabled} onChange={v => setPayNudge(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.payment_nudge.hint')}</p>
-                {payNudge.enabled && (
-                    <Field label={t('reminders.days_pending')} className="mt-2 w-28">
-                        <input type="number" min={1} max={30} className="kce-input"
-                               value={payNudge.days_pending ?? 3}
-                               onChange={e => setPayNudge(s => ({...s, days_pending: Number(e.target.value)}))} />
+                </ReminderField>
+                <ReminderField label={t('reminders.auto_report')} hint={t('reminders.auto_report.hint')} value={autoReport} onChange={setAutoReport}>
+                    <Field label={t('reminders.days_before')} className="w-28">
+                        <input type="number" min={0} max={7} className="kce-input" value={autoReport.days_before ?? 1}
+                               onChange={e => setAutoReport(s => ({...s, days_before: Number(e.target.value)}))}/>
                     </Field>
-                )}
-            </div>
-
-            {/* auto_report */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink"><span>{t('reminders.auto_report')}</span></span>
-                    <ReminderToggle value={!!autoReport.enabled} onChange={v => setAutoReport(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.auto_report.hint')}</p>
-                {autoReport.enabled && (
-                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
-                        <input type="number" min={0} max={7} className="kce-input"
-                               value={autoReport.days_before ?? 1}
-                               onChange={e => setAutoReport(s => ({...s, days_before: Number(e.target.value)}))} />
+                </ReminderField>
+                <ReminderField label={t('reminders.guest_reminder')} hint={t('reminders.guest_reminder.hint')} value={guestReminder} onChange={setGuestReminder}>
+                    <Field label={t('reminders.days_before')} className="w-28">
+                        <input type="number" min={0} max={7} className="kce-input" value={guestReminder.days_before ?? 1}
+                               onChange={e => setGuestReminder(s => ({...s, days_before: Number(e.target.value)}))}/>
                     </Field>
-                )}
-            </div>
-
-            {/* guest_reminder */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.guest_reminder')}</span>
-                    <ReminderToggle value={!!guestReminder.enabled} onChange={v => setGuestReminder(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.guest_reminder.hint')}</p>
-                {guestReminder.enabled && (
-                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
-                        <input type="number" min={0} max={7} className="kce-input"
-                               value={guestReminder.days_before ?? 1}
-                               onChange={e => setGuestReminder(s => ({...s, days_before: Number(e.target.value)}))} />
+                </ReminderField>
+                <ReminderField label={t('reminders.birthday_reminder')} hint={t('reminders.birthday_reminder.hint')} value={birthdayReminder} onChange={setBirthdayReminder}>
+                    <Field label={t('reminders.days_before')} className="w-28">
+                        <input type="number" min={0} max={14} className="kce-input" value={birthdayReminder.days_before ?? 1}
+                               onChange={e => setBirthdayReminder(s => ({...s, days_before: Number(e.target.value)}))}/>
                     </Field>
-                )}
-            </div>
-
-            {/* birthday_reminder */}
-            <div className="mb-4 border-t border-surface-2 pt-4">
-                <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-bold text-ink">{t('reminders.birthday_reminder')}</span>
-                    <ReminderToggle value={!!birthdayReminder.enabled} onChange={v => setBirthdayReminder(s => ({...s, enabled: v}))} />
-                </div>
-                <p className="text-xs text-muted mb-2">{t('reminders.birthday_reminder.hint')}</p>
-                {birthdayReminder.enabled && (
-                    <Field label={t('reminders.days_before')} className="mt-2 w-28">
-                        <input type="number" min={0} max={14} className="kce-input"
-                               value={birthdayReminder.days_before ?? 1}
-                               onChange={e => setBirthdayReminder(s => ({...s, days_before: Number(e.target.value)}))} />
-                    </Field>
-                )}
+                </ReminderField>
             </div>
 
             <div className="flex gap-2 mt-0">

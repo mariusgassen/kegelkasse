@@ -16,6 +16,7 @@ import {InfoTip} from '@/components/ui/InfoTip.tsx'
 import {LedgerHeading, LedgerRow} from '@/components/ui/LedgerRow.tsx'
 import {MeBadge} from '@/components/ui/MemberBadges.tsx'
 import {SkeletonRows} from '@/components/ui/Skeleton'
+import {MoneyReminderSheet} from '@/components/treasury/MoneyReminderSheet.tsx'
 import {auditPeriod, StatusBadge} from '@/components/treasury/TreasuryAudit.tsx'
 import type {OverviewBalance} from '@/components/treasury/OverviewNew.tsx'
 import {euro as money} from '@/lib/format.ts'
@@ -31,7 +32,7 @@ interface TreasurerDeskProps {
     guests: OverviewBalance[]
     balances: OverviewBalance[]
     loading: boolean
-    /** Payment details and reminders are the admins' to set. */
+    /** The payment details are the admins' to set. */
     clubAdmin: boolean
     onBook: () => void
     onExport: () => void
@@ -44,10 +45,6 @@ interface TreasurerDeskProps {
     reminding: boolean
 }
 
-function openSettings(section: string, anchor: string) {
-    router.navigate({to: '/club', search: {tab: 'settings', section, anchor}}).catch(() => {})
-}
-
 /** Everything the Kassenwart has to look after, in the order of the routine. */
 export function TreasurerDesk({
     requests, members, myMemberId, cashBalance, debtors, guests, balances, loading, clubAdmin,
@@ -57,6 +54,7 @@ export function TreasurerDesk({
     const sum = (list: OverviewBalance[]) => money(list.reduce((s, b) => s + b.balance, 0))
     const name = (b: OverviewBalance) => b.nickname || b.name
     const [settling, setSettling] = useState<RegularMember | null>(null)
+    const [showReminders, setShowReminders] = useState(false)
     const {data: audits} = useQuery({queryKey: ['treasury-audits'], queryFn: api.listTreasuryAudits})
     const latestAudit = audits?.audits[0]
     const unsettled = members.filter(m => m.deactivated_at && !m.is_guest)
@@ -145,18 +143,19 @@ export function TreasurerDesk({
                 </>
             )}
 
+            <LedgerHeading title={t('desk.settings')}/>
             {clubAdmin && (
-                <>
-                    <LedgerHeading title={t('desk.settings')}/>
-                    <LedgerRow title="PayPal & IBAN" onClick={() => openSettings('operations', 'club-settings-payments')}/>
-                    <LedgerRow title={t('reminders.title')} onClick={() => openSettings('integrations', 'club-settings-reminders')}/>
-                </>
+                <LedgerRow title="PayPal & IBAN" onClick={() => router.navigate({
+                    to: '/club', search: {tab: 'settings', section: 'operations', anchor: 'club-settings-payments'},
+                }).catch(() => {})}/>
             )}
+            <LedgerRow title={t('reminders.title')} onClick={() => setShowReminders(true)}/>
 
             <div className="mt-5">
                 <ExternalRow path="/docs/funktionen/kasse-fuehren" label={t('desk.guide')} Icon={BookOpen}/>
             </div>
 
+            {showReminders && <MoneyReminderSheet onClose={() => setShowReminders(false)}/>}
             {settling && (
                 <LeaveSheet key={settling.id} member={settling} onClose={() => setSettling(null)}
                             onDone={async () => useAppStore.getState().setRegularMembers(await api.listRegularMembers())}/>

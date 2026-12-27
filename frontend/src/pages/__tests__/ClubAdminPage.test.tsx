@@ -1591,9 +1591,7 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('clicking debt_weekly toggle shows weekday select and min_debt input', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.title'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        // first toggle is debt_weekly
-        fireEvent.click(toggles[0])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.debt_weekly' }))
         await waitFor(() => {
             expect(screen.getByText('reminders.weekday')).toBeInTheDocument()
             expect(screen.getByText('reminders.min_debt')).toBeInTheDocument()
@@ -1603,8 +1601,7 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('changing weekday select updates value', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.title'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[0])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.debt_weekly' }))
         await waitFor(() => screen.getByText('reminders.weekday'))
         const weekdaySelect = screen.getByDisplayValue('reminders.weekday.tue') as HTMLSelectElement
         fireEvent.change(weekdaySelect, { target: { value: '2' } })
@@ -1614,8 +1611,7 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('clicking upcoming_evening toggle shows label', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.title'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[1])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.upcoming_evening' }))
         await waitFor(() => {
             expect(screen.getByText('reminders.upcoming_evening')).toBeInTheDocument()
         })
@@ -1624,8 +1620,7 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('clicking rsvp_reminder toggle shows label', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.title'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[2])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.rsvp_reminder' }))
         await waitFor(() => {
             expect(screen.getByText('reminders.rsvp_reminder')).toBeInTheDocument()
         })
@@ -1634,16 +1629,14 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('clicking debt_day_of toggle updates its state', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.debt_day_of'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[3])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.debt_day_of' }))
         expect(screen.getByText('reminders.debt_day_of')).toBeInTheDocument()
     })
 
     it('clicking payment_nudge toggle shows label', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.payment_nudge'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[4])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.payment_nudge' }))
         await waitFor(() => {
             expect(screen.getByText('reminders.payment_nudge')).toBeInTheDocument()
         })
@@ -1654,11 +1647,10 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
         vi.mocked(api.updateReminderSettings).mockResolvedValueOnce({} as any)
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.guest_reminder'))
-        const toggle = screen.getByText('reminders.guest_reminder').parentElement!.querySelector('[aria-pressed]')!
+        const toggle = screen.getByRole('switch', { name: 'reminders.guest_reminder' })
         fireEvent.click(toggle)
         const days = await waitFor(() => {
-            const input = screen.getByText('reminders.guest_reminder').closest('div')!.parentElement!
-                .querySelector('input[type="number"]') as HTMLInputElement
+            const input = toggle.closest('label')!.parentElement!.querySelector('input[type="number"]') as HTMLInputElement
             expect(input).toBeTruthy()
             return input
         })
@@ -1674,8 +1666,7 @@ describe('ClubAdminPage — reminder toggle interactions', () => {
     it('clicking auto_report toggle shows label', async () => {
         await renderClubAdminPage('integrations')
         await waitFor(() => screen.getByText('reminders.auto_report'))
-        const toggles = document.querySelectorAll('[aria-pressed]')
-        fireEvent.click(toggles[5])
+        fireEvent.click(screen.getByRole('switch', { name: 'reminders.auto_report' }))
         await waitFor(() => {
             expect(screen.getByText('reminders.auto_report')).toBeInTheDocument()
         })
