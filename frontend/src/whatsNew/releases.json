@@ -1,6 +1,313 @@
 {
   "releases": [
     {
+      "version": "1.90.0",
+      "date": "2026-12-28",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "9ef0bae",
+              "pr": 846,
+              "sha": "9ef0bae",
+              "text": {
+                "en": "Alle Aufgaben der Kasse stehen beim Kassenwart, die Übersicht ist nur zum Lesen",
+                "de": "Alle Aufgaben der Kasse liegen beim Kassenwart, die Übersicht ist nur zum Lesen"
+              }
+            },
+            {
+              "key": "a5d578d",
+              "pr": 825,
+              "sha": "a5d578d",
+              "text": {
+                "en": "Betreiber kann eigene KI-Anfragen über sein Claude-Abo laufen lassen",
+                "de": "Betreiber kann eigene KI-Anfragen über sein Claude-Abo laufen lassen"
+              }
+            },
+            {
+              "key": "a36979d",
+              "pr": 852,
+              "sha": "a36979d",
+              "text": {
+                "en": "Das Königs-Tippspiel ist jetzt eine Vereinseinstellung und anfangs aus",
+                "de": "Das König-Tippspiel ist jetzt eine Vereinseinstellung und anfangs aus"
+              }
+            },
+            {
+              "key": "23989be",
+              "pr": 851,
+              "sha": "23989be",
+              "text": {
+                "en": "Der Jahresrückblick hat neu gezeichnete Karten, und beim Teilen lassen sich Beträge ausblenden",
+                "de": "Der Jahresrückblick hat neu gezeichnete Karten, und beim Teilen lassen sich Beträge ausblenden"
+              }
+            },
+            {
+              "key": "4c651b3",
+              "pr": 822,
+              "sha": "4c651b3",
+              "text": {
+                "en": "Ein „Austritt“ statt Deaktivieren und Entfernen, Mitglieder nur noch an einer Stelle",
+                "de": "Ein „Austritt“ statt Deaktivieren und Entfernen, Mitglieder nur noch an einer Stelle"
+              }
+            },
+            {
+              "key": "4b3e8f7",
+              "pr": 839,
+              "sha": "4b3e8f7",
+              "text": {
+                "en": "Folien im Jahresrückblick per Wunsch an Claude ändern, verschieben und neu anlegen",
+                "de": "Folien im Jahresrückblick ändern, verschieben und neu anlegen, indem du Claude darum bittest"
+              }
+            },
+            {
+              "key": "b4c56ea",
+              "pr": 820,
+              "sha": "b4c56ea",
+              "text": {
+                "en": "Jahresrückblick auf Handy, Tablet oder TV vortragen, Claude ändert das Manuskript direkt",
+                "de": "Jahresrückblick am Handy, Tablet oder TV vortragen, Claude ändert das Manuskript direkt"
+              }
+            },
+            {
+              "key": "2489011",
+              "pr": 842,
+              "sha": "2489011",
+              "text": {
+                "en": "Jahresrückblick kennt die Pins und ihre Träger",
+                "de": "Jahresrückblick kennt die Pins und wer sie trägt"
+              }
+            },
+            {
+              "key": "5bf0a5f",
+              "pr": 818,
+              "sha": "5bf0a5f",
+              "text": {
+                "en": "Jahresrückblick mit Folien vortragen, auf Wunsch live auf dem TV-Scoreboard",
+                "de": "Jahresrückblick mit Folien vortragen, auf Wunsch live auf dem TV-Scoreboard"
+              }
+            },
+            {
+              "key": "915f290",
+              "pr": 835,
+              "sha": "915f290",
+              "text": {
+                "en": "Kasse zeigt Kassenbestand und Vereinsvermögen, auch pro Jahr",
+                "de": "Kasse zeigt Kassenbestand und Vereinsvermögen, auch pro Jahr"
+              }
+            },
+            {
+              "key": "a3465b0",
+              "pr": 850,
+              "sha": "a3465b0",
+              "text": {
+                "en": "Kassenwart stellt die Erinnerungen an Schulden und Zahlungsanfragen selbst ein",
+                "de": "Kassenwart stellt die Erinnerungen an Schulden und Zahlungsanfragen selbst ein"
+              }
+            },
+            {
+              "key": "dc81859",
+              "pr": 847,
+              "sha": "dc81859",
+              "text": {
+                "en": "Kassenwart wird an unbeantwortete Zahlungsanfragen erinnert",
+                "de": "Kassenwart wird an unbeantwortete Zahlungsanfragen erinnert"
+              }
+            },
+            {
+              "key": "1888729",
+              "pr": 840,
+              "sha": "1888729",
+              "text": {
+                "en": "Kassenwart-Seite in der Kasse, Kassenprüfung sperrt den geprüften Zeitraum",
+                "de": "Kassenwart-Seite in der Kasse, Kassenprüfung sperrt den geprüften Zeitraum"
+              }
+            },
+            {
+              "key": "313cfca",
+              "pr": 845,
+              "sha": "313cfca",
+              "text": {
+                "en": "KI-Suche beantwortet Fragen zur Kasse",
+                "de": "KI-Suche beantwortet Fragen zur Kasse"
+              }
+            },
+            {
+              "key": "adb964c",
+              "pr": 815,
+              "sha": "adb964c",
+              "text": {
+                "en": "Mitgliedszeiten von–bis, auch bei Wiedereintritt, und Gästedeckel im Jahresrückblick",
+                "de": "Mitgliedszeiten von–bis, auch bei Wiedereintritt, und Gästedeckel im Jahresrückblick"
+              }
+            },
+            {
+              "key": "a693608",
+              "pr": 814,
+              "sha": "a693608",
+              "text": {
+                "en": "Neuigkeiten für später vormerken, Jahresrückblick einarbeiten lassen und veröffentlichen",
+                "de": "Neuigkeiten für später vormerken, in den Jahresrückblick einarbeiten lassen und veröffentlichen"
+              }
+            },
+            {
+              "key": "e707590",
+              "pr": 843,
+              "sha": "e707590",
+              "text": {
+                "en": "Pins haben eine Beschreibung und einen Verlauf ihrer Träger",
+                "de": "Pins haben eine Beschreibung und einen Verlauf, wer sie getragen hat"
+              }
+            },
+            {
+              "key": "db5d5bd",
+              "pr": 848,
+              "sha": "db5d5bd",
+              "text": {
+                "en": "Pins weitergeben, korrigieren und Verlauf nachtragen sind getrennt",
+                "de": "Pins weitergeben, korrigieren und Verlauf nachtragen sind jetzt getrennt"
+              }
+            },
+            {
+              "key": "ef85193",
+              "pr": 837,
+              "sha": "ef85193",
+              "text": {
+                "en": "Statistik und Insights zeigen, wie sich die Kasse entwickelt",
+                "de": "Statistik und Insights zeigen, wie sich die Kasse entwickelt"
+              }
+            },
+            {
+              "key": "c450702",
+              "pr": 821,
+              "sha": "c450702",
+              "text": {
+                "en": "TV-Scoreboard lädt alle Fotos des Jahresrückblicks vorab",
+                "de": "TV-Scoreboard lädt alle Fotos des Jahresrückblicks vorab"
+              }
+            },
+            {
+              "key": "a8f2c7d",
+              "pr": 841,
+              "sha": "a8f2c7d",
+              "text": {
+                "en": "Von der Folie direkt zur Überschrift im Manuskript springen",
+                "de": "Von der Folie direkt zur Überschrift im Manuskript springen"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "b28d165",
+              "pr": 823,
+              "sha": "b28d165",
+              "text": {
+                "en": "Claude lässt beim Ratespiel Frage und Antwort auf einer Folie",
+                "de": "Claude lässt beim Ratespiel Frage und Antwort auf einer Folie"
+              }
+            },
+            {
+              "key": "372b54f",
+              "pr": 836,
+              "sha": "372b54f",
+              "text": {
+                "en": "Ein einzelner offener Cent lässt sich jetzt begleichen",
+                "de": "Ein einzelner offener Cent lässt sich jetzt begleichen"
+              }
+            },
+            {
+              "key": "2ded011",
+              "pr": 827,
+              "sha": "2ded011",
+              "text": {
+                "en": "Eintrittsbeitrag zählt auch als Einnahme des Vereins",
+                "de": "Eintrittsbeitrag zählt auch als Einnahme des Vereins"
+              }
+            },
+            {
+              "key": "3fe9650",
+              "pr": 838,
+              "sha": "3fe9650",
+              "text": {
+                "en": "Erklärungen und Reaktionslisten haben wieder einen Hintergrund",
+                "de": "Erklärungen und Reaktionslisten haben wieder einen Hintergrund"
+              }
+            },
+            {
+              "key": "388cd16",
+              "pr": 819,
+              "sha": "388cd16",
+              "text": {
+                "en": "Mitgliedszeiten nur noch über Eintritt, Austritt und Wiedereintritt",
+                "de": "Mitgliedszeiten nur noch über Eintritt, Austritt und Wiedereintritt"
+              }
+            },
+            {
+              "key": "0c0626c",
+              "scope": "roadmap",
+              "pr": 844,
+              "sha": "0c0626c",
+              "text": {
+                "en": "Personen- und Rollenverwaltung nicht mehr auf der Roadmap anzeigen",
+                "de": "Personen- und Rollenverwaltung nicht mehr auf der Roadmap anzeigen"
+              }
+            },
+            {
+              "key": "8515939",
+              "pr": 824,
+              "sha": "8515939",
+              "text": {
+                "en": "Rückblick zählt niemanden doppelt und kennzeichnet Papier-Abende",
+                "de": "Rückblick zählt niemanden doppelt und kennzeichnet Papier-Abende"
+              }
+            },
+            {
+              "key": "5ca7d01",
+              "pr": 849,
+              "sha": "5ca7d01",
+              "text": {
+                "en": "Tipp auf ein Konto beim Kassenwart öffnet das Konto statt den Buchungsdialog",
+                "de": "Tippen auf ein Konto beim Kassenwart öffnet das Konto statt des Buchungsfensters"
+              }
+            }
+          ]
+        },
+        {
+          "type": "deps",
+          "items": [
+            {
+              "key": "941445f",
+              "pr": 854,
+              "sha": "941445f",
+              "text": {
+                "en": "bump emoji-picker-react from 5.3.0 to 5.4.2 in /frontend in the production-dependencies group"
+              }
+            },
+            {
+              "key": "b551ab5",
+              "pr": 834,
+              "sha": "b551ab5",
+              "text": {
+                "en": "bump the production-dependencies group in /backend with 7 updates"
+              }
+            },
+            {
+              "key": "b76d54b",
+              "pr": 833,
+              "sha": "b76d54b",
+              "text": {
+                "en": "bump the production-dependencies group in /frontend with 6 updates"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.89.0",
       "date": "2026-12-26",
       "sections": [
