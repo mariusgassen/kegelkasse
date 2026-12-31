@@ -1,5 +1,51 @@
 # Changelog
 
+## [1.90.0](https://github.com/mariusgassen/kegelkasse/compare/v1.89.0...v1.90.0) (2026-12-28)
+
+
+### Features
+
+* Alle Aufgaben der Kasse stehen beim Kassenwart, die Übersicht ist nur zum Lesen ([#846](https://github.com/mariusgassen/kegelkasse/issues/846)) ([9ef0bae](https://github.com/mariusgassen/kegelkasse/commit/9ef0bae4a28e3395ca178690fbb2765ab9db6c50))
+* Betreiber kann eigene KI-Anfragen über sein Claude-Abo laufen lassen ([#825](https://github.com/mariusgassen/kegelkasse/issues/825)) ([a5d578d](https://github.com/mariusgassen/kegelkasse/commit/a5d578dbfbc37b7439165689d8e5d457caedc713))
+* Das Königs-Tippspiel ist jetzt eine Vereinseinstellung und anfangs aus ([#852](https://github.com/mariusgassen/kegelkasse/issues/852)) ([a36979d](https://github.com/mariusgassen/kegelkasse/commit/a36979d4d50116b0719fbd03e3d6c3e6507fced1))
+* Der Jahresrückblick hat neu gezeichnete Karten, und beim Teilen lassen sich Beträge ausblenden ([#851](https://github.com/mariusgassen/kegelkasse/issues/851)) ([23989be](https://github.com/mariusgassen/kegelkasse/commit/23989be674fe844ca874e4a86be70ac14b0ddd71))
+* Ein „Austritt“ statt Deaktivieren und Entfernen, Mitglieder nur noch an einer Stelle ([#822](https://github.com/mariusgassen/kegelkasse/issues/822)) ([4c651b3](https://github.com/mariusgassen/kegelkasse/commit/4c651b30b9b4ab6749ff20d9db257f13b74c837f))
+* Folien im Jahresrückblick per Wunsch an Claude ändern, verschieben und neu anlegen ([#839](https://github.com/mariusgassen/kegelkasse/issues/839)) ([4b3e8f7](https://github.com/mariusgassen/kegelkasse/commit/4b3e8f766c565b03b38c0f8069a251e57c6926eb))
+* Jahresrückblick auf Handy, Tablet oder TV vortragen, Claude ändert das Manuskript direkt ([#820](https://github.com/mariusgassen/kegelkasse/issues/820)) ([b4c56ea](https://github.com/mariusgassen/kegelkasse/commit/b4c56eaa14d5ceeda8743d19d8b1480077eab77f))
+* Jahresrückblick kennt die Pins und ihre Träger ([#842](https://github.com/mariusgassen/kegelkasse/issues/842)) ([2489011](https://github.com/mariusgassen/kegelkasse/commit/248901180228f26a31614b0d2ee6ab06e91e2219))
+* Jahresrückblick mit Folien vortragen, auf Wunsch live auf dem TV-Scoreboard ([#818](https://github.com/mariusgassen/kegelkasse/issues/818)) ([5bf0a5f](https://github.com/mariusgassen/kegelkasse/commit/5bf0a5f4cc5f1c32e55d46ec284622143c8f1580))
+* Kasse zeigt Kassenbestand und Vereinsvermögen, auch pro Jahr ([#835](https://github.com/mariusgassen/kegelkasse/issues/835)) ([915f290](https://github.com/mariusgassen/kegelkasse/commit/915f2909f69bbccf62d49be2d904036922985193))
+* Kassenwart stellt die Erinnerungen an Schulden und Zahlungsanfragen selbst ein ([#850](https://github.com/mariusgassen/kegelkasse/issues/850)) ([a3465b0](https://github.com/mariusgassen/kegelkasse/commit/a3465b01b762f255bc268aaa76a433bc1bcc0d1f))
+* Kassenwart wird an unbeantwortete Zahlungsanfragen erinnert ([#847](https://github.com/mariusgassen/kegelkasse/issues/847)) ([dc81859](https://github.com/mariusgassen/kegelkasse/commit/dc81859b076a7f4d613efdaf5d40c74b143e733d))
+* Kassenwart-Seite in der Kasse, Kassenprüfung sperrt den geprüften Zeitraum ([#840](https://github.com/mariusgassen/kegelkasse/issues/840)) ([1888729](https://github.com/mariusgassen/kegelkasse/commit/1888729e1d3b9dfada1b917ac5153484220949f3))
+* KI-Suche beantwortet Fragen zur Kasse ([#845](https://github.com/mariusgassen/kegelkasse/issues/845)) ([313cfca](https://github.com/mariusgassen/kegelkasse/commit/313cfca47f804334190e61e8b73b1c7eb280c579))
+* Mitgliedszeiten von–bis, auch bei Wiedereintritt, und Gästedeckel im Jahresrückblick ([#815](https://github.com/mariusgassen/kegelkasse/issues/815)) ([adb964c](https://github.com/mariusgassen/kegelkasse/commit/adb964c7cd431261b554c160292b4458caddfeb8))
+* Neuigkeiten für später vormerken, Jahresrückblick einarbeiten lassen und veröffentlichen ([#814](https://github.com/mariusgassen/kegelkasse/issues/814)) ([a693608](https://github.com/mariusgassen/kegelkasse/commit/a693608a2e3097c8cbc425d89a527673723ae7fe))
+* Pins haben eine Beschreibung und einen Verlauf ihrer Träger ([#843](https://github.com/mariusgassen/kegelkasse/issues/843)) ([e707590](https://github.com/mariusgassen/kegelkasse/commit/e707590bca59425e509106c560ae44eaf275f559))
+* Pins weitergeben, korrigieren und Verlauf nachtragen sind getrennt ([#848](https://github.com/mariusgassen/kegelkasse/issues/848)) ([db5d5bd](https://github.com/mariusgassen/kegelkasse/commit/db5d5bd38ee7f694e4d795d1ccb6704b098a8ef1))
+* Statistik und Insights zeigen, wie sich die Kasse entwickelt ([#837](https://github.com/mariusgassen/kegelkasse/issues/837)) ([ef85193](https://github.com/mariusgassen/kegelkasse/commit/ef85193c28b7846d876ba09e8dbf4cebed403b19))
+* TV-Scoreboard lädt alle Fotos des Jahresrückblicks vorab ([#821](https://github.com/mariusgassen/kegelkasse/issues/821)) ([c450702](https://github.com/mariusgassen/kegelkasse/commit/c450702baba14f28151f51e05f9c7a03ca3ee9b3))
+* Von der Folie direkt zur Überschrift im Manuskript springen ([#841](https://github.com/mariusgassen/kegelkasse/issues/841)) ([a8f2c7d](https://github.com/mariusgassen/kegelkasse/commit/a8f2c7d3bb3c40f7ba385877820d5341f05e2ab6))
+
+
+### Bug Fixes
+
+* Claude lässt beim Ratespiel Frage und Antwort auf einer Folie ([#823](https://github.com/mariusgassen/kegelkasse/issues/823)) ([b28d165](https://github.com/mariusgassen/kegelkasse/commit/b28d1658cc1e9eba36358b0ac55a4d7eed7e64cb))
+* Ein einzelner offener Cent lässt sich jetzt begleichen ([#836](https://github.com/mariusgassen/kegelkasse/issues/836)) ([372b54f](https://github.com/mariusgassen/kegelkasse/commit/372b54f9be18d45ceb6f54a66c0c00cddaaba2cd))
+* Eintrittsbeitrag zählt auch als Einnahme des Vereins ([#827](https://github.com/mariusgassen/kegelkasse/issues/827)) ([2ded011](https://github.com/mariusgassen/kegelkasse/commit/2ded011674b51832fc50ad0e0ea140bf3176fa38))
+* Erklärungen und Reaktionslisten haben wieder einen Hintergrund ([#838](https://github.com/mariusgassen/kegelkasse/issues/838)) ([3fe9650](https://github.com/mariusgassen/kegelkasse/commit/3fe9650ed027275b480ea7897ba1d0544371e61d))
+* Mitgliedszeiten nur noch über Eintritt, Austritt und Wiedereintritt ([#819](https://github.com/mariusgassen/kegelkasse/issues/819)) ([388cd16](https://github.com/mariusgassen/kegelkasse/commit/388cd16146cb3de45591389a4a4dc454c93e02d1))
+* **roadmap:** Personen- und Rollenverwaltung nicht mehr auf der Roadmap anzeigen ([#844](https://github.com/mariusgassen/kegelkasse/issues/844)) ([0c0626c](https://github.com/mariusgassen/kegelkasse/commit/0c0626c4f788cfa1da31eb3b700a53e22718c06a))
+* Rückblick zählt niemanden doppelt und kennzeichnet Papier-Abende ([#824](https://github.com/mariusgassen/kegelkasse/issues/824)) ([8515939](https://github.com/mariusgassen/kegelkasse/commit/85159395f564ae4a4c95de08b54a2ce149b51445))
+* Tipp auf ein Konto beim Kassenwart öffnet das Konto statt den Buchungsdialog ([#849](https://github.com/mariusgassen/kegelkasse/issues/849)) ([5ca7d01](https://github.com/mariusgassen/kegelkasse/commit/5ca7d01ff09215e6bda8c8abb7bdd96988fc8e6d))
+
+
+### Dependencies
+
+* bump emoji-picker-react from 5.3.0 to 5.4.2 in /frontend in the production-dependencies group ([#854](https://github.com/mariusgassen/kegelkasse/issues/854)) ([941445f](https://github.com/mariusgassen/kegelkasse/commit/941445f402b0ab51a42bd9d778c231ca41ff60d1))
+* bump the production-dependencies group in /backend with 7 updates ([#834](https://github.com/mariusgassen/kegelkasse/issues/834)) ([b551ab5](https://github.com/mariusgassen/kegelkasse/commit/b551ab5e6490d865690988b9f8b7e08e1f3d3dc1))
+* bump the production-dependencies group in /frontend with 6 updates ([#833](https://github.com/mariusgassen/kegelkasse/issues/833)) ([b76d54b](https://github.com/mariusgassen/kegelkasse/commit/b76d54bb11c9aa4bab3e8138758a1eae5f038b61))
+
 ## [1.89.0](https://github.com/mariusgassen/kegelkasse/compare/v1.88.0...v1.89.0) (2026-12-26)
 
 
