@@ -230,11 +230,11 @@ def _new_stickers(db: Session, club_id: int, user_id: int, since: datetime) -> l
             for r in rows]
 
 
-_THREAD_ICON = {"announcement": "📣", "trip": "🚌", "highlight": "✨", "sticker": "🏷️"}
+_THREAD_ICON = {"announcement": "📣", "trip": "🚌", "highlight": "✨", "sticker": "🏷️", "document": "📄"}
 
 
 def _community_news(db: Session, club_id: int, since: datetime, locale: str | None) -> list[dict]:
-    """News threads (highlights/announcements/trips) with new activity since ``since``.
+    """News threads (highlights/announcements/trips/documents) with new activity since ``since``.
 
     Comments and reactions are grouped per parent item into one row per thread —
     rather than one row per event — showing how much happened and deep-linking

@@ -2568,6 +2568,8 @@ export const de = {
     "document.none": "Noch keine Bestätigungen",
     "document.progress": "Bestätigt",
     "document.history": "Frühere Versionen",
+    "document.versionFrom": "Version vom {date}",
+    "document.commentPlaceholder": "Kommentar zu {version}…",
     "document.delete": "Löschen",
     "document.deleteConfirm": "Dieses Dokument wirklich löschen?",
     "document.uploadedAt": "Hochgeladen am",

@@ -1168,6 +1168,8 @@ export interface Comment {
     id: number
     text: string | null
     media_url: string | null
+    /** Item the comment was written on; for documents the id of that version. */
+    parent_id: number
     parent_comment_id: number | null
     created_by_id: number | null
     created_by_name: string | null

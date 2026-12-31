@@ -1,4 +1,4 @@
-"""Comments and emoji reactions on highlights and announcements."""
+"""Comments and emoji reactions on highlights, announcements, documents and other club items."""
 from datetime import datetime, UTC
 from typing import Optional
 
@@ -12,6 +12,7 @@ from core.database import get_db
 from core.push import push_to_user
 from models.comment import Comment, CommentReaction, ItemReaction
 from models.committee import ClubAnnouncement, ClubTrip
+from models.document import ClubDocument
 from models.evening import EveningHighlight, Evening
 from models.user import User, UserRole
 from models.evening import RegularMember
@@ -20,14 +21,15 @@ from models.roadmap import RoadmapItem
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
-VALID_PARENT_TYPES = {'highlight', 'announcement', 'trip', 'sticker', 'roadmap'}
+VALID_PARENT_TYPES = {'highlight', 'announcement', 'trip', 'sticker', 'roadmap', 'document'}
 
 _TYPE_LABEL_DE = {
-    'highlight': 'Highlight',
-    'announcement': 'Ankündigung',
-    'trip': 'Kegelfahrt',
-    'sticker': 'Sticker',
-    'roadmap': 'Roadmap-Idee',
+    'highlight': 'dein Highlight',
+    'announcement': 'deine Ankündigung',
+    'trip': 'deine Kegelfahrt',
+    'sticker': 'deinen Sticker',
+    'roadmap': 'deine Roadmap-Idee',
+    'document': 'dein Dokument',
 }
 
 
@@ -77,7 +79,27 @@ def _parent_title(parent_type: str, parent_id: int, db: Session) -> str:
     if parent_type == 'roadmap':
         rm = db.query(RoadmapItem).filter(RoadmapItem.id == parent_id).first()
         return rm.title if rm else ''
+    if parent_type == 'document':
+        doc = db.query(ClubDocument).filter(ClubDocument.id == parent_id).first()
+        if not doc:
+            return ''
+        return f"{doc.title} v{doc.version}" if doc.version else doc.title
     return ''
+
+
+def _thread_parent_ids(parent_type: str, parent_id: int, db: Session) -> list[int]:
+    """IDs of all items whose comments form one thread.
+
+    A document comment belongs to the version it was written on, but all versions of a document share
+    one thread, so earlier remarks stay readable after a new version was uploaded.
+    """
+    if parent_type != 'document':
+        return [parent_id]
+    group = db.query(ClubDocument.club_id, ClubDocument.group_id).filter(ClubDocument.id == parent_id).first()
+    if not group:
+        return [parent_id]
+    return [row[0] for row in db.query(ClubDocument.id).filter(
+        ClubDocument.club_id == group.club_id, ClubDocument.group_id == group.group_id)]
 
 
 def _serialize_comment(c: Comment, db: Session, current_user_id: int) -> dict:
@@ -104,6 +126,7 @@ def _serialize_comment(c: Comment, db: Session, current_user_id: int) -> dict:
         "id": c.id,
         "text": c.text,
         "media_url": c.media_url,
+        "parent_id": c.parent_id,
         "parent_comment_id": c.parent_comment_id,
         "created_by_id": c.created_by,
         "created_by_name": _creator_name(c.created_by, db),
@@ -162,6 +185,9 @@ def _parent_creator_user_id(parent_type: str, parent_id: int, db: Session) -> Op
     if parent_type == 'roadmap':
         rm = db.query(RoadmapItem).filter(RoadmapItem.id == parent_id).first()
         return rm.created_by_user_id if rm else None
+    if parent_type == 'document':
+        doc = db.query(ClubDocument).filter(ClubDocument.id == parent_id).first()
+        return doc.uploaded_by if doc else None
     return None
 
 
@@ -207,6 +233,13 @@ def _assert_parent_access(parent_type: str, parent_id: int, user: User, db: Sess
         # Club-specific items can be accessed by club members or superadmin.
         if rm.club_id is not None and rm.club_id != user.club_id and not user.is_superadmin:
             raise HTTPException(404, "Roadmap item not found")
+    elif parent_type == 'document':
+        doc = db.query(ClubDocument).filter(
+            ClubDocument.id == parent_id,
+            ClubDocument.club_id == user.club_id,
+        ).first()
+        if not doc:
+            raise HTTPException(404, "Document not found")
 
 
 def _parent_url(parent_type: str, parent_id: int, comment_id: Optional[int] = None) -> str:
@@ -219,6 +252,8 @@ def _parent_url(parent_type: str, parent_id: int, comment_id: Optional[int] = No
         base = f'/#stickers?item={parent_id}'
     elif parent_type == 'roadmap':
         base = f'/#roadmap?item={parent_id}'
+    elif parent_type == 'document':
+        base = f'/#documents?item={parent_id}'
     else:  # highlight
         base = f'/#evening:highlights?item={parent_id}'
     if comment_id:
@@ -292,7 +327,7 @@ def list_comments(
     # Only return top-level comments; replies are nested inside each
     comments = db.query(Comment).filter(
         Comment.parent_type == parent_type,
-        Comment.parent_id == parent_id,
+        Comment.parent_id.in_(_thread_parent_ids(parent_type, parent_id, db)),
         Comment.parent_comment_id == None,  # noqa: E711
         Comment.is_deleted == False,  # noqa: E712
     ).order_by(Comment.created_at).all()
@@ -375,7 +410,7 @@ def toggle_item_reaction(
         type_label = _TYPE_LABEL_DE.get(parent_type, parent_type)
         title_str = _parent_title(parent_type, parent_id, db)
         push_title = f"{data.emoji} {reactor_name}"
-        push_body = f"hat auf deine {type_label}" + (f" '{title_str}'" if title_str else "") + " reagiert"
+        push_body = f"hat auf {type_label}" + (f" '{title_str}'" if title_str else "") + " reagiert"
         url = _parent_url(parent_type, parent_id)
         background_tasks.add_task(push_to_user, db, creator_id, push_title, push_body, url, "comments")
     return {"action": "added", "reactions": _serialize_item_reactions(parent_type, parent_id, db, user.id)}
@@ -428,7 +463,7 @@ def _notify_new_comment(
             push_to_user(
                 db, creator_id,
                 f"💬 {commenter_name}",
-                f"hat deine {type_label} kommentiert",
+                f"hat {type_label} kommentiert",
                 _parent_url(parent_type, parent_id, c.id), "comments",
             )
     else:
@@ -440,7 +475,7 @@ def _notify_new_comment(
             push_to_user(
                 db, creator_id,
                 f"💬 {commenter_name}",
-                f"hat deine {type_label}" + (f" '{title_str}'" if title_str else "") + " kommentiert",
+                f"hat {type_label}" + (f" '{title_str}'" if title_str else "") + " kommentiert",
                 _parent_url(parent_type, parent_id, c.id), "comments",
             )
 
@@ -462,12 +497,12 @@ def create_comment(
     if not text and not media_url:
         raise HTTPException(400, "Text or media is required")
 
-    # Validate reply: parent comment must exist, belong to same parent, and be top-level
+    # Validate reply: parent comment must exist and belong to the same thread
     if data.parent_comment_id is not None:
         parent_c = db.query(Comment).filter(
             Comment.id == data.parent_comment_id,
             Comment.parent_type == parent_type,
-            Comment.parent_id == parent_id,
+            Comment.parent_id.in_(_thread_parent_ids(parent_type, parent_id, db)),
             Comment.is_deleted == False,  # noqa: E712
         ).first()
         if not parent_c:

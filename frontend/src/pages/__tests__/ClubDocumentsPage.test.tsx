@@ -36,6 +36,8 @@ vi.mock('@/hooks/useDeepLink.ts', () => ({useDeepLinkVersion: () => 'v', flashDe
 const aiOn = vi.hoisted(() => ({value: false}))
 const apiMock = vi.hoisted(() => ({
     analyzeClubDocument: vi.fn(),
+    listComments: vi.fn(),
+    addComment: vi.fn(),
     listClubDocuments: vi.fn(),
     getClubDocument: vi.fn(),
     uploadClubDocument: vi.fn(),
@@ -83,6 +85,8 @@ beforeEach(() => {
     apiMock.listClubDocuments.mockResolvedValue({
         documents: [DOC, OLD], member_count: 5, can_upload: false,
     })
+    apiMock.listComments.mockResolvedValue([])
+    apiMock.addComment.mockResolvedValue({})
     apiMock.uploadClubDocument.mockResolvedValue(DOC)
     apiMock.updateClubDocument.mockResolvedValue(DOC)
     apiMock.acknowledgeClubDocument.mockResolvedValue(DOC)
@@ -393,5 +397,46 @@ describe('ClubDocumentsPage', () => {
         } finally {
             if (prevImpl) vi.mocked(useAppStore).mockImplementation(prevImpl)
         }
+    })
+
+    describe('comments', () => {
+        const comment = (id: number, parent_id: number) => ({
+            id, parent_id, text: `Kommentar ${id}`, media_url: null, parent_comment_id: null, created_by_id: 2,
+            created_by_name: 'Anna', created_by_avatar: null, created_at: '2026-11-16T10:00:00Z', edited_at: null,
+            reactions: [], replies: [],
+        })
+
+        it('shows on which version each comment was written', async () => {
+            apiMock.listComments.mockResolvedValue([comment(1, 5), comment(2, 7)])
+            renderPage()
+            fireEvent.click(await screen.findByLabelText('comment.show (2)'))
+            expect(screen.getAllByTestId('comment-version').map(e => e.textContent)).toEqual(['v1.0', 'v2.0'])
+        })
+
+        it('falls back to the upload date when a version has no number', async () => {
+            apiMock.listClubDocuments.mockResolvedValue({
+                documents: [{...DOC, version: null}], member_count: 5, can_upload: false,
+            })
+            apiMock.listComments.mockResolvedValue([comment(1, 7)])
+            renderPage()
+            fireEvent.click(await screen.findByLabelText('comment.show (1)'))
+            expect(screen.getByTestId('comment-version').textContent).toBe('document.versionFrom')
+        })
+
+        it('writes new comments on the current version', async () => {
+            renderPage()
+            fireEvent.click(await screen.findByLabelText('comment.show (0)'))
+            fireEvent.change(screen.getByPlaceholderText('document.commentPlaceholder'), {target: {value: 'Passt'}})
+            fireEvent.click(screen.getByLabelText('comment.send'))
+            await waitFor(() => expect(api.addComment).toHaveBeenCalledWith('document', 7, 'Passt', undefined, undefined))
+        })
+
+        it('opens the thread from a link to a comment on an older version', async () => {
+            mockHashParams.value = 'item=5&comment=1'
+            apiMock.listComments.mockResolvedValue([comment(1, 5)])
+            renderPage()
+            expect(await screen.findByText('Kommentar 1')).toBeTruthy()
+            await waitFor(() => expect(flashMock).toHaveBeenCalledWith('comment-1', expect.anything()))
+        })
     })
 })

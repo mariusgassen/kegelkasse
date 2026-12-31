@@ -5,6 +5,8 @@
  *
  * Admins can additionally start a review request with a Frist. Members get push/email, see the
  * deadline here and answer with the same confirmations; admins see progress and can remind.
+ *
+ * All versions of a document share one comment thread; each comment shows the version it was written on.
  */
 import {useEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
@@ -23,6 +25,7 @@ import {CardActionMenu} from '@/components/ui/ActionSheet.tsx'
 import {nextVersion} from '@/lib/documentVersion.ts'
 import {useDeepLinkVersion, flashDeepLinkTarget} from '@/hooks/useDeepLink.ts'
 import {getHashParams, clearHashParams} from '@/utils/hashParams.ts'
+import {CommentThread} from '@/components/ui/CommentThread.tsx'
 import {Sheet} from '@/components/ui/Sheet.tsx'
 import {ConfirmSheet} from '@/components/ui/ConfirmSheet.tsx'
 import {Empty} from '@/components/ui/Empty.tsx'
@@ -468,13 +471,14 @@ function ReviewRequestCard({req, doc, canEdit, busy, expanded, highlight, onAck,
     )
 }
 
-function DocumentCard({doc, memberCount, canEdit, busy, history, onDownload, onAck, onWithdraw,
+function DocumentCard({doc, memberCount, canEdit, busy, history, highlightCommentId, onDownload, onAck, onWithdraw,
                        onNewVersion, onEdit, onDelete, onReview, onToggleHistory}: {
     doc: ClubDocument
     memberCount: number
     canEdit: boolean
     busy: boolean
     history: ClubDocument[]
+    highlightCommentId?: number
     onDownload: (d: ClubDocument) => void
     onAck: (d: ClubDocument, response: ClubDocumentResponse) => void
     onWithdraw: (d: ClubDocument) => void
@@ -487,6 +491,12 @@ function DocumentCard({doc, memberCount, canEdit, busy, history, onDownload, onA
     const t = useT()
     const isOnline = useOnline()
     const pct = memberCount > 0 ? Math.min(100, Math.round(doc.acknowledged_count / memberCount * 100)) : 0
+    const versionLabel = (d: ClubDocument) => d.version
+        ? `v${d.version}` : t('document.versionFrom').replace('{date}', fDate(d.uploaded_at))
+    const versionOf = (id: number) => {
+        const version = [doc, ...history].find(d => d.id === id)
+        return version && {label: versionLabel(version), current: version.is_current}
+    }
     return (
         <div id={`document-${doc.id}`} className="border-b border-line/70 py-3"
              data-testid="document-card">
@@ -565,6 +575,10 @@ function DocumentCard({doc, memberCount, canEdit, busy, history, onDownload, onA
                 )}
             </div>
 
+            <CommentThread parentType="document" parentId={doc.id} versionOf={versionOf}
+                           placeholder={t('document.commentPlaceholder').replace('{version}', versionLabel(doc))}
+                           highlightCommentId={highlightCommentId}/>
+
             {history.length > 0 && (
                 <div className="mt-3 border-t border-line pt-2">
                     <button type="button" className="text-xs text-accent" data-testid="document-history"
@@ -593,12 +607,13 @@ export function ClubDocumentsPage() {
     const [deleting, setDeleting] = useState(false)
     const [target, setTarget] = useState<number | null>(null)
     const [highlightDocId, setHighlightDocId] = useState<number | null>(null)
+    const [linkedComment, setLinkedComment] = useState<{docId: number; commentId: number} | null>(null)
     const deepLinkVersion = useDeepLinkVersion()
     const stopFlash = useRef<(() => void) | null>(null)
 
     useEffect(() => () => stopFlash.current?.(), [])
 
-    // Deep link (`?item=ID`, from search or a review notification): jump to the document. An older
+    // Deep link (`?item=ID[&comment=ID]`, from search or a notification): jump to the document. An older
     // version opens its group's history first; a matching request card is additionally highlighted.
     useEffect(() => {
         const item = getHashParams().get('item')
@@ -607,6 +622,8 @@ export function ClubDocumentsPage() {
         if (!Number.isFinite(id)) return
         setTarget(id)
         setHighlightDocId(id)
+        const commentId = parseInt(getHashParams().get('comment') ?? '', 10)
+        setLinkedComment(Number.isFinite(commentId) ? {docId: id, commentId} : null)
         clearHashParams()
     }, [deepLinkVersion])
 
@@ -748,6 +765,8 @@ export function ClubDocumentsPage() {
                             <div key={doc.id} id={`document-${doc.id}`}>
                                 <DocumentCard doc={doc} memberCount={memberCount} canEdit={doc.can_edit ?? canEdit}
                                               busy={busyId === doc.id} history={historyOf(doc)}
+                                              highlightCommentId={linkedComment && docById(linkedComment.docId)?.group_id === doc.group_id
+                                                  ? linkedComment.commentId : undefined}
                                               onDownload={download} onAck={ack} onWithdraw={withdraw}
                                               onNewVersion={setUploadGroup} onEdit={setEditDoc} onDelete={setToDelete}
                                               onReview={setReviewDoc}
