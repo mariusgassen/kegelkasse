@@ -56,7 +56,7 @@ Wo das nicht unterstützt wird oder nicht erlaubt ist, bleibt das Icon einfach o
 | Spieltermin-Erinnerung | Mitglieder ohne RSVP |
 | Zahlung bestätigt | Betroffenes Mitglied |
 | Zahlung abgelehnt | Betroffenes Mitglied |
-| Kommentar/Antwort auf Ankündigung, Kegelfahrt, Highlight | Autor des Beitrags bzw. des übergeordneten Kommentars |
+| Kommentar/Antwort auf Ankündigung, Kegelfahrt, Highlight, Dokument | Autor des Beitrags bzw. des übergeordneten Kommentars |
 | Reaktion auf Kommentar, Ankündigung, Kegelfahrt, Highlight | Autor des Beitrags/Kommentars |
 | **Schulden-Erinnerung** (automatisch) | Mitglieder mit offenem Betrag |
 | **Kegeln in X Tagen** (automatisch) | Alle aktiven Mitglieder |
@@ -80,7 +80,7 @@ Im Profil unter **Benachrichtigungen** kann jede Benachrichtigung per **🔔 Pus
 - **Termin-Erinnerungen** — automatische Terminbenachrichtigungen; dazu individuell einstellbar: wie viele Tage vorher erinnert werden soll
 - **Unbeantwortete Zahlungsanfragen** — Erinnerung an Anfragen, die zu lange offen sind (nur für Kassenwart und Admins sichtbar)
 - **Dokumente prüfen** — Anfragen mit Frist und die zugehörigen Erinnerungen; standardmäßig Push **und** E-Mail, damit eine Frist nicht übersehen wird. Wer keine E-Mail-Schleife möchte, schaltet den Kanal hier ab.
-- **Kommentare & Reaktionen** — Benachrichtigungen zu Antworten und Reaktionen auf Ankündigungen, Kegelfahrten und Highlights
+- **Kommentare & Reaktionen** — Benachrichtigungen zu Antworten und Reaktionen auf Ankündigungen, Kegelfahrten, Highlights und Dokumente
 - **Ankündigungen** sind immer aktiv (Push) und nicht abschaltbar.
 
 Ein Tap auf eine Kommentar- oder Reaktions-Benachrichtigung öffnet die App direkt beim betroffenen Beitrag und Kommentar (Deep-Link).
@@ -171,7 +171,7 @@ Ein täglicher Hintergrund-Job (08:00) versendet fällige Zusammenfassungen. Dir
 - **Kegelabende** — neu angelegte, aktualisierte oder abgeschlossene Abende
 - **Deine Strafen** — die eigenen Strafen des Zeitraums
 - **Deine Buchungen** — die eigenen Ein-/Auszahlungen
-- **Neues aus dem Verein** — neue Aktivität auf Ankündigungen, Kegelfahrten und Highlights, gebündelt als **ein Eintrag pro Beitrag** (nicht pro einzelnem Kommentar/Reaktion): Titel des Beitrags, Typ-Icon (📣 Ankündigung, 🚌 Kegelfahrt, ✨ Highlight), wie viel sich getan hat (`💬 Anzahl Kommentare · ❤️ Anzahl Reaktionen`) sowie eine kurze **Textvorschau** des neuesten Kommentars, damit man den Inhalt sieht, ohne die App öffnen zu müssen; der Link führt direkt zur neuesten Aktivität in diesem Thread
+- **Neues aus dem Verein** — neue Aktivität auf Ankündigungen, Kegelfahrten, Highlights und Dokumenten, gebündelt als **ein Eintrag pro Beitrag** (nicht pro einzelnem Kommentar/Reaktion): Titel des Beitrags, Typ-Icon (📣 Ankündigung, 🚌 Kegelfahrt, ✨ Highlight, 📄 Dokument), wie viel sich getan hat (`💬 Anzahl Kommentare · ❤️ Anzahl Reaktionen`) sowie eine kurze **Textvorschau** des neuesten Kommentars, damit man den Inhalt sieht, ohne die App öffnen zu müssen; der Link führt direkt zur neuesten Aktivität in diesem Thread
 - **Dein Konto** — Kontostand, Strafen- und Einzahlungssumme im Überblick
 
 Gibt es seit der letzten Zusammenfassung nichts Neues, wird **keine** E-Mail verschickt (kein Rauschen). Über **Zusammenfassung jetzt senden** lässt sich jederzeit eine Vorschau an die eigene Adresse schicken (setzt den Rhythmus nicht zurück). Die Option erscheint nur, wenn der Verein einen E-Mail-Server konfiguriert hat.

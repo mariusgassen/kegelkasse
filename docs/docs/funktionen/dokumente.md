@@ -10,6 +10,14 @@ Hier liegen die Vereinsdokumente: Satzung, Geschäftsordnung, Protokolle und Son
 
 Eine neue Fassung lädst du über das Menü (⋮) am bestehenden Dokument mit **Neue Version hochladen** hoch. Die Versionsnummer wird automatisch vorgeschlagen (aus „1.0“ wird „1.1“) und lässt sich jederzeit überschreiben. Die aktuelle Version steht oben, ältere bleiben unter **Frühere Versionen** abrufbar. Jede Version behält ihre eigenen Angaben (Version, Beschlussdatum, Gültig ab) und ihre eigenen Bestätigungen.
 
+## Kommentieren
+
+Unter jedem Dokument können alle Mitglieder Kommentare schreiben, darauf antworten und reagieren. So klärt ihr offene Punkte, bevor eine Version zur Abstimmung geht. Tippe dafür auf die Sprechblase auf der Karte.
+
+An jedem Kommentar steht die Version, zu der er geschrieben wurde (z. B. „v1.0“); Kommentare zur aktuellen Version sind farbig umrandet. Hat eine Version keine Nummer, steht dort das Datum, an dem sie hochgeladen wurde. Lädst du eine neue Version hoch, bleiben die bisherigen Kommentare sichtbar, und neue zählen zur neuen Version. Das gilt auch für Antworten auf ältere Kommentare.
+
+Wer die Version hochgeladen hat, bekommt bei neuen Kommentaren eine Benachrichtigung. Eine Version mit Kommentaren lässt sich erst löschen, wenn die Kommentare gelöscht sind.
+
 ## Angaben nachträglich ändern
 
 Im Menü (⋮) der Karte ändert **Bearbeiten** nur die Angaben: Titel, Art, Version, Beschlussdatum, Gültig ab, Zusammenfassung und Änderungen zur Vorversion. Die PDF-Datei bleibt dabei unverändert. Soll sich die Datei ändern, lädst du eine **neue Version** hoch. Bestätigungen bleiben beim Bearbeiten erhalten.

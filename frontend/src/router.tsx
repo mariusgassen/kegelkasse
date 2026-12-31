@@ -66,7 +66,7 @@ export type VereinSearch = Record<string, string | number | undefined>
 export interface CommitteeSearch { tab?: 'announcements' | 'trips' | 'polls' | 'documents'; item?: number; comment?: number }
 export interface ClubSearch { tab?: 'settings' | 'penalties' | 'templates' | 'teams' | 'clubs' | 'members' | 'pins' | 'committee' | 'season' | 'backups'; section?: 'general' | 'operations' | 'integrations'; anchor?: string }
 export interface OperatorSearch { tab?: 'clubs' | 'roles' | 'backups' }
-export interface DocumentsSearch { item?: number }
+export interface DocumentsSearch { item?: number; comment?: number }
 export interface ZeugwartSearch { item?: number }
 export interface MembersSearch { memberName?: string }
 export interface StickersSearch { tab?: 'feed' | 'map'; item?: number; comment?: number }

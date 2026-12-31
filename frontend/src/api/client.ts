@@ -1180,9 +1180,9 @@ export const api = {
         request<void>('DELETE', `/evening/${eid}/highlights/${hid}`),
 
     // Comments
-    listComments: (parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap', parentId: number) =>
+    listComments: (parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap' | 'document', parentId: number) =>
         request<Comment[]>('GET', `/comments/${parentType}/${parentId}`),
-    addComment: (parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap', parentId: number, text: string, mediaUrl?: string, parentCommentId?: number) =>
+    addComment: (parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap' | 'document', parentId: number, text: string, mediaUrl?: string, parentCommentId?: number) =>
         request<Comment>('POST', `/comments/${parentType}/${parentId}`, {text: text || null, media_url: mediaUrl || null, parent_comment_id: parentCommentId ?? null}),
     editComment: (commentId: number, text: string | null, mediaUrl?: string | null) =>
         request<Comment>('PATCH', `/comments/${commentId}`, {text: text || null, media_url: mediaUrl || null}),

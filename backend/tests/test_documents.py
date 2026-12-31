@@ -13,6 +13,7 @@ import core.ai as core_ai
 from core.config import settings
 from core.security import create_access_token, get_password_hash
 from models.club import Club
+from models.comment import Comment
 from models.document import (
     ClubDocument, ClubDocumentAcknowledgement, ClubDocumentReviewRecipient, ClubDocumentReviewRequest,
 )
@@ -25,6 +26,7 @@ BASE = "/api/v1/club/documents/"
 def cleanup(db: Session, club: Club):
     yield
     db.rollback()
+    db.query(Comment).filter(Comment.parent_type == "document").delete(synchronize_session=False)
     db.query(ClubDocumentReviewRecipient).delete(synchronize_session=False)
     db.query(ClubDocumentReviewRequest).delete(synchronize_session=False)
     db.query(ClubDocumentAcknowledgement).delete(synchronize_session=False)
@@ -455,3 +457,62 @@ def test_automatic_review_reminder_on_due_date(client, admin, user, db, club):
     ).first()
     assert recipient.reminder_count == 1
     assert recipient.reminded_at is not None
+
+
+def _comment(client, who, doc_id, text="Bitte §3 anpassen", **extra):
+    return client.post(f"/api/v1/comments/document/{doc_id}", json={"text": text, **extra}, headers=_headers(who))
+
+
+def test_comments_of_all_versions_share_a_thread_and_keep_their_version(client, admin, user):
+    v1 = _upload(client, admin).json()
+    first = _comment(client, user, v1["id"])
+    assert first.status_code == 200
+    assert first.json()["parent_id"] == v1["id"]
+
+    v2 = _upload(client, admin, group_id=v1["group_id"], version="1.1").json()
+    other = _upload(client, admin, title="Geschäftsordnung").json()
+    # An answer written after the new version belongs to that version, but stays below the old comment.
+    reply = _comment(client, admin, v2["id"], "Erledigt", parent_comment_id=first.json()["id"])
+    assert reply.status_code == 200
+    assert _comment(client, user, v2["id"], "Passt").status_code == 200
+
+    for doc_id in (v1["id"], v2["id"]):
+        thread = client.get(f"/api/v1/comments/document/{doc_id}", headers=_headers(user)).json()
+        assert [(c["text"], c["parent_id"]) for c in thread] == [
+            ("Bitte §3 anpassen", v1["id"]), ("Passt", v2["id"])]
+        assert [(r["text"], r["parent_id"]) for r in thread[0]["replies"]] == [("Erledigt", v2["id"])]
+    assert client.get(f"/api/v1/comments/document/{other['id']}", headers=_headers(user)).json() == []
+    assert _comment(client, user, other["id"], parent_comment_id=first.json()["id"]).status_code == 404
+
+
+def test_document_comment_access(client, admin, other_club_user):
+    doc = _upload(client, admin).json()
+    url = f"/api/v1/comments/document/{doc['id']}"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=_headers(other_club_user)).status_code == 404
+    assert _comment(client, other_club_user, doc["id"]).status_code == 404
+    assert _comment(client, admin, 999999).status_code == 404
+    assert _comment(client, admin, doc["id"], "  ").status_code == 400
+
+
+def test_document_comment_notifies_uploader_with_version(client, admin, user):
+    doc = _upload(client, admin).json()
+    with patch("api.v1.comments.push_to_user") as push:
+        comment = _comment(client, user, doc["id"]).json()
+    _, recipient, _, body, url, category = push.call_args.args
+    assert recipient == admin.id
+    assert body == "hat dein Dokument 'Satzung v1.0' kommentiert"
+    assert url == f"/#documents?item={doc['id']}&comment={comment['id']}"
+    assert category == "comments"
+
+
+def test_document_with_visible_comments_cannot_be_deleted(client, admin, user, db):
+    doc = _upload(client, admin).json()
+    comment = _comment(client, user, doc["id"]).json()
+    _comment(client, admin, doc["id"], "Antwort", parent_comment_id=comment["id"])
+    assert client.delete(f"{BASE}{doc['id']}", headers=_headers(admin)).status_code == 400
+
+    # Deleting the comment hides its answer too, so nothing visible is left.
+    assert client.delete(f"/api/v1/comments/{comment['id']}", headers=_headers(user)).status_code == 204
+    assert client.delete(f"{BASE}{doc['id']}", headers=_headers(admin)).status_code == 204
+    assert db.query(Comment).filter(Comment.parent_type == "document").count() == 0

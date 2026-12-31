@@ -145,9 +145,14 @@ function flattenAllComments(comments: Comment[]): {comment: Comment; depth: numb
     return result
 }
 
+export interface CommentVersion {label: string; current: boolean}
+
 interface Props {
-    parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap'
+    parentType: 'highlight' | 'announcement' | 'trip' | 'sticker' | 'roadmap' | 'document'
     parentId: number
+    /** Threads spanning several versions: the version a comment was written on, shown as a badge. */
+    versionOf?: (parentId: number) => CommentVersion | undefined
+    placeholder?: string
     /** Controlled mode: when provided, the built-in toggle button is hidden */
     open?: boolean
     onOpenChange?: (v: boolean) => void
@@ -161,12 +166,14 @@ function CommentItem({
     onDeleted,
     onReacted,
     onReply,
+    version,
     depth = 0,
 }: {
     comment: Comment
     onDeleted: () => void
     onReacted: () => void
     onReply?: (comment: Comment) => void
+    version?: CommentVersion
     depth?: number
 }) {
     const t = useT()
@@ -222,6 +229,12 @@ function CommentItem({
                             <span className="text-xs font-bold text-ink">
                                 {comment.created_by_name || t('comment.unknown')}
                             </span>
+                            {version && (
+                                <span data-testid="comment-version"
+                                      className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full border whitespace-nowrap ${version.current ? 'border-accent-fg text-ink' : 'border-line text-muted'}`}>
+                                    {version.label}
+                                </span>
+                            )}
 
                             {editing ? (
                                 <div className="flex flex-col gap-1.5 mt-1.5">
@@ -362,7 +375,7 @@ function CommentItem({
     )
 }
 
-export function CommentThread({parentType, parentId, open: controlledOpen, onOpenChange, highlightCommentId, onHighlightHandled}: Props) {
+export function CommentThread({parentType, parentId, open: controlledOpen, onOpenChange, highlightCommentId, onHighlightHandled, versionOf, placeholder}: Props) {
     const t = useT()
     const qc = useQueryClient()
     const {user} = useAppStore()
@@ -479,6 +492,7 @@ export function CommentThread({parentType, parentId, open: controlledOpen, onOpe
                             onDeleted={invalidate}
                             onReacted={invalidate}
                             onReply={handleReply}
+                            version={versionOf?.(c.parent_id)}
                             depth={depth}
                         />
                     ))}
@@ -505,7 +519,7 @@ export function CommentThread({parentType, parentId, open: controlledOpen, onOpe
                                     className="flex-1 bg-transparent text-ink outline-none placeholder:text-muted min-w-0 resize-none"
                                     value={text}
                                     onChange={e => setText(e.target.value)}
-                                    placeholder={replyTo ? `@${replyTo.created_by_name || ''}…` : t('comment.placeholder')}
+                                    placeholder={replyTo ? `@${replyTo.created_by_name || ''}…` : placeholder ?? t('comment.placeholder')}
                                     onKeyDown={e => {
                                         if (e.key === 'Enter' && !e.shiftKey) {
                                             e.preventDefault()

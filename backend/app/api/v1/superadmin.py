@@ -15,6 +15,7 @@ from core.storage import get_storage
 from models.club import Club, ClubSettings, ClubPin
 from models.comment import Comment, CommentReaction
 from models.committee import ClubAnnouncement, ClubTrip, TripRsvp
+from models.document import ClubDocument
 from models.drink import DrinkRound
 from models.evening import (
     ClubTeam, Evening, EveningHighlight, EveningPlayer, RegularMember, Team,
@@ -127,6 +128,9 @@ def delete_club(club_id: int, db: Session = Depends(get_db),
     if announcement_ids:
         comment_ids += [r[0] for r in db.query(Comment.id).filter(
             Comment.parent_type == 'announcement', Comment.parent_id.in_(announcement_ids))]
+    comment_ids += [r[0] for r in db.query(Comment.id).filter(
+        Comment.parent_type == 'document', Comment.parent_id.in_(
+            select(ClubDocument.id).where(ClubDocument.club_id == club_id)))]
     scheduled_ids = [r[0] for r in db.query(ScheduledEvening.id).filter(ScheduledEvening.club_id == club_id)]
     user_ids = [r[0] for r in db.query(User.id).filter(User.club_id == club_id)]
 

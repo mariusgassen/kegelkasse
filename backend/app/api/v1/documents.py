@@ -12,6 +12,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.deps import require_club_admin, require_club_member
@@ -20,6 +21,7 @@ from core.database import get_db
 from core.document_reviews import notify_new_request, request_url, send_review_reminders
 from core.schemas import TrimmedModel
 from core.storage import get_storage
+from models.comment import Comment, ItemReaction
 from models.document import (
     ACK_RESPONSES, DOCUMENT_TYPES, ClubDocument, ClubDocumentAcknowledgement,
     ClubDocumentReviewRecipient, ClubDocumentReviewRequest,
@@ -592,6 +594,22 @@ def withdraw_acknowledgement(doc_id: int, db: Session = Depends(get_db), user: U
     db.commit()
 
 
+def _has_visible_comments(db: Session, doc: ClubDocument) -> bool:
+    """Whether the thread still shows a comment on this version (replies to a deleted comment are hidden)."""
+    live = {c.id: c for c in db.query(Comment).filter(
+        Comment.parent_type == "document", Comment.is_deleted == False,  # noqa: E712
+        Comment.parent_id.in_(select(ClubDocument.id).where(
+            ClubDocument.club_id == doc.club_id, ClubDocument.group_id == doc.group_id)),
+    )}
+
+    def visible(c: Optional[Comment]) -> bool:
+        while c and c.parent_comment_id is not None:
+            c = live.get(c.parent_comment_id)
+        return c is not None
+
+    return any(visible(c) for c in live.values() if c.parent_id == doc.id)
+
+
 @router.delete("/{doc_id}", status_code=204)
 def delete_document(doc_id: int, db: Session = Depends(get_db), user: User = Depends(require_club_member)):
     doc = _get_doc(db, doc_id, user)
@@ -605,6 +623,12 @@ def delete_document(doc_id: int, db: Session = Depends(get_db), user: User = Dep
         ClubDocumentReviewRequest.document_id == doc.id
     ).count():
         raise HTTPException(400, "A document with review requests cannot be deleted")
+    if _has_visible_comments(db, doc):
+        raise HTTPException(400, "A document with comments cannot be deleted")
+    # Only hidden comments are left; they point at the version by id, not by foreign key.
+    for model in (Comment, ItemReaction):
+        db.query(model).filter(model.parent_type == "document", model.parent_id == doc.id).delete(
+            synchronize_session=False)
     get_storage().delete(doc.file_key)
     db.delete(doc)
     db.commit()
