@@ -74,7 +74,7 @@ def _send_one_raising(db: Session, sub: PushSubscription, title: str, body: str,
             vapid_claims={"sub": f"mailto:{settings.VAPID_CLAIM_EMAIL}"},
         )
     except WebPushException as exc:
-        if exc.response and exc.response.status_code in (404, 410):
+        if exc.response is not None and exc.response.status_code in (404, 410):
             db.delete(sub)
             db.commit()
         raise
@@ -245,7 +245,7 @@ def _send_one_no_db(sub: PushSubscription, title: str, body: str, url: str,
             vapid_claims={"sub": f"mailto:{settings.VAPID_CLAIM_EMAIL}"},
         )
     except WebPushException as exc:
-        if exc.response and exc.response.status_code in (404, 410):
+        if exc.response is not None and exc.response.status_code in (404, 410):
             return sub.id
         logger.warning("Push send failed for sub %s: %s", sub.id, exc, exc_info=True)
     except Exception as exc:
