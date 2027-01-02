@@ -2,7 +2,6 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {SuperadminRolesManager} from '../SuperadminRolesManager'
-import {useAppStore} from '@/store/app'
 
 vi.mock('@/i18n', () => ({useT: () => (key: string) => key}))
 vi.mock('@/components/ui/Toast', () => ({showToast: vi.fn()}))
@@ -36,43 +35,37 @@ function renderMgr() {
 describe('SuperadminRolesManager', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        useAppStore.setState({user: null})
         listMock.mockResolvedValue(USERS)
         guestsMock.mockResolvedValue([])
         setRolesMock.mockResolvedValue({role: 'admin', roles: ['admin', 'treasurer', 'committee']})
     })
 
-    it('marks the active roles with valid theme token classes', async () => {
-        useAppStore.setState({user: {id: 1} as never})
-        const {unmount} = renderMgr()
-        try {
-            await screen.findByText('Max Admin')
-            const adminBtn = screen.getAllByRole('button', {name: 'role.admin'})[0]
-            expect(adminBtn.className).toContain('bg-accent-tint')
-            expect(adminBtn.className).not.toContain('bg-warn-tint')
-            const treasurerBtn = screen.getAllByRole('button', {name: 'role.treasurer'})[0]
-            expect(treasurerBtn.className).toContain('bg-positive-tint')
-            expect(treasurerBtn.className).not.toContain('bg-ok-tint')
-        } finally {
-            unmount()
-            useAppStore.setState({user: null})
-        }
+    it('shows the held roles as labels, and "member" for everybody in a club', async () => {
+        listMock.mockResolvedValue([
+            ...USERS,
+            {id: 3, name: 'Ole Operator', email: null, club_id: null, club_name: null, role: 'superadmin', roles: ['superadmin'], is_active: true},
+        ])
+        renderMgr()
+        const max = (await screen.findByText('Max Admin')).closest('button')!
+        expect(max).toHaveTextContent('role.admin')
+        expect(max).toHaveTextContent('role.treasurer')
+        expect(max).toHaveTextContent('role.member')
+        expect(max).not.toHaveTextContent('role.committee')
+        expect(screen.getByText('Tom Gast').closest('button')).toHaveTextContent('role.member')
+        const operator = screen.getByText('Ole Operator').closest('button')
+        expect(operator).toHaveTextContent('role.superadmin')
+        expect(operator).not.toHaveTextContent('role.member')
     })
 
-    it('renders flat hairline rows without kce-card and toggles a role', async () => {
-        useAppStore.setState({user: {id: 1} as never})
-        const {unmount} = renderMgr()
-        try {
-            const nameEl = await screen.findByText('Max Admin')
-            expect(nameEl.closest('.kce-card')).toBeNull()
-            const container = nameEl.closest('.border-b')
-            expect(container).not.toBeNull()
-            fireEvent.click(screen.getAllByRole('button', {name: 'role.committee'})[0])
-            await waitFor(() => expect(setRolesMock).toHaveBeenCalledWith(1, ['admin', 'treasurer', 'committee']))
-        } finally {
-            unmount()
-            useAppStore.setState({user: null})
-        }
+    it('toggles a role in the sheet and protects the last club admin', async () => {
+        renderMgr()
+        fireEvent.click(await screen.findByText('Max Admin'))
+        expect(screen.getByRole('switch', {name: 'role.treasurer'})).toBeChecked()
+        expect(screen.getByRole('switch', {name: 'role.admin'})).toBeDisabled()
+        expect(screen.getByText('member.roles.lastAdminHint')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('switch', {name: 'role.committee'}))
+        await waitFor(() => expect(setRolesMock).toHaveBeenCalledWith(1, ['admin', 'treasurer', 'committee']))
+        await waitFor(() => expect(screen.getByRole('switch', {name: 'role.committee'})).toBeChecked())
     })
 
     it('groups people and guests by club, guests with their address', async () => {
@@ -97,13 +90,13 @@ describe('SuperadminRolesManager', () => {
         expect(screen.getAllByText('superadmin.roles.noEmail').length).toBeGreaterThan(0)
     })
 
-    it('finds guests by search and offers no role buttons for them', async () => {
+    it('finds guests by search and offers no role sheet for them', async () => {
         guestsMock.mockResolvedValue([{id: 10, name: 'Anna Gast', nickname: null, email: 'anna@example.com', club_id: 1, club_name: 'KC 1'}])
         renderMgr()
         await screen.findByText('Anna Gast')
         fireEvent.change(screen.getByPlaceholderText('superadmin.roles.search'), {target: {value: 'anna@'}})
         expect(screen.getByText('Anna Gast')).toBeInTheDocument()
         expect(screen.queryByText('Max Admin')).not.toBeInTheDocument()
-        expect(screen.queryAllByRole('button', {name: 'role.admin'})).toHaveLength(0)
+        expect(screen.getByText('Anna Gast').closest('button')).toBeNull()
     })
 })
