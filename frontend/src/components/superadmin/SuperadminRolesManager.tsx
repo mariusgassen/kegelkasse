@@ -1,69 +1,25 @@
 import {useState, useMemo} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {Check, Plus} from 'lucide-react'
+import {ChevronRight} from 'lucide-react'
 import {api} from '@/api/client'
 import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
+import {RoleBadges} from '@/components/ui/MemberBadges'
 import {SearchInput} from '@/components/ui/SearchInput'
+import {Sheet} from '@/components/ui/Sheet'
+import {Switch} from '@/components/ui/Switch'
 import type {UserRole} from '@/types'
 
-const ROLE_CONFIG: {
-    role: UserRole
-    labelKey: string
-    activeClass: string
-    inactiveClass: string
-}[] = [
-    {
-        role: 'superadmin',
-        labelKey: 'role.superadmin',
-        activeClass: 'bg-danger-tint text-danger-tint-fg border-danger/40',
-        inactiveClass: 'text-muted border-line hover:text-danger-fg hover:border-danger/30',
-    },
-    {
-        role: 'it_admin',
-        labelKey: 'role.it_admin',
-        activeClass: 'bg-accent-tint text-accent-tint-fg border-accent/40',
-        inactiveClass: 'text-muted border-line hover:text-accent-fg hover:border-accent/30',
-    },
-    {
-        role: 'admin',
-        labelKey: 'role.admin',
-        activeClass: 'bg-accent-tint text-accent-tint-fg border-accent/40',
-        inactiveClass: 'text-muted border-line hover:text-accent-fg hover:border-accent/30',
-    },
-    {
-        role: 'treasurer',
-        labelKey: 'role.treasurer',
-        activeClass: 'bg-positive-tint text-positive-tint-fg border-positive/40',
-        inactiveClass: 'text-muted border-line hover:text-positive-fg hover:border-positive/30',
-    },
-    {
-        role: 'auditor',
-        labelKey: 'role.auditor',
-        activeClass: 'bg-accent-tint text-accent-tint-fg border-accent/40',
-        inactiveClass: 'text-muted border-line hover:text-accent-fg hover:border-accent/30',
-    },
-    {
-        role: 'committee',
-        labelKey: 'role.committee',
-        activeClass: 'bg-accent-tint text-accent-tint-fg border-accent/40',
-        inactiveClass: 'text-muted border-line hover:text-accent-fg hover:border-accent/30',
-    },
-    {
-        role: 'zeugwart',
-        labelKey: 'role.zeugwart',
-        activeClass: 'bg-accent-tint text-accent-tint-fg border-accent/40',
-        inactiveClass: 'text-muted border-line hover:text-accent-fg hover:border-accent/30',
-    },
-]
+const ROLES: UserRole[] = ['superadmin', 'it_admin', 'admin', 'treasurer', 'auditor', 'committee', 'zeugwart']
 
 export function SuperadminRolesManager() {
     const t = useT()
     const qc = useQueryClient()
     const [search, setSearch] = useState('')
     const [updatingId, setUpdatingId] = useState<number | null>(null)
+    const [editingId, setEditingId] = useState<number | null>(null)
 
     const {data: users = [], isLoading, error} = useQuery({
         queryKey: ['superadmin-users'],
@@ -141,71 +97,34 @@ export function SuperadminRolesManager() {
         }
     }
 
+    const roleLabel = (role: UserRole) => t(`role.${role}` as Parameters<typeof t>[0])
+
     const renderUser = (u: typeof users[number]) => {
-                        const uRoles = getUserRoles(u)
-                        const isPlainMember = !ROLE_CONFIG.some(rc => uRoles.includes(rc.role))
-
-                        return (
-                            <div
-                                key={u.id}
-                                className="border-b border-line/70 py-3 flex flex-col gap-2.5"
-                            >
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                                    <div className="min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-bold text-ink truncate">{u.name}</span>
-                                            {isPlainMember && (
-                                                <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-surface-2 text-muted border border-line">
-                                                    {t('superadmin.roles.role.member')}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="text-xs text-muted truncate">
-                                            {u.email || t('superadmin.roles.noEmail')}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-xs font-medium text-muted mr-1">
-                                        {t('superadmin.roles.role')}:
-                                    </span>
-                                    {ROLE_CONFIG.map(({role, labelKey, activeClass, inactiveClass}) => {
-                                        const isActive = uRoles.includes(role)
-                                        const clubAdminCount = u.club_id != null
-                                            ? users.filter(x => x.is_active !== false && x.club_id === u.club_id && getUserRoles(x).includes('admin')).length
-                                            : 0
-                                        const isLastClubAdmin = role === 'admin' && isActive && u.club_id != null && clubAdminCount <= 1
-                                        const isDisabled = updatingId === u.id || isLastClubAdmin
-                                        return (
-                                            <button
-                                                key={role}
-                                                type="button"
-                                                disabled={isDisabled}
-                                                onClick={() => handleToggleRole(u.id, uRoles, role)}
-                                                className={`inline-flex min-h-11 items-center gap-1 px-3 text-xs font-bold rounded-lg border transition ${
-                                                    isActive
-                                                        ? `${activeClass} shadow-xs`
-                                                        : `bg-surface-2 ${inactiveClass}`
-                                                } ${
-                                                    isDisabled
-                                                        ? 'opacity-50 cursor-not-allowed'
-                                                        : 'cursor-pointer active:scale-95'
-                                                }`}
-                                            >
-                                                {isActive ? (
-                                                    <Check className="w-3 h-3 flex-shrink-0" />
-                                                ) : (
-                                                    <Plus className="w-3 h-3 flex-shrink-0 opacity-60" />
-                                                )}
-                                                <span>{t(labelKey as Parameters<typeof t>[0])}</span>
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            </div>
-                        )
+        const roles = ROLES.filter(r => getUserRoles(u).includes(r))
+        return (
+            <button
+                key={u.id}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setEditingId(u.id)}
+                className="w-full border-b border-line/70 py-3 flex items-center gap-3 text-left active:opacity-70 transition-opacity"
+            >
+                <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold text-ink truncate">{u.name}</span>
+                    <span className="block text-xs text-muted truncate">
+                        {u.email || t('superadmin.roles.noEmail')}
+                    </span>
+                    <RoleBadges roles={roles} inClub={u.club_id != null}/>
+                </span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
+            </button>
+        )
     }
+
+    const editing = users.find(u => u.id === editingId)
+    const editingRoles = editing ? getUserRoles(editing) : []
+    const isLastClubAdmin = editing?.club_id != null && editingRoles.includes('admin')
+        && users.filter(x => x.is_active !== false && x.club_id === editing.club_id && getUserRoles(x).includes('admin')).length <= 1
 
     return (
         <div className="space-y-4">
@@ -230,16 +149,14 @@ export function SuperadminRolesManager() {
                                 {g.guests.map(guest => (
                                     <div key={`guest-${guest.id}`}
                                          className="border-b border-line/70 py-3">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-bold text-ink truncate">
-                                                {guest.nickname || guest.name}
-                                            </span>
-                                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-surface-2 text-muted border border-line">
-                                                {t('superadmin.roles.guest')}
-                                            </span>
+                                        <div className="text-sm font-bold text-ink truncate">
+                                            {guest.nickname || guest.name}
                                         </div>
                                         <div className="text-xs text-muted truncate">
                                             {guest.nickname ? `${guest.name} · ` : ''}{guest.email ?? t('superadmin.roles.noEmail')}
+                                        </div>
+                                        <div className="mt-1 flex">
+                                            <span className="role-badge-member">{t('superadmin.roles.guest')}</span>
                                         </div>
                                     </div>
                                 ))}
@@ -248,6 +165,28 @@ export function SuperadminRolesManager() {
                     ))}
                 </div>
             )}
+
+            <Sheet open={!!editing} onClose={() => setEditingId(null)}
+                   title={`${editing?.name ?? ''} — ${t('member.action.manageRoles')}`}>
+                {editing && (
+                    <div className="divide-y divide-line">
+                        {ROLES.map(role => (
+                            <Switch
+                                key={role}
+                                end
+                                checked={editingRoles.includes(role)}
+                                onChange={() => handleToggleRole(editing.id, editingRoles, role)}
+                                label={roleLabel(role)}
+                                hint={t(`member.roles.desc.${role}` as Parameters<typeof t>[0])}
+                                disabled={updatingId === editing.id || (role === 'admin' && isLastClubAdmin)}
+                            />
+                        ))}
+                        {isLastClubAdmin && (
+                            <p className="text-xs text-muted pt-3">{t('member.roles.lastAdminHint')}</p>
+                        )}
+                    </div>
+                )}
+            </Sheet>
         </div>
     )
 }

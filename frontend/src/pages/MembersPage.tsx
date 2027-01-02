@@ -31,6 +31,7 @@ import {MembershipFields} from '@/components/members/MembershipFields.tsx'
 import type {Membership, RegularMember, UserRole} from '@/types.ts'
 import {Button} from '@/components/ui/Button.tsx'
 import {Field} from '@/components/ui/Field.tsx'
+import {RoleBadges} from '@/components/ui/MemberBadges.tsx'
 import {Switch} from '@/components/ui/Switch.tsx'
 import {AddButton} from '@/components/ui/AddButton.tsx'
 
@@ -501,7 +502,6 @@ export function MembersPage() {
                     const linked = regularMembers.find(m => m.id === u.regular_member_id)
                     const displayName = linked?.nickname || u.name
                     const uRoles = getUserRoles(u)
-                    const visibleRoles = uRoles.filter(r => r !== 'member')
                     const activeAdminCount = appUsers.filter(au => au.is_active && getUserRoles(au).includes('admin')).length
                     const isLastAdminUser = uRoles.includes('admin') && activeAdminCount <= 1
 
@@ -542,15 +542,7 @@ export function MembersPage() {
                             meta={<>
                                 {u.username && admin && <div className="truncate">@{u.username}</div>}
                                 {!linked && <div>{t('member.noRosterEntry')}</div>}
-                                <div className="flex flex-wrap items-center gap-1 mt-1 whitespace-normal">
-                                    {(visibleRoles.length > 0 ? visibleRoles : ['member' as UserRole]).map(r => (
-                                        <span
-                                            key={r}
-                                            className={r === 'admin' || r === 'superadmin' ? 'role-badge-admin' : 'role-badge-member'}>
-                                            {t(`role.${r}` as Parameters<typeof t>[0])}
-                                        </span>
-                                    ))}
-                                </div>
+                                <RoleBadges roles={uRoles} inClub/>
                             </>}
                             actionLabel={`${t('member.actionsFor')} ${displayName}`}
                             onClick={hasActions ? (origin) => openActionSheet(displayName, actions, origin) : undefined}

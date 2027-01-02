@@ -59,7 +59,7 @@ Ein Betreiber kann mehrere Kegelvereine auf einer Instanz betreiben und alle Ben
 
 ### Personen und Rollen (alle Vereine)
 
-Unter **Betreiber → Personen & Rollen** sieht der Betreiber sämtliche Benutzerkonten **und gespeicherten Gäste** aller Vereine, **nach Verein gruppiert** (Vereine alphabetisch). Gäste sind mit „Gast“ gekennzeichnet und zeigen ihre hinterlegte E-Mail-Adresse; wer keine Adresse hat, zeigt „Keine E-Mail“. Die Suche findet Personen, Gäste, Adressen und Vereine. Bei Benutzerkonten kann der Betreiber per Klick beliebige Rollen zuweisen oder entziehen:
+Unter **Betreiber → Personen & Rollen** sieht der Betreiber sämtliche Benutzerkonten **und gespeicherten Gäste** aller Vereine, **nach Verein gruppiert** (Vereine alphabetisch). Gäste sind mit „Gast“ gekennzeichnet und zeigen ihre hinterlegte E-Mail-Adresse; wer keine Adresse hat, zeigt „Keine E-Mail“. Die Suche findet Personen, Gäste, Adressen und Vereine. Jedes Benutzerkonto zeigt seine Rollen als kleine Labels; **Mitglied** steht bei allen, die zu einem Verein gehören. Ein Tipp auf die Person öffnet ein Blatt, in dem der Betreiber die Rollen per Schalter zuweist oder entzieht:
 
 - **Betreiber** (Voller Systemzugriff, Backups, globale Roadmap)
 - **IT-Admin** (Technische Einstellungen & Integrationen)
