@@ -6,8 +6,8 @@ Kegelkasse — full-stack 9-pin bowling club PWA (FastAPI + PostgreSQL + SQLAlch
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d          # dev environment
-docker compose exec app alembic upgrade head            # migrations
-docker compose exec app python -m app.scripts.create_admin
+docker compose -f docker-compose.dev.yml exec app alembic upgrade head  # migrations
+docker compose -f docker-compose.dev.yml exec app python -m app.scripts.create_admin
 cd frontend && npm install && npm run dev|build|lint    # :5173
 cd backend && poetry run pytest tests/test_<module>.py  # also: poetry run ruff check .
 ```

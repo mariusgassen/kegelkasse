@@ -14,8 +14,8 @@ JWT auth · Docker Compose → Coolify.
 ```bash
 cp .env.example .env          # set DATABASE_URL, SECRET_KEY, FIRST_SUPERADMIN_EMAIL/PASSWORD
 docker compose -f docker-compose.dev.yml up -d
-docker compose exec app alembic upgrade head
-docker compose exec app python -m app.scripts.create_admin
+docker compose -f docker-compose.dev.yml exec app alembic upgrade head
+docker compose -f docker-compose.dev.yml exec app python -m app.scripts.create_admin
 # API docs: http://localhost:8000/api/docs
 cd frontend && npm install && npm run dev   # → http://localhost:5173
 ```
@@ -31,19 +31,26 @@ The backend exposes a Streamable-HTTP MCP server at `/mcp` for managing the in-a
 
 ## Deployment
 
-Push to Git; Coolify builds the Docker Compose stack. Migrations and admin seed run on container start.
-Configure via env vars (see `.env.example`).
+Migrations and admin seed run on container start. Configure via env vars (see `backend/.env.example`).
+`docker-compose.yml` holds `db` and `garage`, both reachable in the Docker network `kegelkasse`. It has to exist
+before the stack starts: create a Coolify destination with that name, or run `docker network create kegelkasse`.
 
-`backend/Dockerfile` can also run as an app of its own (build context `/`), with only `db` and `garage` in the
-Compose stack. Coolify then does rolling updates, which it does not support for Compose apps: leave its own
-health check off (the image has one) and set `DRAIN_SECONDS=8`, so the old container leaves the proxy before it
-stops. The stop grace period must be longer than `DRAIN_SECONDS` + 5 s.
-Both sides meet in the Docker network `kegelkasse`. It has to exist before the stack starts: create a Coolify
-destination with that name, or run `docker network create kegelkasse`.
+**Coolify:** push to Git. The Compose stack is one app, `backend/Dockerfile` (build context `/`) a second one in
+the destination `kegelkasse`. That way Coolify does rolling updates, which it does not support for Compose apps:
+leave its own health check off (the image has one) and set `DRAIN_SECONDS=8`, so the old container leaves the
+proxy before it stops. The stop grace period must be longer than `DRAIN_SECONDS` + 5 s. The defaults in
+`docker-compose.app.yml` do not apply there, so set `MEDIA_STORAGE`, `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_REGION`
+and `METRICS_PORT` yourself.
+
+**Everything in one stack:** `docker-compose.app.yml` adds the app.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.app.yml up -d
+```
 
 Optional browser error logging via Grafana Faro → Alloy: set `FARO_COLLECTOR_URL` / `FARO_API_KEY`
 (see the operator docs, `docs/docs/rollen/superadmin.md`). Prometheus metrics are served on the internal
-port `METRICS_PORT` (default `9464` in `docker-compose.yml`, `0` = off).
+port `METRICS_PORT` (default `9464` in `docker-compose.app.yml`, `0` = off).
 
 ## Releases
 
