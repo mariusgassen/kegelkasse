@@ -885,7 +885,7 @@ describe('StatsPage — correlation section', () => {
         const { api } = await import('@/api/client.ts')
         await renderStatsPage('lab')
         await waitFor(() => {
-            expect(vi.mocked(api.getCorrelationStats)).toHaveBeenCalledWith(2026)
+            expect(vi.mocked(api.getCorrelationStats)).toHaveBeenCalledWith(new Date().getFullYear())
         })
     })
 
