@@ -119,7 +119,8 @@ describe('ScoreboardPage', () => {
                 slide: 1, kind: 'photo', title: 'Kegelfahrt', value: null, caption: null, rows: [], celebrate: false,
                 media_url: '/uploads/media/media_1_a.jpg', preload: ['/uploads/media/media_1_b.jpg', '/uploads/media/media_1_c.jpg'],
             }}))
-            expect(requested).toEqual(['/uploads/media/media_1_b.jpg?w=1600'])
+            // Preloading starts in an effect, which may run only after the board is on screen
+            await waitFor(() => expect(requested).toEqual(['/uploads/media/media_1_b.jpg?w=1600']))
             images[0].onload!()
             await waitFor(() => expect(requested[1]).toBe('/uploads/media/media_1_c.jpg?w=1600'))
             const photo = screen.getByTestId('scoreboard-presentation').querySelector('img')!
