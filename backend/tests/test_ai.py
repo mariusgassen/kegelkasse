@@ -420,7 +420,8 @@ def test_booking_review_ai_notes(client, admin_headers, bookings, claude):
 
 def test_booking_review_ai_failure_keeps_rule_flags(client, admin_headers, bookings, claude):
     claude.stop_reason = "refusal"
-    r = client.post("/api/v1/ai/booking-review", headers=admin_headers, json={})
+    r = client.post("/api/v1/ai/booking-review", headers=admin_headers,
+                    json={"start": "2026-01-01", "end": "2026-12-31"})
     assert r.status_code == 200
     assert r.json()["ai"] is False and r.json()["flags"]
 
