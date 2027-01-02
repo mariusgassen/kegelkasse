@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.91.0](https://github.com/mariusgassen/kegelkasse/compare/v1.90.0...v1.91.0) (2027-01-02)
+
+
+### Features
+
+* Dokumente lassen sich kommentieren, und jeder Kommentar zeigt seine Version ([#855](https://github.com/mariusgassen/kegelkasse/issues/855)) ([2729861](https://github.com/mariusgassen/kegelkasse/commit/2729861feb6453c8427f99fb56ff791654250813))
+
+
+### Bug Fixes
+
+* Abgelaufene Push-Anmeldungen werden wieder entfernt ([#859](https://github.com/mariusgassen/kegelkasse/issues/859)) ([6a7a6d7](https://github.com/mariusgassen/kegelkasse/commit/6a7a6d7002a22739b3abc72da6c4fc25c4d86160))
+* Rollen unter Personen & Rollen sind kleine Labels, und Mitglied fehlt bei niemandem mehr ([#860](https://github.com/mariusgassen/kegelkasse/issues/860)) ([4b61ea4](https://github.com/mariusgassen/kegelkasse/commit/4b61ea47f649d0c47e50ab0ac907600d58028b69))
+
 ## [1.90.0](https://github.com/mariusgassen/kegelkasse/compare/v1.89.0...v1.90.0) (2026-12-28)
 
 
