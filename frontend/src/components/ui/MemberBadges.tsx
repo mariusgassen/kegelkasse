@@ -1,5 +1,5 @@
 import {useT} from '@/i18n'
-import type {ClubPin} from '@/types'
+import type {ClubPin, UserRole} from '@/types'
 
 interface MeBadgeProps {
     /** Use on a filled/selected pill, where amber-on-primary would not read. */
@@ -65,5 +65,27 @@ export function MemberBadges({isMe, pins, memberId, isKing, isPresident}: Member
             {isPresident && <span role="img" aria-label={t('achievement.president.title')} className="flex-shrink-0">🎯</span>}
             {pins && <PinBadges pins={pins} memberId={memberId}/>}
         </>
+    )
+}
+
+interface RoleBadgesProps {
+    roles: UserRole[]
+    /** Everybody in a club is a member, whatever other roles they hold. */
+    inClub: boolean
+}
+
+/** Labels for the roles of an account, "Mitglied" last. */
+export function RoleBadges({roles, inClub}: RoleBadgesProps) {
+    const t = useT()
+    const held = roles.filter(r => r !== 'member')
+    const shown: UserRole[] = inClub || held.length === 0 ? [...held, 'member'] : held
+    return (
+        <span className="mt-1 flex flex-wrap items-center gap-1 whitespace-normal">
+            {shown.map(r => (
+                <span key={r} className={r === 'admin' || r === 'superadmin' ? 'role-badge-admin' : 'role-badge-member'}>
+                    {t(`role.${r}` as Parameters<typeof t>[0])}
+                </span>
+            ))}
+        </span>
     )
 }

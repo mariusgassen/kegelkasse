@@ -6,6 +6,7 @@ import {useT} from '@/i18n'
 import {showToast} from '@/components/ui/Toast'
 import {toastError} from '@/utils/error'
 import {SkeletonRows} from '@/components/ui/Skeleton'
+import {RoleBadges} from '@/components/ui/MemberBadges'
 import {SearchInput} from '@/components/ui/SearchInput'
 import {Sheet} from '@/components/ui/Sheet'
 import {Switch} from '@/components/ui/Switch'
@@ -113,17 +114,7 @@ export function SuperadminRolesManager() {
                     <span className="block text-xs text-muted truncate">
                         {u.email || t('superadmin.roles.noEmail')}
                     </span>
-                    <span className="mt-1 flex flex-wrap items-center gap-1">
-                        {roles.map(r => (
-                            <span key={r} className={r === 'admin' || r === 'superadmin' ? 'role-badge-admin' : 'role-badge-member'}>
-                                {roleLabel(r)}
-                            </span>
-                        ))}
-                        {/* Everybody in a club is a member, whatever other roles they hold */}
-                        {(u.club_id != null || roles.length === 0) && (
-                            <span className="role-badge-member">{roleLabel('member')}</span>
-                        )}
-                    </span>
+                    <RoleBadges roles={roles} inClub={u.club_id != null}/>
                 </span>
                 <ChevronRight size={16} strokeWidth={2} aria-hidden="true" className="text-muted flex-shrink-0"/>
             </button>
