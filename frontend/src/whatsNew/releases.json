@@ -1,6 +1,49 @@
 {
   "releases": [
     {
+      "version": "1.91.0",
+      "date": "2027-01-02",
+      "sections": [
+        {
+          "type": "feat",
+          "items": [
+            {
+              "key": "2729861",
+              "pr": 855,
+              "sha": "2729861",
+              "text": {
+                "en": "Dokumente lassen sich kommentieren, und jeder Kommentar zeigt seine Version",
+                "de": "Dokumente lassen sich kommentieren, und jeder Kommentar zeigt seine Version"
+              }
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "items": [
+            {
+              "key": "6a7a6d7",
+              "pr": 859,
+              "sha": "6a7a6d7",
+              "text": {
+                "en": "Abgelaufene Push-Anmeldungen werden wieder entfernt",
+                "de": "Abgelaufene Push-Anmeldungen werden wieder entfernt"
+              }
+            },
+            {
+              "key": "4b61ea4",
+              "pr": 860,
+              "sha": "4b61ea4",
+              "text": {
+                "en": "Rollen unter Personen & Rollen sind kleine Labels, und Mitglied fehlt bei niemandem mehr",
+                "de": "Rollen unter Personen & Rollen sind kleine Etiketten, und Mitglied fehlt bei niemandem mehr"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.90.0",
       "date": "2026-12-28",
       "sections": [
