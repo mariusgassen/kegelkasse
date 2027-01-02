@@ -2074,9 +2074,8 @@ describe('TreasuryPage — error handlers', () => {
         fireEvent.click(screen.getByText('report.export'))
         await waitFor(() => screen.getAllByRole('combobox').length > 0)
         const yearSelect = screen.getAllByRole('combobox')[0] as HTMLSelectElement
-        const currentYear = new Date().getFullYear()
-        fireEvent.change(yearSelect, { target: { value: String(currentYear) } })
-        expect(yearSelect.value).toBe(String(currentYear))
+        fireEvent.change(yearSelect, { target: { value: '2026' } })
+        expect(yearSelect.value).toBe('2026')
     })
 
     it('year select only lists years with bookings, not a hardcoded range', async () => {
