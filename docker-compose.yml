@@ -1,56 +1,6 @@
+# Database and media storage. The app runs on its own (see README → Deployment) or comes from
+# docker-compose.app.yml.
 services:
-  app:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    expose: ["8000"]
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      SECRET_KEY: ${SECRET_KEY}
-      ENVIRONMENT: ${ENVIRONMENT:-production}
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
-      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-365}
-      FIRST_SUPERADMIN_EMAIL: ${FIRST_SUPERADMIN_EMAIL}
-      FIRST_SUPERADMIN_PASSWORD: ${FIRST_SUPERADMIN_PASSWORD}
-      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-      VAPID_CLAIM_EMAIL: ${VAPID_CLAIM_EMAIL:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      CARTO_API_KEY: ${CARTO_API_KEY:-}
-      MCP_API_TOKEN: ${MCP_API_TOKEN:-}
-      # Browser error logging via Grafana Faro → Alloy faro.receiver (optional; empty = off)
-      FARO_COLLECTOR_URL: ${FARO_COLLECTOR_URL:-}
-      FARO_API_KEY: ${FARO_API_KEY:-}
-      # Prometheus metrics on an internal port (not routed by Traefik); 0 = off
-      METRICS_PORT: ${METRICS_PORT:-9464}
-      CORS_ALLOW_ORIGIN: '${CORS_ALLOW_ORIGIN:-}'
-      # pgbackrest — scheduled full backup cron + management API URL
-      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-0 2 * * *}
-      # Shown in the operator area; the db service below applies them
-      BACKUP_RETAIN_FULL: ${BACKUP_RETAIN_FULL:-7}
-      BACKUP_RETAIN_DAYS: ${BACKUP_RETAIN_DAYS:-0}
-      PGB_MGMT_URL: ${PGB_MGMT_URL:-http://db:8089}
-      # Media storage — photos, logos and avatars live in the Garage bucket below.
-      # Files stay served by the app at /uploads/…; see README → Media storage
-      MEDIA_STORAGE: ${MEDIA_STORAGE:-s3}
-      MEDIA_S3_ENDPOINT_URL: ${MEDIA_S3_ENDPOINT_URL:-http://garage:3900}
-      MEDIA_S3_REGION: ${MEDIA_S3_REGION:-garage}
-      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
-      MEDIA_S3_ACCESS_KEY_ID: ${MEDIA_S3_ACCESS_KEY_ID:-}
-      MEDIA_S3_SECRET_ACCESS_KEY: ${MEDIA_S3_SECRET_ACCESS_KEY:-}
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-      # Traefik only routes to a healthy container, so check often while starting (Docker 25+)
-      start_interval: 1s
-
   db:
     container_name: kegelkasse_db
     build:
@@ -103,7 +53,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
-      # The app waits for this on every deploy, so check often while starting (Docker 25+)
+      # The app waits for this, so check often while starting (Docker 25+)
       start_interval: 1s
 
   garage:

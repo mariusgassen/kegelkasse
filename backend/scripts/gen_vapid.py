@@ -2,7 +2,7 @@
 Generate VAPID keys for Web Push notifications.
 
 Usage (inside Docker):
-  docker compose exec app python scripts/gen_vapid.py
+  docker compose -f docker-compose.dev.yml exec app python scripts/gen_vapid.py
 
 Then add the output to your .env file.
 """

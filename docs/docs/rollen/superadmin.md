@@ -19,7 +19,7 @@ Der erste Betreiber wird beim Serversetup angelegt. Weitere Betreiber (sowie ver
 Beim ersten Start wird automatisch ein Betreiber-Konto angelegt:
 
 ```bash
-docker compose exec app python -m app.scripts.create_admin
+docker compose -f docker-compose.yml -f docker-compose.app.yml exec app python -m app.scripts.create_admin
 ```
 
 Die Zugangsdaten werden über Umgebungsvariablen gesetzt:
@@ -136,7 +136,7 @@ Die App veröffentlicht Source Maps, damit Alloy Stacktraces auf den Quellcode z
 
 ### Metriken (Prometheus, optional)
 
-Mit `METRICS_PORT` (im `docker-compose.yml` standardmäßig `9464`, `0` = aus) startet die App einen zweiten, internen HTTP-Server mit Prometheus-Metriken unter `http://app:9464/metrics`: Anfragen pro Route und Statuscode (`http_requests_total`), Antwortzeiten (`http_request_duration_seconds`) sowie Prozesswerte wie Speicher und CPU. Routen erscheinen als Vorlage (z. B. `/api/v1/evening/{evening_id}`), nie mit IDs oder Query-Parametern.
+Mit `METRICS_PORT` (in `docker-compose.app.yml` standardmäßig `9464`, `0` = aus) startet die App einen zweiten, internen HTTP-Server mit Prometheus-Metriken unter `http://app:9464/metrics`: Anfragen pro Route und Statuscode (`http_requests_total`), Antwortzeiten (`http_request_duration_seconds`) sowie Prozesswerte wie Speicher und CPU. Routen erscheinen als Vorlage (z. B. `/api/v1/evening/{evening_id}`), nie mit IDs oder Query-Parametern.
 
 Der Port ist nur im Docker-Netz erreichbar; Traefik leitet ausschließlich Port 8000 weiter. Ein Collector im selben Netz (z. B. Alloy mit `prometheus.scrape`) kann ihn abfragen.
 
