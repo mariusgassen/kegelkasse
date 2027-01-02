@@ -5,7 +5,9 @@ All outbound HTTP calls (pywebpush.webpush) are mocked so these tests never
 hit the network.
 """
 import base64
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
+from requests import Response
 
 from core.config import settings
 from models.push import PushSubscription
@@ -133,6 +135,14 @@ def _make_user(db, club_id: int, email: str = "u@test.de", regular_member_id: in
     return u
 
 
+def _push_error(status_code: int, message: str):
+    """Use a real Response: unlike a MagicMock it is falsy for 4xx/5xx, as in production."""
+    from pywebpush import WebPushException
+    response = Response()
+    response.status_code = status_code
+    return WebPushException(message, response=response)
+
+
 # ---------------------------------------------------------------------------
 # _send_one
 # ---------------------------------------------------------------------------
@@ -169,11 +179,7 @@ class TestSendOne:
         """A 410 Gone response means the endpoint is stale — subscription must be deleted."""
         sub = _make_sub(db, user.id, endpoint="https://push.example.com/gone-endpoint")
 
-        mock_response = MagicMock()
-        mock_response.status_code = 410
-
-        from pywebpush import WebPushException
-        exc = WebPushException("Gone", response=mock_response)
+        exc = _push_error(410, "Gone")
 
         with patch.object(settings, "VAPID_PRIVATE_KEY", FAKE_PRIVATE_KEY), \
              patch("pywebpush.webpush", side_effect=exc):
@@ -187,10 +193,7 @@ class TestSendOne:
         """A 404 response also means stale endpoint."""
         sub = _make_sub(db, user.id, endpoint="https://push.example.com/notfound-endpoint")
 
-        mock_response = MagicMock()
-        mock_response.status_code = 404
-        from pywebpush import WebPushException
-        exc = WebPushException("Not Found", response=mock_response)
+        exc = _push_error(404, "Not Found")
 
         with patch.object(settings, "VAPID_PRIVATE_KEY", FAKE_PRIVATE_KEY), \
              patch("pywebpush.webpush", side_effect=exc):
@@ -204,10 +207,7 @@ class TestSendOne:
         """Non-404/410 errors are silently logged; subscription is NOT deleted."""
         sub = _make_sub(db, user.id, endpoint="https://push.example.com/server-error")
 
-        mock_response = MagicMock()
-        mock_response.status_code = 500
-        from pywebpush import WebPushException
-        exc = WebPushException("Server Error", response=mock_response)
+        exc = _push_error(500, "Server Error")
 
         with patch.object(settings, "VAPID_PRIVATE_KEY", FAKE_PRIVATE_KEY), \
              patch("pywebpush.webpush", side_effect=exc):
@@ -322,6 +322,29 @@ class TestPushToClub:
         db.delete(sub2)
         db.delete(u1)
         db.delete(u2)
+        db.commit()
+
+    def test_deletes_only_expired_subscriptions(self, db, club):
+        u = _make_user(db, club.id, email="club-expired@test.de")
+        gone_id = _make_sub(db, u.id, endpoint="https://push.example.com/club-gone").id
+        kept = _make_sub(db, u.id, endpoint="https://push.example.com/club-kept")
+        kept_id = kept.id
+
+        def send(subscription_info, **_):
+            if subscription_info["endpoint"].endswith("club-gone"):
+                raise _push_error(410, "Gone")
+
+        with patch.object(settings, "VAPID_PRIVATE_KEY", FAKE_PRIVATE_KEY), \
+             patch("pywebpush.webpush", side_effect=send):
+            from core.push import push_to_club
+            push_to_club(db, club.id, "T", "B")
+
+        remaining = {s.id for s in db.query(PushSubscription).filter(PushSubscription.user_id == u.id)}
+        assert gone_id not in remaining
+        assert kept_id in remaining
+
+        db.delete(kept)
+        db.delete(u)
         db.commit()
 
     def test_does_not_send_to_other_club(self, db, club):
